@@ -12,6 +12,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@google/genai": "^3.6.1",
     "cors": "^2.8.6",
     "crypto": "^1.0.1",
     "dotenv": "^18.0.5",
