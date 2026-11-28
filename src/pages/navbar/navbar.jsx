@@ -4,6 +4,7 @@ import { GoHome, GoTrophy, GoPerson } from "react-icons/go";
 import { SiWikibooks } from "react-icons/si";
 import { IoGameControllerOutline } from "react-icons/io5";
 import logo from "../../assets/hatify-logo.png";
+import { getStoredAuthUser } from "../../utils/authSession.js";
 import "./navbar.css";
 
 function Navbar({ isCollapsed, onToggle }) {
@@ -16,27 +17,12 @@ function Navbar({ isCollapsed, onToggle }) {
   ];
 
   const getUserData = () => {
-    try {
-      const u =
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user"));
-      if (u) {
-        return {
-          profilePic: u.profilePic || logo,
-          name: u.firstName || (u.name ? u.name.split(" ")[0] : "Profil"),
-        };
-      }
-      const p =
-        JSON.parse(localStorage.getItem("hatify_user_profile")) ||
-        JSON.parse(localStorage.getItem("ziyo_user_profile"));
-      if (p) {
-        return {
-          profilePic: p.profilePic || logo,
-          name: p.firstName || (p.name ? p.name.split(" ")[0] : "Profil"),
-        };
-      }
-    } catch {
-      // fallback
+    const u = getStoredAuthUser(null);
+    if (u) {
+      return {
+        profilePic: u.profilePic || logo,
+        name: u.firstName || (u.name ? u.name.split(" ")[0] : "Profil"),
+      };
     }
     return { profilePic: logo, name: "Profil" };
   };

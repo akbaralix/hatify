@@ -65,6 +65,10 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    recentQuizSessions: {
+      type: [String],
+      default: [],
+    },
     lastActiveAt: {
       type: Date,
       default: Date.now,

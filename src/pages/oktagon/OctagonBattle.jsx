@@ -12,7 +12,11 @@ import {
 } from "react-icons/io5";
 import { LuSword } from "react-icons/lu";
 import { sfx } from "../../utils/soundEffects.js";
-import { getAuthToken } from "../../utils/authSession.js";
+import {
+  getAuthToken,
+  getStoredAuthUser,
+  updateStoredAuthUserFields,
+} from "../../utils/authSession.js";
 import "./OctagonBattle.css";
 
 // Fallback questions if offline/standalone testing
@@ -36,20 +40,11 @@ export default function OctagonBattle() {
   const navigate = useNavigate();
 
   // Foydalanuvchi
-  const token = getAuthToken() || "";
-  const currentUser = (() => {
-    try {
-      const u =
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user"));
-      if (u) return u;
-      const p =
-        JSON.parse(localStorage.getItem("hatify_user_profile")) ||
-        JSON.parse(localStorage.getItem("ziyo_user_profile"));
-      if (p) return p;
-    } catch {}
-    return { firstName: "Siz", xp: 100 };
-  })();
+  const currentUser =
+    getStoredAuthUser({ firstName: "Siz", xp: 100 }) || {
+      firstName: "Siz",
+      xp: 100,
+    };
 
   // States
   const [stage, setStage] = useState(STAGES.MATCHMAKING);
@@ -76,8 +71,15 @@ export default function OctagonBattle() {
   // Connection status for UI feedback
   const [connectionStatus, setConnectionStatus] = useState("connecting"); // "connecting" | "connected" | "offline"
 
+  const [battleSessionNonce, setBattleSessionNonce] = useState(0);
+
   const socketRef = useRef(null);
   const timerRef = useRef(null);
+  const countdownIntervalRef = useRef(null);
+  const botMatchTimerRef = useRef(null);
+  const botCountdownRef = useRef(null);
+  const botAnswerTimerRef = useRef(null);
+  const localNextTimerRef = useRef(null);
   const localQuestionsRef = useRef([]);
 
   // --- FIX 1: Ref'lar bilan stale closure muammosini hal qilish ---
@@ -105,49 +107,7 @@ export default function OctagonBattle() {
   useEffect(() => { opponentScoreRef.current = opponentScore; }, [opponentScore]);
 
   // --- FIX 2: Standalone Bot Fallback ---
-  const startStandaloneBotMode = useCallback(() => {
-    // Bir martadan ko'p ishlamasligi uchun guard
-    if (standaloneModeStartedRef.current) return;
-    // Agar allaqachon match topilgan bo'lsa, bot mode kerak emas
-    if (stageRef.current !== STAGES.MATCHMAKING) return;
-
-    standaloneModeStartedRef.current = true;
-
-    setTimeout(() => {
-      // Oxirgi tekshiruv
-      if (stageRef.current !== STAGES.MATCHMAKING) return;
-
-      const bot = {
-        name: "Temur_Pro",
-        xp: Math.floor(Math.random() * 300) + 120,
-        profilePic: "https://api.dicebear.com/7.x/bottts/svg?seed=Temur",
-      };
-      setOpponent(bot);
-      setStage(STAGES.COUNTDOWN);
-      stageRef.current = STAGES.COUNTDOWN;
-      setConnectionStatus("offline");
-
-      const qs = getBattleQuestions(category, 10, difficulty);
-      localQuestionsRef.current = qs;
-
-      let c = 3;
-      setCountdown(c);
-      const cInt = setInterval(() => {
-        c -= 1;
-        if (c > 0) {
-          setCountdown(c);
-          sfx.playTick();
-        } else {
-          clearInterval(cInt);
-          sfx.playStart();
-          loadLocalQuestion(0);
-        }
-      }, 1000);
-    }, 2500);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category, difficulty]);
-
-  const loadLocalQuestion = (idx) => {
+  const loadLocalQuestion = useCallback((idx) => {
     if (idx >= 10) {
       finishLocalBattle();
       return;
@@ -174,8 +134,10 @@ export default function OctagonBattle() {
     setRoundResult(null);
 
     // Bot simulyatsiyasi
+    clearTimeout(botAnswerTimerRef.current);
     const botDelay = Math.floor(Math.random() * 4000) + 3500;
-    setTimeout(() => {
+    botAnswerTimerRef.current = setTimeout(() => {
+      if (stageRef.current === STAGES.GAME_OVER) return;
       setOpponentAnswered(true);
       const isCorrect = Math.random() < 0.7;
       if (isCorrect) {
@@ -186,7 +148,51 @@ export default function OctagonBattle() {
         });
       }
     }, botDelay);
-  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const startStandaloneBotMode = useCallback(() => {
+    // Bir martadan ko'p ishlamasligi uchun guard
+    if (standaloneModeStartedRef.current) return;
+    // Agar allaqachon match topilgan bo'lsa, bot mode kerak emas
+    if (stageRef.current !== STAGES.MATCHMAKING) return;
+
+    standaloneModeStartedRef.current = true;
+
+    clearTimeout(botMatchTimerRef.current);
+    botMatchTimerRef.current = setTimeout(() => {
+      // Oxirgi tekshiruv
+      if (stageRef.current !== STAGES.MATCHMAKING) return;
+
+      const bot = {
+        name: "Temur_Pro",
+        xp: Math.floor(Math.random() * 300) + 120,
+        profilePic: "",
+      };
+      setOpponent(bot);
+      setStage(STAGES.COUNTDOWN);
+      stageRef.current = STAGES.COUNTDOWN;
+      setConnectionStatus("offline");
+
+      const qs = getBattleQuestions(category, 10, difficulty);
+      localQuestionsRef.current = qs;
+
+      let c = 3;
+      setCountdown(c);
+      clearInterval(botCountdownRef.current);
+      botCountdownRef.current = setInterval(() => {
+        c -= 1;
+        if (c > 0) {
+          setCountdown(c);
+          sfx.playTick();
+        } else {
+          clearInterval(botCountdownRef.current);
+          sfx.playStart();
+          loadLocalQuestion(0);
+        }
+      }, 1000);
+    }, 2500);
+  }, [category, difficulty, loadLocalQuestion]);
 
   // Socket Connection
   useEffect(() => {
@@ -194,7 +200,8 @@ export default function OctagonBattle() {
       import.meta.env.VITE_API_URL || window.location.origin;
 
     const socket = io(socketUrl, {
-      auth: { token },
+      auth: (cb) => cb({ token: getAuthToken() || "" }),
+      withCredentials: true,
       transports: ["websocket", "polling"],
       // FIX: timeout va reconnect sozlamalari
       timeout: 10000,
@@ -236,13 +243,15 @@ export default function OctagonBattle() {
       // 3 soniya countdown
       let count = 3;
       setCountdown(count);
-      const cInterval = setInterval(() => {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = setInterval(() => {
         count -= 1;
         if (count > 0) {
           setCountdown(count);
           sfx.playTick();
         } else {
-          clearInterval(cInterval);
+          clearInterval(countdownIntervalRef.current);
+          countdownIntervalRef.current = null;
           sfx.playStart();
         }
       }, 1000);
@@ -250,6 +259,8 @@ export default function OctagonBattle() {
 
     // Savol kelishi
     socket.on("octagon:question", (qData) => {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
       setStage(STAGES.BATTLE);
       stageRef.current = STAGES.BATTLE;
       setCurrentQIndex(qData.questionIndex);
@@ -269,15 +280,23 @@ export default function OctagonBattle() {
       setOpponentAnswered(true);
     });
 
-    // --- FIX 3: Raund yakuni — youAre asosida to'g'ri score ---
+    // --- FIX 3: Raund yakuni — youAre asosida to'g'ri score + ovoz ---
     socket.on("octagon:round_result", (rData) => {
       setStage(STAGES.ROUND_RESULT);
       stageRef.current = STAGES.ROUND_RESULT;
       setRoundResult(rData);
 
       const isPlayer1 = youAreRef.current !== "player2";
-      const myNewScore = isPlayer1 ? rData.player1.score : rData.player2.score;
-      const oppNewScore = isPlayer1 ? rData.player2.score : rData.player1.score;
+      const myPlayerData = isPlayer1 ? rData.player1 : rData.player2;
+      const oppPlayerData = isPlayer1 ? rData.player2 : rData.player1;
+      const myNewScore = myPlayerData?.score ?? 0;
+      const oppNewScore = oppPlayerData?.score ?? 0;
+
+      if (myPlayerData?.lastAnswer?.isCorrect) {
+        sfx.playCorrect();
+      } else {
+        sfx.playWrong();
+      }
 
       setMyScore(myNewScore);
       myScoreRef.current = myNewScore;
@@ -287,21 +306,23 @@ export default function OctagonBattle() {
 
     // Jang yakuni
     socket.on("octagon:battle_finished", (fData) => {
+      clearInterval(countdownIntervalRef.current);
+      countdownIntervalRef.current = null;
       setStage(STAGES.GAME_OVER);
       stageRef.current = STAGES.GAME_OVER;
       setFinalResult(fData);
 
-      // LocalStorage XP ni yangilash
-      try {
-        const u =
-          JSON.parse(localStorage.getItem("hatify_user")) ||
-          JSON.parse(localStorage.getItem("ziyo_user") || "{}");
-        const newXp = Math.max(0, (u.xp || 0) + fData.xpChange);
-        u.xp = newXp;
-        const uStr = JSON.stringify(u);
-        localStorage.setItem("hatify_user", uStr);
-        localStorage.setItem("ziyo_user", uStr);
-      } catch {}
+      // LocalStorage XP va solvedQuizzes ni sinxronlash
+      updateStoredAuthUserFields((u) => ({
+        ...u,
+        xp:
+          typeof fData.newXp === "number"
+            ? fData.newXp
+            : Math.max(0, (u.xp || 0) + (fData.xpChange || 0)),
+        ...(fData.solvedInc
+          ? { solvedQuizzes: (Number(u.solvedQuizzes) || 0) + Number(fData.solvedInc) }
+          : {}),
+      }));
 
       if (fData.result === "victory") {
         sfx.playFanfare();
@@ -316,18 +337,11 @@ export default function OctagonBattle() {
     socket.on("connect_error", () => {
       connectErrorCount += 1;
       setConnectionStatus("connecting");
-      // Faqat 5 ta urinishdan so'ng standalone mode'ga o'tish
-      // (server 25s da bot bilan o'zi match qiladi, shuning uchun
-      //  connect_error faqat server butunlay ishlamasa ishga tushadi)
       if (connectErrorCount >= 5) {
         startStandaloneBotMode();
       }
     });
 
-    // Fallback timer — server bot timeout (25s) dan KEYIN ishga tushadi
-    // Agar server ulangan bo'lsa va real player topilmasa, server 25s da bot
-    // bilan match qiladi va octagon:match_found keladi.
-    // Bu timer faqat server javob bermagan holatda (server dead) kerak.
     const fallbackTimer = setTimeout(() => {
       if (stageRef.current === STAGES.MATCHMAKING) {
         startStandaloneBotMode();
@@ -336,11 +350,16 @@ export default function OctagonBattle() {
 
     return () => {
       clearTimeout(fallbackTimer);
+      clearInterval(countdownIntervalRef.current);
+      clearTimeout(botMatchTimerRef.current);
+      clearInterval(botCountdownRef.current);
+      clearTimeout(botAnswerTimerRef.current);
+      clearTimeout(localNextTimerRef.current);
       clearInterval(timerRef.current);
       socket.disconnect();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [category, difficulty]);
+  }, [category, difficulty, battleSessionNonce]);
 
   // Savol taymeri
   useEffect(() => {
@@ -405,7 +424,8 @@ export default function OctagonBattle() {
         setStage(STAGES.ROUND_RESULT);
         stageRef.current = STAGES.ROUND_RESULT;
 
-        setTimeout(() => {
+        clearTimeout(localNextTimerRef.current);
+        localNextTimerRef.current = setTimeout(() => {
           loadLocalQuestion(currentQIndexRef.current + 1);
         }, 2000);
 
@@ -440,15 +460,10 @@ export default function OctagonBattle() {
     const xp = win ? xpConfig.win : draw ? xpConfig.draw : xpConfig.lose;
 
     // XP update
-    try {
-      const u =
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user") || "{}");
-      u.xp = Math.max(0, (u.xp || 0) + xp);
-      const uStr = JSON.stringify(u);
-      localStorage.setItem("hatify_user", uStr);
-      localStorage.setItem("ziyo_user", uStr);
-    } catch {}
+    updateStoredAuthUserFields((u) => ({
+      ...u,
+      xp: Math.max(0, (u.xp || 0) + xp),
+    }));
 
     const payload = {
       result: win ? "victory" : draw ? "draw" : "defeat",
@@ -474,6 +489,37 @@ export default function OctagonBattle() {
       socketRef.current.emit("octagon:leave_queue");
     }
     navigate("/oktagon");
+  };
+
+  // Qayta o'ynash (sahifani yangilamasdan)
+  const handlePlayAgain = () => {
+    standaloneModeStartedRef.current = false;
+    youAreRef.current = "player1";
+    stageRef.current = STAGES.MATCHMAKING;
+    matchDataRef.current = null;
+    currentQIndexRef.current = 0;
+    timeLeftRef.current = 12;
+    hasAnsweredRef.current = false;
+    myScoreRef.current = 0;
+    opponentScoreRef.current = 0;
+    localQuestionsRef.current = [];
+
+    setStage(STAGES.MATCHMAKING);
+    setMatchData(null);
+    setOpponent(null);
+    setCountdown(3);
+    setCurrentQIndex(0);
+    setCurrentQuestion(null);
+    setTimeLeft(12);
+    setSelectedOption(null);
+    setHasAnswered(false);
+    setOpponentAnswered(false);
+    setRoundResult(null);
+    setMyScore(0);
+    setOpponentScore(0);
+    setFinalResult(null);
+    setConnectionStatus("connecting");
+    setBattleSessionNonce((n) => n + 1);
   };
 
   return (
@@ -689,12 +735,18 @@ export default function OctagonBattle() {
             {/* XP Badge */}
             <div
               className={`xp-change-pill ${
-                finalResult.xpChange > 0 ? "positive" : "negative"
+                finalResult.xpChange > 0
+                  ? "positive"
+                  : finalResult.xpChange < 0
+                    ? "negative"
+                    : "neutral"
               }`}
             >
               {finalResult.xpChange > 0
                 ? `+${finalResult.xpChange} XP qo'shildi`
-                : `${finalResult.xpChange} XP yechildi`}
+                : finalResult.xpChange < 0
+                  ? `${finalResult.xpChange} XP yechildi`
+                  : "0 XP o'zgarmadi"}
             </div>
 
             {/* Score Comparison Box */}
@@ -715,7 +767,7 @@ export default function OctagonBattle() {
               <button
                 type="button"
                 className="result-btn primary"
-                onClick={() => window.location.reload()}
+                onClick={handlePlayAgain}
               >
                 <IoRefreshOutline /> Yana jang qilish
               </button>

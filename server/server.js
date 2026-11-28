@@ -17,9 +17,9 @@ import quizRoutes from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import { initSocketIO } from "./socket/gameSocket.js";
 import { initOctagonSocket } from "./socket/octagonSocket.js";
-import { initJumanjiSocket } from "./socket/jumanjiSocket.js";
 
 const app = express();
+app.set("trust proxy", 1);
 const httpServer = createServer(app);
 
 const allowedOrigins = (process.env.CLIENT_ORIGIN || "")
@@ -74,6 +74,7 @@ const io = new Server(httpServer, {
       return callback(null, false);
     },
     methods: ["GET", "POST"],
+    credentials: true,
   },
 });
 
@@ -82,6 +83,7 @@ app.use(
     const origin = req.headers.origin;
     callback(null, {
       origin: isOriginAllowed(origin, req),
+      credentials: true,
       methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
       allowedHeaders: ["Content-Type", "Authorization"],
     });
@@ -137,7 +139,6 @@ app.use((req, res, next) => {
 // Socket.IO ishga tushirish
 initSocketIO(io);
 initOctagonSocket(io);
-initJumanjiSocket(io);
 
 await connectDB();
 

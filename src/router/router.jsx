@@ -13,8 +13,6 @@ import BarabanCreate from "../pages/oyinlar/baraban/BarabanCreate.jsx";
 import BarabanPlay from "../pages/oyinlar/baraban/BarabanPlay.jsx";
 import OctagonHome from "../pages/oktagon/OctagonHome.jsx";
 import OctagonBattle from "../pages/oktagon/OctagonBattle.jsx";
-import JumanjiCreate from "../pages/oyinlar/jumanji/JumanjiCreate.jsx";
-import JumanjiPlay from "../pages/oyinlar/jumanji/JumanjiPlay.jsx";
 import SlaydYaratish from "../pages/slayd/slaydyaratish.jsx";
 
 import { getAuthToken, subscribeAuthToken } from "../utils/authSession.js";
@@ -93,12 +91,6 @@ function Router() {
         path="/oyinlar/baraban/play/:id"
         element={token ? <BarabanPlay /> : <Navigate to="/login" replace />}
       />
-
-      <Route
-        path="/oyinlar/jumanji/create"
-        element={token ? <JumanjiCreate /> : <Navigate to="/login" replace />}
-      />
-      <Route path="/jumanji/:roomId" element={<JumanjiPlay />} />
 
       {/* Oktagon routes */}
       <Route

@@ -22,7 +22,11 @@ import {
 } from "react-icons/fa";
 
 import { FaDiamond } from "react-icons/fa6";
-import { getAuthToken } from "../../utils/authSession.js";
+import {
+  getAuthToken,
+  getStoredAuthUser,
+  updateStoredAuthUserFields,
+} from "../../utils/authSession.js";
 
 import quizAvatar1 from "../../assets/quiz-avatar/quiz-avatar1.jpg";
 import quizAvatar2 from "../../assets/quiz-avatar/quiz-avatar2.jpg";
@@ -95,6 +99,31 @@ const TRUE_FALSE_COLORS = [
   { bg: "rgb(226, 27, 60)", text: "#ffffff", shape: <FaTimes /> },
 ];
 
+const LIVE_PLAYER_STORAGE_KEY = "hatify_live_player";
+
+function readSavedLivePlayer() {
+  try {
+    const raw = sessionStorage.getItem(LIVE_PLAYER_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSavedLivePlayer(data) {
+  try {
+    sessionStorage.setItem(LIVE_PLAYER_STORAGE_KEY, JSON.stringify(data));
+  } catch {}
+}
+
+function clearSavedLivePlayer() {
+  try {
+    sessionStorage.removeItem(LIVE_PLAYER_STORAGE_KEY);
+    localStorage.removeItem("hatify_live_player");
+    localStorage.removeItem("ziyo_live_player");
+  } catch {}
+}
+
 export default function LivePlayer() {
   const { pin: urlPin } = useParams();
   const navigate = useNavigate();
@@ -102,93 +131,48 @@ export default function LivePlayer() {
   // Join form state
   const [pin, setPin] = useState(() => {
     if (urlPin) return urlPin;
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("hatify_live_player") ||
-          localStorage.getItem("ziyo_live_player"),
-      );
-      if (saved && saved.pin) return saved.pin;
-    } catch {}
+    const saved = readSavedLivePlayer();
+    if (saved && saved.pin) return saved.pin;
     return "";
   });
   const [name, setName] = useState(() => {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("hatify_live_player") ||
-          localStorage.getItem("ziyo_live_player"),
-      );
-      if (saved && saved.name) return saved.name;
-      const token = getAuthToken();
-      if (token) {
-        const u =
-          JSON.parse(localStorage.getItem("hatify_user")) ||
-          JSON.parse(localStorage.getItem("ziyo_user"));
-        if (u && (u.firstName || u.lastName))
-          return `${u.firstName || ""}`.trim();
-        const p =
-          JSON.parse(localStorage.getItem("hatify_user_profile")) ||
-          JSON.parse(localStorage.getItem("ziyo_user_profile"));
-        if (p && p.name) return p.name;
+    const saved = readSavedLivePlayer();
+    if (saved && saved.name) return saved.name;
+    const token = getAuthToken();
+    if (token) {
+      const u = getStoredAuthUser(null);
+      if (u && (u.firstName || u.lastName)) {
+        return `${u.firstName || ""}`.trim();
       }
-    } catch {}
+      if (u && u.name) return u.name;
+    }
     return "";
   });
 
   const [profilePic, setProfilePic] = useState(() => {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("hatify_live_player") ||
-          localStorage.getItem("ziyo_live_player"),
-      );
-      if (saved && saved.profilePic) return saved.profilePic;
-      const u =
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user"));
-      if (u && u.profilePic) return u.profilePic;
-      const p =
-        JSON.parse(localStorage.getItem("hatify_user_profile")) ||
-        JSON.parse(localStorage.getItem("ziyo_user_profile"));
-      if (p && p.profilePic) return p.profilePic;
-    } catch {}
+    const saved = readSavedLivePlayer();
+    if (saved && saved.profilePic) return saved.profilePic;
+    const u = getStoredAuthUser(null);
+    if (u && u.profilePic) return u.profilePic;
     return quizAvatar1;
   });
 
   const [socket, setSocket] = useState(null);
   const [sessionId, setSessionId] = useState(() => {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("hatify_live_player") ||
-          localStorage.getItem("ziyo_live_player"),
-      );
-      if (saved && saved.sessionId) return saved.sessionId;
-    } catch {}
-    return null;
+    const saved = readSavedLivePlayer();
+    return saved && saved.sessionId ? saved.sessionId : null;
   });
   const [playerId, setPlayerId] = useState(() => {
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("hatify_live_player") ||
-          localStorage.getItem("ziyo_live_player"),
-      );
-      if (saved && saved.playerId) return saved.playerId;
-    } catch {}
-    return null;
+    const saved = readSavedLivePlayer();
+    return saved && saved.playerId ? saved.playerId : null;
   });
   const [quizTitle, setQuizTitle] = useState("");
 
   const getLoggedInUser = useCallback(() => {
-    try {
-      const token = getAuthToken();
-      if (!token) return null;
-      const u =
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user"));
-      if (u && (u.firstName || u.name)) return u;
-      const p =
-        JSON.parse(localStorage.getItem("hatify_user_profile")) ||
-        JSON.parse(localStorage.getItem("ziyo_user_profile"));
-      if (p && (p.firstName || p.name)) return p;
-    } catch {}
+    const token = getAuthToken();
+    if (!token) return null;
+    const u = getStoredAuthUser(null);
+    if (u && (u.firstName || u.name)) return u;
     return null;
   }, []);
 
@@ -350,6 +334,7 @@ export default function LivePlayer() {
             socketRef.current.emit("player:join", {
               sessionId: s.sessionId,
               playerId: s.playerId,
+              playerToken: s.playerToken,
               name: s.name,
               profilePic: s.profilePic,
             });
@@ -370,14 +355,11 @@ export default function LivePlayer() {
       if (!currentSocket.connected) {
         currentSocket.connect();
       } else {
-        let savedLocal = {};
-        try {
-          savedLocal =
-            JSON.parse(localStorage.getItem("ziyo_live_player")) || {};
-        } catch {}
+        const savedLocal = readSavedLivePlayer() || {};
         currentSocket.emit("player:join", {
           sessionId: s.sessionId || savedLocal.sessionId,
           playerId: s.playerId || savedLocal.playerId,
+          playerToken: s.playerToken || savedLocal.playerToken || "",
           name: s.name || savedLocal.name,
           profilePic: s.profilePic || savedLocal.profilePic,
         });
@@ -418,6 +400,7 @@ export default function LivePlayer() {
       pinToUse,
       sessionIdToUse,
       playerIdToUse,
+      playerTokenToUse,
       nameToUse,
       profilePicToUse,
     }) => {
@@ -431,15 +414,16 @@ export default function LivePlayer() {
       sessionInfoRef.current = {
         pin: pinToUse,
         sessionId: sessionIdToUse,
-        playerId: playerIdToUse,
+        playerId: playerIdToUse || null,
+        playerToken: playerTokenToUse || null,
         name: nameToUse,
         profilePic: activePic,
       };
 
-      const token = getAuthToken();
       const socketUrl = import.meta.env.VITE_API_URL || window.location.origin;
       const newSocket = io(socketUrl, {
-        auth: { token },
+        auth: (cb) => cb({ token: getAuthToken() }),
+        withCredentials: true,
         reconnection: true,
         reconnectionAttempts: Infinity,
         reconnectionDelay: 1000,
@@ -451,11 +435,7 @@ export default function LivePlayer() {
       setSocket(newSocket);
 
       newSocket.on("connect", () => {
-        let savedLocal = {};
-        try {
-          savedLocal =
-            JSON.parse(localStorage.getItem("ziyo_live_player")) || {};
-        } catch {}
+        const savedLocal = readSavedLivePlayer() || {};
 
         const s = sessionInfoRef.current;
         const currentSid =
@@ -463,6 +443,12 @@ export default function LivePlayer() {
         const currentPid =
           s.playerId ||
           (savedLocal.sessionId === currentSid ? savedLocal.playerId : null);
+        const currentToken =
+          s.playerToken ||
+          (savedLocal.sessionId === currentSid &&
+          savedLocal.playerId === currentPid
+            ? savedLocal.playerToken
+            : "");
         const currentName = s.name || savedLocal.name || nameToUse;
         const currentPic = s.profilePic || savedLocal.profilePic || activePic;
 
@@ -472,6 +458,7 @@ export default function LivePlayer() {
         newSocket.emit("player:join", {
           sessionId: currentSid,
           playerId: currentPid,
+          playerToken: currentToken || "",
           name: currentName,
           profilePic: currentPic,
           userId: curUid,
@@ -482,6 +469,9 @@ export default function LivePlayer() {
         syncServerClock(data.serverTime);
         setPlayerId(data.playerId);
         sessionInfoRef.current.playerId = data.playerId;
+        if (data.playerToken) {
+          sessionInfoRef.current.playerToken = data.playerToken;
+        }
 
         if (data.name) {
           setName(data.name);
@@ -501,21 +491,18 @@ export default function LivePlayer() {
           setMyAnswerHistory(data.myAnswerHistory);
         }
 
-        try {
-          localStorage.setItem(
-            "ziyo_live_player",
-            JSON.stringify({
-              pin: sessionInfoRef.current.pin || pinToUse,
-              sessionId: sessionInfoRef.current.sessionId || sessionIdToUse,
-              playerId: data.playerId,
-              name: data.name || sessionInfoRef.current.name || nameToUse,
-              profilePic:
-                data.profilePic ||
-                sessionInfoRef.current.profilePic ||
-                activePic,
-            }),
-          );
-        } catch {}
+        writeSavedLivePlayer({
+          pin: sessionInfoRef.current.pin || pinToUse,
+          sessionId: sessionInfoRef.current.sessionId || sessionIdToUse,
+          playerId: data.playerId,
+          playerToken:
+            data.playerToken || sessionInfoRef.current.playerToken || "",
+          name: data.name || sessionInfoRef.current.name || nameToUse,
+          profilePic:
+            data.profilePic ||
+            sessionInfoRef.current.profilePic ||
+            activePic,
+        });
 
         setIsJoining(false);
         setErrorMsg("");
@@ -612,13 +599,11 @@ export default function LivePlayer() {
         if (data.playerId === currentPid) {
           setName(data.name);
           sessionInfoRef.current.name = data.name;
-          try {
-            const saved = JSON.parse(
-              localStorage.getItem("ziyo_live_player") || "{}",
-            );
+          const saved = readSavedLivePlayer();
+          if (saved) {
             saved.name = data.name;
-            localStorage.setItem("ziyo_live_player", JSON.stringify(saved));
-          } catch {}
+            writeSavedLivePlayer(saved);
+          }
         }
       });
 
@@ -642,8 +627,9 @@ export default function LivePlayer() {
           msg.includes("qulflangan") ||
           msg.includes("allaqachon band")
         ) {
-          localStorage.removeItem("ziyo_live_player");
+          clearSavedLivePlayer();
           sessionInfoRef.current.playerId = null;
+          sessionInfoRef.current.playerToken = null;
           setPlayerState("join");
           setJoinStep("name");
         }
@@ -733,11 +719,11 @@ export default function LivePlayer() {
         const lb = data.allLeaderboard || data.leaderboard || [];
         const myPid = sessionInfoRef.current.playerId;
         const myName = (sessionInfoRef.current.name || "").trim().toLowerCase();
-        const foundIdx = lb.findIndex(
-          (p) =>
-            (myPid && p.id && String(p.id) === String(myPid)) ||
-            (myName && p.name && p.name.trim().toLowerCase() === myName),
-        );
+        const foundIdx = myPid
+          ? lb.findIndex((p) => p.id && String(p.id) === String(myPid))
+          : lb.findIndex(
+              (p) => myName && p.name && p.name.trim().toLowerCase() === myName,
+            );
         const lbPlayer = foundIdx !== -1 ? lb[foundIdx] : null;
 
         if (feedback) {
@@ -804,12 +790,15 @@ export default function LivePlayer() {
           .trim()
           .toLowerCase();
 
-        const found = data.leaderboard?.findIndex(
-          (p) =>
-            (myPid && p.id && String(p.id) === String(myPid)) ||
-            (currentPlayerName &&
-              p.name?.trim().toLowerCase() === currentPlayerName),
-        );
+        const found = myPid
+          ? data.leaderboard?.findIndex(
+              (p) => p.id && String(p.id) === String(myPid),
+            )
+          : data.leaderboard?.findIndex(
+              (p) =>
+                currentPlayerName &&
+                p.name?.trim().toLowerCase() === currentPlayerName,
+            );
         if (found !== -1 && found !== undefined) {
           const me = data.leaderboard[found];
           const rank = found + 1;
@@ -892,33 +881,12 @@ export default function LivePlayer() {
               }
 
               // 2. Foydalanuvchi profiliga XP qo'shish
-              const rawUser =
-                localStorage.getItem("hatify_user") ||
-                localStorage.getItem("ziyo_user");
-              if (rawUser) {
-                const parsedUser = JSON.parse(rawUser);
-                parsedUser.xp = (Number(parsedUser.xp) || 0) + xpData.total;
-                parsedUser.solvedQuizzes =
-                  (Number(parsedUser.solvedQuizzes) || 0) + 1;
-                const userJson = JSON.stringify(parsedUser);
-                localStorage.setItem("hatify_user", userJson);
-                localStorage.setItem("ziyo_user", userJson);
-
-                const rawProf =
-                  localStorage.getItem("hatify_user_profile") ||
-                  localStorage.getItem("ziyo_user_profile");
-                if (rawProf) {
-                  const parsedProf = JSON.parse(rawProf);
-                  parsedProf.xp = (Number(parsedProf.xp) || 0) + xpData.total;
-                  parsedProf.solvedQuizzes =
-                    (Number(parsedProf.solvedQuizzes) || 0) + 1;
-                  const profJson = JSON.stringify(parsedProf);
-                  localStorage.setItem("hatify_user_profile", profJson);
-                  localStorage.setItem("ziyo_user_profile", profJson);
-                }
-
-                window.dispatchEvent(new Event("storage"));
-              }
+              updateStoredAuthUserFields((parsedUser) => ({
+                ...parsedUser,
+                xp: (Number(parsedUser.xp) || 0) + xpData.total,
+                solvedQuizzes:
+                  (Number(parsedUser.solvedQuizzes) || 0) + 1,
+              }));
             } catch (err) {
               console.error("Foydalanuvchiga XP yozishda xatolik:", err);
             }
@@ -955,6 +923,9 @@ export default function LivePlayer() {
 
       setSessionId(res.sessionId);
       if (res.quizTitle || res.title) setQuizTitle(res.quizTitle || res.title);
+      if (typeof res.reactionsEnabled === "boolean") {
+        setReactionsEnabled(res.reactionsEnabled);
+      }
 
       setJoinStep("name");
       setIsVerifyingPin(false);
@@ -996,20 +967,16 @@ export default function LivePlayer() {
         if (res.quizTitle || res.title) {
           setQuizTitle(res.quizTitle || res.title);
         }
+        if (typeof res.reactionsEnabled === "boolean") {
+          setReactionsEnabled(res.reactionsEnabled);
+        }
       }
-
-      let saved = null;
-      try {
-        saved = JSON.parse(localStorage.getItem("ziyo_live_player"));
-      } catch {}
-
-      const existingPlayerId =
-        saved && saved.sessionId === targetSessionId ? saved.playerId : null;
 
       connectToGame({
         pinToUse: pin.trim(),
         sessionIdToUse: targetSessionId,
-        playerIdToUse: existingPlayerId,
+        playerIdToUse: null,
+        playerTokenToUse: null,
         nameToUse: cleanName,
         profilePicToUse: profilePic,
       });
@@ -1033,13 +1000,11 @@ export default function LivePlayer() {
       setName(trimmed);
       sessionInfoRef.current.name = trimmed;
 
-      try {
-        const saved = JSON.parse(
-          localStorage.getItem("ziyo_live_player") || "{}",
-        );
+      const saved = readSavedLivePlayer();
+      if (saved) {
         saved.name = trimmed;
-        localStorage.setItem("ziyo_live_player", JSON.stringify(saved));
-      } catch {}
+        writeSavedLivePlayer(saved);
+      }
 
       const activeSocket = socketRef.current || socket;
       if (activeSocket && sessionId && playerId) {
@@ -1056,14 +1021,13 @@ export default function LivePlayer() {
 
   // URL orqali kirilganda va sessiyani qayta tiklash
   useEffect(() => {
-    let saved = null;
-    try {
-      saved = JSON.parse(localStorage.getItem("ziyo_live_player"));
-    } catch {}
+    const saved = readSavedLivePlayer();
 
     if (
       saved &&
       saved.sessionId &&
+      saved.playerId &&
+      saved.playerToken &&
       saved.pin &&
       urlPin &&
       urlPin.trim() === saved.pin
@@ -1079,6 +1043,7 @@ export default function LivePlayer() {
         pinToUse: saved.pin,
         sessionIdToUse: saved.sessionId,
         playerIdToUse: saved.playerId,
+        playerTokenToUse: saved.playerToken,
         nameToUse: saved.name,
         profilePicToUse: saved.profilePic,
       });
@@ -1116,6 +1081,9 @@ export default function LivePlayer() {
               setSessionId(res.sessionId);
               if (res.quizTitle || res.title) {
                 setQuizTitle(res.quizTitle || res.title);
+              }
+              if (typeof res.reactionsEnabled === "boolean") {
+                setReactionsEnabled(res.reactionsEnabled);
               }
               connectToGame({
                 pinToUse: cleanPin,
@@ -1159,13 +1127,11 @@ export default function LivePlayer() {
     setProfilePic(avatarSrc);
     sessionInfoRef.current.profilePic = avatarSrc;
 
-    try {
-      const saved = JSON.parse(
-        localStorage.getItem("ziyo_live_player") || "{}",
-      );
+    const saved = readSavedLivePlayer();
+    if (saved) {
       saved.profilePic = avatarSrc;
-      localStorage.setItem("ziyo_live_player", JSON.stringify(saved));
-    } catch {}
+      writeSavedLivePlayer(saved);
+    }
 
     const activeSocket = socketRef.current || socket;
     if (activeSocket && sessionId && playerId) {
@@ -1215,7 +1181,7 @@ export default function LivePlayer() {
   };
 
   const handleExitGame = () => {
-    localStorage.removeItem("ziyo_live_player");
+    clearSavedLivePlayer();
     hasAwardedXpRef.current = false;
     setXpReward(null);
     clearQuestionTimer();
@@ -1752,11 +1718,13 @@ export default function LivePlayer() {
               <div className="player-top3-list">
                 <h4>Top ishtirokchilar reytingi:</h4>
                 {finalLeaderboard.slice(0, 5).map((p, idx) => {
-                  const isCurrent =
-                    (playerId && p.id && String(p.id) === String(playerId)) ||
-                    (name &&
-                      p.name?.trim().toLowerCase() ===
-                        name?.trim().toLowerCase());
+                  const isCurrent = playerId
+                    ? Boolean(p.id && String(p.id) === String(playerId))
+                    : Boolean(
+                        name &&
+                          p.name?.trim().toLowerCase() ===
+                            name?.trim().toLowerCase(),
+                      );
                   const pAvatar = isCurrent
                     ? profilePic || p.profilePic
                     : p.profilePic;

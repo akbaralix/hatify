@@ -33,7 +33,8 @@ import {
 import { FaDiamond } from "react-icons/fa6";
 import { toast } from "react-toastify";
 import { sfx } from "../../utils/soundEffects.js";
-import { getAuthToken } from "../../utils/authSession.js";
+import { getAuthToken, getStoredAuthUser } from "../../utils/authSession.js";
+import { endGameSession } from "../../api/quizApi.js";
 import KahootCountdown from "./countdown.jsx";
 import backgroundImage from "../../assets/game/live-game-bg.jpg";
 import quizBgMath from "../../assets/images/quiz_bg_math_1795793371507.jpg";
@@ -139,6 +140,8 @@ export default function LiveHost() {
   // Action locks (ikki marta bosilishining oldini olish)
   const [isStarting, setIsStarting] = useState(false);
   const [isAdvancing, setIsAdvancing] = useState(false);
+  const [isEnding, setIsEnding] = useState(false);
+  const [isServerAuthorizedHost, setIsServerAuthorizedHost] = useState(false);
 
   // Question State
   const [currentQuestion, setCurrentQuestion] = useState(null);
@@ -352,31 +355,31 @@ export default function LiveHost() {
 
   const getCurrentUserId = useCallback(() => {
     try {
-      const u =
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user"));
-      if (u && (u._id || u.id)) return String(u._id || u.id);
-      const p =
-        JSON.parse(localStorage.getItem("hatify_user_profile")) ||
-        JSON.parse(localStorage.getItem("ziyo_user_profile"));
-      if (p && (p._id || p.id)) return String(p._id || p.id);
       const token = getAuthToken();
-      if (token) {
-        const payload = JSON.parse(atob(token.split(".")[1]));
-        if (payload && (payload.userId || payload.id)) {
-          return String(payload.userId || payload.id);
+      if (token && token.includes(".")) {
+        const rawPart = token.split(".")[1] || "";
+        const base64 = rawPart.replace(/-/g, "+").replace(/_/g, "/");
+        const padded = base64.padEnd(
+          base64.length + ((4 - (base64.length % 4)) % 4),
+          "=",
+        );
+        const payload = JSON.parse(atob(padded));
+        if (payload && (payload.userId || payload.id || payload._id)) {
+          return String(payload.userId || payload.id || payload._id);
         }
       }
+      const u = getStoredAuthUser(null);
+      if (u && (u._id || u.id)) return String(u._id || u.id);
     } catch {}
     return null;
   }, []);
 
   // Connect socket
   useEffect(() => {
-    const token = getAuthToken();
     const socketUrl = import.meta.env.VITE_API_URL || window.location.origin;
     const newSocket = io(socketUrl, {
-      auth: { token },
+      auth: (cb) => cb({ token: getAuthToken() }),
+      withCredentials: true,
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
@@ -438,6 +441,7 @@ export default function LiveHost() {
 
     newSocket.on("host:joined", (data) => {
       setSessionError("");
+      setIsServerAuthorizedHost(Boolean(data?.isCreator ?? true));
       syncServerClock(data.serverTime);
       setPin(data.pin || "");
       setQuizTitle(data.quizTitle || "");
@@ -653,6 +657,9 @@ export default function LiveHost() {
       pendingQuestionRef.current = null;
       setIsAdvancing(false);
       setIsStarting(false);
+      setIsEnding(false);
+      setConfirmEndStep(false);
+      setIsMenuOpen(false);
       toast.dismiss("end-confirm");
       setGameState("ended");
       setFinalLeaderboard(data.leaderboard || []);
@@ -750,32 +757,113 @@ export default function LiveHost() {
     socket.emit("host:next", { sessionId });
   }, [isAdvancing, socket, sessionId]);
 
-  const handleConfirmEndGame = useCallback(() => {
-    const currentUserId = getCurrentUserId();
-    if (
-      creatorId &&
-      currentUserId &&
-      String(creatorId) !== String(currentUserId)
-    ) {
-      toast.error(
-        "Faqat o'yinni yaratgan foydalanuvchi uni yakunlashi mumkin!",
-      );
+  const applyEndedState = useCallback(
+    (data) => {
+      clearQuestionTimer();
+      if (countdownFallbackTimerRef.current) {
+        clearTimeout(countdownFallbackTimerRef.current);
+        countdownFallbackTimerRef.current = null;
+      }
+      countdownFinishedRef.current = false;
+      setIsCountingDown(false);
+      isCountingDownRef.current = false;
+      pendingQuestionRef.current = null;
+      setIsAdvancing(false);
+      setIsStarting(false);
+      setIsEnding(false);
+      setConfirmEndStep(false);
+      setIsMenuOpen(false);
+      setGameState((prev) => {
+        if (prev !== "ended") {
+          sfx.playFanfare();
+          triggerConfetti();
+        }
+        return "ended";
+      });
+      if (Array.isArray(data?.leaderboard)) {
+        setFinalLeaderboard(data.leaderboard);
+      }
+    },
+    [clearQuestionTimer, triggerConfetti],
+  );
+
+  const handleConfirmEndGame = useCallback(async () => {
+    if (isEnding || gameState === "ended") return;
+
+    const activeSocket = socketRef.current || socket;
+    setIsEnding(true);
+
+    const finishViaRest = async () => {
+      try {
+        const res = await endGameSession(sessionId);
+        applyEndedState(res);
+      } catch (err) {
+        setIsEnding(false);
+        toast.error(
+          err?.message || "O'yinni yakunlashda xatolik yuz berdi.",
+        );
+      }
+    };
+
+    if (activeSocket?.connected) {
+      let settled = false;
+      const fallbackTimer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        finishViaRest();
+      }, 1800);
+
+      activeSocket.emit("host:end", { sessionId }, (ack) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(fallbackTimer);
+        if (ack?.ok) {
+          applyEndedState(ack);
+        } else {
+          finishViaRest();
+        }
+      });
       return;
     }
-    socket?.emit("host:end", { sessionId });
-    setConfirmEndStep(false);
-    setIsMenuOpen(false);
-  }, [creatorId, sessionId, socket, getCurrentUserId]);
+
+    await finishViaRest();
+  }, [isEnding, gameState, sessionId, socket, applyEndedState]);
 
   const handleToggleReactions = useCallback(() => {
-    const nextVal = !reactionsEnabled;
-    setReactionsEnabled(nextVal);
-    if (socket?.connected && sessionId) {
-      socket.emit("host:toggle-reactions", { sessionId, enabled: nextVal });
+    const activeSocket = socketRef.current || socket;
+    if (!sessionId) return;
+    if (!activeSocket?.connected) {
+      toast.warning("Server bilan aloqa tiklanmoqda, biroz kuting...");
+      activeSocket?.connect();
+      return;
     }
-    toast.info(nextVal ? "Reaksiyalar yoqildi" : "Reaksiyalar o'chirildi", {
-      autoClose: 1800,
-    });
+
+    const prevVal = reactionsEnabled;
+    const nextVal = !prevVal;
+    setReactionsEnabled(nextVal);
+
+    activeSocket.emit(
+      "host:toggle-reactions",
+      { sessionId, enabled: nextVal },
+      (ack) => {
+        if (ack && ack.ok === false) {
+          setReactionsEnabled(prevVal);
+          toast.error(
+            ack.msg || "Reaksiyalar holatini o'zgartirib bo'lmadi.",
+          );
+          return;
+        }
+        const confirmed =
+          typeof ack?.reactionsEnabled === "boolean"
+            ? ack.reactionsEnabled
+            : nextVal;
+        setReactionsEnabled(confirmed);
+        toast.info(
+          confirmed ? "Reaksiyalar yoqildi" : "Reaksiyalar o'chirildi",
+          { autoClose: 1800 },
+        );
+      },
+    );
   }, [reactionsEnabled, socket, sessionId]);
 
   const handleToggleRoomLock = useCallback(() => {
@@ -899,7 +987,10 @@ export default function LiveHost() {
 
   const currentUserId = useMemo(() => getCurrentUserId(), [getCurrentUserId]);
   const isCreator =
-    !creatorId || !currentUserId || String(creatorId) === String(currentUserId);
+    isServerAuthorizedHost ||
+    !creatorId ||
+    !currentUserId ||
+    String(creatorId) === String(currentUserId);
 
   if (sessionError) {
     return (
@@ -1732,13 +1823,15 @@ export default function LiveHost() {
                         <button
                           type="button"
                           className="drawer-confirm-yes"
+                          disabled={isEnding}
                           onClick={handleConfirmEndGame}
                         >
-                          Ha, yakunlash
+                          {isEnding ? "Yakunlanmoqda..." : "Ha, yakunlash"}
                         </button>
                         <button
                           type="button"
                           className="drawer-confirm-no"
+                          disabled={isEnding}
                           onClick={() => setConfirmEndStep(false)}
                         >
                           Bekor qilish

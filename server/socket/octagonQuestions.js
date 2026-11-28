@@ -199,7 +199,10 @@ export function generateMathQuestions(count = 10, difficulty = "oson") {
     generators = murakkabGenerators;
   }
 
-  while (questions.length < count) {
+  let attempts = 0;
+  const maxAttempts = count * 25;
+  while (questions.length < count && attempts < maxAttempts) {
+    attempts++;
     const fn = generators[Math.floor(Math.random() * generators.length)];
     const q = fn();
     if (!questions.some((item) => item.text === q.text)) {

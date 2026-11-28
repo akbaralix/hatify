@@ -139,6 +139,8 @@
   color: var(--text-white);
   border: none;
   width: 100%;
+  box-sizing: border-box;
+  text-decoration: none;
   gap: 10px;
   display: flex;
   align-items: center;

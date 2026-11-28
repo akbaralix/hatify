@@ -14,9 +14,27 @@ import {
   saveMemoryUser,
 } from "../db/memoryStore.js";
 import { JWT_SECRET } from "../utils/jwtSecret.js";
-import { getBotUsername } from "../bot/bot.js";
+import { ensureBotUsername, getBotUsername } from "../bot/bot.js";
+import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function sanitizePublicUser(user, rank) {
+  const obj = user.toObject ? user.toObject() : { ...user };
+  delete obj.telegramId;
+  delete obj.recentQuizSessions;
+  delete obj.__v;
+  if (rank !== undefined) obj.rank = rank;
+  return obj;
+}
+
+function sanitizeSelfUser(user, rank) {
+  const obj = user.toObject ? user.toObject() : { ...user };
+  delete obj.recentQuizSessions;
+  delete obj.__v;
+  if (rank !== undefined) obj.rank = rank;
+  return obj;
+}
 
 const ALLOWED_COVERS = new Set([
   "cosmic-waves",
@@ -36,9 +54,42 @@ const generateJwtToken = (user) => {
   );
 };
 
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+function isSecureRequest(req) {
+  return (
+    req?.secure ||
+    req?.headers?.["x-forwarded-proto"] === "https" ||
+    process.env.NODE_ENV === "production"
+  );
+}
+
+function setAuthCookie(req, res, token) {
+  if (!token) return;
+  const isHttps = isSecureRequest(req);
+  res.cookie("hatify_token", token, {
+    httpOnly: true,
+    sameSite: isHttps ? "none" : "lax",
+    secure: isHttps,
+    path: "/",
+    maxAge: THIRTY_DAYS_MS,
+  });
+}
+
+function clearAuthCookie(req, res) {
+  const isHttps = isSecureRequest(req);
+  res.clearCookie("hatify_token", {
+    httpOnly: true,
+    sameSite: isHttps ? "none" : "lax",
+    secure: isHttps,
+    path: "/",
+  });
+}
+
 // 1. Telegram login sessiyasini boshlash
 export const initTelegramSession = async (req, res) => {
   try {
+    res.set("Cache-Control", "no-store");
     const rawToken = crypto.randomBytes(20).toString("hex");
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 daqiqa
 
@@ -55,8 +106,12 @@ export const initTelegramSession = async (req, res) => {
       });
     }
 
-    const botUsername =
-      process.env.BOT_USERNAME || getBotUsername() || "eduziyobot";
+    const rawBotUsername =
+      process.env.BOT_USERNAME ||
+      (await ensureBotUsername()) ||
+      getBotUsername() ||
+      "eduziyobot";
+    const botUsername = String(rawBotUsername).replace(/^@/, "").trim();
     const botUrl = `https://t.me/${botUsername}?start=${rawToken}`;
 
     return res.status(201).json({
@@ -70,7 +125,6 @@ export const initTelegramSession = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Telegram sessiyasini yaratishda xatolik yuz berdi.",
-      error: error.message,
     });
   }
 };
@@ -78,6 +132,7 @@ export const initTelegramSession = async (req, res) => {
 // 2. Telegram sessiyasini tekshirish (Polling)
 export const checkTelegramSession = async (req, res) => {
   try {
+    res.set("Cache-Control", "no-store");
     const { token } = req.params;
 
     if (!token || typeof token !== "string" || token.length > 128) {
@@ -88,9 +143,18 @@ export const checkTelegramSession = async (req, res) => {
     }
 
     const dbOnline = isDbConnected();
-    const session = dbOnline
-      ? await OTP.findOne({ token })
-      : findMemoryOtpByToken(token);
+    let session = null;
+    let isDbSession = false;
+
+    if (dbOnline) {
+      session = await OTP.findOne({ token });
+      if (session) {
+        isDbSession = true;
+      }
+    }
+    if (!session) {
+      session = findMemoryOtpByToken(token);
+    }
 
     if (!session) {
       return res.json({
@@ -120,22 +184,47 @@ export const checkTelegramSession = async (req, res) => {
       });
     }
 
+    if (session.isClaimed) {
+      return res.json({
+        success: false,
+        verified: false,
+        expired: true,
+        message: "Login havolasi allaqachon ishlatilgan.",
+      });
+    }
+
+    const cleanTelegramId = String(session.telegramId);
+
     // Botda tasdiqlangan: Foydalanuvchini bazadan qidiramiz
     const user = dbOnline
-      ? await User.findOne({ telegramId: session.telegramId })
-      : findMemoryUserByTelegramId(session.telegramId);
+      ? await User.findOne({ telegramId: cleanTelegramId })
+      : findMemoryUserByTelegramId(cleanTelegramId);
 
     if (user) {
-      // Mavjud foydalanuvchi -> To'g'ridan-to'g'ri JWT beramiz
-      session.isClaimed = true;
-      if (dbOnline && typeof session.save === "function") {
-        await session.save();
+      // Mavjud foydalanuvchi -> OTP sessiyasini atomik tarzda band qilamiz va JWT beramiz
+      if (isDbSession) {
+        const claimed = await OTP.findOneAndUpdate(
+          { _id: session._id, isClaimed: { $ne: true } },
+          { $set: { isClaimed: true } },
+          { new: true },
+        );
+        if (!claimed) {
+          return res.json({
+            success: false,
+            verified: false,
+            expired: true,
+            message: "Login havolasi allaqachon ishlatilgan.",
+          });
+        }
+      } else {
+        session.isClaimed = true;
       }
 
       const jwtToken = generateJwtToken(user);
       const rank = await calculateUserRank(user);
-      const userObj = user.toObject ? user.toObject() : { ...user };
-      userObj.rank = rank;
+      const userObj = sanitizeSelfUser(user, rank);
+
+      setAuthCookie(req, res, jwtToken);
 
       return res.json({
         success: true,
@@ -152,7 +241,7 @@ export const checkTelegramSession = async (req, res) => {
       verified: true,
       isNewUser: true,
       telegramData: {
-        telegramId: session.telegramId,
+        telegramId: cleanTelegramId,
         firstName: session.telegramFirstName,
         lastName: session.telegramLastName,
         username: session.telegramUsername,
@@ -163,7 +252,6 @@ export const checkTelegramSession = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Sessiyani tekshirishda xatolik.",
-      error: error.message,
     });
   }
 };
@@ -211,76 +299,95 @@ export const registerTelegramUser = async (req, res) => {
     const cleanFirstName = firstName.trim().slice(0, 50);
     const cleanLastName = lastName.trim().slice(0, 50);
     const cleanProfilePic =
-      typeof profilePic === "string" ? profilePic.slice(0, 500) : "";
+      typeof profilePic === "string" ? sanitizeMediaUrl(profilePic, "") : "";
     const cleanCourse = course.trim().slice(0, 40);
 
+    // Sessiya tokeni majburiy: faqat botda tasdiqlangan, ishlatilmagan va muddati o'tmagan sessiya qabul qilinadi
+    if (typeof token !== "string" || !token.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Tasdiqlangan Telegram sessiya tokeni talab qilinadi.",
+      });
+    }
+
+    const cleanToken = token.trim();
     const dbOnline = isDbConnected();
+    let session = null;
 
-    // Sessiya mavjudligi va tasdiqlanganligini tekshiramiz
-    if (token !== undefined) {
-      if (typeof token !== "string" || !token.trim()) {
-        return res.status(400).json({
-          success: false,
-          message: "Sessiya tokeni noto'g'ri.",
-        });
-      }
+    if (dbOnline) {
+      session = await OTP.findOneAndUpdate(
+        {
+          token: cleanToken,
+          telegramId: cleanTelegramId,
+          verified: true,
+          isClaimed: { $ne: true },
+          expiresAt: { $gt: new Date() },
+        },
+        { $set: { isClaimed: true } },
+        { new: true },
+      );
+    }
 
-      const session = dbOnline
-        ? await OTP.findOne({
-            token: token.trim(),
-            telegramId: cleanTelegramId,
-            verified: true,
-          })
-        : (() => {
-            const s = findMemoryOtpByToken(token.trim());
-            if (
-              s &&
-              s.verified &&
-              String(s.telegramId) === cleanTelegramId
-            ) {
-              return s;
-            }
-            return null;
-          })();
+    if (!session) {
+      const memSession = findMemoryOtpByToken(cleanToken);
+      if (
+        memSession &&
+        memSession.verified &&
+        !memSession.isClaimed &&
+        new Date(memSession.expiresAt) > new Date() &&
+        String(memSession.telegramId) === cleanTelegramId
+      ) {
+        memSession.isClaimed = true;
+        session = memSession;
+      }
+    }
 
-      if (!session) {
-        return res.status(400).json({
-          success: false,
-          message: "Tasdiqlangan Telegram sessiyasi topilmadi.",
-        });
-      }
-      session.isClaimed = true;
-      if (dbOnline && typeof session.save === "function") {
-        await session.save();
-      }
+    if (!session) {
+      return res.status(400).json({
+        success: false,
+        message: "Tasdiqlangan va faol Telegram sessiyasi topilmadi.",
+      });
     }
 
     let user;
     if (dbOnline) {
-      user = await User.findOne({ telegramId: cleanTelegramId });
-
-      if (!user) {
-        user = new User({
-          telegramId: cleanTelegramId,
-          firstName: cleanFirstName,
-          lastName: cleanLastName,
-          profilePic: cleanProfilePic,
-          studyPlace,
-          course: cleanCourse,
+      const existingUser = await User.findOne({ telegramId: cleanTelegramId });
+      if (existingUser) {
+        return res.status(409).json({
+          success: false,
+          message: "Bu Telegram hisob allaqachon ro'yxatdan o'tgan.",
         });
-      } else {
-        user.firstName = cleanFirstName;
-        user.lastName = cleanLastName;
-        user.profilePic = cleanProfilePic;
-        user.studyPlace = studyPlace;
-        user.course = cleanCourse;
       }
 
-      await user.save();
+      user = new User({
+        telegramId: cleanTelegramId,
+        firstName: cleanFirstName,
+        lastName: cleanLastName,
+        profilePic: cleanProfilePic,
+        studyPlace,
+        course: cleanCourse,
+      });
+
+      try {
+        await user.save();
+      } catch (saveErr) {
+        if (saveErr?.code === 11000) {
+          return res.status(409).json({
+            success: false,
+            message: "Bu Telegram hisob allaqachon ro'yxatdan o'tgan.",
+          });
+        }
+        throw saveErr;
+      }
     } else {
       const existing = findMemoryUserByTelegramId(cleanTelegramId);
+      if (existing) {
+        return res.status(409).json({
+          success: false,
+          message: "Bu Telegram hisob allaqachon ro'yxatdan o'tgan.",
+        });
+      }
       user = saveMemoryUser({
-        ...(existing || {}),
         telegramId: cleanTelegramId,
         firstName: cleanFirstName,
         lastName: cleanLastName,
@@ -292,8 +399,9 @@ export const registerTelegramUser = async (req, res) => {
 
     const jwtToken = generateJwtToken(user);
     const rank = await calculateUserRank(user);
-    const userObj = user.toObject ? user.toObject() : { ...user };
-    userObj.rank = rank;
+    const userObj = sanitizeSelfUser(user, rank);
+
+    setAuthCookie(req, res, jwtToken);
 
     return res.status(201).json({
       success: true,
@@ -306,7 +414,6 @@ export const registerTelegramUser = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Foydalanuvchini ro'yxatdan o'tkazishda xatolik.",
-      error: error.message,
     });
   }
 };
@@ -361,12 +468,16 @@ export const getMe = async (req, res) => {
     }
 
     const rank = await calculateUserRank(user);
-    const userObj = user.toObject ? user.toObject() : { ...user };
-    userObj.rank = rank;
+    const userObj = sanitizeSelfUser(user, rank);
+
+    if (req.authToken) {
+      setAuthCookie(req, res, req.authToken);
+    }
 
     return res.json({
       success: true,
       user: userObj,
+      ...(req.authToken ? { token: req.authToken } : {}),
     });
   } catch (error) {
     console.error("getProfile error:", error);
@@ -375,6 +486,11 @@ export const getMe = async (req, res) => {
       message: "Profil ma'lumotlarini olishda xatolik.",
     });
   }
+};
+
+export const logoutSession = (req, res) => {
+  clearAuthCookie(req, res);
+  return res.json({ success: true });
 };
 
 // 5. Profilni tahrirlash
@@ -400,7 +516,14 @@ export const updateProfile = async (req, res) => {
       user.lastName = lastName.trim().slice(0, 50);
     }
     if (typeof profilePic === "string" && profilePic.trim()) {
-      user.profilePic = profilePic.slice(0, 500);
+      const safePic = sanitizeMediaUrl(profilePic, null);
+      if (safePic === null) {
+        return res.status(400).json({
+          success: false,
+          message: "Profil rasmi URL manzili noto'g'ri formatda.",
+        });
+      }
+      user.profilePic = safePic;
     }
     if (coverImage !== undefined) {
       if (typeof coverImage !== "string" || !ALLOWED_COVERS.has(coverImage.trim())) {
@@ -477,8 +600,7 @@ export const updateProfile = async (req, res) => {
     }
 
     const rank = await calculateUserRank(user);
-    const userObj = user.toObject ? user.toObject() : { ...user };
-    userObj.rank = rank;
+    const userObj = sanitizeSelfUser(user, rank);
 
     return res.json({
       success: true,
@@ -486,10 +608,10 @@ export const updateProfile = async (req, res) => {
       user: userObj,
     });
   } catch (error) {
+    console.error("updateProfile xatosi:", error);
     return res.status(500).json({
       success: false,
       message: "Profilni yangilashda xatolik yuz berdi.",
-      error: error.message,
     });
   }
 };
@@ -577,7 +699,6 @@ export const checkUsernameAvailability = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Server xatosi.",
-      error: error.message,
     });
   }
 };
@@ -629,8 +750,7 @@ export const getUserProfileById = async (req, res) => {
     }
 
     const rank = await calculateUserRank(user);
-    const userObj = user.toObject ? user.toObject() : { ...user };
-    userObj.rank = rank;
+    const userObj = sanitizePublicUser(user, rank);
 
     return res.json({
       success: true,
@@ -641,7 +761,6 @@ export const getUserProfileById = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Foydalanuvchi ma'lumotlarini olishda xatolik yuz berdi.",
-      error: error.message,
     });
   }
 };
@@ -680,7 +799,7 @@ export const updateReadingProgress = async (req, res) => {
           : user.readingBook?.author || "",
       img:
         typeof img === "string"
-          ? img.trim().slice(0, 500)
+          ? sanitizeMediaUrl(img, user.readingBook?.img || "")
           : user.readingBook?.img || "",
       pages: totalPages,
       currentPage: curPage,
@@ -726,7 +845,6 @@ export const updateReadingProgress = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Kitob progressini yangilashda xatolik yuz berdi.",
-      error: error.message,
     });
   }
 };

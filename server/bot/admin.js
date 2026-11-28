@@ -11,6 +11,7 @@ import {
   getOnlineStats,
   getServerStats,
 } from "../services/analyticsService.js";
+import { escapeHtml } from "../utils/escapeHtml.js";
 
 function getAdminIds(defaultAdminId) {
   const ids = new Set();
@@ -30,13 +31,6 @@ export function isUserAdmin(userId, defaultAdminId) {
   if (!userId) return false;
   const adminIds = getAdminIds(defaultAdminId);
   return adminIds.has(String(userId));
-}
-
-function escapeHtml(text = "") {
-  return String(text || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
 }
 
 // Boshqaruv tugmalari (Inline Keyboards)
@@ -281,7 +275,6 @@ export async function renderTrafficMessage() {
 // 6. Server va texnik ko'rsatkichlar
 export async function renderServerMessage() {
   const server = getServerStats();
-  const time = new Date().toLocaleTimeString("uz-UZ", { hour12: false });
 
   let text = `🖥 <b>SERVER VA TIZIM SALOMATLIGI</b>\n`;
   text += `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
@@ -529,7 +522,7 @@ async function executeBroadcast(ctx, bot, messageText) {
           parse_mode: "HTML",
         });
         sentCount++;
-      } catch (e) {
+      } catch {
         failedCount++;
       }
       // Telegram rate limitini chetlab o'tish uchun kichik pauza

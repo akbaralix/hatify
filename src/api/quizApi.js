@@ -13,6 +13,13 @@ export async function generateAiQuizQuestions(data) {
   });
 }
 
+export async function generateAiSlides(data) {
+  return apiClient("/api/quiz/ai/slides", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
 export async function getMyQuizGames() {
 
   return apiClient("/api/quiz/my");
@@ -42,4 +49,8 @@ export async function joinByPin(pin) {
 
 export async function getSessionResults(sessionId) {
   return apiClient(`/api/quiz/session/${sessionId}/results`);
+}
+
+export async function endGameSession(sessionId) {
+  return apiClient(`/api/quiz/session/${sessionId}/end`, { method: "POST" });
 }

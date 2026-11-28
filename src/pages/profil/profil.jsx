@@ -12,7 +12,6 @@ import {
 import {
   IoExtensionPuzzleOutline,
   IoBookmarkOutline,
-  IoGridOutline,
   IoClose,
   IoArrowBack,
   IoCheckmark,
@@ -38,6 +37,10 @@ import {
   createGameSession,
   deleteQuizGame,
 } from "../../api/quizApi.js";
+import {
+  getStoredAuthUser,
+  updateStoredAuthUserFields,
+} from "../../utils/authSession.js";
 
 import userPic from "../../assets/user.jpg";
 import coverCosmicWaves from "../../assets/images/cover_cosmic_waves_1795791495161.jpg";
@@ -74,19 +77,24 @@ const resolveCoverBanner = (coverId) => {
   return COVER_BANNERS.find((item) => item.id === coverId) || COVER_BANNERS[0];
 };
 
+const SAFE_IMAGE_DATA_URL_RE =
+  /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+
 const formatAvatarUrl = (pic) => {
-  if (!pic) return userPic;
+  if (!pic || typeof pic !== "string") return userPic;
+  const trimmed = pic.trim();
+  if (!trimmed) return userPic;
   if (
-    pic.startsWith("http://") ||
-    pic.startsWith("https://") ||
-    pic.startsWith("data:")
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    SAFE_IMAGE_DATA_URL_RE.test(trimmed)
   ) {
-    return pic;
+    return trimmed;
   }
-  if (!pic.startsWith("/")) {
-    return `/${pic}`;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
+    return trimmed;
   }
-  return pic;
+  return userPic;
 };
 
 const images = Object.values(
@@ -108,15 +116,7 @@ function Profil() {
 
   // Joriy login qilgan foydalanuvchi
   const currentLoggedUser = useMemo(() => {
-    try {
-      return (
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user")) ||
-        {}
-      );
-    } catch {
-      return {};
-    }
+    return getStoredAuthUser({}) || {};
   }, []);
 
   // Profil egasi menmanmi yoki boshqa foydalanuvchimi?
@@ -165,7 +165,7 @@ function Profil() {
   const photoContainerRef = useRef(null);
 
   // 1. TanStack Query: O'zining profilini olish (agar isMe bo'lsa)
-  const { data: myProfileResponse, isLoading: isMyProfileLoading } = useQuery({
+  const { data: myProfileResponse } = useQuery({
     queryKey: ["userProfile"],
     queryFn: getUserProfile,
     enabled: isMe,
@@ -173,15 +173,12 @@ function Profil() {
   });
 
   // 2. TanStack Query: Boshqa foydalanuvchi profilini olish (agar !isMe bo'lsa)
-  const { data: otherProfileResponse, isLoading: isOtherProfileLoading } =
-    useQuery({
-      queryKey: ["otherUserProfile", cleanUsername],
-      queryFn: () => getUserProfileById(cleanUsername),
-      enabled: !isMe && Boolean(cleanUsername),
-      staleTime: 1000 * 60 * 2,
-    });
-
-  const isLoadingProfile = isMe ? isMyProfileLoading : isOtherProfileLoading;
+  const { data: otherProfileResponse } = useQuery({
+    queryKey: ["otherUserProfile", cleanUsername],
+    queryFn: () => getUserProfileById(cleanUsername),
+    enabled: !isMe && Boolean(cleanUsername),
+    staleTime: 1000 * 60 * 2,
+  });
 
   // Faol foydalanuvchi ob'ekti
   const u = isMe ? myProfileResponse?.user : otherProfileResponse?.user;
@@ -206,16 +203,14 @@ function Profil() {
   const [confirmDeleteModal, setConfirmDeleteModal] = useState(null); // { type: 'quiz' | 'baraban', id, title }
 
   // LocalStorage dan Baraban o'yinlarini yuklash
-  const [barabanGames, setBarabanGames] = useState([]);
-
-  const loadBarabanGames = () => {
+  const [barabanGames, setBarabanGames] = useState(() => {
+    if (!isMe) return [];
     try {
       const savedList = JSON.parse(
         localStorage.getItem("hatify_baraban_list") ||
           localStorage.getItem("ziyo_baraban_list") ||
           "[]",
       );
-      // Agar ro'yxat bo'sh bo'lsa, active_baraban bormi tekshiramiz
       if (savedList.length === 0) {
         const active =
           localStorage.getItem("hatify_active_baraban") ||
@@ -235,17 +230,11 @@ function Profil() {
           }
         }
       }
-      setBarabanGames(savedList);
+      return savedList;
     } catch {
-      setBarabanGames([]);
+      return [];
     }
-  };
-
-  useEffect(() => {
-    if (isMe) {
-      loadBarabanGames();
-    }
-  }, [isMe]);
+  });
 
   const handleDeleteBaraban = (gameId, title) => {
     setConfirmDeleteModal({
@@ -331,8 +320,8 @@ function Profil() {
     if (isPhotoModalOpen) {
       const idx = images.findIndex((img) => img === editProfilePic);
       if (idx !== -1) {
-        setActivePhotoIndex(idx);
         requestAnimationFrame(() => {
+          setActivePhotoIndex(idx);
           if (photoContainerRef.current) {
             const buttons =
               photoContainerRef.current.querySelectorAll(".profile-img-btn");
@@ -554,15 +543,10 @@ function Profil() {
       if (res?.user) {
         queryClient.invalidateQueries({ queryKey: ["userProfile"] });
         queryClient.invalidateQueries({ queryKey: ["otherUserProfile"] });
-        try {
-          const existingUser =
-            JSON.parse(localStorage.getItem("hatify_user")) ||
-            JSON.parse(localStorage.getItem("ziyo_user")) ||
-            {};
-          const updatedUser = JSON.stringify({ ...existingUser, ...res.user });
-          localStorage.setItem("hatify_user", updatedUser);
-          localStorage.setItem("ziyo_user", updatedUser);
-        } catch {}
+        updateStoredAuthUserFields((existingUser) => ({
+          ...existingUser,
+          ...res.user,
+        }));
       }
       setIsEditModalOpen(false);
       toast.success("Profil muvaffaqiyatli yangilandi!");
@@ -1204,9 +1188,9 @@ function Profil() {
                   <div className="profile-quiz-meta">
                     <span>
                       📅{" "}
-                      {new Date(
-                        game.updatedAt || Date.now(),
-                      ).toLocaleDateString("uz-UZ")}
+                      {game.updatedAt
+                        ? new Date(game.updatedAt).toLocaleDateString("uz-UZ")
+                        : "—"}
                     </span>
                   </div>
 

@@ -4,6 +4,7 @@ import {
   checkTelegramSession,
   registerTelegramUser,
   getMe,
+  logoutSession,
   updateProfile,
   checkUsernameAvailability,
   getUserProfileById,
@@ -17,6 +18,7 @@ const router = Router();
 router.post("/telegram/init", initTelegramSession);
 router.get("/telegram/check/:token", checkTelegramSession);
 router.post("/telegram/register", registerTelegramUser);
+router.post("/logout", logoutSession);
 router.get("/check-username/:username", optionalAuthMiddleware, checkUsernameAvailability);
 router.get("/user/:idOrUsername", optionalAuthMiddleware, getUserProfileById);
 
