@@ -93,9 +93,9 @@ function Reytinglar() {
       const isMe = Boolean(
         (currentUserId &&
           (u.id === currentUserId || u._id === currentUserId)) ||
-          (currentUsername &&
-            u.username &&
-            u.username.toLowerCase() === currentUsername.toLowerCase()),
+        (currentUsername &&
+          u.username &&
+          u.username.toLowerCase() === currentUsername.toLowerCase()),
       );
 
       return {
@@ -175,7 +175,10 @@ function Reytinglar() {
 
   const displayedRows = searchQuery ? sortedUsers : remainingUsers;
   const shouldShowTable =
-    isLoading || sortedUsers.length === 0 || Boolean(searchQuery.trim()) || remainingUsers.length > 0;
+    isLoading ||
+    sortedUsers.length === 0 ||
+    Boolean(searchQuery.trim()) ||
+    remainingUsers.length > 0;
 
   return (
     <div className="reyting-page">
@@ -189,7 +192,11 @@ function Reytinglar() {
             </p>
           </div>
 
-          <div className="timeframe-tabs" role="tablist" aria-label="Vaqt oralig'i">
+          <div
+            className="timeframe-tabs"
+            role="tablist"
+            aria-label="Vaqt oralig'i"
+          >
             {TIMEFRAMES.map((t) => (
               <button
                 key={t.id}
@@ -217,7 +224,11 @@ function Reytinglar() {
             />
           </div>
 
-          <div className="category-scroll-bar" role="tablist" aria-label="Yo'nalishlar">
+          <div
+            className="category-scroll-bar"
+            role="tablist"
+            aria-label="Yo'nalishlar"
+          >
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
@@ -427,10 +438,6 @@ function Reytinglar() {
 
                     <div className="col-stats hide-mobile">
                       <div className="activity-badges">
-                        <span className="act-pill" title="Yechilgan testlar">
-                          <IoExtensionPuzzleOutline aria-hidden="true" />{" "}
-                          {user.solvedQuizzes || 0} test
-                        </span>
                         <span className="act-pill" title="O'qilgan sahifalar">
                           <IoBookOutline aria-hidden="true" /> {readPages} bet
                         </span>
