@@ -3,16 +3,30 @@ import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import { findMemoryUserById, saveMemoryUser } from "../db/memoryStore.js";
 import { JWT_SECRET } from "../utils/jwtSecret.js";
+import { extractRequestToken } from "../utils/tokenExtractor.js";
 
 async function resolveUserFromToken(decoded) {
-  if (!decoded?.userId) return null;
+  if (!decoded?.userId && !decoded?.telegramId) return null;
 
   if (isDbConnected()) {
-    return await User.findById(decoded.userId);
+    let user = null;
+    if (decoded.userId) {
+      try {
+        user = await User.findById(decoded.userId);
+      } catch (err) {
+        if (err?.name !== "CastError") {
+          throw err;
+        }
+      }
+    }
+    if (!user && decoded.telegramId) {
+      user = await User.findOne({ telegramId: String(decoded.telegramId) });
+    }
+    return user;
   }
 
-  let memUser = findMemoryUserById(decoded.userId);
-  if (!memUser) {
+  let memUser = decoded.userId ? findMemoryUserById(decoded.userId) : null;
+  if (!memUser && decoded.userId) {
     memUser = saveMemoryUser({
       _id: String(decoded.userId),
       telegramId: String(decoded.telegramId || ""),
@@ -26,18 +40,25 @@ async function resolveUserFromToken(decoded) {
 }
 
 export const authMiddleware = async (req, res, next) => {
+  const token = extractRequestToken(req);
+  if (!token) {
+    return res.status(401).json({
+      success: false,
+      message: "Avtorizatsiyadan o'tilmagan. Token topilmadi.",
+    });
+  }
+
+  let decoded;
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return res.status(401).json({
-        success: false,
-        message: "Avtorizatsiyadan o'tilmagan. Token topilmadi.",
-      });
-    }
+    decoded = jwt.verify(token, JWT_SECRET);
+  } catch {
+    return res.status(401).json({
+      success: false,
+      message: "Yaroqsiz yoki muddati o'tgan token.",
+    });
+  }
 
-    const token = authHeader.split(" ")[1];
-    const decoded = jwt.verify(token, JWT_SECRET);
-
+  try {
     const user = await resolveUserFromToken(decoded);
     if (!user) {
       return res.status(401).json({
@@ -47,24 +68,26 @@ export const authMiddleware = async (req, res, next) => {
     }
 
     req.user = user;
+    req.authToken = token;
     next();
-  } catch {
-    return res.status(401).json({
+  } catch (err) {
+    console.error("authMiddleware DB xatosi:", err?.message || err);
+    return res.status(503).json({
       success: false,
-      message: "Yaroqsiz yoki muddati o'tgan token.",
+      message: "Ma'lumotlar bazasi bilan vaqtinchalik aloqa uzildi.",
     });
   }
 };
 
 export const optionalAuthMiddleware = async (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const token = authHeader.split(" ")[1];
+    const token = extractRequestToken(req);
+    if (token) {
       const decoded = jwt.verify(token, JWT_SECRET);
       const user = await resolveUserFromToken(decoded);
       if (user) {
         req.user = user;
+        req.authToken = token;
       }
     }
   } catch {

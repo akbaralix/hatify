@@ -10,19 +10,23 @@
   height: 100vh;
   height: 100dvh;
   pointer-events: none;
+  touch-action: none;
   overflow: hidden;
+  contain: strict;
+  transform: translateZ(0);
   z-index: 99999;
 }
 
 /* Individual floating reaction unit */
 .floating-reaction-item {
   position: absolute;
-  bottom: 30px;
+  bottom: 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  animation: kahootFloatUp 2.4s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+  animation: kahootFloatUp 2.3s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
   will-change: transform, opacity;
+  contain: layout style;
   pointer-events: none;
   user-select: none;
 }
@@ -30,8 +34,6 @@
 .floating-reaction-emoji {
   display: inline-block;
   line-height: 1;
-  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.35));
-  animation: kahootWobble 1.2s ease-in-out infinite alternate;
 }
 
 .floating-reaction-name {
@@ -39,49 +41,37 @@
   font-size: 0.72rem;
   font-weight: 700;
   color: #ffffff;
-  background: rgba(18, 18, 24, 0.75);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(18, 18, 28, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   padding: 2px 8px;
   border-radius: 999px;
   white-space: nowrap;
   letter-spacing: 0.3px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
   max-width: 110px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Kahoot Float Up Keyframes */
+/* GPU-only Kahoot Float Up Keyframes */
 @keyframes kahootFloatUp {
   0% {
     opacity: 0;
-    transform: translateY(30px) scale(0.4);
+    transform: translate3d(0, 24px, 0) scale(0.5);
   }
   12% {
     opacity: 1;
-    transform: translateY(-40px) scale(1.2);
+    transform: translate3d(0, -40px, 0) scale(1.12);
   }
-  25% {
-    transform: translateY(-90px) scale(1);
+  28% {
+    transform: translate3d(0, -100px, 0) scale(1);
   }
   75% {
     opacity: 0.95;
-    transform: translateY(-280px) scale(1);
+    transform: translate3d(0, -290px, 0) scale(1);
   }
   100% {
     opacity: 0;
-    transform: translateY(-450px) scale(0.8);
-  }
-}
-
-@keyframes kahootWobble {
-  0% {
-    transform: rotate(-7deg);
-  }
-  100% {
-    transform: rotate(7deg);
+    transform: translate3d(0, -440px, 0) scale(0.82);
   }
 }
 

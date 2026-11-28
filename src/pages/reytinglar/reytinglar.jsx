@@ -17,6 +17,7 @@ import {
 import { FaCrown } from "react-icons/fa";
 import userPic from "../../assets/user.jpg";
 import { getRatings } from "../../api/ratingApi.js";
+import { getStoredAuthUser } from "../../utils/authSession.js";
 import "./reytinglar.css";
 
 const TIMEFRAMES = [
@@ -63,25 +64,13 @@ function Reytinglar() {
   const [searchQuery, setSearchQuery] = useState("");
 
   const currentUserId = useMemo(() => {
-    try {
-      const u =
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user"));
-      return u?._id || u?.id || null;
-    } catch {
-      return null;
-    }
+    const u = getStoredAuthUser(null);
+    return u?._id || u?.id || null;
   }, []);
 
   const currentUsername = useMemo(() => {
-    try {
-      const u =
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user"));
-      return u?.username || u?.telegramUsername || null;
-    } catch {
-      return null;
-    }
+    const u = getStoredAuthUser(null);
+    return u?.username || u?.telegramUsername || null;
   }, []);
 
   // TanStack Query orqali serverdan real reyting ma'lumotlarini olish
@@ -172,39 +161,69 @@ function Reytinglar() {
   // 4-o'rindan keyingi foydalanuvchilar
   const remainingUsers = sortedUsers.filter((u) => u.rank > 3);
 
+  const handleAvatarError = (e) => {
+    e.currentTarget.onerror = null;
+    e.currentTarget.src = userPic;
+  };
+
+  const handleUserKeyDown = (e, targetUser) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handleUserClick(targetUser);
+    }
+  };
+
+  const displayedRows = searchQuery ? sortedUsers : remainingUsers;
+  const shouldShowTable =
+    isLoading || sortedUsers.length === 0 || Boolean(searchQuery.trim()) || remainingUsers.length > 0;
+
   return (
     <div className="reyting-page">
-      {/* Filter and Search Bar */}
+      {/* Header & Filter Bar */}
       <div className="reyting-controls">
-        <div className="timeframe-tabs">
-          {TIMEFRAMES.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={`timeframe-btn ${timeframe === t.id ? "active" : ""}`}
-              onClick={() => setTimeframe(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
+        <div className="reyting-header-row">
+          <div className="reyting-title-group">
+            <h1 className="reyting-title">Reytinglar</h1>
+            <p className="reyting-subtitle">
+              Bilimdonlar va faol ishtirokchilar jadvali
+            </p>
+          </div>
+
+          <div className="timeframe-tabs" role="tablist" aria-label="Vaqt oralig'i">
+            {TIMEFRAMES.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={timeframe === t.id}
+                className={`timeframe-btn ${timeframe === t.id ? "active" : ""}`}
+                onClick={() => setTimeframe(t.id)}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="search-and-cat">
           <div className="reyting-search">
-            <GoSearch className="search-icon" />
+            <GoSearch className="search-icon" aria-hidden="true" />
             <input
               type="text"
               placeholder="Ism yoki username bo'yicha qidirish..."
+              aria-label="Foydalanuvchini qidirish"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
 
-          <div className="category-scroll-bar">
+          <div className="category-scroll-bar" role="tablist" aria-label="Yo'nalishlar">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
                 type="button"
+                role="tab"
+                aria-selected={selectedCategory === cat}
                 className={`cat-pill ${
                   selectedCategory === cat ? "active" : ""
                 }`}
@@ -218,15 +237,17 @@ function Reytinglar() {
       </div>
 
       {/* TOP 3 PODIUM SECTION */}
-      {!searchQuery && top1 && !isLoading && (
+      {!searchQuery.trim() && top1 && !isLoading && (
         <div className="podium-section">
           <div className="podium-container">
             {/* 2nd Place (Chapda) */}
             {top2 && (
               <div
                 className="podium-item podium-second"
-                style={{ cursor: "pointer" }}
+                role="button"
+                tabIndex={0}
                 onClick={() => handleUserClick(top2)}
+                onKeyDown={(e) => handleUserKeyDown(e, top2)}
                 title={`${top2.name} profilini ko'rish`}
               >
                 <div className="podium-user-card">
@@ -235,14 +256,18 @@ function Reytinglar() {
                       src={top2.profilePic || userPic}
                       alt={top2.name}
                       className="podium-avatar"
+                      referrerPolicy="no-referrer"
+                      onError={handleAvatarError}
                     />
                     <div className="podium-rank-badge silver">2</div>
                   </div>
                   <h3 className="podium-user-name">{top2.name}</h3>
                   <span className="podium-user-handle">@{top2.username}</span>
-                  <span className="podium-user-level">{top2.level}</span>
+                  {top2.level && (
+                    <span className="podium-user-level">{top2.level}</span>
+                  )}
                   <div className="podium-xp-pill silver-pill">
-                    <GoFlame />
+                    <GoFlame aria-hidden="true" />
                     <span>{top2.calculatedXp.toLocaleString()} XP</span>
                   </div>
                 </div>
@@ -257,11 +282,13 @@ function Reytinglar() {
             {top1 && (
               <div
                 className="podium-item podium-first"
-                style={{ cursor: "pointer" }}
+                role="button"
+                tabIndex={0}
                 onClick={() => handleUserClick(top1)}
+                onKeyDown={(e) => handleUserKeyDown(e, top1)}
                 title={`${top1.name} profilini ko'rish`}
               >
-                <div className="crown-icon">
+                <div className="crown-icon" aria-hidden="true">
                   <FaCrown />
                 </div>
                 <div className="podium-user-card first-card">
@@ -270,14 +297,18 @@ function Reytinglar() {
                       src={top1.profilePic || userPic}
                       alt={top1.name}
                       className="podium-avatar"
+                      referrerPolicy="no-referrer"
+                      onError={handleAvatarError}
                     />
                     <div className="podium-rank-badge gold">1</div>
                   </div>
                   <h3 className="podium-user-name">{top1.name}</h3>
                   <span className="podium-user-handle">@{top1.username}</span>
-                  <span className="podium-user-level">{top1.level}</span>
+                  {top1.level && (
+                    <span className="podium-user-level">{top1.level}</span>
+                  )}
                   <div className="podium-xp-pill gold-pill">
-                    <GoTrophy />
+                    <GoTrophy aria-hidden="true" />
                     <span>{top1.calculatedXp.toLocaleString()} XP</span>
                   </div>
                 </div>
@@ -292,8 +323,10 @@ function Reytinglar() {
             {top3 && (
               <div
                 className="podium-item podium-third"
-                style={{ cursor: "pointer" }}
+                role="button"
+                tabIndex={0}
                 onClick={() => handleUserClick(top3)}
+                onKeyDown={(e) => handleUserKeyDown(e, top3)}
                 title={`${top3.name} profilini ko'rish`}
               >
                 <div className="podium-user-card">
@@ -302,14 +335,18 @@ function Reytinglar() {
                       src={top3.profilePic || userPic}
                       alt={top3.name}
                       className="podium-avatar"
+                      referrerPolicy="no-referrer"
+                      onError={handleAvatarError}
                     />
                     <div className="podium-rank-badge bronze">3</div>
                   </div>
                   <h3 className="podium-user-name">{top3.name}</h3>
                   <span className="podium-user-handle">@{top3.username}</span>
-                  <span className="podium-user-level">{top3.level}</span>
+                  {top3.level && (
+                    <span className="podium-user-level">{top3.level}</span>
+                  )}
                   <div className="podium-xp-pill bronze-pill">
-                    <IoMedalOutline />
+                    <IoMedalOutline aria-hidden="true" />
                     <span>{top3.calculatedXp.toLocaleString()} XP</span>
                   </div>
                 </div>
@@ -324,109 +361,114 @@ function Reytinglar() {
       )}
 
       {/* LEADERBOARD LIST (4-o'rindan pastdagilar yoki qidiruv natijalari) */}
-      <div className="leaderboard-table-card">
-        <div className="leaderboard-header-row">
-          <span className="col-rank">O'rin</span>
-          <span className="col-user">Foydalanuvchi</span>
-          <span className="col-stats hide-mobile">Faollik</span>
-          <span className="col-trend hide-mobile">O'zgarish</span>
-          <span className="col-xp">Ball (XP)</span>
-        </div>
+      {shouldShowTable && (
+        <div className="leaderboard-table-card">
+          <div className="leaderboard-header-row">
+            <span className="col-rank">O'rin</span>
+            <span className="col-user">Foydalanuvchi</span>
+            <span className="col-stats hide-mobile">Faollik</span>
+            <span className="col-trend hide-tablet">O'zgarish</span>
+            <span className="col-xp">Ball (XP)</span>
+          </div>
 
-        <div className="leaderboard-list">
-          {isLoading ? (
-            <div className="empty-leaderboard">
-              <p>Reyting yuklanmoqda...</p>
-            </div>
-          ) : sortedUsers.length === 0 ? (
-            <div className="empty-leaderboard">
-              <IoRibbonOutline className="empty-icon" />
-              <p>Foydalanuvchilar topilmadi</p>
-            </div>
-          ) : (
-            (searchQuery ? sortedUsers : remainingUsers).map((user) => {
-              const isMe = user.isCurrentUser;
-              return (
-                <div
-                  key={user.id}
-                  className={`reyting-row ${isMe ? "current-user-row" : ""}`}
-                >
-                  <div className="col-rank">
-                    <span className="rank-circle">#{user.rank}</span>
-                  </div>
+          <div className="leaderboard-list">
+            {isLoading ? (
+              <div className="empty-leaderboard">
+                <p>Reyting yuklanmoqda...</p>
+              </div>
+            ) : sortedUsers.length === 0 ? (
+              <div className="empty-leaderboard">
+                <IoRibbonOutline className="empty-icon" />
+                <p>Foydalanuvchilar topilmadi</p>
+              </div>
+            ) : (
+              displayedRows.map((user) => {
+                const isMe = user.isCurrentUser;
+                const readPages =
+                  typeof user.readingBook === "number"
+                    ? user.readingBook
+                    : user.readingBook?.currentPage || 0;
 
+                return (
                   <div
-                    className="col-user"
-                    style={{ cursor: "pointer" }}
+                    key={user._id || user.id || user.rank}
+                    className={`reyting-row ${isMe ? "current-user-row" : ""}`}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handleUserClick(user)}
+                    onKeyDown={(e) => handleUserKeyDown(e, user)}
                     title={`${user.name} profilini ko'rish`}
                   >
-                    <div className="user-avatar-box">
-                      <img
-                        src={user.profilePic || userPic}
-                        alt={user.name}
-                        className="user-list-avatar"
-                      />
-                      {isMe && <span className="you-indicator">Siz</span>}
+                    <div className="col-rank">
+                      <span className="rank-circle">#{user.rank}</span>
                     </div>
-                    <div className="user-text-info">
-                      <div className="user-title-row">
-                        <span className="user-realname">{user.name}</span>
-                        {isMe && <span className="you-pill">Siz</span>}
+
+                    <div className="col-user">
+                      <div className="user-avatar-box">
+                        <img
+                          src={user.profilePic || userPic}
+                          alt={user.name}
+                          className="user-list-avatar"
+                          referrerPolicy="no-referrer"
+                          onError={handleAvatarError}
+                        />
                       </div>
-                      <span className="user-subhandle">
-                        @{user.username} • {user.level}
-                      </span>
+                      <div className="user-text-info">
+                        <div className="user-title-row">
+                          <span className="user-realname">{user.name}</span>
+                          {isMe && <span className="you-pill">Siz</span>}
+                        </div>
+                        <span className="user-subhandle">
+                          @{user.username}
+                          {user.level ? ` · ${user.level}` : ""}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="col-stats hide-mobile">
+                      <div className="activity-badges">
+                        <span className="act-pill" title="Yechilgan testlar">
+                          <IoExtensionPuzzleOutline aria-hidden="true" />{" "}
+                          {user.solvedQuizzes || 0} test
+                        </span>
+                        <span className="act-pill" title="O'qilgan sahifalar">
+                          <IoBookOutline aria-hidden="true" /> {readPages} bet
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="col-trend hide-tablet">
+                      {user.trend?.startsWith("+") && (
+                        <span className="trend-up">
+                          <GoArrowUp aria-hidden="true" /> {user.trend}
+                        </span>
+                      )}
+                      {user.trend?.startsWith("-") && (
+                        <span className="trend-down">
+                          <GoArrowDown aria-hidden="true" /> {user.trend}
+                        </span>
+                      )}
+                      {(!user.trend || user.trend === "0") && (
+                        <span className="trend-same">—</span>
+                      )}
+                    </div>
+
+                    <div className="col-xp">
+                      <div className="xp-display-chip">
+                        <GoFlame className="xp-flame" aria-hidden="true" />
+                        <span className="xp-bold">
+                          {user.calculatedXp.toLocaleString()}
+                        </span>
+                        <span className="xp-unit">XP</span>
+                      </div>
                     </div>
                   </div>
-
-                  <div className="col-stats hide-mobile">
-                    <div className="activity-badges">
-                      <span className="act-pill" title="Yechilgan testlar">
-                        <IoExtensionPuzzleOutline /> {user.solvedQuizzes || 0}{" "}
-                        test
-                      </span>
-                      <span className="act-pill" title="O'qilgan sahifalar">
-                        <IoBookOutline />{" "}
-                        {typeof user.readingBook === "number"
-                          ? user.readingBook
-                          : user.readingBook?.currentPage || 0}{" "}
-                        bet
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="col-trend hide-mobile">
-                    {user.trend?.startsWith("+") && (
-                      <span className="trend-up">
-                        <GoArrowUp /> {user.trend}
-                      </span>
-                    )}
-                    {user.trend?.startsWith("-") && (
-                      <span className="trend-down">
-                        <GoArrowDown /> {user.trend}
-                      </span>
-                    )}
-                    {(!user.trend || user.trend === "0") && (
-                      <span className="trend-same">—</span>
-                    )}
-                  </div>
-
-                  <div className="col-xp">
-                    <div className="xp-display-chip">
-                      <GoFlame className="xp-flame" />
-                      <span className="xp-bold">
-                        {user.calculatedXp.toLocaleString()}
-                      </span>
-                      <span className="xp-unit">XP</span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
+                );
+              })
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

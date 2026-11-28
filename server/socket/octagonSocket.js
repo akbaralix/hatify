@@ -4,29 +4,79 @@ import { isDbConnected } from "../db/db.js";
 import { findMemoryUserById } from "../db/memoryStore.js";
 import { getBattleQuestions } from "./octagonQuestions.js";
 
+function sanitizeProfilePic(url) {
+  if (typeof url !== "string") return "";
+  const trimmed = url.trim().slice(0, 500);
+  if (!trimmed) return "";
+  if (trimmed.startsWith("https://") || trimmed.startsWith("http://") || trimmed.startsWith("/")) {
+    return trimmed;
+  }
+  return "";
+}
+
+async function resolveAuthenticatedPlayerProfile(userId, fallbackUser = {}) {
+  const safeFallback = {
+    id: userId || "",
+    name: `${String(fallbackUser?.firstName || fallbackUser?.name || "O'yinchi").slice(0, 40)} ${String(fallbackUser?.lastName || "").slice(0, 40)}`.trim() || "O'yinchi",
+    profilePic: sanitizeProfilePic(fallbackUser?.profilePic),
+    xp: Math.max(0, Number(fallbackUser?.xp) || 0),
+  };
+
+  if (!userId) return safeFallback;
+
+  try {
+    let dbUser = null;
+    if (!isDbConnected()) {
+      dbUser = findMemoryUserById(userId);
+    } else if (mongoose.Types.ObjectId.isValid(userId)) {
+      dbUser = await User.findById(userId).select("firstName lastName profilePic xp").lean();
+    }
+    if (!dbUser) return safeFallback;
+
+    const fullName = `${dbUser.firstName || ""} ${dbUser.lastName || ""}`.trim();
+    return {
+      id: String(userId),
+      name: fullName || safeFallback.name,
+      profilePic: sanitizeProfilePic(dbUser.profilePic) || safeFallback.profilePic,
+      xp: Math.max(0, Number(dbUser.xp) || 0),
+    };
+  } catch {
+    return safeFallback;
+  }
+}
+
 async function updateUserBattleStats(userId, xpDelta, solvedInc = 0) {
-  if (!userId) return;
+  if (!userId) return null;
+  const safeDelta = Number.isFinite(Number(xpDelta)) ? Number(xpDelta) : 0;
+  const safeSolved = Math.max(0, Math.floor(Number(solvedInc) || 0));
+
   if (!isDbConnected()) {
     const memUser = findMemoryUserById(userId);
-    if (!memUser) return;
-    memUser.xp = Math.max(0, (memUser.xp || 0) + xpDelta);
-    if (solvedInc > 0) {
-      memUser.solvedQuizzes = (memUser.solvedQuizzes || 0) + solvedInc;
+    if (!memUser) return null;
+    memUser.xp = Math.max(0, (Number(memUser.xp) || 0) + safeDelta);
+    if (safeSolved > 0) {
+      memUser.solvedQuizzes = (Number(memUser.solvedQuizzes) || 0) + safeSolved;
     }
-    return;
+    return memUser.xp;
   }
+
   if (!mongoose.Types.ObjectId.isValid(userId)) {
-    return;
+    return null;
   }
+
   try {
     const user = await User.findById(userId);
-    if (!user) return;
-    user.xp = Math.max(0, (user.xp || 0) + xpDelta);
-    if (solvedInc > 0) {
-      user.solvedQuizzes = (user.solvedQuizzes || 0) + solvedInc;
+    if (!user) return null;
+    user.xp = Math.max(0, (Number(user.xp) || 0) + safeDelta);
+    if (safeSolved > 0) {
+      user.solvedQuizzes = (Number(user.solvedQuizzes) || 0) + safeSolved;
     }
     await user.save();
-  } catch {}
+    return user.xp;
+  } catch (err) {
+    console.error("[Octagon] Failed to update user battle stats:", err?.message || err);
+    return null;
+  }
 }
 
 const queues = {
@@ -52,62 +102,86 @@ function getXpChanges(difficulty = "oson") {
 }
 
 const BOT_NAMES = [
-  {
-    name: "Jasur_Pro",
-    pic: "https://api.dicebear.com/7.x/bottts/svg?seed=Jasur",
-  },
-  {
-    name: "Madina_Smart",
-    pic: "https://api.dicebear.com/7.x/bottts/svg?seed=Madina",
-  },
-  {
-    name: "Bobur_Math",
-    pic: "https://api.dicebear.com/7.x/bottts/svg?seed=Bobur",
-  },
-  {
-    name: "Nilufar_Star",
-    pic: "https://api.dicebear.com/7.x/bottts/svg?seed=Nilufar",
-  },
-  {
-    name: "Temur_Master",
-    pic: "https://api.dicebear.com/7.x/bottts/svg?seed=Temur",
-  },
+  { name: "Jasur_Pro" },
+  { name: "Madina_Smart" },
+  { name: "Bobur_Math" },
+  { name: "Nilufar_Star" },
+  { name: "Temur_Master" },
 ];
+
+function clearBattleTimers(battle) {
+  if (!battle) return;
+  clearTimeout(battle.roundTimer);
+  clearTimeout(battle.startTimer);
+  clearTimeout(battle.transitionTimer);
+  clearTimeout(battle.botAnswerTimer);
+  battle.roundTimer = null;
+  battle.startTimer = null;
+  battle.transitionTimer = null;
+  battle.botAnswerTimer = null;
+}
 
 export function initOctagonSocket(io) {
   io.on("connection", (socket) => {
     // 1. Matchmaking Queuega qo'shilish
-    socket.on(
-      "octagon:join_queue",
-      async ({ category = "matematika", difficulty = "oson", user = {} }) => {
+    socket.on("octagon:join_queue", async (payload) => {
+      try {
+        const safePayload =
+          payload && typeof payload === "object" ? payload : {};
+        const {
+          category = "matematika",
+          difficulty = "oson",
+          user = {},
+        } = safePayload;
+
         const catKey = normalizeCategory(category);
-        const diffKey = ["oson", "qiyin", "murakkab"].includes(difficulty)
-          ? difficulty
-          : "oson";
+        const diffKey =
+          catKey === "matematika" &&
+          ["oson", "qiyin", "murakkab"].includes(difficulty)
+            ? difficulty
+            : "oson";
         const qKey = catKey === "matematika" ? `matematika:${diffKey}` : catKey;
 
         if (!queues[qKey]) queues[qKey] = [];
 
-        // Foydalanuvchini mavjud bo'lsa tozalash
+        // Agar bu socket allaqachon faol jangda bo'lsa, qayta navbatga qo'shmaslik
+        for (const active of activeBattles.values()) {
+          if (
+            active.status === "active" &&
+            (active.player1.socketId === socket.id ||
+              active.player2.socketId === socket.id)
+          ) {
+            return;
+          }
+        }
+
+        // Foydalanuvchini mavjud navbatlardan tozalash
         removeFromQueue(socket.id);
 
-        // FIX 1: "me" kabi fallback userId larni socket.id bilan almashtiramiz
-        // Shunda anonim userlar ham bir-biri bilan match bo'ladi
-        const rawUserId = user.id || user._id || "";
-        const userId =
-          rawUserId && rawUserId !== "me" && rawUserId.length > 5
-            ? rawUserId
-            : socket.id;
+        const authUserId = socket.userId ? String(socket.userId) : null;
+        if (authUserId) {
+          removeUserFromQueue(authUserId);
+        }
+
+        const userId = authUserId || socket.id;
+        const resolvedProfile = await resolveAuthenticatedPlayerProfile(
+          authUserId,
+          user && typeof user === "object" ? user : {},
+        );
+
+        // Agar async profil yuklash vaqtida socket uzilib qolgan bo'lsa
+        if (!socket.connected) return;
 
         const queueEntry = {
           socketId: socket.id,
           socket,
           userId,
+          authUserId,
           user: {
             id: userId,
-            name: `${user.firstName || user.name || "O'yinchi"} ${user.lastName || ""}`.trim(),
-            profilePic: user.profilePic || "",
-            xp: Number(user.xp) || 0,
+            name: resolvedProfile.name,
+            profilePic: resolvedProfile.profilePic,
+            xp: resolvedProfile.xp,
           },
           category: catKey,
           difficulty: diffKey,
@@ -116,29 +190,41 @@ export function initOctagonSocket(io) {
 
         // Navbatda boshqa o'yinchi bormi?
         let opponentEntry = null;
+        const skippedSameUser = [];
+
         while (queues[qKey].length > 0) {
           const candidate = queues[qKey].shift();
-          clearTimeout(candidate.botTimeout);
 
-          // Uzilgan socket ni o'tkazib yuborish
           const isDisconnected = !candidate.socket?.connected;
-          // O'z-o'zi bilan match: faqat haqiqiy (real) userId larda tekshiriladi
-          // socket.id farqli bo'lsa — ular turli odamlar
           const isSameSocket = candidate.socketId === socket.id;
+          const isSameAuthUser = Boolean(
+            authUserId &&
+              candidate.authUserId &&
+              candidate.authUserId === authUserId,
+          );
 
           if (isDisconnected || isSameSocket) {
+            clearTimeout(candidate.botTimeout);
             continue;
           }
 
+          if (isSameAuthUser) {
+            skippedSameUser.push(candidate);
+            continue;
+          }
+
+          clearTimeout(candidate.botTimeout);
           opponentEntry = candidate;
           break;
         }
 
+        if (skippedSameUser.length > 0) {
+          queues[qKey].unshift(...skippedSameUser);
+        }
+
         if (opponentEntry) {
-          // Real opponent topildi — jang boshlash
           startBattle(io, catKey, queueEntry, opponentEntry, false, diffKey);
         } else {
-          // Navbatga qo'shish
           queues[qKey].push(queueEntry);
           socket.emit("octagon:queue_waiting", {
             category: catKey,
@@ -146,19 +232,21 @@ export function initOctagonSocket(io) {
             queueTime: 0,
           });
 
-          // FIX 2: Bot timeout 25 soniyaga oshirildi
-          // (real player ulanishi uchun yetarli vaqt)
           queueEntry.botTimeout = setTimeout(() => {
             const idx = queues[qKey].indexOf(queueEntry);
-            if (idx !== -1) {
+            if (idx !== -1 && queueEntry.socket?.connected) {
               queues[qKey].splice(idx, 1);
               const botData = createBotOpponent();
               startBattle(io, catKey, queueEntry, botData, true, diffKey);
+            } else if (idx !== -1) {
+              queues[qKey].splice(idx, 1);
             }
           }, 25000);
         }
-      },
-    );
+      } catch (err) {
+        console.error("[Octagon] join_queue error:", err?.message || err);
+      }
+    });
 
     // 2. Navbatdan chiqish
     socket.on("octagon:leave_queue", () => {
@@ -167,34 +255,79 @@ export function initOctagonSocket(io) {
     });
 
     // 3. Savolga javob yuborish
-    socket.on(
-      "octagon:submit_answer",
-      ({ roomId, questionIndex, answerIndex, timeRemaining = 0 }) => {
+    socket.on("octagon:submit_answer", (payload) => {
+      try {
+        if (!payload || typeof payload !== "object") return;
+        const { roomId, questionIndex, answerIndex, timeRemaining = 0 } = payload;
+
+        if (typeof roomId !== "string" || !Number.isInteger(questionIndex)) {
+          return;
+        }
+
         const battle = activeBattles.get(roomId);
         if (!battle || battle.status !== "active") return;
         if (battle.currentQuestionIndex !== questionIndex) return;
 
-        const playerKey =
-          battle.player1.socketId === socket.id ? "player1" : "player2";
-        const currentQ = battle.questions[questionIndex];
-        const isCorrect = currentQ.correctIndex === answerIndex;
+        let playerKey = null;
+        if (battle.player1.socketId === socket.id) {
+          playerKey = "player1";
+        } else if (
+          !battle.player2.isBot &&
+          battle.player2.socketId === socket.id
+        ) {
+          playerKey = "player2";
+        }
+        if (!playerKey) return;
 
-        // Ball hisoblash: to'g'ri bo'lsa 100 ball + tezlik bonusi (soniya * 10)
-        const points = isCorrect
-          ? 100 + Math.round(Number(timeRemaining) * 10)
-          : 0;
+        // Bir savolga ikki marta javob yuborishni bloklash
+        if (battle[playerKey].currentAnswer !== null) return;
+
+        const currentQ = battle.questions[questionIndex];
+        if (!currentQ) return;
+
+        const parsedAnswer = Number(answerIndex);
+        const optionsCount = Array.isArray(currentQ.options)
+          ? currentQ.options.length
+          : 4;
+        const safeAnswerIndex =
+          Number.isInteger(parsedAnswer) &&
+          (parsedAnswer === -1 ||
+            (parsedAnswer >= 0 && parsedAnswer < optionsCount))
+            ? parsedAnswer
+            : -1;
+
+        const timeLimit = currentQ.timeLimit || 12;
+        const elapsedSec = battle.questionStartedAt
+          ? (Date.now() - battle.questionStartedAt) / 1000
+          : timeLimit;
+        const serverRemaining = Math.max(
+          0,
+          Math.min(timeLimit, Math.round(timeLimit - elapsedSec)),
+        );
+
+        const rawTime = Number(timeRemaining);
+        const clientRemaining = Number.isFinite(rawTime)
+          ? Math.min(timeLimit, Math.max(0, Math.round(rawTime)))
+          : serverRemaining;
+
+        // Server vaqtidan 1 soniyadan ortiq oshib ketmasligi kerak (anti-cheat)
+        const safeTimeRemaining = Math.min(clientRemaining, serverRemaining + 1, timeLimit);
+
+        const isCorrect =
+          safeAnswerIndex >= 0 && currentQ.correctIndex === safeAnswerIndex;
+
+        const points = isCorrect ? 100 + safeTimeRemaining * 10 : 0;
 
         battle[playerKey].answers[questionIndex] = {
           questionIndex,
-          answerIndex,
+          answerIndex: safeAnswerIndex,
           isCorrect,
           points,
-          timeRemaining,
+          timeRemaining: safeTimeRemaining,
         };
         battle[playerKey].score += points;
-        battle[playerKey].currentAnswer = answerIndex;
+        battle[playerKey].currentAnswer = safeAnswerIndex;
 
-        // Raqibga javob berilganini bildirish (real vaqt indikatori)
         const opponentKey = playerKey === "player1" ? "player2" : "player1";
         if (!battle[opponentKey].isBot) {
           io.to(battle[opponentKey].socketId).emit(
@@ -206,16 +339,16 @@ export function initOctagonSocket(io) {
           );
         }
 
-        // Agar ikkala tomon ham javob bergan bo'lsa, raundni yakunlash
         checkRoundEnd(io, battle);
-      },
-    );
+      } catch (err) {
+        console.error("[Octagon] submit_answer error:", err?.message || err);
+      }
+    });
 
     // 4. Uzilish holati (Disconnect)
     socket.on("disconnect", () => {
       removeFromQueue(socket.id);
 
-      // Agar faol jangda bo'lsa, raqibga g'alaba berish
       for (const battle of activeBattles.values()) {
         if (battle.status === "active") {
           if (
@@ -232,7 +365,7 @@ export function initOctagonSocket(io) {
 }
 
 function normalizeCategory(cat) {
-  if (!cat) return "matematika";
+  if (typeof cat !== "string" || !cat) return "matematika";
   const lower = cat.toLowerCase();
   if (lower.includes("ingliz") || lower.includes("english"))
     return "ingliz-tili";
@@ -242,23 +375,37 @@ function normalizeCategory(cat) {
 
 function removeFromQueue(socketId) {
   for (const cat of Object.keys(queues)) {
-    const idx = queues[cat].findIndex((q) => q.socketId === socketId);
-    if (idx !== -1) {
-      clearTimeout(queues[cat][idx].botTimeout);
-      queues[cat].splice(idx, 1);
+    for (let i = queues[cat].length - 1; i >= 0; i--) {
+      if (queues[cat][i].socketId === socketId) {
+        clearTimeout(queues[cat][i].botTimeout);
+        queues[cat].splice(i, 1);
+      }
+    }
+  }
+}
+
+function removeUserFromQueue(authUserId) {
+  if (!authUserId) return;
+  for (const cat of Object.keys(queues)) {
+    for (let i = queues[cat].length - 1; i >= 0; i--) {
+      if (queues[cat][i].authUserId === authUserId) {
+        clearTimeout(queues[cat][i].botTimeout);
+        queues[cat].splice(i, 1);
+      }
     }
   }
 }
 
 function createBotOpponent() {
   const template = BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
+  const botId = `bot_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
   return {
-    socketId: `bot_${Date.now()}`,
+    socketId: botId,
     isBot: true,
     user: {
-      id: `bot_${Date.now()}`,
+      id: botId,
       name: template.name,
-      profilePic: template.pic,
+      profilePic: "",
       xp: Math.floor(Math.random() * 400) + 150,
     },
   };
@@ -273,8 +420,8 @@ function startBattle(
   isBotBattle = false,
   difficulty = "oson",
 ) {
-  const roomId = `battle_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
-  const questions = getBattleQuestions(category, 10, difficulty); // 10 ta savol
+  const roomId = `battle_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const questions = getBattleQuestions(category, 10, difficulty);
 
   const battle = {
     roomId,
@@ -282,10 +429,12 @@ function startBattle(
     difficulty,
     questions,
     currentQuestionIndex: 0,
+    questionStartedAt: 0,
     status: "active",
+    roundEnded: false,
     player1: {
       socketId: player1.socketId,
-      userId: player1.userId,
+      userId: player1.authUserId || null,
       user: player1.user,
       score: 0,
       answers: [],
@@ -294,7 +443,7 @@ function startBattle(
     },
     player2: {
       socketId: player2.socketId,
-      userId: player2.userId || player2.user?.id,
+      userId: isBotBattle ? null : player2.authUserId || null,
       user: player2.user,
       score: 0,
       answers: [],
@@ -302,11 +451,13 @@ function startBattle(
       isBot: Boolean(isBotBattle),
     },
     roundTimer: null,
+    startTimer: null,
+    transitionTimer: null,
+    botAnswerTimer: null,
   };
 
   activeBattles.set(roomId, battle);
 
-  // O'yinchilarni xonaga ulash
   if (player1.socket) player1.socket.join(roomId);
   if (player2.socket) player2.socket.join(roomId);
 
@@ -314,12 +465,11 @@ function startBattle(
     roomId,
     category,
     difficulty,
-    totalQuestions: 10,
+    totalQuestions: questions.length,
     player1: { ...battle.player1.user, score: 0 },
     player2: { ...battle.player2.user, score: 0 },
   };
 
-  // Har bir o'yinchiga mos xabarnoma (o'zi va raqibi)
   io.to(battle.player1.socketId).emit("octagon:match_found", {
     ...matchData,
     youAre: "player1",
@@ -334,8 +484,8 @@ function startBattle(
     });
   }
 
-  // 2 soniyadan so'ng 1-savol boshlanadi
-  setTimeout(() => {
+  battle.startTimer = setTimeout(() => {
+    if (battle.status !== "active") return;
     sendQuestion(io, battle);
   }, 2200);
 }
@@ -345,16 +495,22 @@ function sendQuestion(io, battle) {
   if (battle.status !== "active") return;
   const idx = battle.currentQuestionIndex;
   const q = battle.questions[idx];
+  if (!q) {
+    finishBattle(io, battle);
+    return;
+  }
 
   battle.player1.currentAnswer = null;
   battle.player2.currentAnswer = null;
-  // FIX: Har yangi savol uchun roundEnded flagini reset qilish
   battle.roundEnded = false;
+  battle.questionStartedAt = Date.now();
+  clearTimeout(battle.botAnswerTimer);
+  battle.botAnswerTimer = null;
 
   const questionPayload = {
     roomId: battle.roomId,
     questionIndex: idx,
-    totalQuestions: 10,
+    totalQuestions: battle.questions.length,
     text: q.text,
     options: q.options,
     timeLimit: q.timeLimit || 12,
@@ -366,11 +522,9 @@ function sendQuestion(io, battle) {
   if (!battle.player2.isBot) {
     io.to(battle.player2.socketId).emit("octagon:question", questionPayload);
   } else {
-    // Bot javobini rejalashtirish
     simulateBotAnswer(io, battle, idx);
   }
 
-  // Vaqt tugaganda avtomatik raund tugashi
   clearTimeout(battle.roundTimer);
   battle.roundTimer = setTimeout(
     () => {
@@ -384,27 +538,30 @@ function sendQuestion(io, battle) {
 function simulateBotAnswer(io, battle, questionIndex) {
   if (!battle.player2.isBot) return;
   const currentQ = battle.questions[questionIndex];
+  if (!currentQ) return;
 
-  // 3s - 7s orasida kechikish
   const delay = Math.floor(Math.random() * 4000) + 3000;
-  setTimeout(() => {
+  clearTimeout(battle.botAnswerTimer);
+  battle.botAnswerTimer = setTimeout(() => {
     if (
       battle.status !== "active" ||
-      battle.currentQuestionIndex !== questionIndex
-    )
+      battle.currentQuestionIndex !== questionIndex ||
+      battle.roundEnded
+    ) {
       return;
-    // FIX: Raund allaqachon tugagan bo'lsa bot javob bermaydi
-    if (battle.roundEnded) return;
+    }
 
-    // 72% ehtimollik bilan to'g'ri javob
     const isBotCorrect = Math.random() < 0.72;
     let chosenIndex = currentQ.correctIndex;
     if (!isBotCorrect) {
-      const wrongIndices = [0, 1, 2, 3].filter(
+      const optionsCount = Array.isArray(currentQ.options)
+        ? currentQ.options.length
+        : 4;
+      const wrongIndices = Array.from({ length: optionsCount }, (_, i) => i).filter(
         (i) => i !== currentQ.correctIndex,
       );
       chosenIndex =
-        wrongIndices[Math.floor(Math.random() * wrongIndices.length)];
+        wrongIndices[Math.floor(Math.random() * wrongIndices.length)] ?? 0;
     }
 
     const limit = currentQ.timeLimit || 12;
@@ -421,7 +578,6 @@ function simulateBotAnswer(io, battle, questionIndex) {
     battle.player2.score += points;
     battle.player2.currentAnswer = chosenIndex;
 
-    // O'yinchiga bot javob berganini ko'rsatish
     io.to(battle.player1.socketId).emit("octagon:opponent_answered", {
       questionIndex,
       hasAnswered: true,
@@ -433,19 +589,24 @@ function simulateBotAnswer(io, battle, questionIndex) {
 
 // Raund yakunini tekshirish
 function checkRoundEnd(io, battle, isTimeout = false) {
-  // FIX: Bir raundda faqat bir marta ishlaydi
-  if (battle.roundEnded) return;
+  if (battle.status !== "active" || battle.roundEnded) return;
 
   const p1Answered = battle.player1.currentAnswer !== null;
   const p2Answered = battle.player2.currentAnswer !== null;
 
   if ((p1Answered && p2Answered) || isTimeout) {
-    // Darhol flagni o'rnatish — parallel chaqiruvlarni bloklash uchun
     battle.roundEnded = true;
     clearTimeout(battle.roundTimer);
+    clearTimeout(battle.botAnswerTimer);
+    battle.roundTimer = null;
+    battle.botAnswerTimer = null;
 
     const qIdx = battle.currentQuestionIndex;
     const currentQ = battle.questions[qIdx];
+    if (!currentQ) {
+      finishBattle(io, battle);
+      return;
+    }
 
     const roundData = {
       questionIndex: qIdx,
@@ -465,9 +626,10 @@ function checkRoundEnd(io, battle, isTimeout = false) {
       io.to(battle.player2.socketId).emit("octagon:round_result", roundData);
     }
 
-    // Keyingi savol yoki Jang yakuni
-    setTimeout(() => {
-      if (battle.currentQuestionIndex < 9) {
+    clearTimeout(battle.transitionTimer);
+    battle.transitionTimer = setTimeout(() => {
+      if (battle.status !== "active") return;
+      if (battle.currentQuestionIndex < battle.questions.length - 1) {
         battle.currentQuestionIndex += 1;
         sendQuestion(io, battle);
       } else {
@@ -479,8 +641,9 @@ function checkRoundEnd(io, battle, isTimeout = false) {
 
 // Jang yakunlanishi va XP hisobi
 async function finishBattle(io, battle) {
+  if (battle.status !== "active") return;
   battle.status = "finished";
-  clearTimeout(battle.roundTimer);
+  clearBattleTimers(battle);
 
   const p1Score = battle.player1.score;
   const p2Score = battle.player2.score;
@@ -495,8 +658,8 @@ async function finishBattle(io, battle) {
   if (p1Score > p2Score) {
     p1Result = "victory";
     p2Result = "defeat";
-    p1XpChange = xpConfig.win; // G'olibga win XP
-    p2XpChange = xpConfig.lose; // Mag'lubga lose XP
+    p1XpChange = xpConfig.win;
+    p2XpChange = xpConfig.lose;
   } else if (p2Score > p1Score) {
     p1Result = "defeat";
     p2Result = "victory";
@@ -504,20 +667,25 @@ async function finishBattle(io, battle) {
     p2XpChange = xpConfig.win;
   }
 
-  // Bazada XP yangilash (faqat haqiqiy ObjectId va online DB bo'lsa)
-  await updateUserBattleStats(battle.player1.userId, p1XpChange, 10);
-  if (!battle.player2.isBot) {
-    await updateUserBattleStats(battle.player2.userId, p2XpChange, 10);
-  }
+  const solvedCount = battle.questions.length;
+  const p1NewXp = await updateUserBattleStats(
+    battle.player1.userId,
+    p1XpChange,
+    solvedCount,
+  );
+  const p2NewXp = !battle.player2.isBot
+    ? await updateUserBattleStats(battle.player2.userId, p2XpChange, solvedCount)
+    : null;
 
   const p1FinalPayload = {
     result: p1Result,
     xpChange: p1XpChange,
+    ...(typeof p1NewXp === "number" ? { newXp: p1NewXp } : {}),
+    solvedInc: solvedCount,
     yourScore: p1Score,
     opponentScore: p2Score,
     opponent: battle.player2.user,
     answers: battle.player1.answers,
-    questions: battle.questions,
     difficulty: battle.difficulty,
   };
 
@@ -530,11 +698,12 @@ async function finishBattle(io, battle) {
     const p2FinalPayload = {
       result: p2Result,
       xpChange: p2XpChange,
+      ...(typeof p2NewXp === "number" ? { newXp: p2NewXp } : {}),
+      solvedInc: solvedCount,
       yourScore: p2Score,
       opponentScore: p1Score,
       opponent: battle.player1.user,
       answers: battle.player2.answers,
-      questions: battle.questions,
       difficulty: battle.difficulty,
     };
     io.to(battle.player2.socketId).emit(
@@ -548,18 +717,18 @@ async function finishBattle(io, battle) {
 
 // Biri chiqib ketsa (Forfeit)
 async function handlePlayerForfeit(io, battle, forfeitSocketId) {
+  if (battle.status !== "active") return;
   battle.status = "finished";
-  clearTimeout(battle.roundTimer);
+  clearBattleTimers(battle);
 
   const xpConfig = getXpChanges(battle.difficulty);
   const isPlayer1 = battle.player1.socketId === forfeitSocketId;
   const winner = isPlayer1 ? battle.player2 : battle.player1;
   const loser = isPlayer1 ? battle.player1 : battle.player2;
 
-  // G'olibga avtomatik win XP
-  if (!winner.isBot) {
-    await updateUserBattleStats(winner.userId, xpConfig.win, 0);
-  }
+  const winnerNewXp = !winner.isBot
+    ? await updateUserBattleStats(winner.userId, xpConfig.win, 0)
+    : null;
   if (!loser.isBot) {
     await updateUserBattleStats(loser.userId, xpConfig.lose, 0);
   }
@@ -568,8 +737,9 @@ async function handlePlayerForfeit(io, battle, forfeitSocketId) {
     io.to(winner.socketId).emit("octagon:battle_finished", {
       result: "victory",
       xpChange: xpConfig.win,
+      ...(typeof winnerNewXp === "number" ? { newXp: winnerNewXp } : {}),
       yourScore: winner.score,
-      opponentScore: 0,
+      opponentScore: loser.score,
       opponent: loser.user,
       forfeit: true,
       difficulty: battle.difficulty,

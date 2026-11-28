@@ -69,11 +69,18 @@ function Login() {
   });
 
   const pollingRef = useRef(null);
+  const navTimerRef = useRef(null);
+  const activeTokenRef = useRef("");
+  const inFlightRef = useRef(false);
+  const pollNowRef = useRef(null);
 
   // Pollingni tozalash
   const stopPolling = () => {
+    activeTokenRef.current = "";
+    inFlightRef.current = false;
+    pollNowRef.current = null;
     if (pollingRef.current) {
-      clearInterval(pollingRef.current);
+      clearTimeout(pollingRef.current);
       pollingRef.current = null;
     }
     setIsWaitingTg(false);
@@ -82,20 +89,54 @@ function Login() {
   useEffect(() => {
     return () => {
       stopPolling();
+      if (navTimerRef.current) {
+        clearTimeout(navTimerRef.current);
+        navTimerRef.current = null;
+      }
     };
   }, []);
 
+  useEffect(() => {
+    if (!stepTelegram || !isWaitingTg) return;
+
+    const handleResumeCheck = () => {
+      if (
+        document.visibilityState === "visible" &&
+        activeTokenRef.current &&
+        typeof pollNowRef.current === "function"
+      ) {
+        pollNowRef.current();
+      }
+    };
+
+    window.addEventListener("focus", handleResumeCheck);
+    document.addEventListener("visibilitychange", handleResumeCheck);
+
+    return () => {
+      window.removeEventListener("focus", handleResumeCheck);
+      document.removeEventListener("visibilitychange", handleResumeCheck);
+    };
+  }, [stepTelegram, isWaitingTg]);
+
   // Telegram login jarayonini boshlash
   const handleStartTelegramAuth = async () => {
-    setStepTelegram(true);
+    if (loading) return;
+    stopPolling();
+    setSessionToken("");
+    setBotUrl("");
     setLoading(true);
 
     try {
       const res = await initTelegramSession();
-      if (res.success && res.token) {
+      if (res?.success && res?.token && res?.botUrl) {
         setSessionToken(res.token);
         setBotUrl(res.botUrl);
+        setStepTelegram(true);
         startPolling(res.token);
+      } else {
+        toast.error(
+          res?.message || "Telegram sessiyasini boshlab bo'lmadi.",
+        );
       }
     } catch (err) {
       toast.error(
@@ -106,23 +147,42 @@ function Login() {
     }
   };
 
-  // Botga o'tish tugmasi
-  const handleOpenBot = () => {
-    if (botUrl) {
-      window.open(botUrl, "_blank");
-    }
-  };
-
-  // Backenddan Telegram tasdiqlanganini tekshirib turish
+  // Backenddan Telegram tasdiqlanganini navbatma-navbat tekshirib turish
   const startPolling = (currentToken) => {
     stopPolling();
+    activeTokenRef.current = currentToken;
     setIsWaitingTg(true);
 
-    pollingRef.current = setInterval(async () => {
+    const scheduleNext = (delayMs = 1800) => {
+      if (activeTokenRef.current !== currentToken) return;
+      if (pollingRef.current) {
+        clearTimeout(pollingRef.current);
+      }
+      pollingRef.current = setTimeout(() => {
+        runCheck();
+      }, delayMs);
+    };
+
+    const runCheck = async () => {
+      if (activeTokenRef.current !== currentToken || inFlightRef.current) {
+        return;
+      }
+
+      if (pollingRef.current) {
+        clearTimeout(pollingRef.current);
+        pollingRef.current = null;
+      }
+
+      inFlightRef.current = true;
+      let nextDelay = 1800;
+      let shouldContinue = true;
+
       try {
         const res = await checkTelegramSession(currentToken);
+        if (activeTokenRef.current !== currentToken) return;
 
         if (res.expired || res.notFound) {
+          shouldContinue = false;
           stopPolling();
           setStepTelegram(false);
           toast.info(
@@ -134,6 +194,7 @@ function Login() {
         }
 
         if (res.verified) {
+          shouldContinue = false;
           stopPolling();
 
           if (!res.isNewUser && res.token) {
@@ -142,9 +203,9 @@ function Login() {
             toast.success(
               `Xush kelibsiz! ${res.user?.firstName || "Foydalanuvchi"} 🎉`,
             );
-            setTimeout(() => {
+            navTimerRef.current = setTimeout(() => {
               navigate("/");
-            }, 800);
+            }, 600);
           } else if (res.isNewUser && res.telegramData) {
             // 2. Foydalanuvchi yangi -> Bosqichlarga (step) o'tadi
             setTelegramInfo({
@@ -166,21 +227,34 @@ function Login() {
             setStepTelegram(false);
             setLoginStep(1); // Ism-familiya to'ldirish bosqichiga o'tish
           }
+          return;
         }
       } catch (error) {
+        if (activeTokenRef.current !== currentToken) return;
         if (
           error?.status === 404 ||
           error?.status === 410 ||
           error?.message?.includes("topilmadi")
         ) {
+          shouldContinue = false;
           stopPolling();
           setStepTelegram(false);
           toast.info(
             "Login sessiyasi eskirgan. Qaytadan kirish tugmasini bosing.",
           );
+          return;
+        }
+        nextDelay = 2500;
+      } finally {
+        inFlightRef.current = false;
+        if (shouldContinue && activeTokenRef.current === currentToken) {
+          scheduleNext(nextDelay);
         }
       }
-    }, 2000);
+    };
+
+    pollNowRef.current = runCheck;
+    scheduleNext(1500);
   };
 
   // Step 1: Ism va Familiyani tasdiqlash
@@ -200,8 +274,8 @@ function Login() {
       return;
     }
 
-    if (firstName.length < 3 || lastName.length < 3) {
-      toast.warning("Ism va familiya 3 ta belgidan kam bo'lmasligi kerak.");
+    if (firstName.length < 2 || lastName.length < 2) {
+      toast.warning("Ism va familiya 2 ta belgidan kam bo'lmasligi kerak.");
       return;
     }
 
@@ -224,6 +298,7 @@ function Login() {
 
   // Step 3: Yakuniy ro'yxatdan o'tish
   const handleCompleteRegistration = async (selectedCourse) => {
+    if (loading) return;
     const finalCourse = selectedCourse || userData.course;
     if (!finalCourse) {
       toast.warning("Iltimos, o'quv bosqichingizni tanlang.");
@@ -254,9 +329,9 @@ function Login() {
             : null,
         );
         toast.success("Ro'yxatdan o'tish muvaffaqiyatli yakunlandi! 🎉");
-        setTimeout(() => {
+        navTimerRef.current = setTimeout(() => {
           navigate("/");
-        }, 800);
+        }, 600);
       }
     } catch (err) {
       toast.error(err.message || "Ro'yxatdan o'tishda xatolik yuz berdi.");
@@ -353,15 +428,25 @@ function Login() {
             bosing. Shunda akkauntingiz avtomatik tarzda tizimga ulanadi.
           </p>
 
-          <button
-            type="button"
+          <a
+            href={botUrl || "#"}
+            target="_blank"
+            rel="noopener noreferrer"
             className="login-tg-btn"
-            onClick={handleOpenBot}
-            disabled={!botUrl || loading}
+            aria-disabled={!botUrl || loading}
+            onClick={(e) => {
+              if (!botUrl || loading) {
+                e.preventDefault();
+                return;
+              }
+              setTimeout(() => {
+                pollNowRef.current?.();
+              }, 1200);
+            }}
           >
             <FaTelegram />
             Telegram botga o'tish
-          </button>
+          </a>
 
           {isWaitingTg && (
             <div className="waiting-status-box">

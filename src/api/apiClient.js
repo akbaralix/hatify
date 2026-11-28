@@ -15,6 +15,7 @@ export async function apiClient(endpoint, options = {}) {
   };
 
   const config = {
+    credentials: "same-origin",
     ...options,
     headers,
   };
@@ -28,7 +29,11 @@ export async function apiClient(endpoint, options = {}) {
 
     // If 401 Unauthorized, clear stale session cleanly so SPA router updates
     if (response.status === 401) {
-      if (token && !endpoint.includes("/auth/telegram")) {
+      if (
+        token &&
+        getAuthToken() === token &&
+        !endpoint.includes("/auth/telegram")
+      ) {
         clearAuthSession();
       }
     }

@@ -7,6 +7,7 @@ import { clearAuthSession } from "../utils/authSession.js";
 export async function initTelegramSession() {
   return await apiClient("/api/auth/telegram/init", {
     method: "POST",
+    cache: "no-store",
   });
 }
 
@@ -16,6 +17,7 @@ export async function initTelegramSession() {
 export async function checkTelegramSession(token) {
   return await apiClient(`/api/auth/telegram/check/${token}`, {
     method: "GET",
+    cache: "no-store",
   });
 }
 
@@ -59,4 +61,9 @@ export async function getMe() {
  */
 export function logout() {
   clearAuthSession();
+  const baseUrl = import.meta.env.VITE_API_URL || "";
+  fetch(`${baseUrl}/api/auth/logout`, {
+    method: "POST",
+    credentials: "same-origin",
+  }).catch(() => {});
 }

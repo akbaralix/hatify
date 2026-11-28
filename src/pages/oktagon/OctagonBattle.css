@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Oktagon Duel - Battle Arena Styles
+   Oktagon Duel - Battle Arena Styles (Scoped & Polished)
    ========================================================================== */
 
 .octagon-battle-page {
@@ -12,8 +12,15 @@
   color: var(--text-primary);
 }
 
+.octagon-battle-page .matchmaking-cancel-btn:focus-visible,
+.octagon-battle-page .arena-opt-btn:focus-visible,
+.octagon-battle-page .result-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 /* ==================== 1. MATCHMAKING ==================== */
-.battle-matchmaking-view {
+.octagon-battle-page .battle-matchmaking-view {
   flex: 1;
   display: flex;
   align-items: center;
@@ -22,11 +29,11 @@
   box-sizing: border-box;
 }
 
-.matchmaking-card {
+.octagon-battle-page .matchmaking-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 20px;
-  padding: 44px 28px;
+  border-radius: 22px;
+  padding: 40px 28px;
   width: 100%;
   max-width: 440px;
   text-align: center;
@@ -38,17 +45,17 @@
   box-shadow: var(--shadow-card);
 }
 
-.radar-circle-wrap {
-  width: 120px;
-  height: 120px;
+.octagon-battle-page .radar-circle-wrap {
+  width: 118px;
+  height: 118px;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
-.radar-center-icon {
+.octagon-battle-page .radar-center-icon {
   width: 58px;
   height: 58px;
   border-radius: var(--radius-full);
@@ -59,38 +66,44 @@
   justify-content: center;
   font-size: 26px;
   z-index: 2;
+  box-shadow: 0 6px 18px rgba(81, 52, 228, 0.28);
 }
 
-.radar-ripple {
+.octagon-battle-page .radar-ripple {
   position: absolute;
   border: 2px solid var(--primary-border);
   border-radius: var(--radius-full);
-  animation: radarPulse 2.2s infinite ease-out;
+  animation: octagonRadarPulse 2.2s infinite ease-out;
 }
 
-.ripple-1 {
-  width: 90px;
-  height: 90px;
+.octagon-battle-page .ripple-1 {
+  width: 88px;
+  height: 88px;
 }
 
-.ripple-2 {
-  width: 120px;
-  height: 120px;
+.octagon-battle-page .ripple-2 {
+  width: 118px;
+  height: 118px;
   animation-delay: 0.9s;
 }
 
-@keyframes radarPulse {
+@keyframes octagonRadarPulse {
   0% {
-    transform: scale(0.6);
+    transform: scale(0.65);
     opacity: 1;
   }
   100% {
-    transform: scale(1.35);
+    transform: scale(1.32);
     opacity: 0;
   }
 }
 
-.matchmaking-tag {
+.octagon-battle-page .matchmaking-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
   background: var(--primary-light);
   border: 1px solid var(--primary-border);
   color: var(--primary);
@@ -98,81 +111,85 @@
   border-radius: var(--radius-pill);
   font-size: var(--font-xs);
   font-weight: 700;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
 }
 
-.matchmaking-title {
+.octagon-battle-page .matchmaking-title {
   font-size: var(--font-2xl);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text-primary);
   margin: 0;
 }
 
-.matchmaking-desc {
+.octagon-battle-page .matchmaking-desc {
   font-size: var(--font-sm);
   color: var(--text-muted);
-  margin: 0 0 14px;
-  line-height: 1.5;
-  max-width: 320px;
+  margin: 0 0 8px;
+  line-height: 1.55;
+  max-width: 330px;
 }
 
-.diff-tag-pill {
-  margin-left: 6px;
-  font-size: var(--font-xs);
+.octagon-battle-page .diff-tag-pill {
+  font-size: 11px;
   font-weight: 700;
   padding: 2px 8px;
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-pill);
 }
 
-.diff-tag-pill.diff-oson {
+.octagon-battle-page .diff-tag-pill.diff-oson {
   color: var(--color-success-dark);
   background: var(--color-success-bg);
 }
 
-.diff-tag-pill.diff-qiyin {
+.octagon-battle-page .diff-tag-pill.diff-qiyin {
   color: var(--color-warning-dark);
   background: var(--color-warning-bg);
 }
 
-.diff-tag-pill.diff-murakkab {
+.octagon-battle-page .diff-tag-pill.diff-murakkab {
   color: var(--color-danger-dark);
   background: var(--color-danger-bg);
 }
 
-.matchmaking-stakes-pill {
+.octagon-battle-page .matchmaking-stakes-pill {
   background: var(--bg-subtle);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-lg);
   padding: 8px 14px;
   font-size: var(--font-xs);
   color: var(--text-secondary);
-  margin-bottom: 12px;
-  display: inline-block;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
 }
 
-.matchmaking-cancel-btn {
+.octagon-battle-page .matchmaking-cancel-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
-  padding: 12px 24px;
+  padding: 11px 24px;
   border-radius: 14px;
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
-  transition: all var(--transition-fast);
   font-family: inherit;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-.matchmaking-cancel-btn:hover {
+.octagon-battle-page .matchmaking-cancel-btn:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
+  border-color: var(--primary-border);
 }
 
 /* ==================== 2. COUNTDOWN ==================== */
-.battle-countdown-view {
+.octagon-battle-page .battle-countdown-view {
   flex: 1;
   display: flex;
   align-items: center;
@@ -180,36 +197,38 @@
   padding: 24px 16px;
 }
 
-.vs-match-card {
+.octagon-battle-page .vs-match-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 20px;
-  padding: 40px 28px;
+  border-radius: 22px;
+  padding: 36px 24px;
   width: 100%;
   max-width: 520px;
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 22px;
   box-sizing: border-box;
   box-shadow: var(--shadow-card);
 }
 
-.vs-players-row {
+.octagon-battle-page .vs-players-row {
   display: flex;
   align-items: center;
-  justify-content: space-around;
-  gap: 16px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.vs-player-box {
+.octagon-battle-page .vs-player-box {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 6px;
 }
 
-.vs-avatar-circle {
+.octagon-battle-page .vs-avatar-circle {
   width: 68px;
   height: 68px;
   border-radius: var(--radius-full);
@@ -220,53 +239,62 @@
   justify-content: center;
   font-size: 26px;
   font-weight: 700;
+  flex-shrink: 0;
+  box-shadow: 0 6px 16px rgba(81, 52, 228, 0.24);
 }
 
-.vs-avatar-circle.rival {
+.octagon-battle-page .vs-avatar-circle.rival {
   background: var(--color-danger);
+  box-shadow: 0 6px 16px rgba(229, 57, 53, 0.24);
 }
 
-.vs-name {
+.octagon-battle-page .vs-name {
   font-size: var(--font-lg);
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.vs-xp {
+.octagon-battle-page .vs-xp {
   font-size: var(--font-sm);
   font-weight: 600;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
-.vs-center-badge {
+.octagon-battle-page .vs-center-badge {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
+  padding: 0 6px;
 }
 
-.vs-text {
-  font-size: var(--font-2xl);
+.octagon-battle-page .vs-text {
+  font-size: var(--font-xl);
   font-weight: 900;
   color: var(--text-light);
   letter-spacing: 2px;
 }
 
-.vs-count-num {
+.octagon-battle-page .vs-count-num {
   font-size: 48px;
   font-weight: 800;
   color: var(--primary);
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  animation: scaleTick 1s infinite ease-out;
+  animation: octagonScaleTick 1s infinite ease-out;
 }
 
-@keyframes scaleTick {
+@keyframes octagonScaleTick {
   0% {
-    transform: scale(1.3);
-    opacity: 0.8;
+    transform: scale(1.26);
+    opacity: 0.78;
   }
   100% {
     transform: scale(1);
@@ -274,49 +302,55 @@
   }
 }
 
-.vs-ready-notice {
+.octagon-battle-page .vs-ready-notice {
   font-size: var(--font-base);
   font-weight: 600;
   color: var(--primary);
   background: var(--primary-light);
   border: 1px solid var(--primary-border);
-  padding: 8px 16px;
+  padding: 9px 18px;
   border-radius: var(--radius-pill);
   align-self: center;
 }
 
 /* ==================== 3. BATTLE ARENA ==================== */
-.battle-arena-view {
+.octagon-battle-page .battle-arena-view {
   flex: 1;
   display: flex;
   flex-direction: column;
   max-width: 860px;
   width: 100%;
   margin: 0 auto;
-  padding: 16px 18px 40px;
+  padding: 20px 18px 40px;
   box-sizing: border-box;
   gap: 14px;
 }
 
-.arena-top-header {
+.octagon-battle-page .arena-top-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 16px;
+  border-radius: 18px;
   padding: 12px 18px;
   gap: 12px;
   box-shadow: var(--shadow-card);
 }
 
-.fighter-badge {
+.octagon-battle-page .fighter-badge {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: 1;
+  min-width: 0;
 }
 
-.fighter-avatar {
+.octagon-battle-page .fighter-badge.rival {
+  justify-content: flex-end;
+}
+
+.octagon-battle-page .fighter-avatar {
   width: 40px;
   height: 40px;
   border-radius: var(--radius-full);
@@ -327,55 +361,66 @@
   justify-content: center;
   font-size: 16px;
   font-weight: 700;
+  flex-shrink: 0;
 }
 
-.fighter-avatar.rival {
+.octagon-battle-page .fighter-avatar.rival {
   background: var(--color-danger);
 }
 
-.fighter-info {
+.octagon-battle-page .fighter-info {
   display: flex;
   flex-direction: column;
   gap: 1px;
+  min-width: 0;
 }
 
-.fighter-info.text-right {
+.octagon-battle-page .fighter-info.text-right {
   text-align: right;
+  align-items: flex-end;
 }
 
-.fighter-name {
+.octagon-battle-page .fighter-name {
   font-size: var(--font-sm);
   font-weight: 700;
   color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  display: block;
 }
 
-.fighter-score {
+.octagon-battle-page .fighter-score {
   font-size: var(--font-sm);
   font-weight: 700;
   color: var(--primary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.fighter-badge.rival .fighter-score {
+.octagon-battle-page .fighter-badge.rival .fighter-score {
   color: var(--color-danger);
 }
 
-.arena-center-status {
+.octagon-battle-page .arena-center-status {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  flex-shrink: 0;
 }
 
-.question-step-badge {
+.octagon-battle-page .question-step-badge {
   font-size: var(--font-xs);
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.arena-timer-pill {
+.octagon-battle-page .arena-timer-pill {
   background: var(--bg-muted);
   border: 1px solid var(--border-color);
   padding: 4px 14px;
@@ -384,16 +429,17 @@
   font-weight: 700;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.arena-timer-pill.urgent {
+.octagon-battle-page .arena-timer-pill.urgent {
   background: var(--color-danger-bg);
   border-color: var(--color-danger-border);
   color: var(--color-danger-dark);
-  animation: pulseTimer 0.7s infinite;
+  animation: octagonPulseTimer 0.7s infinite;
 }
 
-@keyframes pulseTimer {
+@keyframes octagonPulseTimer {
   0%,
   100% {
     transform: scale(1);
@@ -403,31 +449,31 @@
   }
 }
 
-.opponent-status-strip {
+.octagon-battle-page .opponent-status-strip {
   display: flex;
   justify-content: center;
 }
 
-.opp-indicator {
+.octagon-battle-page .opp-indicator {
   font-size: var(--font-xs);
   font-weight: 600;
-  padding: 4px 14px;
+  padding: 5px 14px;
   border-radius: var(--radius-pill);
 }
 
-.opp-indicator.waiting {
+.octagon-battle-page .opp-indicator.waiting {
   background: var(--bg-muted);
   color: var(--text-muted);
 }
 
-.opp-indicator.ready {
+.octagon-battle-page .opp-indicator.ready {
   background: var(--color-success-bg);
   color: var(--color-success-dark);
   border: 1px solid var(--color-success-border);
 }
 
 /* Question Banner */
-.arena-question-card {
+.octagon-battle-page .arena-question-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 20px;
@@ -440,7 +486,7 @@
   box-shadow: var(--shadow-card);
 }
 
-.q-category-tag {
+.octagon-battle-page .q-category-tag {
   font-size: var(--font-xs);
   font-weight: 600;
   color: var(--primary);
@@ -450,42 +496,58 @@
   border-radius: var(--radius-pill);
 }
 
-.arena-question-text {
+.octagon-battle-page .arena-question-text {
   font-size: clamp(17px, 3.8vw, 22px);
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
   line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 /* Options Grid */
-.arena-options-grid {
+.octagon-battle-page .arena-options-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
-.arena-opt-btn {
+.octagon-battle-page .arena-opt-btn {
   background: var(--bg-card);
   border: 1.5px solid var(--border-color);
   border-radius: 16px;
-  padding: 16px 20px;
+  padding: 16px 18px;
   display: flex;
   align-items: center;
   gap: 12px;
   cursor: pointer;
   font-family: inherit;
-  transition: all var(--transition-fast);
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast),
+    transform var(--transition-fast),
+    opacity var(--transition-fast);
   text-align: left;
   box-shadow: var(--shadow-xs);
+  min-width: 0;
 }
 
-.arena-opt-btn:hover:not(:disabled) {
+.octagon-battle-page .arena-opt-btn:hover:not(:disabled) {
   border-color: var(--primary);
   background: var(--primary-light);
+  transform: translateY(-1px);
 }
 
-.opt-number-char {
+.octagon-battle-page .arena-opt-btn:disabled {
+  cursor: default;
+}
+
+.octagon-battle-page .arena-opt-btn:disabled:not(.is-selected):not(.is-correct):not(.is-wrong):not(.is-dimmed) {
+  opacity: 0.72;
+}
+
+.octagon-battle-page .opt-number-char {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-full);
@@ -500,58 +562,68 @@
   flex-shrink: 0;
 }
 
-.opt-text-val {
+.octagon-battle-page .opt-text-val {
   flex: 1;
+  min-width: 0;
   font-size: var(--font-md);
   font-weight: 600;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
-.opt-icon-status {
+.octagon-battle-page .opt-icon-status {
   font-size: 22px;
+  flex-shrink: 0;
 }
 
-.opt-icon-status.success {
+.octagon-battle-page .opt-icon-status.success {
   color: var(--color-success);
 }
 
-.opt-icon-status.error {
+.octagon-battle-page .opt-icon-status.error {
   color: var(--color-danger);
 }
 
-.arena-opt-btn.is-selected {
+.octagon-battle-page .arena-opt-btn.is-selected {
   border-color: var(--primary);
   background: var(--primary-light);
 }
 
-.arena-opt-btn.is-correct {
+.octagon-battle-page .arena-opt-btn.is-selected .opt-number-char {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--text-white);
+}
+
+.octagon-battle-page .arena-opt-btn.is-correct {
   border-color: var(--color-success);
   background: var(--color-success-bg);
 }
 
-.arena-opt-btn.is-correct .opt-number-char {
+.octagon-battle-page .arena-opt-btn.is-correct .opt-number-char {
   background: var(--color-success);
   color: var(--text-white);
   border-color: var(--color-success);
 }
 
-.arena-opt-btn.is-wrong {
+.octagon-battle-page .arena-opt-btn.is-wrong {
   border-color: var(--color-danger);
   background: var(--color-danger-bg);
 }
 
-.arena-opt-btn.is-wrong .opt-number-char {
+.octagon-battle-page .arena-opt-btn.is-wrong .opt-number-char {
   background: var(--color-danger);
   color: var(--text-white);
   border-color: var(--color-danger);
 }
 
-.arena-opt-btn.is-dimmed {
-  opacity: 0.35;
+.octagon-battle-page .arena-opt-btn.is-dimmed {
+  opacity: 0.42;
 }
 
 /* ==================== 4. RESULT VIEW ==================== */
-.battle-result-view {
+.octagon-battle-page .battle-result-view {
   flex: 1;
   display: flex;
   align-items: center;
@@ -559,10 +631,10 @@
   padding: 24px 16px;
 }
 
-.result-card {
+.octagon-battle-page .result-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 20px;
+  border-radius: 22px;
   padding: 36px 24px;
   width: 100%;
   max-width: 480px;
@@ -575,7 +647,7 @@
   box-shadow: var(--shadow-card);
 }
 
-.result-icon-badge {
+.octagon-battle-page .result-icon-badge {
   width: 64px;
   height: 64px;
   border-radius: var(--radius-full);
@@ -586,113 +658,131 @@
   margin-bottom: 4px;
 }
 
-.result-icon-badge.victory {
+.octagon-battle-page .result-icon-badge.victory {
   background: var(--color-warning-bg);
   color: var(--color-warning-dark);
   border: 2px solid var(--color-warning-border);
 }
 
-.result-icon-badge.defeat {
+.octagon-battle-page .result-icon-badge.defeat {
   background: var(--color-danger-bg);
   color: var(--color-danger-dark);
   border: 2px solid var(--color-danger-border);
 }
 
-.result-icon-badge.draw {
+.octagon-battle-page .result-icon-badge.draw {
   background: var(--bg-muted);
   color: var(--text-secondary);
   border: 2px solid var(--border-hover);
 }
 
-.result-subtitle {
-  font-size: var(--font-sm);
-  font-weight: 600;
+.octagon-battle-page .result-subtitle {
+  font-size: var(--font-xs);
+  font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.6px;
 }
 
-.result-title {
-  font-size: var(--font-3xl);
+.octagon-battle-page .result-title {
+  font-size: clamp(1.25rem, 4vw, 1.5rem);
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
+  text-wrap: balance;
 }
 
-.xp-change-pill {
+.octagon-battle-page .xp-change-pill {
   font-size: var(--font-base);
   font-weight: 700;
   padding: 8px 20px;
   border-radius: var(--radius-pill);
-  margin: 4px 0 10px;
+  margin: 4px 0 8px;
   font-variant-numeric: tabular-nums;
 }
 
-.xp-change-pill.positive {
+.octagon-battle-page .xp-change-pill.positive {
   background: var(--color-success-bg);
   color: var(--color-success-dark);
   border: 1px solid var(--color-success-border);
 }
 
-.xp-change-pill.negative {
+.octagon-battle-page .xp-change-pill.negative {
   background: var(--color-danger-bg);
   color: var(--color-danger-dark);
   border: 1px solid var(--color-danger-border);
 }
 
-.result-score-comparison {
+.octagon-battle-page .xp-change-pill.neutral {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-color);
+}
+
+.octagon-battle-page .result-score-comparison {
   width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-around;
+  justify-content: space-between;
+  gap: 12px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-color);
   border-radius: 16px;
   padding: 16px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
+  box-sizing: border-box;
 }
 
-.comparison-box {
+.octagon-battle-page .comparison-box {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 2px;
 }
 
-.comp-label {
+.octagon-battle-page .comp-label {
   font-size: var(--font-sm);
   font-weight: 600;
   color: var(--text-muted);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.comp-points {
+.octagon-battle-page .comp-points {
   font-size: var(--font-2xl);
   font-weight: 800;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.comparison-box.you .comp-points {
+.octagon-battle-page .comparison-box.you .comp-points {
   color: var(--primary);
 }
 
-.comparison-box.rival .comp-points {
+.octagon-battle-page .comparison-box.rival .comp-points {
   color: var(--color-danger);
 }
 
-.comp-vs {
+.octagon-battle-page .comp-vs {
   font-size: var(--font-base);
   font-weight: 800;
   color: var(--text-light);
+  flex-shrink: 0;
 }
 
-.result-actions-row {
+.octagon-battle-page .result-actions-row {
   display: flex;
   flex-direction: column;
   gap: 10px;
   width: 100%;
 }
 
-.result-btn {
+.octagon-battle-page .result-btn {
   width: 100%;
   padding: 13px 20px;
   border-radius: 14px;
@@ -704,107 +794,139 @@
   justify-content: center;
   gap: 8px;
   font-family: inherit;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
-.result-btn.primary {
+.octagon-battle-page .result-btn.primary {
   background: var(--primary);
   color: var(--text-white);
   border: 1.5px solid var(--primary);
 }
 
-.result-btn.primary:hover {
+.octagon-battle-page .result-btn.primary:hover {
   background: var(--primary-hover);
+  border-color: var(--primary-hover);
 }
 
-.result-btn.secondary {
+.octagon-battle-page .result-btn.secondary {
   background: var(--bg-subtle);
   color: var(--text-secondary);
   border: 1px solid var(--border-color);
 }
 
-.result-btn.secondary:hover {
+.octagon-battle-page .result-btn.secondary:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
 }
 
 /* --- Mobile Responsiveness --- */
 @media (max-width: 640px) {
-  .arena-options-grid {
+  .octagon-battle-page .battle-arena-view {
+    padding: 12px 12px 32px;
+    gap: 12px;
+  }
+
+  .octagon-battle-page .arena-options-grid {
     grid-template-columns: 1fr;
   }
-  .arena-top-header {
-    padding: 8px 12px;
-    border-radius: var(--radius-2xl);
+
+  .octagon-battle-page .arena-question-card {
+    padding: 22px 16px;
+  }
+
+  .octagon-battle-page .arena-opt-btn {
+    padding: 14px 16px;
+  }
+
+  .octagon-battle-page .arena-top-header {
+    padding: 10px 12px;
+    border-radius: 16px;
     gap: 8px;
   }
-  .fighter-badge {
+
+  .octagon-battle-page .fighter-badge {
     gap: 8px;
-    min-width: 0;
-    flex: 1;
   }
-  .fighter-badge.rival {
-    justify-content: flex-end;
-  }
-  .fighter-avatar {
+
+  .octagon-battle-page .fighter-avatar {
     width: 36px;
     height: 36px;
-    min-width: 36px;
     font-size: 14px;
-    flex-shrink: 0;
   }
-  .fighter-info {
-    min-width: 0;
-    overflow: hidden;
-  }
-  .fighter-name {
+
+  .octagon-battle-page .fighter-name {
     font-size: 12px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
-    max-width: 80px;
   }
-  .fighter-score {
+
+  .octagon-battle-page .fighter-score {
     font-size: 12px;
-    white-space: nowrap;
   }
-  .arena-center-status {
-    flex-shrink: 0;
+
+  .octagon-battle-page .arena-center-status {
     gap: 2px;
   }
-  .question-step-badge {
+
+  .octagon-battle-page .question-step-badge {
     font-size: 10px;
-    white-space: nowrap;
   }
-  .arena-timer-pill {
+
+  .octagon-battle-page .arena-timer-pill {
     padding: 3px 10px;
     font-size: 11px;
-    white-space: nowrap;
   }
 }
 
-@media (max-width: 400px) {
-  .arena-top-header {
-    padding: 6px 10px;
-    border-radius: var(--radius-xl);
+@media (max-width: 420px) {
+  .octagon-battle-page .matchmaking-card,
+  .octagon-battle-page .vs-match-card,
+  .octagon-battle-page .result-card {
+    padding: 28px 16px;
+    border-radius: 18px;
+  }
+
+  .octagon-battle-page .vs-avatar-circle {
+    width: 56px;
+    height: 56px;
+    font-size: 22px;
+  }
+
+  .octagon-battle-page .vs-count-num {
+    font-size: 40px;
+  }
+
+  .octagon-battle-page .arena-top-header {
+    padding: 8px 10px;
     gap: 6px;
   }
-  .fighter-avatar {
+
+  .octagon-battle-page .fighter-avatar {
     width: 32px;
     height: 32px;
-    min-width: 32px;
     font-size: 13px;
   }
-  .fighter-name {
-    font-size: 11px;
-    max-width: 65px;
-  }
-  .fighter-score {
+
+  .octagon-battle-page .fighter-name,
+  .octagon-battle-page .fighter-score {
     font-size: 11px;
   }
-  .arena-timer-pill {
+
+  .octagon-battle-page .arena-timer-pill {
     padding: 2px 8px;
     font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .octagon-battle-page .radar-ripple,
+  .octagon-battle-page .vs-count-num,
+  .octagon-battle-page .arena-timer-pill.urgent {
+    animation: none;
+  }
+
+  .octagon-battle-page .arena-opt-btn {
+    transition: none;
   }
 }

@@ -9,6 +9,7 @@ import {
 } from "react-icons/io5";
 import { LuSword, LuBrain } from "react-icons/lu";
 import ModalOverlay from "../../components/ModalOverlay";
+import { getStoredAuthUser } from "../../utils/authSession.js";
 import "./OctagonHome.css";
 
 const MATH_DIFFICULTIES = [
@@ -95,19 +96,12 @@ export default function OctagonHome() {
   const [tempDifficulty, setTempDifficulty] = useState(mathDifficulty);
 
   // Foydalanuvchi ma'lumotlari
-  const currentUser = (() => {
-    try {
-      const u =
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user"));
-      if (u) return u;
-      const p =
-        JSON.parse(localStorage.getItem("hatify_user_profile")) ||
-        JSON.parse(localStorage.getItem("ziyo_user_profile"));
-      if (p) return p;
-    } catch {}
-    return { firstName: "Jangchi", xp: 120, rank: 1 };
-  })();
+  const currentUser =
+    getStoredAuthUser({ firstName: "Jangchi", xp: 120, rank: 1 }) || {
+      firstName: "Jangchi",
+      xp: 120,
+      rank: 1,
+    };
 
   const handleOpenSettings = (e) => {
     e.stopPropagation();
@@ -143,18 +137,19 @@ export default function OctagonHome() {
             className="octagon-circle-btn"
             onClick={() => navigate("/oyinlar")}
             title="O'yinlarga qaytish"
+            aria-label="O'yinlarga qaytish"
           >
             <IoArrowBack />
           </button>
           <div>
             <div className="octagon-brand-tag">
-              <LuSword /> JONLI 1V1 DUEL
+              <LuSword aria-hidden="true" /> JONLI 1V1 DUEL
             </div>
           </div>
         </div>
 
         <div className="octagon-user-stat-badge">
-          <IoTrophy className="stat-icon-gold" />
+          <IoTrophy className="stat-icon-gold" aria-hidden="true" />
           <span className="stat-xp-val">{currentUser.xp || 0} XP</span>
         </div>
       </header>
@@ -163,7 +158,7 @@ export default function OctagonHome() {
       <div className="octagon-section">
         <div className="section-title-wrap">
           <h3 className="section-title">
-            <LuBrain /> Jang yo‘nalishini tanlang
+            <LuBrain aria-hidden="true" /> Jang yo‘nalishini tanlang
           </h3>
           <span className="section-sub">
             O‘zingiz kuchli bo‘lgan fanni tanlang
@@ -176,11 +171,22 @@ export default function OctagonHome() {
             return (
               <div
                 key={d.id}
+                role="button"
+                tabIndex={0}
+                aria-pressed={isSelected}
                 className={`discipline-card ${isSelected ? "selected" : ""}`}
                 onClick={() => setSelectedDiscipline(d.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedDiscipline(d.id);
+                  }
+                }}
               >
                 <div className="discipline-card-top">
-                  <span className="discipline-icon-box">{d.icon}</span>
+                  <span className="discipline-icon-box" aria-hidden="true">
+                    {d.icon}
+                  </span>
                   <div className="discipline-card-badges">
                     {d.id === "matematika" && (
                       <span
@@ -208,6 +214,7 @@ export default function OctagonHome() {
                         className="discipline-settings-btn"
                         onClick={handleOpenSettings}
                         title="Matematika darajasini sozlash"
+                        aria-label="Matematika darajasini sozlash"
                       >
                         <IoSettingsOutline />
                       </button>
@@ -222,12 +229,9 @@ export default function OctagonHome() {
                 </div>
 
                 <div className="discipline-card-action">
-                  <button
-                    type="button"
-                    className={`select-btn ${isSelected ? "active" : ""}`}
-                  >
+                  <span className={`select-btn ${isSelected ? "active" : ""}`}>
                     {isSelected ? "Tanlangan ✓" : "Tanlash"}
-                  </button>
+                  </span>
                 </div>
               </div>
             );
@@ -242,7 +246,7 @@ export default function OctagonHome() {
           className="octagon-start-btn"
           onClick={handleStartBattle}
         >
-          <IoFlash /> Jangga kirish (1v1)
+          <IoFlash aria-hidden="true" /> Jangga kirish (1v1)
         </button>
       </div>
 
@@ -255,13 +259,14 @@ export default function OctagonHome() {
         <div className="octagon-settings-modal">
           <div className="settings-modal-header">
             <div className="settings-header-title">
-              <IoSettingsOutline className="settings-title-icon" />
+              <IoSettingsOutline className="settings-title-icon" aria-hidden="true" />
               <h3>Matematika darajasini sozlash</h3>
             </div>
             <button
               type="button"
               className="close-modal-btn"
               onClick={() => setIsSettingsOpen(false)}
+              aria-label="Yopish"
             >
               <IoClose />
             </button>

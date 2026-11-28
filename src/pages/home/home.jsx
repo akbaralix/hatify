@@ -4,7 +4,11 @@ import { MdNotificationsNone } from "react-icons/md";
 import { GoTrophy, GoBook } from "react-icons/go";
 import { IoGameControllerOutline, IoArrowForward } from "react-icons/io5";
 import { getUserProfile } from "../../api/userApi";
-import { getAuthToken, subscribeAuthToken } from "../../utils/authSession.js";
+import {
+  getAuthToken,
+  getStoredAuthUser,
+  subscribeAuthToken,
+} from "../../utils/authSession.js";
 
 import hatifyLogo from "../../assets/hatify-logo.png";
 import liveJoin from "../../assets/rasmlar/live-join.svg";
@@ -43,21 +47,11 @@ function Home() {
   const [showNotifications, setShowNotifications] = useState(false);
 
   const getStoredUser = useCallback(() => {
-    try {
-      return (
-        JSON.parse(localStorage.getItem("hatify_user")) ||
-        JSON.parse(localStorage.getItem("hatify_user_profile")) ||
-        JSON.parse(localStorage.getItem("ziyo_user")) ||
-        JSON.parse(localStorage.getItem("ziyo_user_profile")) ||
-        {}
-      );
-    } catch {
-      return {};
-    }
+    return getStoredAuthUser({});
   }, []);
 
   const [xp, setXp] = useState(() => {
-    const u = getStoredUser();
+    const u = getStoredAuthUser({});
     return u?.xp ?? u?.points ?? 0;
   });
 
@@ -243,7 +237,7 @@ function Home() {
           </div>
           <div className="home-card-info">
             <h3>Intellektual O'yinlar</h3>
-            <p>Oktagon, Jumanji, Sehrli Baraban va Hatify Quiz o'yinlari.</p>
+            <p>Oktagon, Sehrli Baraban va Hatify Quiz o'yinlari.</p>
           </div>
         </Link>
 

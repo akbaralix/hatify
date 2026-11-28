@@ -16,6 +16,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import pptxgen from "pptxgenjs";
+import { generateAiSlides } from "../../api/quizApi.js";
 import "./slayd.css";
 
 const DRAFT_KEY = "ziyo_slayd_draft";
@@ -91,35 +92,37 @@ const CURATED_IMAGES = [
   "https://images.unsplash.com/photo-1553877522-43269d4ea984?auto=format&fit=crop&w=900&q=80",
 ];
 
+function readSavedSlideDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const draft = JSON.parse(raw);
+    if (draft?.slides?.length > 0) return draft;
+  } catch {}
+  return null;
+}
+
 function SlaydYaratish() {
   const navigate = useNavigate();
-  const [slaydText, setSlaydText] = useState("");
+  const [initialDraft] = useState(() => readSavedSlideDraft());
+  const [slaydText, setSlaydText] = useState(() => initialDraft?.slaydText || "");
   const [showSlideList, setShowSlideList] = useState(false);
   const [selectedCount, setSelectedCount] = useState(8);
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState("");
 
-  const [slides, setSlides] = useState(null);
+  const [slides, setSlides] = useState(() => initialDraft?.slides || null);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
-  const [currentTheme, setCurrentTheme] = useState(THEMES[0]);
+  const [currentTheme, setCurrentTheme] = useState(
+    () => THEMES.find((t) => t.id === initialDraft?.themeId) || THEMES[0],
+  );
 
-  // ── LocalStorage dan draft yuklash (bir marta)
+  // ── Draft tiklanganda xabar berish (bir marta)
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(DRAFT_KEY);
-      if (raw) {
-        const draft = JSON.parse(raw);
-        if (draft.slides && draft.slides.length > 0) {
-          setSlaydText(draft.slaydText || "");
-          setSlides(draft.slides);
-          setActiveSlideIndex(0);
-          const savedTheme = THEMES.find((t) => t.id === draft.themeId);
-          if (savedTheme) setCurrentTheme(savedTheme);
-          toast.info("Oldingi ishingiz tiklandi! 💾", { autoClose: 3000 });
-        }
-      }
-    } catch {}
-  }, []);
+    if (initialDraft?.slides?.length > 0) {
+      toast.info("Oldingi ishingiz tiklandi! 💾", { autoClose: 3000 });
+    }
+  }, [initialDraft]);
 
   // ── slides yoki theme o'zgarganda avtomatik saqlash
   useEffect(() => {
@@ -161,209 +164,42 @@ function SlaydYaratish() {
     setLoading(true);
     setLoadingStep("Mavzu chuqur tahlil qilinmoqda...");
 
-    const apiKey = import.meta.env.VITE_GEMINI_API_KEY || "";
-    if (!apiKey) {
-      toast.error(
-        "Gemini API kaliti topilmadi (.env faylida VITE_GEMINI_API_KEY ni sozlang)!",
-      );
-      setLoading(false);
-      setLoadingStep("");
-      return;
-    }
-
-    const prompt = `Sen dunyo darajasidagi professional Gamma.app taqdimot dizayneri va analitigisan.
-Mavzu: "${slaydText}"
-Jami slaydlar soni: ${selectedCount} ta.
-
-QAT'IY QOIDA: Barcha sahifalar bir xil bo'lib qolishi mutlaqo MUMKIN EMAS! Har bir slayd quyidagi Gamma layoutlaridan biriga ega bo'lsin:
-1. "cover" - Asosiy muqova (sarlavha, jozibali taglavha, 2 ta kirish fikri).
-2. "cards" - 3 ta mustaqil tahliliy karta (har birida o'z sarlavhasi va batafsil tushuntirish matni).
-3. "stats" - 3 ta muhim raqam/statistika (value: masalan "85%", "$2.4M", "3.5x"; label: ko'rsatkich nomi; desc: izoh).
-4. "split" - Matn va yonidagi tasvir (chapda sarlavha, chuqur fikrlar bulletlari, o'ngda tasvir kalit so'zi).
-5. "process" - 3 bosqichli jarayon (01, 02, 03 qadamlar, har birining nomi va tavsifi).
-6. "comparison" - 2 tomonlama taqqoslash (masalan: "An'anaviy usul" vs "Zamonaviy innovatsion usul", har birida 2-3 ta band).
-7. "conclusion" - Yakuniy xulosa (katta ilhomlantiruvchi iqtibos, asosiy xulosalar bulletlari).
-
-Slaydlar ketma-ketligi:
-- 1-slayd doimo "cover"
-- 2-slayd "cards" yoki "stats"
-- 3-slayd "split"
-- 4-slayd "process" yoki "comparison"
-- Keyingi slaydlar navbatma-navbat: "stats", "cards", "split", "comparison"
-- Oxirgi slayd "conclusion"
-
-Javobni FAQAT toza JSON massiv ko'rinishida qaytar (markdown va boshqa matnsiz):
-[
-  {
-    "id": 1,
-    "layout": "cover",
-    "badge": "Kirish",
-    "title": "Mavzu nomi",
-    "subtitle": "Kengroq tushuntirish va taqdimot g'oyasi",
-    "bullets": ["Asosiy maqsad va yo'nalish", "Kutilayotgan natijalar"],
-    "imageKeyword": "technology futuristic innovation concept"
-  },
-  {
-    "id": 2,
-    "layout": "cards",
-    "badge": "Asosiy Ustunlar",
-    "title": "Soha Yo'nalishlari",
-    "subtitle": "Uchta asosiy strategik yo'nalish tahlili",
-    "cards": [
-      { "title": "1-yo'nalish", "desc": "Batafsil tushuntirish..." },
-      { "title": "2-yo'nalish", "desc": "Batafsil tushuntirish..." },
-      { "title": "3-yo'nalish", "desc": "Batafsil tushuntirish..." }
-    ]
-  },
-  {
-    "id": 3,
-    "layout": "stats",
-    "badge": "Raqamlar va Dalillar",
-    "title": "Asosiy Ko'rsatkichlar",
-    "subtitle": "Sohadagi eng muhim tahliliy ma'lumotlar",
-    "stats": [
-      { "value": "85%", "label": "Samaradorlik", "desc": "Jarayonlarni optimallashtirish hisobiga" },
-      { "value": "2.4x", "label": "O'sish sur'ati", "desc": "So'nggi 3 yillik dinamika bo'yicha" },
-      { "value": "100+", "label": "Amaliy yechimlar", "desc": "Global bozorda joriy qilingan loyihalar" }
-    ]
-  },
-  {
-    "id": 4,
-    "layout": "split",
-    "badge": "Tafsilotlar",
-    "title": "Chuqur Tahlil",
-    "subtitle": "Amaliy tajriba va asosiy omillar",
-    "bullets": [
-      "Birinchi muhim tahliliy fikr va asos",
-      "Ikkinchi amaliy jihat va uning ahamiyati",
-      "Uchinchi istiqbolli imkoniyat"
-    ],
-    "imageKeyword": "business analytics strategy planning modern"
-  },
-  {
-    "id": 5,
-    "layout": "process",
-    "badge": "Bosqichlar",
-    "title": "Amalga Oshirish Rejasi",
-    "subtitle": "Muvaffaqiyatga eltuvchi qadamlar",
-    "steps": [
-      { "step": "01", "title": "Tadqiqot", "desc": "Dastlabki tahlil va rejalashtirish" },
-      { "step": "02", "title": "Ishlab chiqish", "desc": "Asosiy yechimni tayyorlash va testlash" },
-      { "step": "03", "title": "Kengaytirish", "desc": "To'liq joriy etish va monitoring" }
-    ]
-  },
-  {
-    "id": 6,
-    "layout": "comparison",
-    "badge": "Taqqoslash",
-    "title": "Yondashuvlar Qiyosi",
-    "subtitle": "Klassik va zamonaviy usullar farqi",
-    "columns": [
-      { "title": "An'anaviy usul", "points": ["Vaqt talab etadi", "Cheklangan moslashuvchanlik", "Qo'lda boshqaruv"] },
-      { "title": "Zamonaviy innovatsion usul", "points": ["Tezkor natija", "Yuqori samaradorlik", "To'liq avtomatlashtirish"] }
-    ]
-  },
-  {
-    "id": 7,
-    "layout": "conclusion",
-    "badge": "Xulosa",
-    "title": "Kelajak Istiqbollari",
-    "subtitle": "Asosiy xulosalar va navbatdagi qadamlar",
-    "quote": "Innovatsiyalar va to'g'ri strategiya ertangi kun muvaffaqiyatining mustahkam poydevoridir.",
-    "bullets": [
-      "Doimiy rivojlanish va yangi bilimlarni o'zlashtirish",
-      "Texnologik yechimlarni amaliyotga dadil tatbiq etish"
-    ]
-  }
-]
-Matnlar chuqur, mazmunli, o'zbek tilida bexato va jozibali bo'lsin. Qisqartirib tashlama.`;
-
-    const requestBody = {
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        responseMimeType: "application/json",
-        temperature: 0.7,
-      },
-    };
-
     try {
       setLoadingStep("Hatify slaydlari generatsiya qilinmoqda...");
-      let response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(requestBody),
-        },
-      );
+      const res = await generateAiSlides({
+        topic: slaydText.trim(),
+        count: selectedCount,
+      });
 
-      // Agar xato bo'lsa, zaxira model bilan qayta urinish
-      if (!response.ok) {
-        setLoadingStep("Qayta urinilmoqda...");
-        response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(requestBody),
-          },
-        );
-      }
+      const parsed = res?.slides;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const normalized = parsed.map((s, idx) => ({
+          id: s.id || Date.now() + idx,
+          layout: s.layout || (idx === 0 ? "cover" : "split"),
+          badge: s.badge || `Bo'lim ${idx + 1}`,
+          title: s.title || `Slayd ${idx + 1}`,
+          subtitle: s.subtitle || "",
+          bullets: Array.isArray(s.bullets) ? s.bullets : [],
+          cards: Array.isArray(s.cards) ? s.cards : [],
+          stats: Array.isArray(s.stats) ? s.stats : [],
+          steps: Array.isArray(s.steps) ? s.steps : [],
+          columns: Array.isArray(s.columns) ? s.columns : [],
+          quote: s.quote || "",
+          imageKeyword: s.imageKeyword || "modern innovation technology",
+          imageUrl: CURATED_IMAGES[idx % CURATED_IMAGES.length],
+        }));
 
-      const data = await response.json();
-      if (data.candidates && data.candidates[0]?.content) {
-        let rawJsonText = data.candidates[0].content.parts[0].text.trim();
-
-        // Markdown teglarni tozalash
-        if (rawJsonText.startsWith("```json")) {
-          rawJsonText = rawJsonText
-            .replace(/^```json\s*/, "")
-            .replace(/```\s*$/, "")
-            .trim();
-        } else if (rawJsonText.startsWith("```")) {
-          rawJsonText = rawJsonText
-            .replace(/^```\s*/, "")
-            .replace(/```\s*$/, "")
-            .trim();
-        }
-
-        const firstBracket = rawJsonText.indexOf("[");
-        const lastBracket = rawJsonText.lastIndexOf("]");
-        if (firstBracket !== -1 && lastBracket !== -1) {
-          rawJsonText = rawJsonText.substring(firstBracket, lastBracket + 1);
-        }
-
-        const parsed = JSON.parse(rawJsonText);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const normalized = parsed.map((s, idx) => ({
-            id: s.id || Date.now() + idx,
-            layout: s.layout || (idx === 0 ? "cover" : "split"),
-            badge: s.badge || `Bo'lim ${idx + 1}`,
-            title: s.title || `Slayd ${idx + 1}`,
-            subtitle: s.subtitle || "",
-            bullets: Array.isArray(s.bullets) ? s.bullets : [],
-            cards: Array.isArray(s.cards) ? s.cards : [],
-            stats: Array.isArray(s.stats) ? s.stats : [],
-            steps: Array.isArray(s.steps) ? s.steps : [],
-            columns: Array.isArray(s.columns) ? s.columns : [],
-            quote: s.quote || "",
-            imageKeyword: s.imageKeyword || "modern innovation technology",
-            imageUrl: CURATED_IMAGES[idx % CURATED_IMAGES.length],
-          }));
-
-          setSlides(normalized);
-          setActiveSlideIndex(0);
-          toast.success("Taqdimot muvaffaqiyatli yaratildi! 🎉");
-        } else {
-          throw new Error("Bo'sh slaydlar ro'yxati");
-        }
+        setSlides(normalized);
+        setActiveSlideIndex(0);
+        toast.success("Taqdimot muvaffaqiyatli yaratildi! 🎉");
       } else {
-        throw new Error(data.error?.message || "Gemini javob bermadi");
+        throw new Error("Bo'sh slaydlar ro'yxati");
       }
     } catch (error) {
       console.error("Xatolik:", error);
       toast.error(
-        "Slayd yaratishda xatolik yuz berdi. Qaytadan urinib ko'ring.",
+        error?.message ||
+          "Slayd yaratishda xatolik yuz berdi. Qaytadan urinib ko'ring.",
       );
     } finally {
       setLoading(false);

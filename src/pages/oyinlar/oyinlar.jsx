@@ -4,8 +4,8 @@ import { toast } from "react-toastify";
 import quiz from "../../assets/game/quiz.jpg";
 import octagon from "../../assets/game/octagon.jpg";
 import baraban from "../../assets/game/baraban.jpg";
-import puzzle from "../../assets/game/puzzle.jpg";
 import arvoh from "../../assets/game/arvoh.jpg";
+import trueFalseImg from "../../assets/images/true_false_uz_1795882501921.jpg";
 
 import "./oyinlar.css";
 const gamesList = [
@@ -22,9 +22,9 @@ const gamesList = [
   },
   {
     id: "true_false",
-    title: "True / False (To‘g‘ri / Noto‘g‘ri)",
+    title: "To‘g‘ri / Noto‘g‘ri",
     href: "/quiz/builder?mode=true_false",
-    bgimg: quiz,
+    bgimg: trueFalseImg,
     description:
       "Kahoot uslubidagi tezkor To‘g‘ri yoki Noto‘g‘ri viktorinalarini yarating va jonli o‘ynang.",
     icon: "✓✕",
@@ -51,17 +51,6 @@ const gamesList = [
       "Qatnashchilarni aylana barabanda tasodifiy tanlash va ularga test savollarini berish o'yini.",
     icon: "🎡",
     category: "Interaktiv Bellashuv",
-    isReady: true,
-  },
-  {
-    id: "puzzle",
-    title: "Jumanji",
-    href: "/oyinlar/jumanji/create",
-    bgimg: puzzle,
-    description:
-      "Jamoa bilan real-time, canvas va xavfli to'siqlar to'la sarguzasht!",
-    icon: "🎲",
-    category: "Jumanji Sarguzashti",
     isReady: true,
   },
   {
@@ -110,7 +99,7 @@ function Oyinlar() {
         {gamesList.map((game) => (
           <div className="ziyo-game-card" key={game.id}>
             <div className="game-imge">
-              <img src={game.bgimg} alt="" />
+              <img src={game.bgimg} alt={game.title} referrerPolicy="no-referrer" />
             </div>
             <div className="ziyo-game-top">
               <span className="ziyo-game-category">{game.category}</span>

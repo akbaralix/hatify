@@ -14,9 +14,12 @@ import {
   getAdminKeyboard,
 } from "./admin.js";
 import { setSocketIO } from "../services/analyticsService.js";
+import { escapeHtml } from "../utils/escapeHtml.js";
 
 let bot = null;
 let resolvedBotUsername = "";
+let getMePromise = null;
+let launchRetryTimer = null;
 export const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || 907402803;
 
 export function getBot() {
@@ -27,11 +30,28 @@ export function getBotUsername() {
   return resolvedBotUsername;
 }
 
-function escapeHtml(text = "") {
-  return String(text || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+export async function ensureBotUsername() {
+  const envName = (process.env.BOT_USERNAME || "").replace(/^@/, "").trim();
+  if (envName) return envName;
+  if (resolvedBotUsername) return resolvedBotUsername;
+  if (!bot) return "";
+
+  if (!getMePromise) {
+    getMePromise = bot.telegram
+      .getMe()
+      .then((me) => {
+        if (me?.username) {
+          resolvedBotUsername = me.username;
+        }
+        return resolvedBotUsername;
+      })
+      .catch(() => resolvedBotUsername)
+      .finally(() => {
+        getMePromise = null;
+      });
+  }
+
+  return await getMePromise;
 }
 
 export default function startBot(io = null) {
@@ -58,7 +78,9 @@ export default function startBot(io = null) {
 
     // /start komandasi
     bot.command("start", async (ctx) => {
-      const telegramId = String(ctx.from?.id || ctx.message?.from?.id);
+      const rawTelegramId = ctx.from?.id ?? ctx.message?.from?.id;
+      if (!rawTelegramId) return;
+      const telegramId = String(rawTelegramId);
       const firstName =
         ctx.from?.first_name || ctx.message?.from?.first_name || "";
       const lastName =
@@ -123,11 +145,21 @@ export default function startBot(io = null) {
         }
 
         // Token mavjud bo'lgan holat (Saytdan kirish OTP)
-        const session = dbOnline
-          ? await OTP.findOne({
-              $or: [{ token: tokenParam }, { tokenHash: tokenParam }],
-            })
-          : findMemoryOtpByTokenOrHash(tokenParam);
+        let session = null;
+        let isDbSession = false;
+
+        if (dbOnline) {
+          session = await OTP.findOne({
+            $or: [{ token: tokenParam }, { tokenHash: tokenParam }],
+          });
+          if (session) {
+            isDbSession = true;
+          }
+        }
+
+        if (!session) {
+          session = findMemoryOtpByTokenOrHash(tokenParam);
+        }
 
         if (!session) {
           await ctx.reply(
@@ -145,14 +177,23 @@ export default function startBot(io = null) {
           return;
         }
 
-        session.telegramId = telegramId;
-        session.telegramUsername = username;
-        session.telegramFirstName = firstName;
-        session.telegramLastName = lastName;
-        session.verified = true;
-        session.verifiedAt = new Date();
-        if (dbOnline && typeof session.save === "function") {
-          await session.save();
+        const verifiedUpdate = {
+          telegramId,
+          telegramUsername: username,
+          telegramFirstName: firstName,
+          telegramLastName: lastName,
+          verified: true,
+          verifiedAt: new Date(),
+        };
+
+        if (isDbSession) {
+          await OTP.findOneAndUpdate(
+            { _id: session._id },
+            { $set: verifiedUpdate },
+            { new: true }
+          );
+        } else {
+          Object.assign(session, verifiedUpdate);
         }
 
         const existingUser = dbOnline
@@ -177,7 +218,7 @@ export default function startBot(io = null) {
             `✅ Telegram bot orqali tasdiqlandi: <a href="tg://user?id=${telegramId}">${escapeHtml(firstName)}</a> (@${username || "—"})`,
             { parse_mode: "HTML" }
           );
-        } catch (adminErr) {
+        } catch {
           // Admin chat mavjud bo'lmasa xatolik chiqmasligi uchun
         }
       } catch (err) {
@@ -201,21 +242,35 @@ export default function startBot(io = null) {
       ])
       .catch(() => {});
 
-    bot.telegram
-      .getMe()
-      .then((me) => {
-        if (me?.username) {
-          resolvedBotUsername = me.username;
-        }
-      })
-      .catch(() => {});
+    ensureBotUsername().catch(() => {});
 
-    bot.launch().catch((err) => {
-      console.warn(
-        "⚠️ Telegram bot polling xatosi (ehtimol boshqa joyda ishlab turibdi):",
-        err.message
-      );
-    });
+    const launchBotWithRetry = async (attempt = 0) => {
+      if (!bot) return;
+      try {
+        await bot.telegram
+          .deleteWebhook({ drop_pending_updates: false })
+          .catch(() => {});
+        await bot.launch({ dropPendingUpdates: false });
+      } catch (err) {
+        const msg = err?.message || "";
+        const isConflict =
+          err?.response?.error_code === 409 || msg.includes("409");
+        console.warn(
+          `⚠️ Telegram bot polling xatosi (urinish ${attempt + 1}):`,
+          msg
+        );
+        if (isConflict && attempt < 12) {
+          const delayMs = Math.min(2000 + attempt * 2000, 10000);
+          clearTimeout(launchRetryTimer);
+          launchRetryTimer = setTimeout(() => {
+            launchBotWithRetry(attempt + 1);
+          }, delayMs);
+          launchRetryTimer.unref?.();
+        }
+      }
+    };
+
+    launchBotWithRetry(0);
 
     console.log("🤖 Telegram bot muvaffaqiyatli ishga tushirildi...");
     return bot;

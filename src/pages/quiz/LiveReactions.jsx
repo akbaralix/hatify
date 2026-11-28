@@ -1,8 +1,42 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { memo, useState, useEffect, useRef, useCallback } from "react";
 import { FaTimes, FaSmile } from "react-icons/fa";
 import "./LiveReactions.css";
 
 const REACTION_EMOJIS = ["❤️", "🔥", "👍", "👏", "😂", "🎉", "😮", "🚀", "👀"];
+const FLUSH_INTERVAL_MS = 130;
+const REACTION_DURATION_SEC = 2.3;
+const REACTION_DURATION_MS = REACTION_DURATION_SEC * 1000;
+const MAX_QUEUE_BUFFER = 32;
+
+function getMaxVisibleReactions() {
+  if (typeof window !== "undefined" && window.innerWidth <= 640) {
+    return 10;
+  }
+  return 16;
+}
+
+const FloatingReactionItem = memo(function FloatingReactionItem({ item }) {
+  return (
+    <div
+      className="floating-reaction-item"
+      style={{
+        left: `${item.left}%`,
+        animationDuration: `${REACTION_DURATION_SEC}s`,
+      }}
+    >
+      <span
+        className="floating-reaction-emoji"
+        style={{
+          fontSize: `${item.size}px`,
+          transform: `rotate(${item.rotate}deg)`,
+        }}
+      >
+        {item.emoji}
+      </span>
+      {item.name && <span className="floating-reaction-name">{item.name}</span>}
+    </div>
+  );
+});
 
 export default function LiveReactions({
   socket,
@@ -17,83 +51,157 @@ export default function LiveReactions({
   // Cooldown va takrorlanmas ID uchun ref'lar
   const [cooldownTime, setCooldownTime] = useState(0);
   const clickTimestampsRef = useRef([]);
-  const counterRef = useRef(0); // Unikal ID uchun hisoblagich
+  const counterRef = useRef(0);
   const enabledRef = useRef(enabled);
-
+  const pendingQueueRef = useRef([]);
+  const flushTimerRef = useRef(null);
   const pickerRef = useRef(null);
+
+  const flushPendingReactions = useCallback(() => {
+    flushTimerRef.current = null;
+    if (!enabledRef.current) {
+      pendingQueueRef.current = [];
+      return;
+    }
+
+    const queued = pendingQueueRef.current;
+    if (!queued || queued.length === 0) return;
+
+    const maxVisible = getMaxVisibleReactions();
+    const selected =
+      queued.length > maxVisible ? queued.slice(-maxVisible) : queued.slice();
+    pendingQueueRef.current = [];
+
+    const now = Date.now();
+    const newItems = selected.map((raw) => {
+      counterRef.current += 1;
+      const id =
+        raw.id ||
+        `${now}_${Math.random().toString(36).substring(2, 7)}_${counterRef.current}`;
+
+      return {
+        id,
+        emoji: raw.emoji,
+        name: raw.name || "",
+        left: Math.floor(Math.random() * 68) + 16,
+        rotate: Math.floor(Math.random() * 24) - 12,
+        size: Math.floor(Math.random() * 10) + 38,
+        expiresAt: now + REACTION_DURATION_MS,
+      };
+    });
+
+    setFloatingList((prev) => {
+      const alive = prev.filter((item) => item.expiresAt > now);
+      return [...alive, ...newItems].slice(-maxVisible);
+    });
+  }, []);
 
   useEffect(() => {
     enabledRef.current = enabled;
     if (!enabled) {
-      setIsOpen(false);
-      setFloatingList([]);
+      pendingQueueRef.current = [];
+      if (flushTimerRef.current) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+      const resetTimer = setTimeout(() => {
+        setIsOpen(false);
+        setFloatingList([]);
+      }, 0);
+      return () => clearTimeout(resetTimer);
     }
   }, [enabled]);
 
   useEffect(() => {
     if (!socket) return;
 
-    const handleReaction = (data) => {
-      if (!enabledRef.current) return;
-      if (!data || !data.emoji) return;
+    const enqueueReactions = (items) => {
+      if (!enabledRef.current || !Array.isArray(items) || items.length === 0) {
+        return;
+      }
 
-      // Unikal ID hosil qilish (vaqt + random + increment counter)
-      counterRef.current += 1;
-      const id =
-        data.id ||
-        `${Date.now()}_${Math.random().toString(36).substring(2, 7)}_${counterRef.current}`;
+      const valid = [];
+      for (const data of items) {
+        if (data && typeof data.emoji === "string" && data.emoji.trim()) {
+          valid.push({
+            id: data.id,
+            emoji: data.emoji,
+            name: data.name || "",
+          });
+        }
+      }
+      if (valid.length === 0) return;
 
-      const left = Math.floor(Math.random() * 66) + 17;
-      const rotate = Math.floor(Math.random() * 26) - 13;
-      const size = Math.floor(Math.random() * 10) + 40;
-      const duration = 2.4;
+      const combined = [...pendingQueueRef.current, ...valid];
+      pendingQueueRef.current =
+        combined.length > MAX_QUEUE_BUFFER
+          ? combined.slice(-MAX_QUEUE_BUFFER)
+          : combined;
 
-      const newReaction = {
-        id,
-        emoji: data.emoji,
-        name: data.name || "",
-        left,
-        rotate,
-        size,
-        duration,
-      };
-
-      setFloatingList((prev) => [...prev.slice(-30), newReaction]);
-
-      setTimeout(() => {
-        setFloatingList((prev) => prev.filter((item) => item.id !== id));
-      }, duration * 1000);
+      if (!flushTimerRef.current) {
+        flushTimerRef.current = setTimeout(
+          flushPendingReactions,
+          FLUSH_INTERVAL_MS,
+        );
+      }
     };
 
-    socket.on("receive_reaction", handleReaction);
-    socket.on("recive_reaction", handleReaction);
+    const handleSingleReaction = (data) => {
+      enqueueReactions([data]);
+    };
+
+    const handleBatchReactions = (payload) => {
+      const list = Array.isArray(payload) ? payload : payload?.reactions;
+      enqueueReactions(list);
+    };
+
+    socket.on("receive_reactions_batch", handleBatchReactions);
+    socket.on("receive_reaction", handleSingleReaction);
+    socket.on("recive_reaction", handleSingleReaction);
 
     return () => {
-      socket.off("receive_reaction", handleReaction);
-      socket.off("recive_reaction", handleReaction);
+      socket.off("receive_reactions_batch", handleBatchReactions);
+      socket.off("receive_reaction", handleSingleReaction);
+      socket.off("recive_reaction", handleSingleReaction);
+      if (flushTimerRef.current) {
+        clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+      pendingQueueRef.current = [];
     };
-  }, [socket]);
+  }, [socket, flushPendingReactions]);
+
+  // Barcha suzayotgan reaksiyalar uchun yagona yengil tozalash taymeri
+  const hasFloating = floatingList.length > 0;
+  useEffect(() => {
+    if (!hasFloating) return;
+    const cleanupTimer = setInterval(() => {
+      const now = Date.now();
+      setFloatingList((prev) => {
+        const next = prev.filter((item) => item.expiresAt > now);
+        return next.length === prev.length ? prev : next;
+      });
+    }, 350);
+    return () => clearInterval(cleanupTimer);
+  }, [hasFloating]);
 
   // Cooldown taymerini boshqarish
   useEffect(() => {
-    let timer;
-    if (cooldownTime > 0) {
-      timer = setInterval(() => {
-        setCooldownTime((prev) => (prev > 1 ? prev - 1 : 0));
-      }, 1000);
-    }
+    if (cooldownTime <= 0) return;
+    const timer = setInterval(() => {
+      setCooldownTime((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
     return () => clearInterval(timer);
   }, [cooldownTime]);
 
   useEffect(() => {
+    if (!isOpen) return;
     const handleClickOutside = (e) => {
       if (pickerRef.current && !pickerRef.current.contains(e.target)) {
         setIsOpen(false);
       }
     };
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
-    }
+    document.addEventListener("mousedown", handleClickOutside);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
@@ -125,35 +233,23 @@ export default function LiveReactions({
     setIsOpen(false);
   };
 
+  if (!enabled) {
+    return null;
+  }
+
+  const canShowControls = Boolean(showTrigger && enabled);
+
   return (
     <>
-      <div className="floating-reactions-overlay">
-        {floatingList.map((item) => (
-          <div
-            key={item.id}
-            className="floating-reaction-item"
-            style={{
-              left: `${item.left}%`,
-              animationDuration: `${item.duration}s`,
-            }}
-          >
-            <span
-              className="floating-reaction-emoji"
-              style={{
-                fontSize: `${item.size}px`,
-                transform: `rotate(${item.rotate}deg)`,
-              }}
-            >
-              {item.emoji}
-            </span>
-            {item.name && (
-              <span className="floating-reaction-name">{item.name}</span>
-            )}
-          </div>
-        ))}
-      </div>
+      {floatingList.length > 0 && (
+        <div className="floating-reactions-overlay" aria-hidden="true">
+          {floatingList.map((item) => (
+            <FloatingReactionItem key={item.id} item={item} />
+          ))}
+        </div>
+      )}
 
-      {showTrigger && enabled && (
+      {canShowControls && (
         <div className="live-reaction-controls" ref={pickerRef}>
           {isOpen && (
             <div className="live-reaction-picker">

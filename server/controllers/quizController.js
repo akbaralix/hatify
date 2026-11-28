@@ -1,4 +1,5 @@
-import { GoogleGenAI, Type } from "@google/genai";
+import mongoose from "mongoose";
+import { Type } from "@google/genai";
 import QuizGame from "../db/Quiz/QuizGame.js";
 import GameSession from "../db/Quiz/GameSession.js";
 import { isDbConnected } from "../db/db.js";
@@ -15,19 +16,11 @@ import {
   findMemoryUserById,
   updateMemoryQuizByIdAndHost,
 } from "../db/memoryStore.js";
-import { clearSessionTimers } from "../socket/gameSocket.js";
+import { clearSessionTimers, endGameByHost } from "../socket/gameSocket.js";
+import { createGeminiClient } from "../utils/geminiClient.js";
 
-function createGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY;
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build",
-      },
-    },
-  });
+function isValidDbId(id) {
+  return typeof id === "string" && mongoose.Types.ObjectId.isValid(id);
 }
 
 // 6 raqamli noyob PIN yaratish
@@ -212,7 +205,11 @@ export async function getMyQuizGames(req, res) {
 // Bitta viktorina (savollar bilan) - faqat host uchun
 export async function getQuizGameById(req, res) {
   try {
-    const quiz = isDbConnected()
+    const dbOnline = isDbConnected();
+    if (dbOnline && !isValidDbId(req.params.id)) {
+      return res.status(404).json({ error: "Viktorina topilmadi" });
+    }
+    const quiz = dbOnline
       ? await QuizGame.findOne({
           _id: req.params.id,
           host: req.user._id,
@@ -229,12 +226,16 @@ export async function getQuizGameById(req, res) {
 // Viktorinani yangilash
 export async function updateQuizGame(req, res) {
   try {
+    const dbOnline = isDbConnected();
+    if (dbOnline && !isValidDbId(req.params.id)) {
+      return res.status(404).json({ error: "Viktorina topilmadi" });
+    }
     const { error, data } = normalizeAndValidateQuizPayload(req.body);
     if (error) {
       return res.status(400).json({ error });
     }
 
-    const quiz = isDbConnected()
+    const quiz = dbOnline
       ? await QuizGame.findOneAndUpdate(
           { _id: req.params.id, host: req.user._id },
           data,
@@ -252,7 +253,11 @@ export async function updateQuizGame(req, res) {
 // Viktorinani o'chirish
 export async function deleteQuizGame(req, res) {
   try {
-    const quiz = isDbConnected()
+    const dbOnline = isDbConnected();
+    if (dbOnline && !isValidDbId(req.params.id)) {
+      return res.status(404).json({ error: "Viktorina topilmadi" });
+    }
+    const quiz = dbOnline
       ? await QuizGame.findOneAndDelete({
           _id: req.params.id,
           host: req.user._id,
@@ -442,12 +447,199 @@ Har bir savolda "explanation" maydonida nima uchun bu javob to'g'riligi o'zbek t
   }
 }
 
+// ===================== AI SLIDES GENERATOR =====================
+
+export async function generateAiSlides(req, res) {
+  try {
+    const ai = createGeminiClient();
+    if (!ai) {
+      return res.status(503).json({
+        error:
+          "Serverda Gemini API kaliti sozlanmagan. Iltimos, Secrets bo'limidan GEMINI_API_KEY ni tekshiring.",
+      });
+    }
+
+    const { topic, count = 8 } = req.body || {};
+    const cleanTopic = typeof topic === "string" ? topic.trim().slice(0, 300) : "";
+    if (!cleanTopic) {
+      return res
+        .status(400)
+        .json({ error: "Iltimos, taqdimot mavzusini kiriting" });
+    }
+
+    const safeCount = clampInt(count, 5, 20, 8);
+    const prompt = `Sen dunyo darajasidagi professional Gamma.app taqdimot dizayneri va analitigisan.
+Mavzu: "${cleanTopic}"
+Jami slaydlar soni: ${safeCount} ta.
+
+QAT'IY QOIDA: Barcha sahifalar bir xil bo'lib qolishi mutlaqo MUMKIN EMAS! Har bir slayd quyidagi Gamma layoutlaridan biriga ega bo'lsin:
+1. "cover" - Asosiy muqova (sarlavha, jozibali taglavha, 2 ta kirish fikri).
+2. "cards" - 3 ta mustaqil tahliliy karta (har birida o'z sarlavhasi va batafsil tushuntirish matni).
+3. "stats" - 3 ta muhim raqam/statistika (value: masalan "85%", "$2.4M", "3.5x"; label: ko'rsatkich nomi; desc: izoh).
+4. "split" - Matn va yonidagi tasvir (chapda sarlavha, chuqur fikrlar bulletlari, o'ngda tasvir kalit so'zi).
+5. "process" - 3 bosqichli jarayon (01, 02, 03 qadamlar, har birining nomi va tavsifi).
+6. "comparison" - 2 tomonlama taqqoslash (masalan: "An'anaviy usul" vs "Zamonaviy innovatsion usul", har birida 2-3 ta band).
+7. "conclusion" - Yakuniy xulosa (katta ilhomlantiruvchi iqtibos, asosiy xulosalar bulletlari).
+
+Slaydlar ketma-ketligi:
+- 1-slayd doimo "cover"
+- 2-slayd "cards" yoki "stats"
+- 3-slayd "split"
+- 4-slayd "process" yoki "comparison"
+- Keyingi slaydlar navbatma-navbat: "stats", "cards", "split", "comparison"
+- Oxirgi slayd "conclusion"
+
+Javobni FAQAT toza JSON massiv ko'rinishida qaytar (markdown va boshqa matnsiz):
+[
+  {
+    "id": 1,
+    "layout": "cover",
+    "badge": "Kirish",
+    "title": "Mavzu nomi",
+    "subtitle": "Kengroq tushuntirish va taqdimot g'oyasi",
+    "bullets": ["Asosiy maqsad va yo'nalish", "Kutilayotgan natijalar"],
+    "imageKeyword": "technology futuristic innovation concept"
+  },
+  {
+    "id": 2,
+    "layout": "cards",
+    "badge": "Asosiy Ustunlar",
+    "title": "Soha Yo'nalishlari",
+    "subtitle": "Uchta asosiy strategik yo'nalish tahlili",
+    "cards": [
+      { "title": "1-yo'nalish", "desc": "Batafsil tushuntirish..." },
+      { "title": "2-yo'nalish", "desc": "Batafsil tushuntirish..." },
+      { "title": "3-yo'nalish", "desc": "Batafsil tushuntirish..." }
+    ]
+  },
+  {
+    "id": 3,
+    "layout": "stats",
+    "badge": "Raqamlar va Dalillar",
+    "title": "Asosiy Ko'rsatkichlar",
+    "subtitle": "Sohadagi eng muhim tahliliy ma'lumotlar",
+    "stats": [
+      { "value": "85%", "label": "Samaradorlik", "desc": "Jarayonlarni optimallashtirish hisobiga" },
+      { "value": "2.4x", "label": "O'sish sur'ati", "desc": "So'nggi 3 yillik dinamika bo'yicha" },
+      { "value": "100+", "label": "Amaliy yechimlar", "desc": "Global bozorda joriy qilingan loyihalar" }
+    ]
+  },
+  {
+    "id": 4,
+    "layout": "split",
+    "badge": "Tafsilotlar",
+    "title": "Chuqur Tahlil",
+    "subtitle": "Amaliy tajriba va asosiy omillar",
+    "bullets": [
+      "Birinchi muhim tahliliy fikr va asos",
+      "Ikkinchi amaliy jihat va uning ahamiyati",
+      "Uchinchi istiqbolli imkoniyat"
+    ],
+    "imageKeyword": "business analytics strategy planning modern"
+  },
+  {
+    "id": 5,
+    "layout": "process",
+    "badge": "Bosqichlar",
+    "title": "Amalga Oshirish Rejasi",
+    "subtitle": "Muvaffaqiyatga eltuvchi qadamlar",
+    "steps": [
+      { "step": "01", "title": "Tadqiqot", "desc": "Dastlabki tahlil va rejalashtirish" },
+      { "step": "02", "title": "Ishlab chiqish", "desc": "Asosiy yechimni tayyorlash va testlash" },
+      { "step": "03", "title": "Kengaytirish", "desc": "To'liq joriy etish va monitoring" }
+    ]
+  },
+  {
+    "id": 6,
+    "layout": "comparison",
+    "badge": "Taqqoslash",
+    "title": "Yondashuvlar Qiyosi",
+    "subtitle": "Klassik va zamonaviy usullar farqi",
+    "columns": [
+      { "title": "An'anaviy usul", "points": ["Vaqt talab etadi", "Cheklangan moslashuvchanlik", "Qo'lda boshqaruv"] },
+      { "title": "Zamonaviy innovatsion usul", "points": ["Tezkor natija", "Yuqori samaradorlik", "To'liq avtomatlashtirish"] }
+    ]
+  },
+  {
+    "id": 7,
+    "layout": "conclusion",
+    "badge": "Xulosa",
+    "title": "Kelajak Istiqbollari",
+    "subtitle": "Asosiy xulosalar va navbatdagi qadamlar",
+    "quote": "Innovatsiyalar va to'g'ri strategiya ertangi kun muvaffaqiyatining mustahkam poydevoridir.",
+    "bullets": [
+      "Doimiy rivojlanish va yangi bilimlarni o'zlashtirish",
+      "Texnologik yechimlarni amaliyotga dadil tatbiq etish"
+    ]
+  }
+]
+Matnlar chuqur, mazmunli, o'zbek tilida bexato va jozibali bo'lsin. Qisqartirib tashlama.`;
+
+    let response;
+    try {
+      response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          temperature: 0.7,
+        },
+      });
+    } catch {
+      response = await ai.models.generateContent({
+        model: "gemini-flash-latest",
+        contents: prompt,
+        config: {
+          responseMimeType: "application/json",
+          temperature: 0.7,
+        },
+      });
+    }
+
+    let rawJsonText = (response?.text || "[]").trim();
+    if (rawJsonText.startsWith("```json")) {
+      rawJsonText = rawJsonText
+        .replace(/^```json\s*/, "")
+        .replace(/```\s*$/, "")
+        .trim();
+    } else if (rawJsonText.startsWith("```")) {
+      rawJsonText = rawJsonText
+        .replace(/^```\s*/, "")
+        .replace(/```\s*$/, "")
+        .trim();
+    }
+
+    const firstBracket = rawJsonText.indexOf("[");
+    const lastBracket = rawJsonText.lastIndexOf("]");
+    if (firstBracket !== -1 && lastBracket !== -1) {
+      rawJsonText = rawJsonText.substring(firstBracket, lastBracket + 1);
+    }
+
+    const parsed = JSON.parse(rawJsonText);
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return res.status(502).json({
+        error: "AI javobidan slaydlar ro'yxatini ajratib bo'lmadi",
+      });
+    }
+
+    return res.json({ success: true, slides: parsed.slice(0, 20) });
+  } catch (err) {
+    console.error("generateAiSlides error:", err);
+    return res.status(500).json({
+      error: "Slayd yaratishda xatolik yuz berdi. Qaytadan urinib ko'ring.",
+    });
+  }
+}
+
 // ===================== GAME SESSION =====================
 
 // Jonli o'yin sessiyasini yaratish
 export async function createGameSession(req, res) {
   try {
     const dbOnline = isDbConnected();
+    if (dbOnline && !isValidDbId(req.params.quizId)) {
+      return res.status(404).json({ error: "Viktorina topilmadi" });
+    }
     const quiz = dbOnline
       ? await QuizGame.findOne({
           _id: req.params.quizId,
@@ -573,6 +765,7 @@ export async function joinByPin(req, res) {
         sessionId: session._id,
         status: session.status,
         isLocked: Boolean(session.isLocked),
+        reactionsEnabled: session.reactionsEnabled !== false,
         quizTitle: session.quiz?.title || "",
         title: session.quiz?.title || "",
         questionsCount: session.quiz?.questions?.length || 0,
@@ -591,6 +784,7 @@ export async function joinByPin(req, res) {
       sessionId: memSession._id,
       status: memSession.status,
       isLocked: Boolean(memSession.isLocked),
+      reactionsEnabled: memSession.reactionsEnabled !== false,
       quizTitle: memQuiz?.title || "",
       title: memQuiz?.title || "",
       questionsCount: memQuiz?.questions?.length || 0,
@@ -605,7 +799,11 @@ export async function joinByPin(req, res) {
 // O'yin natijalarini olish
 export async function getSessionResults(req, res) {
   try {
-    if (isDbConnected()) {
+    const dbOnline = isDbConnected();
+    if (dbOnline && !isValidDbId(req.params.sessionId)) {
+      return res.status(404).json({ error: "Sessiya topilmadi" });
+    }
+    if (dbOnline) {
       const session = await GameSession.findById(req.params.sessionId)
         .populate("quiz", "title")
         .populate("players.userId", "firstName lastName");
@@ -644,6 +842,31 @@ export async function getSessionResults(req, res) {
     return res.json({ leaderboard, quizTitle: memQuiz?.title });
   } catch (err) {
     console.error("getSessionResults error:", err);
+    res.status(500).json({ error: "Server xatosi" });
+  }
+}
+
+// Jonli o'yin sessiyasini yakunlash (REST zaxira usuli)
+export async function endGameSession(req, res) {
+  try {
+    if (isDbConnected() && !isValidDbId(req.params.sessionId)) {
+      return res.status(404).json({ error: "Sessiya topilmadi" });
+    }
+    const result = await endGameByHost(req.params.sessionId, req.user?._id);
+    if (!result.ok) {
+      return res
+        .status(result.status || 400)
+        .json({ error: result.msg || "O'yinni yakunlab bo'lmadi" });
+    }
+    return res.json({
+      success: true,
+      leaderboard: result.leaderboard || [],
+      quizTitle: result.quizTitle || "Hatify Live",
+      questionsReview: result.questionsReview || [],
+      serverTime: result.serverTime || Date.now(),
+    });
+  } catch (err) {
+    console.error("endGameSession error:", err);
     res.status(500).json({ error: "Server xatosi" });
   }
 }

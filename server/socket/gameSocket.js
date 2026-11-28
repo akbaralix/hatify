@@ -9,21 +9,62 @@ import {
   generateMemoryId,
 } from "../db/memoryStore.js";
 import { JWT_SECRET } from "../utils/jwtSecret.js";
+import { extractSocketToken } from "../utils/tokenExtractor.js";
 
 const COUNTDOWN_MS = 3500;
 const LOBBY_DISCONNECT_GRACE_MS = 45000;
 const QUESTION_TIMER_BUFFER_MS = 250;
+const REACTION_FLUSH_INTERVAL_MS = 120;
+const MAX_REACTIONS_PER_BATCH = 12;
+const MAX_REACTION_QUEUE_SIZE = 36;
 
 // Har bir sessiya uchun timerlar va async qulf (race-condition oldini olish uchun)
+let activeIo = null;
 const sessionTimers = new Map();
 const sessionLocks = new Map();
 const sessionReactionsDisabled = new Set();
+const reactionQueues = new Map();
+
+function clearReactionQueue(sessionId) {
+  const key = String(sessionId || "");
+  if (!key) return;
+  const entry = reactionQueues.get(key);
+  if (!entry) return;
+  if (entry.timer) {
+    clearTimeout(entry.timer);
+  }
+  reactionQueues.delete(key);
+}
+
+function flushReactionQueue(io, sessionId) {
+  const key = String(sessionId || "");
+  const entry = reactionQueues.get(key);
+  if (!entry) return;
+  entry.timer = null;
+
+  if (!io || sessionReactionsDisabled.has(key) || entry.items.length === 0) {
+    reactionQueues.delete(key);
+    return;
+  }
+
+  // Agar bir vaqtning o'zida ko'p reaksiya yig'ilgan bo'lsa, oxirgi kelganlaridan olib bitta paketda yuboramiz
+  const sliceCount = Math.min(entry.items.length, MAX_REACTIONS_PER_BATCH);
+  const batch = entry.items.splice(entry.items.length - sliceCount, sliceCount);
+  entry.items.length = 0;
+  reactionQueues.delete(key);
+
+  io.to(`session:${key}`).emit("receive_reactions_batch", {
+    sessionId: key,
+    reactions: batch,
+  });
+}
 
 function syncReactionGate(sessionId, reactionsEnabled) {
   const key = String(sessionId || "");
   if (!key) return;
   if (reactionsEnabled === false) {
     sessionReactionsDisabled.add(key);
+    clearReactionQueue(key);
   } else {
     sessionReactionsDisabled.delete(key);
   }
@@ -44,6 +85,7 @@ function getTimerBucket(sessionId) {
 export function clearSessionTimers(sessionId) {
   const key = String(sessionId || "");
   if (!key) return;
+  clearReactionQueue(key);
   const bucket = sessionTimers.get(key);
   if (!bucket) return;
   if (bucket.startTimer) clearTimeout(bucket.startTimer);
@@ -92,15 +134,24 @@ function clampNumber(val, min, max, fallback) {
 }
 
 function getCreatorId(session) {
+  const sessionHost = session?.host?._id || session?.host;
+  const quizHost = session?.quiz?.host?._id || session?.quiz?.host;
+  return sessionHost?.toString() || quizHost?.toString() || null;
+}
+
+function isUserSessionCreator(session, userId) {
+  if (!session || !userId) return false;
+  const uid = String(userId);
+  const sessionHost = (session?.host?._id || session?.host)?.toString();
+  const quizHost = (session?.quiz?.host?._id || session?.quiz?.host)?.toString();
   return (
-    session?.host?.toString() || session?.quiz?.host?.toString() || null
+    (Boolean(sessionHost) && sessionHost === uid) ||
+    (Boolean(quizHost) && quizHost === uid)
   );
 }
 
 function isAuthorizedHost(session, socket) {
-  const creatorId = getCreatorId(session);
-  if (!socket?.userId || !creatorId) return false;
-  return String(socket.userId) === String(creatorId);
+  return isUserSessionCreator(session, socket?.userId);
 }
 
 async function loadSessionWithQuiz(sessionId) {
@@ -234,8 +285,9 @@ function computeOptionCounts(players, questionIndex, optionsLength) {
 }
 
 export function initSocketIO(io) {
+  activeIo = io;
   io.use((socket, next) => {
-    const token = socket.handshake.auth?.token;
+    const token = extractSocketToken(socket);
     if (token) {
       try {
         const decoded = jwt.verify(token, JWT_SECRET);
@@ -314,6 +366,7 @@ export function initSocketIO(io) {
             status: session.status,
             creatorId,
             hostId: creatorId,
+            isCreator: true,
             reactionsEnabled,
             isLocked: Boolean(session.isLocked),
             backgroundTheme: session.backgroundTheme || "default",
@@ -443,44 +496,20 @@ export function initSocketIO(io) {
             }
 
             // Mavjud o'yinchini aniqlash:
-            // Faqat playerId + to'g'ri playerToken / ism mosligi orqali!
-            // Hech kim boshqa birovning ismini kiritib uning o'rniga kirib keta olmaydi!
+            // Faqat aynan shu sessiyaga tegishli playerId + maxfiy playerToken juftligi orqali!
+            // Bir xil ism yoki bir xil akkaunt bilan boshqa qurilma/tabdan kirganda ham
+            // ular alohida o'yinchi bo'lib qo'shiladi.
             let player = null;
-            if (playerId) {
+            if (playerId && playerToken) {
               const candidate = (session.players || []).find(
                 (p) => p._id?.toString() === String(playerId),
               );
-              if (candidate) {
-                const tokenMatches =
-                  !candidate.playerToken ||
-                  !playerToken ||
-                  candidate.playerToken === playerToken;
-                const nameMatches =
-                  !cleanName ||
-                  candidate.name.trim().toLowerCase() === cleanName.toLowerCase();
-                const sameAccountOrGuest =
-                  !candidate.userId ||
-                  !effectiveUserId ||
-                  String(candidate.userId) === String(effectiveUserId);
-
-                if (tokenMatches && nameMatches && sameAccountOrGuest) {
-                  player = candidate;
-                }
-              }
-            }
-            if (!player && effectiveUserId) {
-              const candidate = (session.players || []).find(
-                (p) =>
-                  p.userId &&
-                  String(p.userId) === String(effectiveUserId),
-              );
-              if (candidate) {
-                const nameMatches =
-                  !cleanName ||
-                  candidate.name.trim().toLowerCase() === cleanName.toLowerCase();
-                if (nameMatches) {
-                  player = candidate;
-                }
+              if (
+                candidate &&
+                candidate.playerToken &&
+                candidate.playerToken === playerToken
+              ) {
+                player = candidate;
               }
             }
 
@@ -686,20 +715,9 @@ export function initSocketIO(io) {
               });
             }
 
-            const cleanName =
-              typeof name === "string" ? name.trim().slice(0, 30) : "";
             if (!cleanName) {
               return socket.emit("player:join:error", {
                 msg: "Iltimos, ismingizni kiriting!",
-              });
-            }
-
-            const duplicateName = (session.players || []).some(
-              (p) => p.name.trim().toLowerCase() === cleanName.toLowerCase(),
-            );
-            if (duplicateName) {
-              return socket.emit("player:join:error", {
-                msg: "Bu ism allaqachon band! Boshqa ism tanlang.",
               });
             }
 
@@ -818,17 +836,6 @@ export function initSocketIO(io) {
             return;
           }
 
-          const duplicate = (session.players || []).some(
-            (p) =>
-              p._id?.toString() !== String(pId) &&
-              p.name.trim().toLowerCase() === newName.toLowerCase(),
-          );
-          if (duplicate) {
-            return socket.emit("player:name:error", {
-              msg: "Bu ism allaqachon band!",
-            });
-          }
-
           player.name = newName;
           await persistSession(session);
           socket.playerName = newName;
@@ -846,17 +853,17 @@ export function initSocketIO(io) {
     // ===================== REAKSIYA YUBORISH =====================
     socket.on("send_reaction", ({ emoji, sessionId, user, name } = {}) => {
       try {
-        const sId = sessionId || socket.sessionId;
+        const sId = String(sessionId || socket.sessionId || "").trim();
         if (!sId || typeof emoji !== "string" || !emoji.trim()) return;
         if (emoji.length > 16) return;
-        if (sessionReactionsDisabled.has(String(sId))) return;
+        if (sessionReactionsDisabled.has(sId)) return;
 
-        // Har bir socket uchun oddiy spam cheklovi
+        // Har bir socket uchun oddiy spam cheklovi (3.5 soniyada max 4 ta)
         const now = Date.now();
         socket._reactionTimestamps = (socket._reactionTimestamps || []).filter(
-          (t) => now - t < 4000,
+          (t) => now - t < 3500,
         );
-        if (socket._reactionTimestamps.length >= 6) return;
+        if (socket._reactionTimestamps.length >= 4) return;
         socket._reactionTimestamps.push(now);
 
         const senderName =
@@ -868,14 +875,25 @@ export function initSocketIO(io) {
         const reactionData = {
           id: `${now}_${Math.random().toString(36).substring(2, 9)}`,
           emoji: emoji.trim(),
-          sessionId: String(sId),
-          name: String(senderName).slice(0, 30),
-          playerId: socket.playerId || null,
-          role: socket.role || "player",
-          timestamp: now,
+          name: String(senderName).slice(0, 24),
         };
 
-        io.to(`session:${sId}`).emit("receive_reaction", reactionData);
+        let entry = reactionQueues.get(sId);
+        if (!entry) {
+          entry = { items: [], timer: null };
+          reactionQueues.set(sId, entry);
+        }
+
+        if (entry.items.length >= MAX_REACTION_QUEUE_SIZE) {
+          entry.items.shift();
+        }
+        entry.items.push(reactionData);
+
+        if (!entry.timer) {
+          entry.timer = setTimeout(() => {
+            flushReactionQueue(io, sId);
+          }, REACTION_FLUSH_INTERVAL_MS);
+        }
       } catch (err) {
         console.error("send_reaction error:", err);
       }
@@ -1136,56 +1154,72 @@ export function initSocketIO(io) {
     });
 
     // ===================== O'YINNI TUGATISH (HOST) =====================
-    socket.on("host:end", async ({ sessionId } = {}) => {
-      if (!sessionId) return;
+    socket.on("host:end", async ({ sessionId } = {}, callback) => {
+      const sId = sessionId || socket.sessionId;
+      if (!sId) {
+        callback?.({ ok: false, msg: "Sessiya identifikatori topilmadi" });
+        return;
+      }
       try {
-        await withSessionLock(sessionId, async () => {
-          const session = await loadSessionWithQuiz(sessionId);
-          if (!session || session.status === "ended") return;
-
-          if (isAuthorizedHost(session, socket)) {
-            await endGameLocked(io, sessionId);
-          } else {
-            socket.emit("error", {
-              msg: "Faqat o'yinni yaratgan foydalanuvchi uni yakunlashi mumkin!",
-            });
-          }
-        });
+        const result = await endGameByHost(sId, socket.userId, socket);
+        if (!result.ok) {
+          socket.emit("error", { msg: result.msg });
+          callback?.({ ok: false, msg: result.msg });
+          return;
+        }
+        socket.join(`session:${sId}`);
+        callback?.({ ok: true, ...result });
       } catch (err) {
         console.error("host:end error:", err);
+        const msg = "O'yinni yakunlashda xatolik yuz berdi";
+        socket.emit("error", { msg });
+        callback?.({ ok: false, msg });
       }
     });
 
     // ===================== REAKSIYALARNI YOQISH / O'CHIRISH (HOST) =====================
-    socket.on("host:toggle-reactions", async ({ sessionId, enabled } = {}) => {
-      const sId = sessionId || socket.sessionId;
-      if (!sId) return;
-      try {
-        await withSessionLock(sId, async () => {
-          const session = await loadSessionWithQuiz(sId);
-          if (!session || session.status === "ended") return;
-          if (!isAuthorizedHost(session, socket)) {
-            return socket.emit("error", {
-              msg: "Faqat boshlovchi reaksiyalarni boshqara oladi!",
+    socket.on(
+      "host:toggle-reactions",
+      async ({ sessionId, enabled } = {}, callback) => {
+        const sId = sessionId || socket.sessionId;
+        if (!sId) {
+          callback?.({ ok: false, msg: "Sessiya topilmadi" });
+          return;
+        }
+        try {
+          await withSessionLock(sId, async () => {
+            const session = await loadSessionWithQuiz(sId);
+            if (!session || session.status === "ended") {
+              callback?.({ ok: false, msg: "O'yin sessiyasi faol emas" });
+              return;
+            }
+            if (!isAuthorizedHost(session, socket)) {
+              const msg = "Faqat boshlovchi reaksiyalarni boshqara oladi!";
+              socket.emit("error", { msg });
+              callback?.({ ok: false, msg });
+              return;
+            }
+
+            socket.join(`session:${sId}`);
+            const nextValue =
+              typeof enabled === "boolean"
+                ? enabled
+                : session.reactionsEnabled === false;
+            session.reactionsEnabled = nextValue;
+            syncReactionGate(sId, nextValue);
+            await persistSession(session);
+
+            io.to(`session:${sId}`).emit("session:reactions-toggled", {
+              reactionsEnabled: nextValue,
             });
-          }
-
-          const nextValue =
-            typeof enabled === "boolean"
-              ? enabled
-              : session.reactionsEnabled === false;
-          session.reactionsEnabled = nextValue;
-          syncReactionGate(sId, nextValue);
-          await persistSession(session);
-
-          io.to(`session:${sId}`).emit("session:reactions-toggled", {
-            reactionsEnabled: nextValue,
+            callback?.({ ok: true, reactionsEnabled: nextValue });
           });
-        });
-      } catch (err) {
-        console.error("host:toggle-reactions error:", err);
-      }
-    });
+        } catch (err) {
+          console.error("host:toggle-reactions error:", err);
+          callback?.({ ok: false, msg: "Reaksiyalarni o'zgartirishda xatolik" });
+        }
+      },
+    );
 
     // ===================== XONANI QULFLASH (HOST) =====================
     socket.on("host:toggle-lock", async ({ sessionId, locked } = {}) => {
@@ -1202,7 +1236,7 @@ export function initSocketIO(io) {
           }
 
           const nextLocked =
-            typeof locked === "boolean" ? locked : !Boolean(session.isLocked);
+            typeof locked === "boolean" ? locked : !session.isLocked;
           session.isLocked = nextLocked;
           await persistSession(session);
 
@@ -1409,6 +1443,59 @@ async function showAnswerLocked(io, sessionId, questionIndex) {
   });
 }
 
+export async function endGameByHost(sessionId, userId, targetSocket = null) {
+  if (!sessionId) {
+    return { ok: false, status: 400, msg: "Sessiya identifikatori topilmadi" };
+  }
+
+  return withSessionLock(sessionId, async () => {
+    let session = await loadSessionWithQuiz(sessionId);
+    if (!session) {
+      session = await loadSessionRaw(sessionId);
+    }
+
+    if (!session) {
+      return { ok: false, status: 404, msg: "O'yin sessiyasi topilmadi" };
+    }
+
+    if (!isUserSessionCreator(session, userId)) {
+      return {
+        ok: false,
+        status: 403,
+        msg: "Faqat o'yinni yaratgan foydalanuvchi uni yakunlashi mumkin!",
+      };
+    }
+
+    if (session.status === "ended") {
+      clearSessionTimers(sessionId);
+      sessionReactionsDisabled.delete(String(sessionId));
+      const finalLeaderboard = buildLeaderboard(session.players, true);
+      const questionsReview = buildQuestionsReview(session.quiz);
+      const payload = {
+        leaderboard: finalLeaderboard,
+        quizTitle: session.quiz?.title || "Hatify Live",
+        questionsReview,
+        serverTime: Date.now(),
+      };
+      if (targetSocket) {
+        targetSocket.emit("game:ended", payload);
+      } else if (activeIo) {
+        activeIo.to(`session:${sessionId}`).emit("game:ended", payload);
+      }
+      return { ok: true, alreadyEnded: true, ...payload };
+    }
+
+    const endedPayload = await endGameLocked(activeIo, sessionId);
+    if (!endedPayload) {
+      return { ok: false, status: 500, msg: "O'yinni yakunlab bo'lmadi" };
+    }
+    if (targetSocket) {
+      targetSocket.emit("game:ended", endedPayload);
+    }
+    return { ok: true, ...endedPayload };
+  });
+}
+
 async function endGameLocked(io, sessionId) {
   clearSessionTimers(sessionId);
   sessionReactionsDisabled.delete(String(sessionId));
@@ -1421,7 +1508,18 @@ async function endGameLocked(io, sessionId) {
       { new: true },
     ).populate("quiz");
   } else {
-    const loaded = await loadSessionWithQuiz(sessionId);
+    let loaded = await loadSessionWithQuiz(sessionId);
+    if (!loaded) {
+      const rawMem = findMemorySessionById(sessionId);
+      if (rawMem) {
+        loaded = {
+          ...rawMem,
+          quiz: null,
+          _isMemory: true,
+          _rawSession: rawMem,
+        };
+      }
+    }
     if (loaded && loaded.status !== "ended") {
       loaded.status = "ended";
       loaded.endedAt = new Date();
@@ -1429,7 +1527,7 @@ async function endGameLocked(io, sessionId) {
       session = loaded;
     }
   }
-  if (!session) return;
+  if (!session) return null;
 
   // --- XP TIZIMI ---
   // Avval leaderboard quramiz (rank aniqlash uchun)
@@ -1470,13 +1568,11 @@ async function endGameLocked(io, sessionId) {
 
     // Anti-farm: foydalanuvchining oxirgi XP olgan sessiyalarini tekshirish
     try {
-      let shouldAwardXp = true;
       if (isDbConnected()) {
         const user = await User.findById(player.userId);
         if (user) {
           const recentSessions = user.recentQuizSessions || [];
           if (recentSessions.includes(sessionIdStr)) {
-            shouldAwardXp = false; // Bu sessiyadan allaqachon XP olgan
             playerXpMap.set(pId, { ...breakdown, total: 0, duplicate: true });
           } else {
             // Oxirgi 50 ta sessiyani saqlash (anti-farm)
@@ -1492,7 +1588,6 @@ async function endGameLocked(io, sessionId) {
         if (memUser) {
           if (!memUser.recentQuizSessions) memUser.recentQuizSessions = [];
           if (memUser.recentQuizSessions.includes(sessionIdStr)) {
-            shouldAwardXp = false;
             playerXpMap.set(pId, { ...breakdown, total: 0, duplicate: true });
           } else {
             memUser.recentQuizSessions = [sessionIdStr, ...memUser.recentQuizSessions].slice(0, 50);
@@ -1517,10 +1612,16 @@ async function endGameLocked(io, sessionId) {
     }
   }
 
-  io.to(`session:${sessionId}`).emit("game:ended", {
+  const endedPayload = {
     leaderboard: finalLeaderboard,
     quizTitle: session.quiz?.title || "Hatify Live",
     questionsReview,
     serverTime: Date.now(),
-  });
+  };
+
+  if (io) {
+    io.to(`session:${sessionId}`).emit("game:ended", endedPayload);
+  }
+
+  return endedPayload;
 }
