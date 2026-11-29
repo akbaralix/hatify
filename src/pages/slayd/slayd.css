@@ -439,6 +439,493 @@
   margin: 0;
 }
 
+.gamma-save-retry-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: var(--color-danger, #e53935);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   SAQLANGAN TAQDIMOTLAR BO'LIMI (/slayd pastki qismi)
+   ========================================================================== */
+
+.saved-decks-section {
+  margin-top: 52px;
+  padding-top: 32px;
+  border-top: 1px solid var(--border-color, #e4e5ef);
+}
+
+.saved-decks-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+
+.saved-decks-heading-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.saved-decks-heading-group h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary, #0f172a);
+}
+
+.saved-decks-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.saved-decks-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 260px;
+  max-width: 100%;
+}
+
+.saved-search-icon {
+  position: absolute;
+  left: 12px;
+  font-size: 15px;
+  color: var(--text-muted, #64748b);
+  pointer-events: none;
+}
+
+.saved-decks-search input {
+  width: 100%;
+  height: 38px;
+  padding: 0 34px 0 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color, #e4e5ef);
+  background: var(--bg-card, #ffffff);
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--text-primary, #0f172a);
+  outline: none;
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.saved-decks-search input:focus {
+  border-color: var(--primary, #5134e4);
+  box-shadow: 0 0 0 3px rgba(81, 52, 228, 0.12);
+}
+
+.saved-decks-search input::placeholder {
+  color: var(--text-light, #9ca3af);
+}
+
+.saved-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted, #64748b);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.saved-search-clear:hover {
+  background: var(--bg-muted, #efeff5);
+  color: var(--text-primary, #0f172a);
+}
+
+.saved-decks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 18px;
+}
+
+.saved-deck-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e4e5ef);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-xs);
+  transition:
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.saved-deck-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary-border, #d0c7fa);
+  box-shadow: var(--shadow-md);
+}
+
+.saved-deck-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 18px 18px 16px;
+  border: none;
+  border-bottom: 1px solid var(--border-color, #e4e5ef);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  font-family: inherit;
+}
+
+.saved-deck-preview:disabled {
+  cursor: wait;
+}
+
+.saved-preview-accent {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+}
+
+.saved-preview-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.saved-preview-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.saved-preview-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.saved-preview-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.saved-preview-sub {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.saved-preview-thumb {
+  width: 74px;
+  height: 92px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+.saved-preview-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.saved-deck-body {
+  padding: 14px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 auto;
+}
+
+.saved-deck-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--text-primary, #0f172a);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.saved-deck-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted, #64748b);
+  font-variant-numeric: tabular-nums;
+}
+
+.saved-deck-actions {
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border-subtle, #eeeff6);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.saved-action-open {
+  flex: 1 1 auto;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--primary-border, #d0c7fa);
+  background: var(--primary-light, #f3f1fe);
+  color: var(--primary, #5134e4);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.saved-action-open:hover:not(:disabled) {
+  background: var(--primary, #5134e4);
+  border-color: var(--primary, #5134e4);
+  color: #ffffff;
+}
+
+.saved-action-open:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.saved-action-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color, #e4e5ef);
+  background: var(--bg-subtle, #f8f8fc);
+  color: var(--text-secondary, #475569);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.saved-action-icon:hover:not(:disabled) {
+  background: var(--bg-hover, #f2f0fd);
+  border-color: var(--primary-border, #d0c7fa);
+  color: var(--primary, #5134e4);
+}
+
+.saved-action-icon.delete:hover:not(:disabled) {
+  background: var(--color-danger-bg, #fef2f2);
+  border-color: var(--color-danger-border, #fecaca);
+  color: var(--color-danger, #e53935);
+}
+
+.saved-delete-confirm-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.saved-action-danger {
+  flex: 1 1 auto;
+  height: 36px;
+  border-radius: 9px;
+  border: 1px solid var(--color-danger, #e53935);
+  background: var(--color-danger, #e53935);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.saved-action-cancel {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color, #e4e5ef);
+  background: var(--bg-subtle, #f8f8fc);
+  color: var(--text-secondary, #475569);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.saved-decks-empty-card {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e4e5ef);
+  border-radius: 16px;
+  padding: 26px 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.saved-decks-empty-card.is-error {
+  border-color: var(--color-danger-border, #fecaca);
+  justify-content: space-between;
+}
+
+.saved-empty-icon {
+  font-size: 28px;
+  color: var(--primary, #5134e4);
+  flex-shrink: 0;
+}
+
+.saved-empty-copy {
+  flex: 1 1 260px;
+}
+
+.saved-empty-copy h4 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+}
+
+.saved-empty-copy p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary, #475569);
+}
+
+.saved-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color, #e4e5ef);
+  background: var(--bg-subtle, #f8f8fc);
+  color: var(--text-primary, #0f172a);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.saved-retry-btn:hover {
+  border-color: var(--primary, #5134e4);
+  color: var(--primary, #5134e4);
+}
+
+.saved-deck-skeleton {
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e4e5ef);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.skeleton-preview {
+  aspect-ratio: 16 / 9;
+  background: linear-gradient(
+    90deg,
+    var(--bg-subtle, #f8f8fc) 25%,
+    var(--bg-muted, #efeff5) 50%,
+    var(--bg-subtle, #f8f8fc) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonSweep 1.3s ease-in-out infinite;
+}
+
+.skeleton-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-line {
+  height: 13px;
+  border-radius: 6px;
+  background: var(--bg-muted, #efeff5);
+}
+
+.skeleton-line.wide {
+  width: 78%;
+}
+
+.skeleton-line.short {
+  width: 48%;
+  height: 11px;
+}
+
+@keyframes skeletonSweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.saved-deck-preview:focus-visible,
+.saved-action-open:focus-visible,
+.saved-action-icon:focus-visible,
+.saved-action-danger:focus-visible,
+.saved-action-cancel:focus-visible,
+.saved-retry-btn:focus-visible {
+  outline: 2px solid var(--primary, #5134e4);
+  outline-offset: 2px;
+}
+
 /* ==========================================================================
    TAQDIMOT ISH MAYDONI (WORKSPACE)
    ========================================================================== */
@@ -1881,6 +2368,19 @@
 
   .create-slyde {
     width: 100%;
+  }
+
+  .saved-decks-section {
+    margin-top: 38px;
+    padding-top: 24px;
+  }
+
+  .saved-decks-search {
+    width: 100%;
+  }
+
+  .saved-decks-grid {
+    grid-template-columns: 1fr;
   }
 
   .gamma-actions .btn-label-hide-xs {

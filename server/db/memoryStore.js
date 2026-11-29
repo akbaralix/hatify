@@ -5,6 +5,7 @@ const otpSessions = new Map();
 const users = new Map();
 const quizzes = new Map();
 const gameSessions = new Map();
+const slideDecks = new Map();
 
 export function generateMemoryId() {
   return crypto.randomBytes(12).toString("hex");
@@ -366,4 +367,75 @@ export function findMemorySessionById(id) {
 
 export function listMemorySessions() {
   return Array.from(gameSessions.values());
+}
+
+// ===================== SLIDE DECKS =====================
+
+export function createMemorySlideDeck({ owner, title, themeId, slides }) {
+  const _id = generateMemoryId();
+  const now = new Date();
+  const deck = {
+    _id,
+    owner: String(owner),
+    title,
+    themeId: themeId || "ziyo-purple",
+    slideCount: slides.length,
+    slides,
+    createdAt: now,
+    updatedAt: now,
+  };
+  slideDecks.set(_id, deck);
+  return deck;
+}
+
+export function findMemorySlideDecksByOwner(ownerId) {
+  const target = String(ownerId);
+  return Array.from(slideDecks.values())
+    .filter((d) => String(d.owner) === target)
+    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+    .slice(0, 50)
+    .map((d) => {
+      const first = Array.isArray(d.slides) && d.slides[0] ? d.slides[0] : {};
+      return {
+        _id: d._id,
+        title: d.title,
+        themeId: d.themeId,
+        slideCount: d.slideCount ?? d.slides?.length ?? 0,
+        createdAt: d.createdAt,
+        updatedAt: d.updatedAt,
+        preview: {
+          layout: first.layout || "cover",
+          badge: first.badge || "",
+          title: first.title || d.title,
+          subtitle: first.subtitle || "",
+          imageKey: first.imageKey || "",
+        },
+      };
+    });
+}
+
+export function findMemorySlideDeckByIdAndOwner(id, ownerId) {
+  const deck = slideDecks.get(String(id));
+  if (!deck || String(deck.owner) !== String(ownerId)) return null;
+  return deck;
+}
+
+export function updateMemorySlideDeckByIdAndOwner(id, ownerId, updates) {
+  const deck = findMemorySlideDeckByIdAndOwner(id, ownerId);
+  if (!deck) return null;
+  if (updates.title !== undefined) deck.title = updates.title;
+  if (updates.themeId !== undefined) deck.themeId = updates.themeId;
+  if (updates.slides !== undefined) {
+    deck.slides = updates.slides;
+    deck.slideCount = updates.slides.length;
+  }
+  deck.updatedAt = new Date();
+  return deck;
+}
+
+export function deleteMemorySlideDeckByIdAndOwner(id, ownerId) {
+  const deck = findMemorySlideDeckByIdAndOwner(id, ownerId);
+  if (!deck) return null;
+  slideDecks.delete(String(id));
+  return deck;
 }
