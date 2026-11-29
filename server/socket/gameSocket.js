@@ -1505,7 +1505,7 @@ async function endGameLocked(io, sessionId) {
     session = await GameSession.findOneAndUpdate(
       { _id: sessionId, status: { $ne: "ended" } },
       { status: "ended", endedAt: new Date() },
-      { new: true },
+      { returnDocument: "after" },
     ).populate("quiz");
   } else {
     let loaded = await loadSessionWithQuiz(sessionId);

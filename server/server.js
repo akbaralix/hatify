@@ -17,6 +17,7 @@ import quizRoutes from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import { initSocketIO } from "./socket/gameSocket.js";
 import { initOctagonSocket } from "./socket/octagonSocket.js";
+import { initPresenceSocket } from "./services/analyticsService.js";
 
 const app = express();
 app.set("trust proxy", 1);
@@ -137,6 +138,7 @@ app.use((req, res, next) => {
 });
 
 // Socket.IO ishga tushirish
+initPresenceSocket(io);
 initSocketIO(io);
 initOctagonSocket(io);
 

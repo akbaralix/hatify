@@ -95,23 +95,15 @@
 }
 
 .reyting-page .timeframe-btn:focus-visible,
-.reyting-page .cat-pill:focus-visible,
 .reyting-page .podium-item:focus-visible,
 .reyting-page .reyting-row:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
-.reyting-page .search-and-cat {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
 .reyting-page .reyting-search {
   position: relative;
-  flex: 1 1 240px;
+  width: 100%;
   min-width: 0;
 }
 
@@ -148,52 +140,6 @@
 .reyting-page .reyting-search input:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-light);
-}
-
-.reyting-page .category-scroll-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 2px 0;
-}
-
-.reyting-page .category-scroll-bar::-webkit-scrollbar {
-  display: none;
-}
-
-.reyting-page .cat-pill {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  padding: 8px 14px;
-  min-height: 38px;
-  border-radius: var(--radius-sm);
-  font-size: var(--font-sm);
-  font-weight: 500;
-  color: var(--text-secondary);
-  font-family: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition:
-    border-color var(--transition-fast),
-    background-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.reyting-page .cat-pill:hover {
-  border-color: var(--primary-border);
-  color: var(--text-primary);
-  background: var(--bg-subtle);
-}
-
-.reyting-page .cat-pill.active {
-  background: var(--primary-light);
-  border-color: var(--primary);
-  color: var(--primary);
-  font-weight: 600;
 }
 
 /* ---------------- PODIUM TOP 3 SECTION ---------------- */
@@ -458,7 +404,7 @@
 
 .reyting-page .leaderboard-header-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) minmax(165px, auto) 92px minmax(115px, auto);
+  grid-template-columns: 64px minmax(0, 1fr) minmax(110px, auto) 92px minmax(115px, auto);
   align-items: center;
   gap: 12px;
   padding: 14px 20px;
@@ -479,7 +425,7 @@
 
 .reyting-page .reyting-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) minmax(165px, auto) 92px minmax(115px, auto);
+  grid-template-columns: 64px minmax(0, 1fr) minmax(110px, auto) 92px minmax(115px, auto);
   align-items: center;
   gap: 12px;
   padding: 14px 20px;
@@ -684,7 +630,7 @@
 @media (max-width: 1120px) {
   .reyting-page .leaderboard-header-row,
   .reyting-page .reyting-row {
-    grid-template-columns: 56px minmax(0, 1fr) minmax(150px, auto) minmax(105px, auto);
+    grid-template-columns: 56px minmax(0, 1fr) minmax(100px, auto) minmax(105px, auto);
   }
 
   .reyting-page .hide-tablet {

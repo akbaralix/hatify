@@ -2,12 +2,14 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import OTP from "../db/OTP/otp.js";
+import QuizGame from "../db/Quiz/QuizGame.js";
 import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import {
   calculateMemoryUserRank,
   createMemoryOtpSession,
   findMemoryOtpByToken,
+  findMemoryQuizzesByHost,
   findMemoryUserByIdentifier,
   findMemoryUserByTelegramId,
   findMemoryUsernameConflict,
@@ -206,7 +208,7 @@ export const checkTelegramSession = async (req, res) => {
         const claimed = await OTP.findOneAndUpdate(
           { _id: session._id, isClaimed: { $ne: true } },
           { $set: { isClaimed: true } },
-          { new: true },
+          { returnDocument: "after" },
         );
         if (!claimed) {
           return res.json({
@@ -324,7 +326,7 @@ export const registerTelegramUser = async (req, res) => {
           expiresAt: { $gt: new Date() },
         },
         { $set: { isClaimed: true } },
-        { new: true },
+        { returnDocument: "after" },
       );
     }
 
@@ -751,6 +753,9 @@ export const getUserProfileById = async (req, res) => {
 
     const rank = await calculateUserRank(user);
     const userObj = sanitizePublicUser(user, rank);
+    userObj.createdGamesCount = isDbConnected()
+      ? await QuizGame.countDocuments({ host: user._id })
+      : findMemoryQuizzesByHost(user._id).length;
 
     return res.json({
       success: true,

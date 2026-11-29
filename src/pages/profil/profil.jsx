@@ -4,7 +4,6 @@ import {
   FaBook,
   FaEdit,
   FaSignOutAlt,
-  FaPlus,
   FaAward,
   FaFire,
   FaCheckCircle,
@@ -19,6 +18,23 @@ import {
 } from "react-icons/io5";
 import { MdAddAPhoto, MdOutlineAutoStories, MdSchool } from "react-icons/md";
 import { GoTrophy } from "react-icons/go";
+import {
+  Calendar,
+  CircleCheck,
+  ClipboardList,
+  Disc3,
+  Eye,
+  Gamepad2,
+  Layers,
+  ListChecks,
+  Loader2,
+  Pencil,
+  Play,
+  Plus,
+  Trash2,
+  Users,
+  Zap,
+} from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import ModalOverlay from "../../components/ModalOverlay";
@@ -145,7 +161,8 @@ function Profil() {
     return false;
   }, [cleanUsername, currentLoggedUser]);
 
-  const [activeTab, setActiveTab] = useState("books"); // 'books' | 'quizzes' | 'saved'
+  const [activeTab, setActiveTab] = useState("quizzes"); // 'quizzes' | 'books' | 'saved'
+  const effectiveTab = isMe ? activeTab : "books";
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editLastName, setEditLastName] = useState("");
@@ -185,8 +202,8 @@ function Profil() {
 
   // TanStack Query orqali barcha foydalanuvchilar reytingini olish (real rank uchun)
   const { data: ratingsResponse } = useQuery({
-    queryKey: ["ratings", "all", "Barchasi"],
-    queryFn: () => getRatings({ timeframe: "all", category: "Barchasi" }),
+    queryKey: ["ratings", "all"],
+    queryFn: () => getRatings({ timeframe: "all" }),
     staleTime: 1000 * 60 * 2,
   });
 
@@ -434,8 +451,11 @@ function Profil() {
     rank: computedRank,
     xp: u?.xp || 0,
     readingBook: u?.readingBook?.currentPage || 0,
-    solvedQuizzes: u?.solvedQuizzes || 0,
   };
+
+  const createdGamesCount = isMe
+    ? myQuizzes.length + barabanGames.length
+    : u?.createdGamesCount || 0;
 
   // O'qiyotgan kitoblari ro'yxati (1 ta yoki undan ortiq)
   const readingBooks = useMemo(() => {
@@ -694,8 +714,8 @@ function Profil() {
     },
     {
       id: 2,
-      title: "Yechilgan testlar",
-      count: `${profileData.solvedQuizzes} ta`,
+      title: "Yaratilgan o'yinlar",
+      count: `${createdGamesCount} ta`,
       icon: <IoExtensionPuzzleOutline />,
       color: "#ffffff",
       bgColor: "#22c55e",
@@ -869,9 +889,21 @@ function Profil() {
 
       <div className="profile-tabs-wrapper">
         <div className="profile-nav-tabs">
+          {isMe && (
+            <button
+              type="button"
+              className={`profile-tab-btn ${effectiveTab === "quizzes" ? "active" : ""}`}
+              onClick={() => setActiveTab("quizzes")}
+            >
+              <IoExtensionPuzzleOutline />
+              <span>O'yinlar</span>
+              <span className="tab-count-badge">{createdGamesCount}</span>
+            </button>
+          )}
+
           <button
             type="button"
-            className={`profile-tab-btn ${activeTab === "books" ? "active" : ""}`}
+            className={`profile-tab-btn ${effectiveTab === "books" ? "active" : ""}`}
             onClick={() => setActiveTab("books")}
           >
             <FaBook />
@@ -882,30 +914,18 @@ function Profil() {
           </button>
 
           {isMe && (
-            <>
-              <button
-                type="button"
-                className={`profile-tab-btn ${activeTab === "quizzes" ? "active" : ""}`}
-                onClick={() => setActiveTab("quizzes")}
-              >
-                <IoExtensionPuzzleOutline />
-                <span>O'yinlar</span>
-                <span className="tab-count-badge">{myQuizzes.length}</span>
-              </button>
-
-              <button
-                type="button"
-                className={`profile-tab-btn ${activeTab === "saved" ? "active" : ""}`}
-                onClick={() => setActiveTab("saved")}
-              >
-                <IoBookmarkOutline />
-                <span>Saqlanganlar</span>
-              </button>
-            </>
+            <button
+              type="button"
+              className={`profile-tab-btn ${effectiveTab === "saved" ? "active" : ""}`}
+              onClick={() => setActiveTab("saved")}
+            >
+              <IoBookmarkOutline />
+              <span>Saqlanganlar</span>
+            </button>
           )}
         </div>
       </div>
-      {activeTab === "books" && (
+      {effectiveTab === "books" && (
         <div>
           {readingBooks && readingBooks.length > 0 && (
             <div className="profile-reading-card-wrapper">
@@ -1050,18 +1070,33 @@ function Profil() {
       )}
 
       {/* TAB CONTENTS: QUIZZES */}
-      {isMe && activeTab === "quizzes" && (
+      {isMe && effectiveTab === "quizzes" && (
         <div className="profile-quizzes-section">
           {/* 1. HATIFY LIVE VIKTORINALAR */}
           <div className="profile-posts-header">
-            <h3 className="profile-section-title">Viktorinalar</h3>
+            <div className="profile-section-heading">
+              <span
+                className="profile-section-icon-box quiz-section-icon"
+                aria-hidden="true"
+              >
+                <Gamepad2 size={18} strokeWidth={2.2} />
+              </span>
+              <div>
+                <h3 className="profile-section-title">Viktorinalar</h3>
+                <p className="profile-section-subtitle">
+                  Jonli test va To&apos;g&apos;ri/Noto&apos;g&apos;ri
+                  o&apos;yinlaringiz
+                </p>
+              </div>
+            </div>
             <div className="profile-quiz-header-actions">
               <button
                 type="button"
                 className="create-new-inline-btn"
                 onClick={() => navigate("/quiz/builder")}
               >
-                <FaPlus /> Yangi viktorina tuzish
+                <Plus size={16} strokeWidth={2.3} aria-hidden="true" />
+                <span>Yangi viktorina tuzish</span>
               </button>
             </div>
           </div>
@@ -1069,40 +1104,78 @@ function Profil() {
           {myQuizzes.length > 0 ? (
             <div className="profile-quizzes-grid">
               {myQuizzes.map((quiz) => {
-                const badgeClass =
-                  quiz.gameMode === "true_false"
-                    ? "quiz-game-badge tf-badge"
-                    : quiz.gameMode === "mixed"
-                      ? "quiz-game-badge mixed-badge"
-                      : "quiz-game-badge";
-                const badgeLabel =
-                  quiz.gameMode === "true_false"
-                    ? "✓✕ True / False"
-                    : quiz.gameMode === "mixed"
-                      ? "🎮 Hatify Live • Aralash"
-                      : "🎮 Hatify Live";
+                const isTf = quiz.gameMode === "true_false";
+                const isMixed = quiz.gameMode === "mixed";
+                const modeClass = isTf
+                  ? "mode-tf"
+                  : isMixed
+                    ? "mode-mixed"
+                    : "mode-live";
+                const ModeIcon = isTf ? CircleCheck : isMixed ? Layers : Zap;
+                const modeLabel = isTf
+                  ? "True / False"
+                  : isMixed
+                    ? "Hatify Live · Aralash"
+                    : "Hatify Live";
 
                 return (
-                  <div key={quiz._id} className="profile-quiz-card">
+                  <div
+                    key={quiz._id}
+                    className={`profile-quiz-card ${modeClass}`}
+                  >
                     <div className="quiz-card-top">
-                      <span className={badgeClass}>{badgeLabel}</span>
-                      <span className="quiz-play-count">
-                        👁 {quiz.playCount || 0} marta o&apos;ynalgan
+                      <div className="quiz-card-identity">
+                        <span
+                          className={`quiz-mode-icon-box ${modeClass}`}
+                          aria-hidden="true"
+                        >
+                          <ModeIcon size={17} strokeWidth={2.2} />
+                        </span>
+                        <span className={`quiz-mode-label ${modeClass}`}>
+                          {modeLabel}
+                        </span>
+                      </div>
+                      <span
+                        className="quiz-play-count"
+                        title={`${quiz.playCount || 0} marta o'ynalgan`}
+                      >
+                        <Eye size={14} strokeWidth={2} aria-hidden="true" />
+                        <span>{quiz.playCount || 0} marta</span>
                       </span>
                     </div>
 
-                    <h4 className="profile-quiz-title">{quiz.title}</h4>
-                    {quiz.description && (
-                      <p className="profile-quiz-desc">{quiz.description}</p>
-                    )}
+                    <div className="quiz-card-body">
+                      <h4 className="profile-quiz-title">{quiz.title}</h4>
+                      {quiz.description && (
+                        <p className="profile-quiz-desc">{quiz.description}</p>
+                      )}
+                    </div>
 
                     <div className="profile-quiz-meta">
-                      <span>
-                        📅{" "}
-                        {new Date(quiz.createdAt).toLocaleDateString("uz-UZ")}
+                      <span className="quiz-meta-item">
+                        <Calendar
+                          size={14}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {new Date(quiz.createdAt).toLocaleDateString("uz-UZ")}
+                        </span>
                       </span>
                       {Number(quiz.questionCount) > 0 && (
-                        <span>📝 {quiz.questionCount} ta savol</span>
+                        <>
+                          <span className="quiz-meta-sep" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="quiz-meta-item">
+                            <ListChecks
+                              size={14}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                            <span>{quiz.questionCount} ta savol</span>
+                          </span>
+                        </>
                       )}
                     </div>
 
@@ -1113,23 +1186,43 @@ function Profil() {
                         onClick={() => handleStartLiveQuiz(quiz._id)}
                         disabled={startingQuizId === quiz._id}
                       >
-                        {startingQuizId === quiz._id
-                          ? "Ochilmoqda..."
-                          : "🚀 Boshlash"}
+                        {startingQuizId === quiz._id ? (
+                          <>
+                            <Loader2
+                              size={15}
+                              className="quiz-btn-spin"
+                              aria-hidden="true"
+                            />
+                            <span>Ochilmoqda...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play
+                              size={15}
+                              strokeWidth={2.2}
+                              aria-hidden="true"
+                            />
+                            <span>Boshlash</span>
+                          </>
+                        )}
                       </button>
                       <button
                         type="button"
                         className="quiz-edit-btn"
                         onClick={() => navigate(`/quiz/builder/${quiz._id}`)}
+                        title="Tahrirlash"
+                        aria-label={`${quiz.title} viktorinasini tahrirlash`}
                       >
-                        <FaEdit />
+                        <Pencil size={15} strokeWidth={2} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         className="quiz-delete-btn"
                         onClick={() => handleDeleteQuiz(quiz._id, quiz.title)}
+                        title="O'chirish"
+                        aria-label={`${quiz.title} viktorinasini o'chirish`}
                       >
-                        <IoClose />
+                        <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -1137,28 +1230,52 @@ function Profil() {
               })}
             </div>
           ) : (
-            <div className="profile-empty-tab" style={{ padding: "20px" }}>
-              <div className="empty-tab-icon">💡</div>
+            <div className="profile-empty-tab quiz-empty-card">
+              <div className="empty-tab-icon-box" aria-hidden="true">
+                <ClipboardList size={28} strokeWidth={1.8} />
+              </div>
               <h4>Hali viktorinalar tuzmagansiz</h4>
               <p>
                 O&apos;quvchilaringiz yoki do&apos;stlaringiz uchun qiziqarli
                 jonli viktorina yoki To&apos;g&apos;ri/Noto&apos;g&apos;ri
                 o&apos;yin yarating!
               </p>
+              <button
+                type="button"
+                className="create-quiz-cta-btn"
+                onClick={() => navigate("/quiz/builder")}
+              >
+                <Plus size={16} strokeWidth={2.3} aria-hidden="true" />
+                <span>Viktorina yaratish</span>
+              </button>
             </div>
           )}
 
           {/* 2. AYLANUVCHI BARABAN O'YINLARI (LOCALSTORAGE) */}
-          <div className="profile-posts-header" style={{ marginTop: "24px" }}>
-            <h3 className="profile-section-title">
-              Aylanuvchi Baraban o'yinlari
-            </h3>
+          <div className="profile-posts-header" style={{ marginTop: "12px" }}>
+            <div className="profile-section-heading">
+              <span
+                className="profile-section-icon-box baraban-section-icon"
+                aria-hidden="true"
+              >
+                <Disc3 size={18} strokeWidth={2.2} />
+              </span>
+              <div>
+                <h3 className="profile-section-title">
+                  Aylanuvchi Baraban o&apos;yinlari
+                </h3>
+                <p className="profile-section-subtitle">
+                  Tasodifiy tanlov va savol-javob g&apos;ildiraklari
+                </p>
+              </div>
+            </div>
             <button
               type="button"
               className="create-new-inline-btn"
               onClick={() => navigate("/oyinlar/baraban/create")}
             >
-              <FaPlus /> Yangi Baraban yaratish
+              <Plus size={16} strokeWidth={2.3} aria-hidden="true" />
+              <span>Yangi Baraban yaratish</span>
             </button>
           </div>
 
@@ -1167,42 +1284,73 @@ function Profil() {
               {barabanGames.map((game) => (
                 <div
                   key={game.id}
-                  className="profile-quiz-card baraban-profile-card"
+                  className="profile-quiz-card baraban-profile-card mode-baraban"
                 >
                   <div className="quiz-card-top">
-                    <span className="quiz-game-badge ">🎡 Baraban</span>
+                    <div className="quiz-card-identity">
+                      <span
+                        className="quiz-mode-icon-box mode-baraban"
+                        aria-hidden="true"
+                      >
+                        <Disc3 size={17} strokeWidth={2.2} />
+                      </span>
+                      <span className="quiz-mode-label mode-baraban">
+                        Baraban
+                      </span>
+                    </div>
                     <span className="quiz-play-count">
-                      👥 {game.namesCount || 0} ismlar
+                      <Users size={14} strokeWidth={2} aria-hidden="true" />
+                      <span>{game.namesCount || 0} ta ism</span>
                     </span>
                   </div>
 
-                  <h4 className="profile-quiz-title">
-                    {game.title || "Aylanuvchi Baraban"}
-                  </h4>
-                  <p className="profile-quiz-desc">
-                    {game.questionsCount > 0
-                      ? `${game.questionsCount} ta savol biriktirilgan`
-                      : "Faqat ismlar bilan tasodifiy tanlash"}
-                  </p>
+                  <div className="quiz-card-body">
+                    <h4 className="profile-quiz-title">
+                      {game.title || "Aylanuvchi Baraban"}
+                    </h4>
+                    <p className="profile-quiz-desc">
+                      {game.questionsCount > 0
+                        ? `${game.questionsCount} ta savol biriktirilgan`
+                        : "Faqat ismlar bilan tasodifiy tanlash"}
+                    </p>
+                  </div>
 
                   <div className="profile-quiz-meta">
-                    <span>
-                      📅{" "}
-                      {game.updatedAt
-                        ? new Date(game.updatedAt).toLocaleDateString("uz-UZ")
-                        : "—"}
+                    <span className="quiz-meta-item">
+                      <Calendar size={14} strokeWidth={2} aria-hidden="true" />
+                      <span>
+                        {game.updatedAt
+                          ? new Date(game.updatedAt).toLocaleDateString("uz-UZ")
+                          : "—"}
+                      </span>
                     </span>
+                    {Number(game.questionsCount) > 0 && (
+                      <>
+                        <span className="quiz-meta-sep" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="quiz-meta-item">
+                          <ListChecks
+                            size={14}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                          <span>{game.questionsCount} ta savol</span>
+                        </span>
+                      </>
+                    )}
                   </div>
 
                   <div className="profile-quiz-actions">
                     <button
                       type="button"
-                      className="quiz-host-btn "
+                      className="quiz-host-btn"
                       onClick={() =>
                         navigate(`/oyinlar/baraban/play/${game.id}`)
                       }
                     >
-                      🎯 O'ynash
+                      <Play size={15} strokeWidth={2.2} aria-hidden="true" />
+                      <span>O&apos;ynash</span>
                     </button>
                     <button
                       type="button"
@@ -1211,35 +1359,40 @@ function Profil() {
                         navigate(`/oyinlar/baraban/create?id=${game.id}`)
                       }
                       title="Tahrirlash"
+                      aria-label={`${game.title || "Baraban"} o'yinini tahrirlash`}
                     >
-                      <FaEdit />
+                      <Pencil size={15} strokeWidth={2} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       className="quiz-delete-btn"
                       onClick={() => handleDeleteBaraban(game.id, game.title)}
                       title="O'chirish"
+                      aria-label={`${game.title || "Baraban"} o'yinini o'chirish`}
                     >
-                      <IoClose />
+                      <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="profile-empty-tab" style={{ padding: "20px" }}>
-              <div className="empty-tab-icon">🎡</div>
-              <h4>Hali Baraban o'yinlari yaratmagansiz</h4>
+            <div className="profile-empty-tab quiz-empty-card">
+              <div className="empty-tab-icon-box" aria-hidden="true">
+                <Disc3 size={28} strokeWidth={1.8} />
+              </div>
+              <h4>Hali Baraban o&apos;yinlari yaratmagansiz</h4>
               <p>
-                O'quvchilar yoki do'stlaringizni tasodifiy tanlash uchun
-                aylanuvchi g'ildirak yarating!
+                O&apos;quvchilar yoki do&apos;stlaringizni tasodifiy tanlash
+                uchun aylanuvchi g&apos;ildirak yarating!
               </p>
               <button
                 type="button"
                 className="create-quiz-cta-btn"
                 onClick={() => navigate("/oyinlar/baraban/create")}
               >
-                <FaPlus /> Baraban yaratish
+                <Plus size={16} strokeWidth={2.3} aria-hidden="true" />
+                <span>Baraban yaratish</span>
               </button>
             </div>
           )}
@@ -1247,7 +1400,7 @@ function Profil() {
       )}
 
       {/* TAB CONTENTS: SAVED */}
-      {isMe && activeTab === "saved" && (
+      {isMe && effectiveTab === "saved" && (
         <div className="profile-empty-tab">
           <div className="empty-tab-icon">
             <IoBookmarkOutline />

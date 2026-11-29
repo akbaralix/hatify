@@ -34,6 +34,7 @@ import { FaDiamond } from "react-icons/fa6";
 import { toast } from "react-toastify";
 import { sfx } from "../../utils/soundEffects.js";
 import { getAuthToken, getStoredAuthUser } from "../../utils/authSession.js";
+import { getVisitorId } from "../../utils/visitorId.js";
 import { endGameSession } from "../../api/quizApi.js";
 import KahootCountdown from "./countdown.jsx";
 import backgroundImage from "../../assets/game/live-game-bg.jpg";
@@ -378,7 +379,12 @@ export default function LiveHost() {
   useEffect(() => {
     const socketUrl = import.meta.env.VITE_API_URL || window.location.origin;
     const newSocket = io(socketUrl, {
-      auth: (cb) => cb({ token: getAuthToken() }),
+      auth: (cb) =>
+        cb({
+          token: getAuthToken(),
+          visitorId: getVisitorId(),
+          path: window.location.pathname,
+        }),
       withCredentials: true,
       reconnection: true,
       reconnectionAttempts: Infinity,

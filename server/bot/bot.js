@@ -105,7 +105,7 @@ export default function startBot(io = null) {
             const overviewText = await renderOverviewMessage();
             await ctx.reply(
               `👑 <b>Assalomu alaykum, Hurmatli Admin!</b> 👋\n\n` +
-                `Hatif platformasi boshqaruv tizimiga xush kelibsiz. Saytning barcha statistikasi real vaqtda quyida keltirilgan:\n\n` +
+                `Hatify platformasi boshqaruv tizimiga xush kelibsiz. Sayt statistikasi real vaqtda:\n\n` +
                 overviewText,
               {
                 parse_mode: "HTML",
@@ -190,7 +190,7 @@ export default function startBot(io = null) {
           await OTP.findOneAndUpdate(
             { _id: session._id },
             { $set: verifiedUpdate },
-            { new: true }
+            { returnDocument: "after" }
           );
         } else {
           Object.assign(session, verifiedUpdate);
@@ -236,7 +236,9 @@ export default function startBot(io = null) {
         { command: "stats", description: "📊 To'liq statistika" },
         { command: "online", description: "🟢 Onlayn va tashriflar" },
         { command: "users", description: "👥 Foydalanuvchilar" },
-        { command: "quizzes", description: "🎯 Viktorinalar" },
+        { command: "quizzes", description: "🎯 O'yinlar va viktorinalar" },
+        { command: "otp", description: "🔐 OTP va kirish sessiyalari" },
+        { command: "server", description: "🖥 Server holati" },
         { command: "broadcast", description: "📢 Foydalanuvchilarga xabar" },
         { command: "start", description: "🚀 Botni ishga tushirish" },
       ])

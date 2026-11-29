@@ -3,6 +3,7 @@ import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import { listMemoryUsers } from "../db/memoryStore.js";
 import {
+  formatTashkentTime,
   getFullDashboardStats,
   getUserStats,
   getQuizStats,
@@ -33,6 +34,22 @@ export function isUserAdmin(userId, defaultAdminId) {
   return adminIds.has(String(userId));
 }
 
+function formatNum(value) {
+  return Number(value || 0).toLocaleString("en-US").replace(/,/g, " ");
+}
+
+function formatUserHandle(u) {
+  const raw = (u?.username || u?.telegramUsername || "").replace(/^@/, "").trim();
+  return raw ? `@${escapeHtml(raw)}` : "username yo'q";
+}
+
+function formatStudyPlace(place) {
+  if (place === "maktab") return "Maktab";
+  if (place === "institut") return "Institut";
+  if (place === "ustoz") return "Ustoz";
+  return "—";
+}
+
 // Boshqaruv tugmalari (Inline Keyboards)
 export function getAdminKeyboard(currentSection = "overview") {
   return Markup.inlineKeyboard([
@@ -43,8 +60,8 @@ export function getAdminKeyboard(currentSection = "overview") {
       ),
       Markup.button.callback(
         currentSection === "traffic"
-          ? "🌐 • Onlayn & Tashrif •"
-          : "🌐 Onlayn & Tashrif",
+          ? "🟢 • Onlayn & Tashrif •"
+          : "🟢 Onlayn & Tashrif",
         "admin:traffic",
       ),
     ],
@@ -56,7 +73,9 @@ export function getAdminKeyboard(currentSection = "overview") {
         "admin:users",
       ),
       Markup.button.callback(
-        currentSection === "quizzes" ? "🎯 • Quizlar •" : "🎯 Quizlar",
+        currentSection === "quizzes"
+          ? "🎯 • O'yinlar & Quiz •"
+          : "🎯 O'yinlar & Quiz",
         "admin:quizzes",
       ),
     ],
@@ -71,10 +90,7 @@ export function getAdminKeyboard(currentSection = "overview") {
       ),
     ],
     [
-      Markup.button.callback(
-        "📢 Xabar yuborish (Broadcast)",
-        "admin:broadcast_prompt",
-      ),
+      Markup.button.callback("📢 Xabar yuborish", "admin:broadcast_prompt"),
       Markup.button.callback("🔄 Yangilash", `admin:refresh:${currentSection}`),
     ],
   ]);
@@ -83,160 +99,154 @@ export function getAdminKeyboard(currentSection = "overview") {
 // 1. Asosiy umumiy tahlil ko'rinishi (Dashboard Overview)
 export async function renderOverviewMessage() {
   const data = await getFullDashboardStats();
-  const time = new Date().toLocaleTimeString("uz-UZ", { hour12: false });
+  const time = formatTashkentTime();
 
-  let text = `👑 <b>HATIFY PLATFORMASI — ADMIN BOSHQARUV PANELI</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  let text = `👑 <b>HATIFY — ADMIN BOSHQARUV PANELI</b>\n`;
+  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-  // Real-time onlayn
-  text += `🟢 <b>REAL VAQTDA ONLAYN:</b>\n`;
-  text += `├ ⚡ <b>Hozir saytda:</b> <code>${data.online.totalOnline}</code> kishi\n`;
-  text += `├ 🔌 <b>Socket ulanishlar:</b> <code>${data.online.socketCount}</code> ta\n`;
-  text += `└ ⏱ <b>So'nggi 5 daqiqada faol:</b> <code>${data.online.active5m}</code> kishi\n\n`;
+  text += `🟢 <b>REAL VAQTDA ONLAYN</b>\n`;
+  text += `├ ⚡ <b>Hozir saytda:</b> <code>${formatNum(data.online.totalOnline)}</code> kishi\n`;
+  text += `├ 👤 <b>Tizimga kirganlar:</b> <code>${formatNum(data.online.loggedInOnline)}</code> | 👻 <b>Mehmonlar:</b> <code>${formatNum(data.online.guestOnline)}</code>\n`;
+  text += `├ 🔌 <b>Faol tab/ulanishlar:</b> <code>${formatNum(data.online.socketCount)}</code> ta\n`;
+  text += `└ ⏱ <b>So'nggi 5 daqiqada faol:</b> <code>${formatNum(data.online.active5m)}</code> kishi\n\n`;
 
-  // Saytga tashriflar
-  text += `🌐 <b>SAYTGA TASHRIFLAR (TRAFFIC):</b>\n`;
-  text += `├ 📅 <b>Bugun kirganlar:</b> <code>${data.traffic.today.uniqueVisitors}</code> unikal foydalanuvchi\n`;
-  text += `├ 👁 <b>Bugungi so'rovlar:</b> <code>${data.traffic.today.totalHits}</code> ta ko'rish\n`;
-  text += `├ 🗓 <b>1 oy ichida kirganlar:</b> <code>${data.traffic.thisMonth.uniqueVisitors}</code> unikal odam\n`;
-  text += `└ 📊 <b>Shu hafta kirganlar:</b> <code>${data.traffic.thisWeek.uniqueVisitors}</code> kishi\n\n`;
+  text += `🌐 <b>SAYTGA TASHRIFLAR</b>\n`;
+  text += `├ ☀️ <b>Bugun kirganlar:</b> <code>${formatNum(data.traffic.today.uniqueVisitors)}</code> kishi (<code>${formatNum(data.traffic.today.totalHits)}</code> ko'rish)\n`;
+  text += `├ 📊 <b>Shu hafta (7 kun):</b> <code>${formatNum(data.traffic.thisWeek.uniqueVisitors)}</code> kishi\n`;
+  text += `└ 🗓 <b>Shu oy (30 kun):</b> <code>${formatNum(data.traffic.thisMonth.uniqueVisitors)}</code> kishi\n\n`;
 
-  // Foydalanuvchilar
-  text += `👥 <b>FOYDALANUVCHILAR:</b>\n`;
-  text += `├ 👤 <b>Jami ro'yxatdan o'tganlar:</b> <code>${data.users.totalUsers}</code> ta\n`;
-  text += `├ 🆕 <b>Bugun yangi:</b> +<code>${data.users.todayUsers}</code> | <b>Shu oy:</b> +<code>${data.users.monthUsers}</code>\n`;
-  text += `└ 📖 <b>Kitob o'quvchilar:</b> <code>${data.users.activeReaders}</code> ta faol\n\n`;
+  text += `👥 <b>FOYDALANUVCHILAR</b>\n`;
+  text += `├ 👤 <b>Jami ro'yxatdan o'tgan:</b> <code>${formatNum(data.users.totalUsers)}</code> ta\n`;
+  text += `├ 🆕 <b>Bugun:</b> +<code>${formatNum(data.users.todayUsers)}</code> | <b>Shu oy:</b> +<code>${formatNum(data.users.monthUsers)}</code>\n`;
+  text += `└ 📖 <b>Kitob o'qiyotganlar:</b> <code>${formatNum(data.users.activeReaders)}</code> ta\n\n`;
 
-  // Quizlar
-  text += `🎯 <b>QUIZLAR VA O'YINLAR:</b>\n`;
-  text += `├ 📝 <b>Jami Quizlar:</b> <code>${data.quizzes.totalQuizzes}</code> ta (🔓 ${data.quizzes.publicQuizzes} ochiq)\n`;
-  text += `├ 🎮 <b>Jami o'ynalgan:</b> <code>${data.quizzes.totalPlays}</code> marta\n`;
-  text += `└ 🔥 <b>Hozir aktiv o'yin xonalari:</b> <code>${data.quizzes.activeSessions}</code> ta\n\n`;
+  text += `🎮 <b>O'YINLAR VA VIKTORINALAR</b>\n`;
+  text += `├ 📝 <b>Jami viktorinalar:</b> <code>${formatNum(data.quizzes.totalQuizzes)}</code> ta (🔓 ${formatNum(data.quizzes.publicQuizzes)} ommaviy)\n`;
+  text += `├ 🎯 <b>Faol Live Quiz xonalari:</b> <code>${formatNum(data.quizzes.activeSessions)}</code> ta (<code>${formatNum(data.quizzes.totalPlays)}</code> marta o'ynalgan)\n`;
+  text += `└ ⚔️ <b>Oktagon 1v1 janglar:</b> <code>${formatNum(data.online.octagon?.activeBattles)}</code> ta faol (<code>${formatNum(data.online.octagon?.waitingInQueue)}</code> navbatda)\n\n`;
 
-  // OTP Loginlar
-  text += `🔐 <b>OTP KIRISHLAR:</b>\n`;
-  text += `├ 📬 <b>Jami sessiyalar:</b> <code>${data.otp.totalOtps}</code> ta\n`;
-  text += `├ ✅ <b>Tasdiqlangan:</b> <code>${data.otp.verifiedOtps}</code> ta (${data.otp.conversionRate}%)\n`;
-  text += `└ ⏳ <b>Kutayotgan tokenlar:</b> <code>${data.otp.pendingOtps}</code> ta\n\n`;
+  text += `🔐 <b>OTP KIRISHLAR</b>\n`;
+  text += `├ ✅ <b>Tasdiqlangan:</b> <code>${formatNum(data.otp.verifiedOtps)}</code> / <code>${formatNum(data.otp.totalOtps)}</code> (<code>${data.otp.conversionRate}%</code>)\n`;
+  text += `└ ⏳ <b>Kutilayotgan:</b> <code>${formatNum(data.otp.pendingOtps)}</code> ta\n\n`;
 
-  // Server
-  text += `🖥 <b>SERVER HOLATI:</b>\n`;
+  text += `🖥 <b>SERVER HOLATI</b>\n`;
   text += `├ ⏱ <b>Ishlash vaqti:</b> <code>${data.server.uptime}</code>\n`;
-  text += `├ 💾 <b>Xotira (RAM):</b> <code>${data.server.memory.heapUsedMB} MB</code> / ${data.server.memory.rssMB} MB\n`;
+  text += `├ 💾 <b>Xotira (RAM):</b> <code>${data.server.memory.heapUsedMB} MB</code> / <code>${data.server.memory.rssMB} MB</code>\n`;
   text += `└ 🗄 <b>Baza (MongoDB):</b> ${data.server.dbStatus}\n\n`;
 
-  text += `🕒 <i>Oxirgi yangilanish: ${time}</i>`;
-
+  text += `🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
   return text;
 }
 
 // 2. Foydalanuvchilar batafsil tahlili
 export async function renderUsersMessage() {
   const users = await getUserStats();
-  const time = new Date().toLocaleTimeString("uz-UZ", { hour12: false });
+  const time = formatTashkentTime();
 
   let text = `👥 <b>FOYDALANUVCHILAR STATISTIKASI</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-  text += `📊 <b>Umumiy ko'rsatkichlar:</b>\n`;
-  text += `├ 👤 <b>Jami foydalanuvchilar:</b> <code>${users.totalUsers}</code> ta\n`;
-  text += `├ ☀️ <b>Bugun ro'yxatdan o'tgan:</b> +<code>${users.todayUsers}</code> ta\n`;
-  text += `├ 📅 <b>Oxirgi 7 kunda:</b> +<code>${users.weekUsers}</code> ta\n`;
-  text += `├ 🗓 <b>1 oy ichida:</b> +<code>${users.monthUsers}</code> ta\n`;
-  text += `└ ⚡ <b>Jami to'plangan XP:</b> <code>${users.totalXp.toLocaleString()}</code> ball\n\n`;
+  text += `📊 <b>Umumiy ko'rsatkichlar</b>\n`;
+  text += `├ 👤 <b>Jami foydalanuvchilar:</b> <code>${formatNum(users.totalUsers)}</code> ta\n`;
+  text += `├ ☀️ <b>Bugun qo'shilgan:</b> +<code>${formatNum(users.todayUsers)}</code> ta\n`;
+  text += `├ 📅 <b>Oxirgi 7 kunda:</b> +<code>${formatNum(users.weekUsers)}</code> ta\n`;
+  text += `├ 🗓 <b>Oxirgi 30 kunda:</b> +<code>${formatNum(users.monthUsers)}</code> ta\n`;
+  text += `└ ⚡ <b>Jami XP / O'rtacha:</b> <code>${formatNum(users.totalXp)}</code> / <code>${formatNum(users.avgXp)}</code> ball\n\n`;
 
-  text += `🏫 <b>O'qish joylari bo'yicha taqsimot:</b>\n`;
-  text += `├ 🏫 <b>Maktab o'quvchilari:</b> <code>${users.studyPlaces.maktab}</code> ta\n`;
-  text += `├ 🏛 <b>Talabalar (Institut):</b> <code>${users.studyPlaces.institut}</code> ta\n`;
-  text += `└ 👨‍🏫 <b>Shaxsiy ustoz / Mustaqil:</b> <code>${users.studyPlaces.ustoz}</code> ta\n\n`;
+  text += `🏫 <b>Ta'lim yo'nalishlari</b>\n`;
+  text += `├ 🏫 <b>Maktab o'quvchilari:</b> <code>${formatNum(users.studyPlaces.maktab)}</code> ta\n`;
+  text += `├ 🏛 <b>Talabalar (Institut):</b> <code>${formatNum(users.studyPlaces.institut)}</code> ta\n`;
+  text += `└ 👨‍🏫 <b>Ustoz / Mustaqil:</b> <code>${formatNum(users.studyPlaces.ustoz)}</code> ta\n\n`;
 
-  text += `🏆 <b>TOP 5 ENG FAOL FOYDALANUVCHILAR:</b>\n`;
+  text += `🏆 <b>TOP 5 ENG FAOL FOYDALANUVCHILAR</b>\n`;
   if (users.topUsers && users.topUsers.length > 0) {
     users.topUsers.forEach((u, i) => {
       const medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"];
-      const uname = u.telegramUsername
-        ? `@${u.telegramUsername}`
-        : "username yo'q";
-      text += `${medals[i]} <b>${escapeHtml(u.firstName)} ${escapeHtml(u.lastName)}</b> (${uname})\n`;
-      text += `   └ ⚡ <code>${u.xp || 0} XP</code> | 📍 ${u.studyPlace || "—"}\n`;
+      const fullName = `${u.firstName || ""} ${u.lastName || ""}`.trim() || "Foydalanuvchi";
+      text += `${medals[i]} <b>${escapeHtml(fullName)}</b> (${formatUserHandle(u)})\n`;
+      text += `   └ ⚡ <code>${formatNum(u.xp)} XP</code> · 📍 ${formatStudyPlace(u.studyPlace)}\n`;
     });
   } else {
     text += `<i>Hozircha foydalanuvchilar mavjud emas</i>\n`;
   }
 
-  text += `\n🆕 <b>SO'NGGI RO'YXATDAN O'TGANLAR:</b>\n`;
+  text += `\n🆕 <b>SO'NGGI RO'YXATDAN O'TGANLAR</b>\n`;
   if (users.recentUsers && users.recentUsers.length > 0) {
     users.recentUsers.forEach((u) => {
       const dateStr = u.createdAt
-        ? new Date(u.createdAt).toLocaleDateString("uz-UZ")
+        ? new Date(u.createdAt).toLocaleDateString("uz-UZ", {
+            timeZone: "Asia/Tashkent",
+          })
         : "—";
-      const uname = u.telegramUsername
-        ? `@${u.telegramUsername}`
-        : "username yo'q";
-      text += `• <b>${escapeHtml(u.firstName)} ${escapeHtml(u.lastName)}</b> (${uname}) — <i>${dateStr}</i>\n`;
+      const fullName = `${u.firstName || ""} ${u.lastName || ""}`.trim() || "Foydalanuvchi";
+      text += `• <b>${escapeHtml(fullName)}</b> (${formatUserHandle(u)}) — <i>${dateStr}</i>\n`;
     });
   } else {
     text += `<i>Hozircha ma'lumot yo'q</i>\n`;
   }
 
-  text += `\n🕒 <i>Oxirgi yangilanish: ${time}</i>`;
+  text += `\n🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
   return text;
 }
 
-// 3. Quizlar batafsil tahlili
+// 3. Quizlar va o'yinlar batafsil tahlili
 export async function renderQuizzesMessage() {
   const quizzes = await getQuizStats();
-  const time = new Date().toLocaleTimeString("uz-UZ", { hour12: false });
+  const time = formatTashkentTime();
 
-  let text = `🎯 <b>VIKTORINALAR (QUIZ) STATISTIKASI</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  let text = `🎯 <b>O'YINLAR VA VIKTORINALAR</b>\n`;
+  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-  text += `📊 <b>Umumiy ko'rsatkichlar:</b>\n`;
-  text += `├ 📝 <b>Jami Quizlar:</b> <code>${quizzes.totalQuizzes}</code> ta\n`;
-  text += `├ 🔓 <b>Ommaviy (Public):</b> <code>${quizzes.publicQuizzes}</code> ta\n`;
-  text += `├ 🔒 <b>Shaxsiy (Private):</b> <code>${quizzes.privateQuizzes}</code> ta\n`;
-  text += `├ 🎮 <b>Jami o'ynalishlar:</b> <code>${quizzes.totalPlays.toLocaleString()}</code> marta\n`;
-  text += `├ 🎲 <b>O'yin sessiyalari:</b> <code>${quizzes.totalSessions}</code> ta\n`;
-  text += `└ 🔴 <b>Hozir o'ynalayotgan sessiyalar:</b> <code>${quizzes.activeSessions}</code> ta\n\n`;
+  text += `📊 <b>Viktorinalar ko'rsatkichi</b>\n`;
+  text += `├ 📝 <b>Jami viktorinalar:</b> <code>${formatNum(quizzes.totalQuizzes)}</code> ta\n`;
+  text += `├ 🔓 <b>Ommaviy:</b> <code>${formatNum(quizzes.publicQuizzes)}</code> | 🔒 <b>Shaxsiy:</b> <code>${formatNum(quizzes.privateQuizzes)}</code>\n`;
+  text += `├ ❓ <b>O'rtacha savollar soni:</b> <code>${formatNum(quizzes.avgQuestions)}</code> ta\n`;
+  text += `├ 🎮 <b>Jami o'ynalgan:</b> <code>${formatNum(quizzes.totalPlays)}</code> marta\n`;
+  text += `├ 🎲 <b>Jami sessiyalar:</b> <code>${formatNum(quizzes.totalSessions)}</code> ta\n`;
+  text += `└ 🔴 <b>Hozir faol Live Quiz xonalari:</b> <code>${formatNum(quizzes.activeSessions)}</code> ta\n\n`;
 
-  text += `🔥 <b>ENG KO'P O'YNALGAN TOP QUIZLAR:</b>\n`;
+  text += `⚔️ <b>Oktagon 1v1 (Real vaqtda)</b>\n`;
+  text += `├ 🔥 <b>Faol janglar:</b> <code>${formatNum(quizzes.octagon?.activeBattles)}</code> ta\n`;
+  text += `└ ⏳ <b>Raqib kutayotganlar:</b> <code>${formatNum(quizzes.octagon?.waitingInQueue)}</code> kishi\n\n`;
+
+  text += `🔥 <b>ENG KO'P O'YNALGAN TOP 5 VIKTORINA</b>\n`;
   if (quizzes.topQuizzes && quizzes.topQuizzes.length > 0) {
     quizzes.topQuizzes.forEach((q, i) => {
       const medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"];
       const qCount = q.questions ? q.questions.length : 0;
-      text += `${medals[i]} <b>${escapeHtml(q.title)}</b>\n`;
-      text += `   └ 🎮 <code>${q.playCount || 0}</code> marta o'ynalgan | ❓ ${qCount} ta savol\n`;
+      text += `${medals[i]} <b>${escapeHtml(q.title || "Nomsiz viktorina")}</b>\n`;
+      text += `   └ 🎮 <code>${formatNum(q.playCount)}</code> marta · ❓ <code>${formatNum(qCount)}</code> ta savol\n`;
     });
   } else {
     text += `<i>Hozircha o'yinlar ro'yxatdan o'tmagan</i>\n`;
   }
 
-  text += `\n🕒 <i>Oxirgi yangilanish: ${time}</i>`;
+  text += `\n🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
   return text;
 }
 
 // 4. OTP va Login batafsil tahlili
 export async function renderOtpMessage() {
   const otp = await getOtpStats();
-  const time = new Date().toLocaleTimeString("uz-UZ", { hour12: false });
+  const time = formatTashkentTime();
 
-  let text = `🔐 <b>OTP VA LOGISh SESSYALARI</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  let text = `🔐 <b>OTP VA KIRISH SESSIYALARI</b>\n`;
+  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-  text += `📊 <b>Sessiyalar tahlili:</b>\n`;
-  text += `├ 📬 <b>Jami yaratilgan login havolalari:</b> <code>${otp.totalOtps}</code> ta\n`;
-  text += `├ ✅ <b>Telegramda tasdiqlangan:</b> <code>${otp.verifiedOtps}</code> ta\n`;
-  text += `├ 🚀 <b>Platformaga to'liq kirgan:</b> <code>${otp.claimedOtps}</code> ta\n`;
-  text += `├ ⏳ <b>Hozir kutilayotgan (Aktiv):</b> <code>${otp.pendingOtps}</code> ta\n`;
-  text += `├ ⏰ <b>Muddati o'tgan / bekor:</b> <code>${otp.expiredOtps}</code> ta\n`;
-  text += `└ 📈 <b>Muvaffaqiyatli kirish ko'rsatkichi:</b> <code>${otp.conversionRate}%</code>\n\n`;
+  text += `📊 <b>Sessiyalar tahlili</b>\n`;
+  text += `├ 📬 <b>Jami login havolalari:</b> <code>${formatNum(otp.totalOtps)}</code> ta\n`;
+  text += `├ ✅ <b>Telegramda tasdiqlangan:</b> <code>${formatNum(otp.verifiedOtps)}</code> ta\n`;
+  text += `├ 🚀 <b>Saytga to'liq kirgan:</b> <code>${formatNum(otp.claimedOtps)}</code> ta\n`;
+  text += `├ ⏳ <b>Hozir kutilayotgan (Faol):</b> <code>${formatNum(otp.pendingOtps)}</code> ta\n`;
+  text += `├ ⏰ <b>Muddati o'tgan:</b> <code>${formatNum(otp.expiredOtps)}</code> ta\n`;
+  text += `└ 📈 <b>Tasdiqlash ko'rsatkichi:</b> <code>${otp.conversionRate}%</code>\n\n`;
 
-  text += `📅 <b>Vaqt oralig'i bo'yicha:</b>\n`;
-  text += `├ ☀️ <b>Bugun boshlangan loginlar:</b> <code>${otp.todayOtps}</code> ta\n`;
-  text += `└ 🗓 <b>Oxirgi 30 kunda (1 oyda):</b> <code>${otp.monthOtps}</code> ta\n\n`;
+  text += `📅 <b>Vaqt oralig'i bo'yicha</b>\n`;
+  text += `├ ☀️ <b>Bugungi urinishlar:</b> <code>${formatNum(otp.todayOtps)}</code> ta\n`;
+  text += `└ 🗓 <b>Oxirgi 30 kunda:</b> <code>${formatNum(otp.monthOtps)}</code> ta\n\n`;
 
-  text += `💡 <i>Har bir foydalanuvchi saytdan "Telegram orqali kirish" tugmasini bosganda yangi xavfsiz OTP sessiyasi hosil qilinadi.</i>\n\n`;
-  text += `🕒 <i>Oxirgi yangilanish: ${time}</i>`;
+  text += `💡 <i>Foydalanuvchi saytda "Telegram orqali kirish" tugmasini bosganda bir martalik himoyalangan sessiya yaratiladi.</i>\n\n`;
+  text += `🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
   return text;
 }
 
@@ -246,29 +256,53 @@ export async function renderTrafficMessage() {
     getOnlineStats(),
     getTrafficStats(),
   ]);
-  const time = new Date().toLocaleTimeString("uz-UZ", { hour12: false });
+  const time = formatTashkentTime();
 
-  let text = `🌐 <b>SAYT TASHRIFLARI VA ONLAYN ODAMLAR</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  let text = `🟢 <b>REAL VAQTDA ONLAYN VA TASHRIFLAR</b>\n`;
+  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-  text += `🟢 <b>REAL VAQTDA ONLAYN:</b>\n`;
-  text += `├ ⚡ <b>Hozir platformada jami:</b> <code>${online.totalOnline}</code> kishi\n`;
-  text += `├ 🔌 <b>Faol Socket ulanishlar:</b> <code>${online.socketCount}</code> ta\n`;
-  text += `├ ⏱ <b>So'nggi 5 daqiqada faol bo'lganlar:</b> <code>${online.active5m}</code> kishi\n`;
-  text += `├ 🕒 <b>So'nggi 15 daqiqada faol bo'lganlar:</b> <code>${online.active15m}</code> kishi\n`;
-  text += `└ 🔑 <b>Shulardan tizimga kirganlar:</b> <code>${online.loggedInActive5m}</code> ta\n\n`;
+  text += `⚡ <b>HOZIR SAYTDA (REAL VAQTDA)</b>\n`;
+  text += `├ 🟢 <b>Jami onlayn odamlar:</b> <code>${formatNum(online.totalOnline)}</code> kishi\n`;
+  text += `├ 👤 <b>Tizimga kirganlar:</b> <code>${formatNum(online.loggedInOnline)}</code> kishi\n`;
+  text += `├ 👻 <b>Mehmonlar (ro'yxatdan o'tmagan):</b> <code>${formatNum(online.guestOnline)}</code> kishi\n`;
+  text += `├ 🔌 <b>Ochiq tab / Socket ulanishlar:</b> <code>${formatNum(online.socketCount)}</code> ta\n`;
+  text += `├ 📱 <b>Mobil:</b> <code>${formatNum(online.devices?.mobile)}</code> | 💻 <b>PC:</b> <code>${formatNum(online.devices?.desktop)}</code> | 📟 <b>Planshet:</b> <code>${formatNum(online.devices?.tablet)}</code>\n`;
+  text += `├ ⏱ <b>So'nggi 5 daqiqada faol:</b> <code>${formatNum(online.active5m)}</code> kishi\n`;
+  text += `└ 🕒 <b>So'nggi 15 daqiqada faol:</b> <code>${formatNum(online.active15m)}</code> kishi\n\n`;
 
-  text += `📅 <b>SAYTGA TASHRIF BUYURGANLAR:</b>\n`;
-  text += `├ ☀️ <b>BUGUN SAYTGA KIRGANLAR:</b> <code>${traffic.today.uniqueVisitors}</code> unikal odam\n`;
-  text += `├ 👁 <b>Bugungi jami so'rovlar (hits):</b> <code>${traffic.today.totalHits}</code> ta\n`;
-  text += `├ 📱 <b>Bugun Mobil qurilmalardan:</b> <code>${traffic.today.mobile}</code> ta\n`;
-  text += `├ 💻 <b>Bugun Kompyuterdan:</b> <code>${traffic.today.desktop}</code> ta\n`;
-  text += `├ 🗓 <b>1 OY ICHIDA SAYTGA KIRGANLAR:</b> <code>${traffic.thisMonth.uniqueVisitors}</code> unikal odam\n`;
-  text += `├ 📈 <b>1 oylik jami sahifa ko'rishlar:</b> <code>${traffic.thisMonth.totalHits}</code> ta\n`;
-  text += `├ 📊 <b>Shu haftada kirganlar (7 kun):</b> <code>${traffic.thisWeek.uniqueVisitors}</code> unikal odam\n`;
-  text += `└ 🌐 <b>Barcha vaqtlardagi jami ko'rishlar:</b> <code>${traffic.allTimeHits}</code> ta\n\n`;
+  const pageEntries = Object.entries(online.pageBreakdown || {}).sort(
+    (a, b) => b[1] - a[1],
+  );
+  if (pageEntries.length > 0) {
+    text += `📍 <b>HOZIR QAYSI BO'LIMLARDA</b>\n`;
+    pageEntries.forEach(([label, count], idx) => {
+      const branch = idx === pageEntries.length - 1 ? "└" : "├";
+      text += `${branch} ${escapeHtml(label)}: <code>${formatNum(count)}</code> kishi\n`;
+    });
+    text += `\n`;
+  }
 
-  text += `🕒 <i>Oxirgi yangilanish: ${time}</i>`;
+  text += `👤 <b>HOZIR ONLAYN FOYDALANUVCHILAR</b>\n`;
+  if (online.activeUsers && online.activeUsers.length > 0) {
+    online.activeUsers.forEach((u) => {
+      const uname = u.username ? `@${escapeHtml(u.username)}` : "username yo'q";
+      const tabBadge = u.tabs > 1 ? ` · ${u.tabs} tab` : "";
+      text += `• <b>${escapeHtml(u.name)}</b> (${uname}) — <i>${escapeHtml(u.pageLabel)}</i>${tabBadge}\n`;
+    });
+    text += `\n`;
+  } else {
+    text += `<i>Hozircha tizimga kirgan foydalanuvchi onlayn emas</i>\n\n`;
+  }
+
+  text += `📅 <b>SAYTGA TASHRIFLAR STATISTIKASI</b>\n`;
+  text += `├ ☀️ <b>Bugun kirganlar:</b> <code>${formatNum(traffic.today.uniqueVisitors)}</code> unikal kishi\n`;
+  text += `├ 👁 <b>Bugungi so'rovlar:</b> <code>${formatNum(traffic.today.totalHits)}</code> ta\n`;
+  text += `├ 📱 <b>Bugun Mobil:</b> <code>${formatNum(traffic.today.mobile)}</code> | 💻 <b>Kompyuter:</b> <code>${formatNum(traffic.today.desktop)}</code>\n`;
+  text += `├ 📊 <b>Shu hafta (7 kun):</b> <code>${formatNum(traffic.thisWeek.uniqueVisitors)}</code> unikal kishi\n`;
+  text += `├ 🗓 <b>Shu oy (30 kun):</b> <code>${formatNum(traffic.thisMonth.uniqueVisitors)}</code> kishi (<code>${formatNum(traffic.thisMonth.totalHits)}</code> ko'rish)\n`;
+  text += `└ 🌐 <b>Barcha vaqtdagi ko'rishlar:</b> <code>${formatNum(traffic.allTimeHits)}</code> ta\n\n`;
+
+  text += `🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
   return text;
 }
 
@@ -276,27 +310,74 @@ export async function renderTrafficMessage() {
 export async function renderServerMessage() {
   const server = getServerStats();
 
-  let text = `🖥 <b>SERVER VA TIZIM SALOMATLIGI</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  let text = `🖥 <b>SERVER VA TIZIM HOLATI</b>\n`;
+  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-  text += `⚙️ <b>Tizim parametrlari:</b>\n`;
-  text += `├ ⏱ <b>Server ishlash vaqti (Uptime):</b> <code>${server.uptime}</code>\n`;
+  text += `⚙️ <b>Tizim parametrlari</b>\n`;
+  text += `├ ⏱ <b>Ishlash vaqti (Uptime):</b> <code>${server.uptime}</code>\n`;
   text += `├ 🟢 <b>Node.js versiyasi:</b> <code>${server.nodeVersion}</code>\n`;
   text += `├ 💻 <b>Operatsion tizim:</b> <code>${server.platform}</code>\n`;
   text += `└ 🗄 <b>MongoDB holati:</b> ${server.dbStatus}\n\n`;
 
-  text += `💾 <b>Xotira (RAM) sarfi:</b>\n`;
-  text += `├ 📊 <b>Node.js Heap (ishlatilmoqda):</b> <code>${server.memory.heapUsedMB} MB</code>\n`;
-  text += `├ 📈 <b>Node.js Heap (jami ajratilgan):</b> <code>${server.memory.heapTotalMB} MB</code>\n`;
-  text += `├ 🧠 <b>Node.js RSS:</b> <code>${server.memory.rssMB} MB</code>\n`;
-  text += `└ 🖥 <b>Tizim RAM:</b> Jami <code>${server.memory.totalSystemMemGB} GB</code> (Bo'sh: <code>${server.memory.freeSystemMemGB} GB</code>)\n\n`;
+  text += `💾 <b>Xotira (RAM) sarfi</b>\n`;
+  text += `├ 📊 <b>Heap (ishlatilmoqda):</b> <code>${server.memory.heapUsedMB} MB</code>\n`;
+  text += `├ 📈 <b>Heap (ajratilgan):</b> <code>${server.memory.heapTotalMB} MB</code>\n`;
+  text += `├ 🧠 <b>Jarayon xotirasi (RSS):</b> <code>${server.memory.rssMB} MB</code>\n`;
+  text += `└ 🖥 <b>Tizim RAM:</b> <code>${server.memory.totalSystemMemGB} GB</code> (Bo'sh: <code>${server.memory.freeSystemMemGB} GB</code>)\n\n`;
 
-  text += `🕒 <i>Server mahalliy vaqti: ${server.timestamp}</i>`;
+  text += `🕒 <i>Server vaqti: ${server.timestamp} (Toshkent)</i>`;
   return text;
 }
 
-// Broadcast holatini saqlash (admin ID -> true agar kutayotgan bo'lsa)
+// Broadcast holati (admin ID -> kutilayotgan rejim / tayyor matn)
 const broadcastPendingAdmins = new Set();
+const broadcastDrafts = new Map();
+
+async function getBroadcastRecipients() {
+  const users = isDbConnected()
+    ? await User.find({
+        telegramId: { $exists: true, $ne: "" },
+      })
+        .select("telegramId")
+        .lean()
+    : listMemoryUsers().filter((u) => u.telegramId);
+
+  const uniqueIds = new Set();
+  for (const u of users) {
+    const cleanId = String(u?.telegramId || "").trim();
+    if (cleanId) uniqueIds.add(cleanId);
+  }
+  return [...uniqueIds];
+}
+
+async function promptBroadcastPreview(ctx, userId, messageText) {
+  const recipients = await getBroadcastRecipients();
+  broadcastDrafts.set(userId, messageText);
+
+  const previewText =
+    messageText.length > 800
+      ? `${messageText.slice(0, 800)}...`
+      : messageText;
+
+  await ctx.reply(
+    `📢 <b>Xabar yuborishni tasdiqlang</b>\n` +
+      `━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `👥 Qabul qiluvchilar: <code>${formatNum(recipients.length)}</code> ta foydalanuvchi\n\n` +
+      `📝 <b>Xabar matni:</b>\n${escapeHtml(previewText)}`,
+    {
+      parse_mode: "HTML",
+      ...Markup.inlineKeyboard([
+        [
+          Markup.button.callback(
+            `✅ Yuborish (${recipients.length} ta)`,
+            "admin:broadcast_confirm",
+          ),
+          Markup.button.callback("❌ Bekor qilish", "admin:broadcast_cancel"),
+        ],
+      ]),
+    },
+  );
+}
 
 // Admin komandalari va callbacklarini ro'yxatga olish
 export function handleRegisterAdmin(bot, defaultAdminId) {
@@ -325,7 +406,7 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
     }
   });
 
-  // /stats komandasi (Tezkor statistika)
+  // /stats komandasi
   bot.command("stats", async (ctx) => {
     if (!checkAdmin(ctx)) return;
     try {
@@ -335,7 +416,7 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
         ...getAdminKeyboard("overview"),
       });
     } catch (err) {
-      ctx.reply("Xatolik: " + err.message);
+      await ctx.reply("Xatolik: " + err.message);
     }
   });
 
@@ -349,7 +430,7 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
         ...getAdminKeyboard("traffic"),
       });
     } catch (err) {
-      ctx.reply("Xatolik: " + err.message);
+      await ctx.reply("Xatolik: " + err.message);
     }
   });
 
@@ -363,7 +444,7 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
         ...getAdminKeyboard("users"),
       });
     } catch (err) {
-      ctx.reply("Xatolik: " + err.message);
+      await ctx.reply("Xatolik: " + err.message);
     }
   });
 
@@ -377,7 +458,35 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
         ...getAdminKeyboard("quizzes"),
       });
     } catch (err) {
-      ctx.reply("Xatolik: " + err.message);
+      await ctx.reply("Xatolik: " + err.message);
+    }
+  });
+
+  // /otp komandasi
+  bot.command("otp", async (ctx) => {
+    if (!checkAdmin(ctx)) return;
+    try {
+      const text = await renderOtpMessage();
+      await ctx.reply(text, {
+        parse_mode: "HTML",
+        ...getAdminKeyboard("otp"),
+      });
+    } catch (err) {
+      await ctx.reply("Xatolik: " + err.message);
+    }
+  });
+
+  // /server komandasi
+  bot.command("server", async (ctx) => {
+    if (!checkAdmin(ctx)) return;
+    try {
+      const text = await renderServerMessage();
+      await ctx.reply(text, {
+        parse_mode: "HTML",
+        ...getAdminKeyboard("server"),
+      });
+    } catch (err) {
+      await ctx.reply("Xatolik: " + err.message);
     }
   });
 
@@ -385,26 +494,30 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
   bot.command("broadcast", async (ctx) => {
     if (!checkAdmin(ctx)) return;
 
-    const messageText = ctx.message.text.replace("/broadcast", "").trim();
+    const userId = String(ctx.from.id);
+    const messageText = ctx.message.text.replace(/^\/broadcast\s*/i, "").trim();
     if (!messageText) {
-      broadcastPendingAdmins.add(String(ctx.from.id));
+      broadcastDrafts.delete(userId);
+      broadcastPendingAdmins.add(userId);
       await ctx.reply(
-        "📢 <b>Barcha foydalanuvchilarga xabar yuborish:</b>\n\n" +
-          "Yubormoqchi bo'lgan xabaringiz matnini yozib yuboring (yoki bekor qilish uchun /cancel buyrug'ini bering):",
+        "📢 <b>Barcha foydalanuvchilarga xabar yuborish</b>\n\n" +
+          "Yubormoqchi bo'lgan xabaringiz matnini yozing (bekor qilish uchun /cancel):",
         { parse_mode: "HTML" },
       );
       return;
     }
 
-    await executeBroadcast(ctx, bot, messageText);
+    await promptBroadcastPreview(ctx, userId, messageText);
   });
 
   // /cancel komandasi
   bot.command("cancel", async (ctx) => {
     if (!checkAdmin(ctx)) return;
-    if (broadcastPendingAdmins.has(String(ctx.from.id))) {
-      broadcastPendingAdmins.delete(String(ctx.from.id));
-      await ctx.reply("Bekor qilindi. ❌");
+    const userId = String(ctx.from.id);
+    if (broadcastPendingAdmins.has(userId) || broadcastDrafts.has(userId)) {
+      broadcastPendingAdmins.delete(userId);
+      broadcastDrafts.delete(userId);
+      await ctx.reply("Xabar yuborish bekor qilindi. ❌");
     }
   });
 
@@ -418,45 +531,69 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
     if (!checkAdmin(ctx)) {
       return ctx.answerCbQuery(
         "❌ Sizda ushbu amalni bajarish uchun ruxsat yo'q!",
-        {
-          show_alert: true,
-        },
+        { show_alert: true },
       );
     }
+
+    const userId = String(ctx.from.id);
 
     try {
       if (data === "admin:overview" || data === "admin:refresh:overview") {
         const text = await renderOverviewMessage();
         await safeEditMessage(ctx, text, getAdminKeyboard("overview"));
-        await ctx.answerCbQuery("⚡ Bosh panel yangilandi!");
+        await ctx.answerCbQuery("⚡ Bosh panel yangilandi");
       } else if (data === "admin:users" || data === "admin:refresh:users") {
         const text = await renderUsersMessage();
         await safeEditMessage(ctx, text, getAdminKeyboard("users"));
-        await ctx.answerCbQuery("⚡ Foydalanuvchilar ma'lumotlari yangilandi!");
-      } else if (data === "admin:quizzes" || data === "admin:refresh:quizzes") {
+        await ctx.answerCbQuery("⚡ Foydalanuvchilar yangilandi");
+      } else if (
+        data === "admin:quizzes" ||
+        data === "admin:refresh:quizzes"
+      ) {
         const text = await renderQuizzesMessage();
         await safeEditMessage(ctx, text, getAdminKeyboard("quizzes"));
-        await ctx.answerCbQuery("⚡ Quizlar ma'lumotlari yangilandi!");
+        await ctx.answerCbQuery("⚡ O'yinlar statistikasi yangilandi");
       } else if (data === "admin:otp" || data === "admin:refresh:otp") {
         const text = await renderOtpMessage();
         await safeEditMessage(ctx, text, getAdminKeyboard("otp"));
-        await ctx.answerCbQuery("⚡ OTP ma'lumotlari yangilandi!");
-      } else if (data === "admin:traffic" || data === "admin:refresh:traffic") {
+        await ctx.answerCbQuery("⚡ OTP ma'lumotlari yangilandi");
+      } else if (
+        data === "admin:traffic" ||
+        data === "admin:refresh:traffic"
+      ) {
         const text = await renderTrafficMessage();
         await safeEditMessage(ctx, text, getAdminKeyboard("traffic"));
-        await ctx.answerCbQuery("⚡ Onlayn va tashriflar yangilandi!");
+        await ctx.answerCbQuery("⚡ Onlayn holat yangilandi");
       } else if (data === "admin:server" || data === "admin:refresh:server") {
         const text = await renderServerMessage();
         await safeEditMessage(ctx, text, getAdminKeyboard("server"));
-        await ctx.answerCbQuery("⚡ Server ko'rsatkichlari yangilandi!");
+        await ctx.answerCbQuery("⚡ Server holati yangilandi");
       } else if (data === "admin:broadcast_prompt") {
-        broadcastPendingAdmins.add(String(ctx.from.id));
+        broadcastDrafts.delete(userId);
+        broadcastPendingAdmins.add(userId);
         await ctx.answerCbQuery();
         await ctx.reply(
-          "📢 <b>Barcha foydalanuvchilarga xabar yuborish:</b>\n\n" +
-            "Yubormoqchi bo'lgan xabaringizni yozib yuboring (Bekor qilish uchun: /cancel):",
+          "📢 <b>Barcha foydalanuvchilarga xabar yuborish</b>\n\n" +
+            "Yubormoqchi bo'lgan xabaringizni yozib yuboring (bekor qilish uchun: /cancel):",
           { parse_mode: "HTML" },
         );
+      } else if (data === "admin:broadcast_confirm") {
+        const draft = broadcastDrafts.get(userId);
+        if (!draft) {
+          await ctx.answerCbQuery("Xabar matni topilmadi", {
+            show_alert: true,
+          });
+          return;
+        }
+        broadcastDrafts.delete(userId);
+        broadcastPendingAdmins.delete(userId);
+        await ctx.answerCbQuery("Yuborish boshlandi...");
+        await executeBroadcast(ctx, bot, draft);
+      } else if (data === "admin:broadcast_cancel") {
+        broadcastDrafts.delete(userId);
+        broadcastPendingAdmins.delete(userId);
+        await ctx.answerCbQuery("Bekor qilindi");
+        await safeEditMessage(ctx, "❌ Xabar yuborish bekor qilindi.", null);
       } else {
         await ctx.answerCbQuery();
       }
@@ -470,36 +607,42 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
 
   // Admin xabar yozganda (agar broadcast kutilayotgan bo'lsa)
   bot.use(async (ctx, next) => {
-    const userId = String(ctx.from?.id);
+    const userId = String(ctx.from?.id || "");
     if (
+      userId &&
+      checkAdmin(ctx) &&
       broadcastPendingAdmins.has(userId) &&
       ctx.message?.text &&
       !ctx.message.text.startsWith("/")
     ) {
       broadcastPendingAdmins.delete(userId);
-      await executeBroadcast(ctx, bot, ctx.message.text);
+      await promptBroadcastPreview(ctx, userId, ctx.message.text.trim());
       return;
     }
     return next();
   });
 }
 
-// Xabarni xavfsiz tahrirlash (Message is not modified xatosini oldini oladi)
+// Xabarni xavfsiz tahrirlash (Message is not modified va eski xabar xatolarini ushlaydi)
 async function safeEditMessage(ctx, newText, keyboard) {
+  const extra = keyboard
+    ? { parse_mode: "HTML", ...keyboard }
+    : { parse_mode: "HTML" };
   try {
-    await ctx.editMessageText(newText, {
-      parse_mode: "HTML",
-      ...keyboard,
-    });
+    await ctx.editMessageText(newText, extra);
   } catch (error) {
-    if (
-      error.description &&
-      error.description.includes("message is not modified")
-    ) {
-      // O'zgarmagan bo'lsa hech narsa qilmaymiz
+    const desc = String(error?.description || error?.message || "");
+    if (desc.includes("message is not modified")) {
       return;
     }
-    console.error("safeEditMessage xatosi:", error);
+    if (
+      desc.includes("message to edit not found") ||
+      desc.includes("message can't be edited")
+    ) {
+      await ctx.reply(newText, extra);
+      return;
+    }
+    console.error("safeEditMessage xatosi:", desc || error);
   }
 }
 
@@ -507,23 +650,34 @@ async function safeEditMessage(ctx, newText, keyboard) {
 async function executeBroadcast(ctx, bot, messageText) {
   const statusMsg = await ctx.reply("⏳ Xabar yuborilmoqda, kuting...");
   try {
-    // Bazadagi barcha telegramId ga ega foydalanuvchilarni olish
-    const users = isDbConnected()
-      ? await User.find({
-          telegramId: { $exists: true, $ne: "" },
-        }).select("telegramId")
-      : listMemoryUsers().filter((u) => u.telegramId);
+    const recipientIds = await getBroadcastRecipients();
     let sentCount = 0;
     let failedCount = 0;
+    let usePlainMode = false;
 
-    for (const u of users) {
+    for (const chatId of recipientIds) {
       try {
-        await bot.telegram.sendMessage(u.telegramId, messageText, {
-          parse_mode: "HTML",
-        });
+        await bot.telegram.sendMessage(
+          chatId,
+          messageText,
+          usePlainMode ? {} : { parse_mode: "HTML" },
+        );
         sentCount++;
-      } catch {
-        failedCount++;
+      } catch (sendErr) {
+        const errDesc = String(sendErr?.description || sendErr?.message || "");
+        if (!usePlainMode && errDesc.includes("can't parse entities")) {
+          usePlainMode = true;
+          try {
+            await bot.telegram.sendMessage(chatId, messageText);
+            sentCount++;
+            await new Promise((r) => setTimeout(r, 40));
+            continue;
+          } catch {
+            failedCount++;
+          }
+        } else {
+          failedCount++;
+        }
       }
       // Telegram rate limitini chetlab o'tish uchun kichik pauza
       await new Promise((r) => setTimeout(r, 40));
@@ -533,9 +687,9 @@ async function executeBroadcast(ctx, bot, messageText) {
       ctx.chat.id,
       statusMsg.message_id,
       null,
-      `✅ <b>Xabar muvaffaqiyatli tarqatildi!</b>\n\n` +
-        `📨 Yetkazildi: <code>${sentCount}</code> ta foydalanuvchiga\n` +
-        `❌ Yetib bormadi (bloklaganlar): <code>${failedCount}</code> ta`,
+      `✅ <b>Xabar tarqatish yakunlandi!</b>\n\n` +
+        `📨 Yetkazildi: <code>${formatNum(sentCount)}</code> ta foydalanuvchiga\n` +
+        `❌ Yetib bormadi: <code>${formatNum(failedCount)}</code> ta`,
       { parse_mode: "HTML" },
     );
   } catch (error) {
