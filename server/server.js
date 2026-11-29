@@ -15,6 +15,7 @@ import visitorTracker from "./middleware/visitorTracker.js";
 import authRoutes from "./routes/authRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
+import slideRoutes from "./routes/slideRoutes.js";
 import { initSocketIO } from "./socket/gameSocket.js";
 import { initOctagonSocket } from "./socket/octagonSocket.js";
 import { initPresenceSocket } from "./services/analyticsService.js";
@@ -91,13 +92,14 @@ app.use(
   }),
 );
 
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 app.use(visitorTracker);
 
 // Marshrutlar
 app.use("/api/auth", authRoutes);
 app.use("/api/users", authRoutes);
 app.use("/api/quiz", quizRoutes);
+app.use("/api/slides", slideRoutes);
 app.use("/api/ratings", ratingRoutes);
 app.use("/api/rating", ratingRoutes);
 

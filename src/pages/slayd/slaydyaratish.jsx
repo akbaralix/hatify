@@ -19,8 +19,19 @@ import {
   IoClose,
   IoPlayOutline,
   IoCheckmarkOutline,
+  IoSearchOutline,
+  IoFolderOpenOutline,
+  IoDocumentsOutline,
 } from "react-icons/io5";
 import { generateAiSlides } from "../../api/quizApi.js";
+import {
+  createSlideDeck,
+  deleteSlideDeck,
+  getMySlideDecks,
+  getSlideDeckById,
+  updateSlideDeck,
+} from "../../api/slideApi.js";
+import { getAuthToken, subscribeAuthToken } from "../../utils/authSession.js";
 import slideTechImg from "../../assets/images/slide_tech_innovation_1795968808009.jpg";
 import slideStrategyImg from "../../assets/images/slide_strategy_growth_1795968807755.jpg";
 import slideScienceImg from "../../assets/images/slide_science_research_1795968810312.jpg";
@@ -33,16 +44,20 @@ import "./slayd.css";
 
 const DRAFT_KEY = "ziyo_slayd_draft";
 
-const SLIDE_IMAGES = [
-  slideTechImg,
-  slideStrategyImg,
-  slideScienceImg,
-  slideEducationImg,
-  coverStudioImg,
-  coverIndigoImg,
-  coverCosmicImg,
-  coverLibraryImg,
-];
+const SLIDE_IMAGE_MAP = {
+  tech: slideTechImg,
+  strategy: slideStrategyImg,
+  science: slideScienceImg,
+  education: slideEducationImg,
+  studio: coverStudioImg,
+  indigo: coverIndigoImg,
+  cosmic: coverCosmicImg,
+  library: coverLibraryImg,
+};
+
+const SLIDE_IMAGE_KEYS = Object.keys(SLIDE_IMAGE_MAP);
+
+const SLIDE_IMAGES = SLIDE_IMAGE_KEYS.map((k) => SLIDE_IMAGE_MAP[k]);
 
 const THEMES = [
   {
@@ -146,7 +161,7 @@ const SUGGESTED_SLIDE_TOPICS = [
   "Koinot va zamonaviy fizika",
 ];
 
-function pickContextualSlideImage(slide, index) {
+function pickContextualSlideImageKey(slide, index) {
   const hint = `${slide?.imageKeyword || ""} ${slide?.title || ""}`.toLowerCase();
   if (
     hint.includes("ai") ||
@@ -157,7 +172,7 @@ function pickContextualSlideImage(slide, index) {
     hint.includes("intellekt") ||
     hint.includes("dastur")
   ) {
-    return index === 0 ? coverStudioImg : slideTechImg;
+    return index === 0 ? "studio" : "tech";
   }
   if (
     hint.includes("science") ||
@@ -168,7 +183,7 @@ function pickContextualSlideImage(slide, index) {
     hint.includes("koinot") ||
     hint.includes("fizika")
   ) {
-    return index === 0 ? coverCosmicImg : slideScienceImg;
+    return index === 0 ? "cosmic" : "science";
   }
   if (
     hint.includes("business") ||
@@ -179,7 +194,7 @@ function pickContextualSlideImage(slide, index) {
     hint.includes("startap") ||
     hint.includes("strateg")
   ) {
-    return index === 0 ? coverIndigoImg : slideStrategyImg;
+    return index === 0 ? "indigo" : "strategy";
   }
   if (
     hint.includes("educat") ||
@@ -189,21 +204,111 @@ function pickContextualSlideImage(slide, index) {
     hint.includes("kitob") ||
     hint.includes("maktab")
   ) {
-    return index === 0 ? coverLibraryImg : slideEducationImg;
+    return index === 0 ? "library" : "education";
   }
-  return SLIDE_IMAGES[index % SLIDE_IMAGES.length];
+  return SLIDE_IMAGE_KEYS[index % SLIDE_IMAGE_KEYS.length];
 }
 
-function sanitizeImageUrl(url, slide, index) {
-  if (
-    typeof url === "string" &&
-    url.length > 0 &&
-    !url.includes("unsplash.com") &&
-    !url.includes("picsum.photos")
-  ) {
-    return url;
+function inferImageKeyFromUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  const found = SLIDE_IMAGE_KEYS.find((k) => SLIDE_IMAGE_MAP[k] === url);
+  return found || "";
+}
+
+function resolveSlideImage(slide, index) {
+  if (slide?.imageKey && SLIDE_IMAGE_MAP[slide.imageKey]) {
+    return {
+      imageKey: slide.imageKey,
+      imageUrl: SLIDE_IMAGE_MAP[slide.imageKey],
+    };
   }
-  return pickContextualSlideImage(slide, index);
+  const inferred = inferImageKeyFromUrl(slide?.imageUrl);
+  if (inferred) {
+    return { imageKey: inferred, imageUrl: SLIDE_IMAGE_MAP[inferred] };
+  }
+  if (
+    typeof slide?.imageUrl === "string" &&
+    slide.imageUrl.length > 0 &&
+    !slide.imageUrl.includes("unsplash.com") &&
+    !slide.imageUrl.includes("picsum.photos")
+  ) {
+    return { imageKey: "", imageUrl: slide.imageUrl };
+  }
+  const fallbackKey = pickContextualSlideImageKey(slide, index);
+  return { imageKey: fallbackKey, imageUrl: SLIDE_IMAGE_MAP[fallbackKey] };
+}
+
+function hydrateSlidesFromDb(rawSlides = []) {
+  return rawSlides.map((s, idx) => {
+    const { imageKey, imageUrl } = resolveSlideImage(s, idx);
+    return {
+      ...s,
+      id: s.id || Date.now() + idx,
+      layout: s.layout || (idx === 0 ? "cover" : "split"),
+      bullets: Array.isArray(s.bullets) ? s.bullets : [],
+      cards: Array.isArray(s.cards) ? s.cards : [],
+      stats: Array.isArray(s.stats) ? s.stats : [],
+      steps: Array.isArray(s.steps) ? s.steps : [],
+      columns: Array.isArray(s.columns) ? s.columns : [],
+      imageKey,
+      imageUrl,
+    };
+  });
+}
+
+function serializeSlidesForDb(slidesList = []) {
+  return slidesList.map((s, idx) => {
+    const imageKey =
+      (s.imageKey && SLIDE_IMAGE_MAP[s.imageKey] ? s.imageKey : "") ||
+      inferImageKeyFromUrl(s.imageUrl) ||
+      pickContextualSlideImageKey(s, idx);
+    return {
+      id: s.id,
+      layout: s.layout || (idx === 0 ? "cover" : "split"),
+      badge: s.badge || "",
+      title: s.title || "",
+      subtitle: s.subtitle || "",
+      bullets: Array.isArray(s.bullets) ? s.bullets : [],
+      cards: Array.isArray(s.cards) ? s.cards : [],
+      stats: Array.isArray(s.stats) ? s.stats : [],
+      steps: Array.isArray(s.steps) ? s.steps : [],
+      columns: Array.isArray(s.columns) ? s.columns : [],
+      quote: s.quote || "",
+      imageKeyword: s.imageKeyword || "",
+      imageKey,
+    };
+  });
+}
+
+function formatDeckDate(dateValue) {
+  if (!dateValue) return "";
+  const dt = new Date(dateValue);
+  if (Number.isNaN(dt.getTime())) return "";
+  const now = new Date();
+  const isToday =
+    dt.getFullYear() === now.getFullYear() &&
+    dt.getMonth() === now.getMonth() &&
+    dt.getDate() === now.getDate();
+  const timeStr = dt.toLocaleTimeString("uz-UZ", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  if (isToday) return `Bugun, ${timeStr}`;
+  const months = [
+    "yan",
+    "fev",
+    "mar",
+    "apr",
+    "may",
+    "iyn",
+    "iyl",
+    "avg",
+    "sen",
+    "okt",
+    "noy",
+    "dek",
+  ];
+  return `${dt.getDate()}-${months[dt.getMonth()]}`;
 }
 
 function getThemeVars(theme) {
@@ -228,10 +333,7 @@ function readSavedSlideDraft() {
     if (!raw) return null;
     const draft = JSON.parse(raw);
     if (draft?.slides?.length > 0) {
-      draft.slides = draft.slides.map((s, idx) => ({
-        ...s,
-        imageUrl: sanitizeImageUrl(s.imageUrl, s, idx),
-      }));
+      draft.slides = hydrateSlidesFromDb(draft.slides);
       return draft;
     }
   } catch {
@@ -354,6 +456,21 @@ function SlaydYaratish() {
   const [isExporting, setIsExporting] = useState(false);
 
   const [slides, setSlides] = useState(() => initialDraft?.slides || null);
+  const [activeDeckId, setActiveDeckId] = useState(
+    () => initialDraft?.deckId || null,
+  );
+  const [saveStatus, setSaveStatus] = useState(() =>
+    initialDraft?.deckId ? "saved" : "idle",
+  );
+  const [hasAuth, setHasAuth] = useState(() => Boolean(getAuthToken()));
+  const [savedDecks, setSavedDecks] = useState([]);
+  const [decksLoading, setDecksLoading] = useState(false);
+  const [decksError, setDecksError] = useState("");
+  const [deckSearch, setDeckSearch] = useState("");
+  const [openingDeckId, setOpeningDeckId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deletingDeckId, setDeletingDeckId] = useState(null);
+
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [currentTheme, setCurrentTheme] = useState(
     () => THEMES.find((t) => t.id === initialDraft?.themeId) || THEMES[0],
@@ -363,6 +480,41 @@ function SlaydYaratish() {
 
   const dropdownRef = useRef(null);
   const draftNotifiedRef = useRef(false);
+  const skipNextAutoSaveRef = useRef(Boolean(initialDraft?.slides));
+  const saveTimerRef = useRef(null);
+
+  useEffect(() => {
+    return subscribeAuthToken((token) => {
+      setHasAuth(Boolean(token));
+    });
+  }, []);
+
+  const loadSavedDecks = useCallback(async () => {
+    if (!getAuthToken()) {
+      setSavedDecks([]);
+      setDecksLoading(false);
+      setDecksError("");
+      return;
+    }
+    setDecksLoading(true);
+    setDecksError("");
+    try {
+      const res = await getMySlideDecks();
+      setSavedDecks(Array.isArray(res?.decks) ? res.decks : []);
+    } catch (err) {
+      setDecksError(
+        err?.message || "Saqlangan taqdimotlarni yuklab bo'lmadi",
+      );
+    } finally {
+      setDecksLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!slides) {
+      loadSavedDecks();
+    }
+  }, [slides, hasAuth, loadSavedDecks]);
 
   useEffect(() => {
     if (initialDraft?.slides?.length > 0 && !draftNotifiedRef.current) {
@@ -378,12 +530,77 @@ function SlaydYaratish() {
     try {
       localStorage.setItem(
         DRAFT_KEY,
-        JSON.stringify({ slides, slaydText, themeId: currentTheme.id }),
+        JSON.stringify({
+          deckId: activeDeckId,
+          slides,
+          slaydText,
+          themeId: currentTheme.id,
+        }),
       );
     } catch {
       // Storage kvotasi to'lsa jim o'tkazamiz
     }
-  }, [slides, slaydText, currentTheme]);
+  }, [activeDeckId, slides, slaydText, currentTheme]);
+
+  // MongoDB ga tahrirlarni avtomatik saqlash (debounce)
+  const syncDeckToCloud = useCallback(
+    async (slidesToSave, titleToSave, themeIdToSave, deckIdToUpdate) => {
+      if (!getAuthToken() || !Array.isArray(slidesToSave) || slidesToSave.length === 0) {
+        return null;
+      }
+      setSaveStatus("saving");
+      try {
+        const payload = {
+          title:
+            (titleToSave || "").trim() ||
+            slidesToSave[0]?.title ||
+            "Taqdimot",
+          themeId: themeIdToSave || "ziyo-purple",
+          slides: serializeSlidesForDb(slidesToSave),
+        };
+        if (deckIdToUpdate) {
+          const res = await updateSlideDeck(deckIdToUpdate, payload);
+          setSaveStatus("saved");
+          return res?.deck?._id || deckIdToUpdate;
+        }
+        const res = await createSlideDeck(payload);
+        const createdId = res?.deck?._id || null;
+        if (createdId) {
+          setActiveDeckId(createdId);
+        }
+        setSaveStatus("saved");
+        return createdId;
+      } catch (err) {
+        console.error("MongoDB ga saqlashda xatolik:", err);
+        setSaveStatus("error");
+        return null;
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!slides || !hasAuth) return;
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false;
+      return;
+    }
+
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    setSaveStatus("saving");
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      syncDeckToCloud(slides, slaydText, currentTheme.id, activeDeckId);
+    }, 900);
+
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, [slides, slaydText, currentTheme, activeDeckId, hasAuth, syncDeckToCloud]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -479,6 +696,7 @@ function SlaydYaratish() {
             ];
           }
 
+          const imageKey = pickContextualSlideImageKey(s, idx);
           return {
             id: s.id || Date.now() + idx,
             layout,
@@ -492,13 +710,17 @@ function SlaydYaratish() {
             columns,
             quote: s.quote || "",
             imageKeyword: s.imageKeyword || slaydText.trim(),
-            imageUrl: pickContextualSlideImage(s, idx),
+            imageKey,
+            imageUrl: SLIDE_IMAGE_MAP[imageKey],
           };
         });
 
+        skipNextAutoSaveRef.current = true;
+        setActiveDeckId(null);
         setSlides(normalized);
         setActiveSlideIndex(0);
         toast.success("Taqdimot muvaffaqiyatli yaratildi!");
+        syncDeckToCloud(normalized, slaydText.trim(), currentTheme.id, null);
       } else {
         throw new Error("Bo'sh slaydlar ro'yxati");
       }
@@ -795,6 +1017,7 @@ function SlaydYaratish() {
       ],
       quote: "Har bir yangi qadam yangi imkoniyatlar eshigini ochadi.",
       imageKeyword: slaydText || "modern technology",
+      imageKey: SLIDE_IMAGE_KEYS[slides.length % SLIDE_IMAGE_KEYS.length],
       imageUrl: SLIDE_IMAGES[slides.length % SLIDE_IMAGES.length],
     };
 
@@ -831,9 +1054,15 @@ function SlaydYaratish() {
     setSlides((prev) =>
       prev.map((s, i) => {
         if (i !== index) return s;
-        const currIdx = SLIDE_IMAGES.indexOf(s.imageUrl);
-        const nextIdx = (currIdx + 1) % SLIDE_IMAGES.length;
-        return { ...s, imageUrl: SLIDE_IMAGES[nextIdx] };
+        const currKey = s.imageKey || inferImageKeyFromUrl(s.imageUrl);
+        const currIdx = SLIDE_IMAGE_KEYS.indexOf(currKey);
+        const nextKey =
+          SLIDE_IMAGE_KEYS[(currIdx + 1) % SLIDE_IMAGE_KEYS.length];
+        return {
+          ...s,
+          imageKey: nextKey,
+          imageUrl: SLIDE_IMAGE_MAP[nextKey],
+        };
       }),
     );
     toast.info("Tasvir almashtirildi");
@@ -1312,16 +1541,79 @@ function SlaydYaratish() {
     }
   };
 
-  const handleBackToNew = () => {
+  const handleBackToNew = async () => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+      if (slides && hasAuth) {
+        await syncDeckToCloud(slides, slaydText, currentTheme.id, activeDeckId);
+      }
+    }
     try {
       localStorage.removeItem(DRAFT_KEY);
     } catch {
       // ignore
     }
+    skipNextAutoSaveRef.current = false;
+    setActiveDeckId(null);
+    setSaveStatus("idle");
     setSlides(null);
     setSlaydText("");
     setActiveSlideIndex(0);
     setIsPresenting(false);
+  };
+
+  const handleOpenSavedDeck = async (deckId, presentDirectly = false) => {
+    if (!deckId || openingDeckId) return;
+    setOpeningDeckId(deckId);
+    try {
+      const res = await getSlideDeckById(deckId);
+      const deck = res?.deck;
+      if (!deck || !Array.isArray(deck.slides) || deck.slides.length === 0) {
+        toast.error("Taqdimot tarkibi topilmadi");
+        return;
+      }
+      const hydrated = hydrateSlidesFromDb(deck.slides);
+      const theme = THEMES.find((t) => t.id === deck.themeId) || THEMES[0];
+      skipNextAutoSaveRef.current = true;
+      setActiveDeckId(deck._id);
+      setSlaydText(deck.title || "");
+      setCurrentTheme(theme);
+      setSlides(hydrated);
+      setActiveSlideIndex(0);
+      setSaveStatus("saved");
+      if (presentDirectly) {
+        setPresentIndex(0);
+        setIsPresenting(true);
+      }
+    } catch (err) {
+      toast.error(err?.message || "Taqdimotni ochishda xatolik yuz berdi");
+    } finally {
+      setOpeningDeckId(null);
+    }
+  };
+
+  const handleDeleteSavedDeck = async (deckId) => {
+    if (!deckId || deletingDeckId) return;
+    setDeletingDeckId(deckId);
+    try {
+      await deleteSlideDeck(deckId);
+      setSavedDecks((prev) => prev.filter((d) => d._id !== deckId));
+      setConfirmDeleteId(null);
+      if (activeDeckId === deckId) {
+        setActiveDeckId(null);
+        try {
+          localStorage.removeItem(DRAFT_KEY);
+        } catch {
+          // ignore
+        }
+      }
+      toast.success("Taqdimot o'chirildi");
+    } catch (err) {
+      toast.error(err?.message || "Taqdimotni o'chirishda xatolik");
+    } finally {
+      setDeletingDeckId(null);
+    }
   };
 
   const renderSlideBody = (slide, sIdx, readOnly = false) => {
@@ -1749,6 +2041,27 @@ function SlaydYaratish() {
               </span>
               <span className="gamma-doc-count">
                 {slides.length} slayd · {currentTheme.name}
+                {saveStatus === "saving" && " · Saqlanmoqda..."}
+                {saveStatus === "saved" && " · Saqlandi"}
+                {saveStatus === "error" && (
+                  <>
+                    {" · "}
+                    <button
+                      type="button"
+                      className="gamma-save-retry-link"
+                      onClick={() =>
+                        syncDeckToCloud(
+                          slides,
+                          slaydText,
+                          currentTheme.id,
+                          activeDeckId,
+                        )
+                      }
+                    >
+                      Saqlanmadi (qayta urinish)
+                    </button>
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -2247,6 +2560,269 @@ function SlaydYaratish() {
           </div>
         )}
       </div>
+
+      {/* SAQLANGAN TAQDIMOTLAR RO'YXATI */}
+      <section
+        className="saved-decks-section"
+        aria-label="Saqlangan taqdimotlar"
+      >
+        <div className="saved-decks-header">
+          <div className="saved-decks-heading-group">
+            <h3>Saqlangan taqdimotlar</h3>
+            {hasAuth && !decksLoading && savedDecks.length > 0 && (
+              <span className="saved-decks-count">
+                {savedDecks.length} ta
+              </span>
+            )}
+          </div>
+
+          {hasAuth && savedDecks.length >= 4 && (
+            <div className="saved-decks-search">
+              <IoSearchOutline className="saved-search-icon" aria-hidden="true" />
+              <input
+                type="text"
+                value={deckSearch}
+                onChange={(e) => setDeckSearch(e.target.value)}
+                placeholder="Taqdimot qidirish..."
+                aria-label="Saqlangan taqdimotlarni qidirish"
+              />
+              {deckSearch && (
+                <button
+                  type="button"
+                  className="saved-search-clear"
+                  onClick={() => setDeckSearch("")}
+                  title="Tozalash"
+                >
+                  <IoClose />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {!hasAuth ? (
+          <div className="saved-decks-empty-card">
+            <IoDocumentsOutline className="saved-empty-icon" aria-hidden="true" />
+            <div className="saved-empty-copy">
+              <h4>Taqdimotlaringizni saqlash uchun tizimga kiring</h4>
+              <p>
+                Shaxsiy hisobingiz bilan kirganingizda yaratgan barcha
+                slaydlaringiz avtomatik tarzda saqlanadi va shu yerda ko'rinadi.
+              </p>
+            </div>
+          </div>
+        ) : decksLoading ? (
+          <div className="saved-decks-grid">
+            {[0, 1, 2].map((skeletonIdx) => (
+              <div key={skeletonIdx} className="saved-deck-skeleton">
+                <div className="skeleton-preview" />
+                <div className="skeleton-body">
+                  <div className="skeleton-line wide" />
+                  <div className="skeleton-line short" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : decksError ? (
+          <div className="saved-decks-empty-card is-error">
+            <div className="saved-empty-copy">
+              <h4>Saqlangan taqdimotlarni yuklab bo'lmadi</h4>
+              <p>{decksError}</p>
+            </div>
+            <button
+              type="button"
+              className="saved-retry-btn"
+              onClick={loadSavedDecks}
+            >
+              <IoRefreshOutline /> Qayta yuklash
+            </button>
+          </div>
+        ) : savedDecks.length === 0 ? (
+          <div className="saved-decks-empty-card">
+            <IoFolderOpenOutline className="saved-empty-icon" aria-hidden="true" />
+            <div className="saved-empty-copy">
+              <h4>Hozircha saqlangan taqdimotlar yo'q</h4>
+              <p>
+                Yuqoridan mavzu kiriting va birinchi taqdimotingizni yarating —
+                u avtomatik ravishda shu bo'limda saqlanib qoladi.
+              </p>
+            </div>
+          </div>
+        ) : (
+          (() => {
+            const q = deckSearch.trim().toLowerCase();
+            const filteredDecks = q
+              ? savedDecks.filter((d) =>
+                  (d.title || "").toLowerCase().includes(q),
+                )
+              : savedDecks;
+
+            if (filteredDecks.length === 0) {
+              return (
+                <div className="saved-decks-empty-card">
+                  <div className="saved-empty-copy">
+                    <h4>Mos taqdimot topilmadi</h4>
+                    <p>"{deckSearch}" so'rovi bo'yicha saqlangan slayd topilmadi.</p>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div className="saved-decks-grid">
+                {filteredDecks.map((deck) => {
+                  const theme =
+                    THEMES.find((t) => t.id === deck.themeId) || THEMES[0];
+                  const preview = deck.preview || {};
+                  const previewImage =
+                    preview.imageKey && SLIDE_IMAGE_MAP[preview.imageKey]
+                      ? SLIDE_IMAGE_MAP[preview.imageKey]
+                      : null;
+                  const isOpening = openingDeckId === deck._id;
+                  const isConfirmingDelete = confirmDeleteId === deck._id;
+                  const isDeleting = deletingDeckId === deck._id;
+                  const dateLabel = formatDeckDate(
+                    deck.updatedAt || deck.createdAt,
+                  );
+
+                  return (
+                    <article key={deck._id} className="saved-deck-card">
+                      <button
+                        type="button"
+                        className="saved-deck-preview"
+                        style={{
+                          backgroundColor: theme.bg,
+                          color: theme.titleColor,
+                          borderBottomColor: theme.hairline,
+                        }}
+                        onClick={() => handleOpenSavedDeck(deck._id, false)}
+                        disabled={Boolean(openingDeckId)}
+                        title="Taqdimotni ochish"
+                      >
+                        <span
+                          className="saved-preview-accent"
+                          style={{ backgroundColor: theme.accent }}
+                        />
+                        <div className="saved-preview-inner">
+                          <div className="saved-preview-text">
+                            <span
+                              className="saved-preview-kicker"
+                              style={{ color: theme.accent }}
+                            >
+                              {preview.badge || "Taqdimot"}
+                            </span>
+                            <h4
+                              className="saved-preview-title"
+                              style={{ fontFamily: theme.titleFont }}
+                            >
+                              {preview.title || deck.title}
+                            </h4>
+                            {preview.subtitle && (
+                              <p
+                                className="saved-preview-sub"
+                                style={{ color: theme.mutedColor }}
+                              >
+                                {preview.subtitle}
+                              </p>
+                            )}
+                          </div>
+                          {previewImage && (
+                            <div
+                              className="saved-preview-thumb"
+                              style={{ borderColor: theme.cardBorder }}
+                            >
+                              <img
+                                src={previewImage}
+                                alt={deck.title}
+                                referrerPolicy="no-referrer"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </button>
+
+                      <div className="saved-deck-body">
+                        <h4 className="saved-deck-title" title={deck.title}>
+                          {deck.title}
+                        </h4>
+                        <div className="saved-deck-meta">
+                          <span>{deck.slideCount} slayd</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{theme.name}</span>
+                          {dateLabel && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{dateLabel}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="saved-deck-actions">
+                        {isConfirmingDelete ? (
+                          <div className="saved-delete-confirm-row">
+                            <button
+                              type="button"
+                              className="saved-action-danger"
+                              disabled={isDeleting}
+                              onClick={() => handleDeleteSavedDeck(deck._id)}
+                            >
+                              {isDeleting ? "O'chirilmoqda..." : "Tasdiqlash"}
+                            </button>
+                            <button
+                              type="button"
+                              className="saved-action-cancel"
+                              disabled={isDeleting}
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Bekor
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="saved-action-open"
+                              disabled={isOpening}
+                              onClick={() =>
+                                handleOpenSavedDeck(deck._id, false)
+                              }
+                            >
+                              {isOpening ? "Ochilmoqda..." : "Ochish"}
+                            </button>
+                            <button
+                              type="button"
+                              className="saved-action-icon"
+                              disabled={isOpening}
+                              onClick={() =>
+                                handleOpenSavedDeck(deck._id, true)
+                              }
+                              title="To'liq ekranda namoyish qilish"
+                              aria-label="Namoyish qilish"
+                            >
+                              <IoPlayOutline />
+                            </button>
+                            <button
+                              type="button"
+                              className="saved-action-icon delete"
+                              disabled={isOpening}
+                              onClick={() => setConfirmDeleteId(deck._id)}
+                              title="Taqdimotni o'chirish"
+                              aria-label="Taqdimotni o'chirish"
+                            >
+                              <IoTrashOutline />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            );
+          })()
+        )}
+      </section>
     </div>
   );
 }
