@@ -93,10 +93,25 @@ const userSchema = new mongoose.Schema(
         finishedAt: { type: Date, default: Date.now },
       },
     ],
+    isPro: {
+      type: Boolean,
+      default: false,
+    },
+    proUntil: {
+      type: Date,
+      default: null,
+    },
   },
 
   { timestamps: true },
 );
+
+export function hasActivePro(user) {
+  if (!user || user.isPro !== true) return false;
+  if (!user.proUntil) return true;
+  const untilMs = new Date(user.proUntil).getTime();
+  return Number.isFinite(untilMs) && untilMs > Date.now();
+}
 
 const User = mongoose.model("User", userSchema);
 

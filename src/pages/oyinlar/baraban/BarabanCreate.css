@@ -675,11 +675,7 @@
   font-size: 20px;
 }
 
-.ai-modal-desc {
-  font-size: var(--font-xs);
-  color: var(--text-muted);
-  margin: 2px 0 0;
-}
+
 
 .ai-step-box {
   background: var(--bg-subtle);

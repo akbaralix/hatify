@@ -47,6 +47,8 @@ export async function apiClient(endpoint, options = {}) {
           `Server xatoligi yuz berdi (${response.status})`,
       );
       apiErr.status = response.status;
+      apiErr.code = data.code || "";
+      apiErr.data = data;
       throw apiErr;
     }
 

@@ -27,6 +27,7 @@ import {
   getStoredAuthUser,
   updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
+import { getVisitorId } from "../../utils/visitorId.js";
 
 import quizAvatar1 from "../../assets/quiz-avatar/quiz-avatar1.jpg";
 import quizAvatar2 from "../../assets/quiz-avatar/quiz-avatar2.jpg";
@@ -422,7 +423,12 @@ export default function LivePlayer() {
 
       const socketUrl = import.meta.env.VITE_API_URL || window.location.origin;
       const newSocket = io(socketUrl, {
-        auth: (cb) => cb({ token: getAuthToken() }),
+        auth: (cb) =>
+          cb({
+            token: getAuthToken(),
+            visitorId: getVisitorId(),
+            path: window.location.pathname,
+          }),
         withCredentials: true,
         reconnection: true,
         reconnectionAttempts: Infinity,
