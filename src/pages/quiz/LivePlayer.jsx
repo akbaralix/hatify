@@ -505,9 +505,7 @@ export default function LivePlayer() {
             data.playerToken || sessionInfoRef.current.playerToken || "",
           name: data.name || sessionInfoRef.current.name || nameToUse,
           profilePic:
-            data.profilePic ||
-            sessionInfoRef.current.profilePic ||
-            activePic,
+            data.profilePic || sessionInfoRef.current.profilePic || activePic,
         });
 
         setIsJoining(false);
@@ -890,8 +888,7 @@ export default function LivePlayer() {
               updateStoredAuthUserFields((parsedUser) => ({
                 ...parsedUser,
                 xp: (Number(parsedUser.xp) || 0) + xpData.total,
-                solvedQuizzes:
-                  (Number(parsedUser.solvedQuizzes) || 0) + 1,
+                solvedQuizzes: (Number(parsedUser.solvedQuizzes) || 0) + 1,
               }));
             } catch (err) {
               console.error("Foydalanuvchiga XP yozishda xatolik:", err);
@@ -1276,23 +1273,6 @@ export default function LivePlayer() {
               </form>
             ) : (
               <form onSubmit={handleNameSubmit} className="player-join-form">
-                <div className="join-pin-preview-chip">
-                  <span>
-                    KOD: <strong>{pin}</strong>
-                  </span>
-                  {!urlPin && (
-                    <button
-                      type="button"
-                      className="join-pin-change-btn"
-                      onClick={() => {
-                        setJoinStep("pin");
-                        setErrorMsg("");
-                      }}
-                    >
-                      O'zgartirish
-                    </button>
-                  )}
-                </div>
                 {errorMsg && <div className="join-error-text">{errorMsg}</div>}
 
                 <div className="join-input-group">
@@ -1728,8 +1708,8 @@ export default function LivePlayer() {
                     ? Boolean(p.id && String(p.id) === String(playerId))
                     : Boolean(
                         name &&
-                          p.name?.trim().toLowerCase() ===
-                            name?.trim().toLowerCase(),
+                        p.name?.trim().toLowerCase() ===
+                          name?.trim().toLowerCase(),
                       );
                   const pAvatar = isCurrent
                     ? profilePic || p.profilePic

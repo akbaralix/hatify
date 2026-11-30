@@ -103,8 +103,7 @@ function Reytinglar() {
     // XP bo'yicha eng kattasi yuqorida
     users.sort(
       (a, b) =>
-        b.calculatedXp - a.calculatedXp ||
-        getReadingVal(b) - getReadingVal(a),
+        b.calculatedXp - a.calculatedXp || getReadingVal(b) - getReadingVal(a),
     );
 
     // Ranklarni belgilash
@@ -125,13 +124,7 @@ function Reytinglar() {
     }
 
     return users;
-  }, [
-    ratings,
-    timeframe,
-    searchQuery,
-    currentUserId,
-    currentUsername,
-  ]);
+  }, [ratings, timeframe, searchQuery, currentUserId, currentUsername]);
 
   // Top 3 foydalanuvchilar (podium uchun)
   const top1 = sortedUsers.find((u) => u.rank === 1);
@@ -167,9 +160,6 @@ function Reytinglar() {
         <div className="reyting-header-row">
           <div className="reyting-title-group">
             <h1 className="reyting-title">Reytinglar</h1>
-            <p className="reyting-subtitle">
-              Bilimdonlar va faol ishtirokchilar jadvali
-            </p>
           </div>
 
           <div
