@@ -258,9 +258,27 @@
 }
 
 .count-tier-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 11.5px;
   font-weight: 600;
   color: var(--text-muted, #64748b);
+}
+
+.count-tier-note.is-pro-locked {
+  color: #b45309;
+  font-weight: 700;
+}
+
+.count-tier-note.is-pro-active {
+  color: var(--primary, #5134e4);
+  font-weight: 700;
+}
+
+.board-container button.pro-locked-option:hover {
+  background-color: rgba(245, 158, 11, 0.1);
+  color: #92400e;
 }
 
 .create-slayd-input {
@@ -1776,8 +1794,17 @@
   opacity: 1;
 }
 
-.visual-swap-btn:hover {
+.visual-swap-btn:hover:not(:disabled) {
   background: rgba(15, 23, 42, 0.94);
+}
+
+.visual-swap-btn:disabled {
+  opacity: 1;
+  cursor: wait;
+}
+
+.spin-icon {
+  animation: spin 0.75s linear infinite;
 }
 
 .slide-visual-fallback {
@@ -2415,6 +2442,159 @@
   .present-progress-track {
     display: none;
   }
+}
+
+/* ==========================================================================
+   PRO OBUNA MODALI
+   ========================================================================== */
+
+.pro-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25000;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: fadeInDown 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pro-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg-card, #ffffff);
+  border: 1px solid var(--border-color, #e4e5ef);
+  border-radius: 20px;
+  padding: 28px 26px 24px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  color: var(--text-primary, #0f172a);
+}
+
+.pro-modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--border-color, #e4e5ef);
+  background: var(--bg-subtle, #f8f8fc);
+  color: var(--text-secondary, #475569);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.pro-modal-close:hover {
+  background: var(--bg-muted, #efeff5);
+  color: var(--text-primary, #0f172a);
+}
+
+.pro-modal-emblem {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  color: #b45309;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  margin-bottom: 14px;
+}
+
+.pro-modal-kicker {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #b45309;
+  margin-bottom: 6px;
+}
+
+.pro-modal-card h3 {
+  margin: 0 0 10px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-primary, #0f172a);
+}
+
+.pro-modal-desc {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary, #475569);
+}
+
+.pro-modal-perks {
+  margin: 0 0 22px;
+  padding: 14px 16px 14px 32px;
+  border-radius: 12px;
+  background: var(--bg-subtle, #f8f8fc);
+  border: 1px solid var(--border-color, #e4e5ef);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-primary, #0f172a);
+}
+
+.pro-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pro-modal-primary {
+  flex: 1 1 auto;
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: 11px;
+  border: none;
+  background: var(--primary, #5134e4);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease;
+}
+
+.pro-modal-primary:hover {
+  background: var(--primary-hover, #4328cc);
+}
+
+.pro-modal-secondary {
+  min-height: 42px;
+  padding: 0 16px;
+  border-radius: 11px;
+  border: 1px solid var(--border-color, #e4e5ef);
+  background: var(--bg-subtle, #f8f8fc);
+  color: var(--text-secondary, #475569);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pro-modal-secondary:hover {
+  background: var(--bg-muted, #efeff5);
+  color: var(--text-primary, #0f172a);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -173,6 +173,8 @@ export function saveMemoryUser(userData) {
       updatedAt: null,
     },
     finishedBooks: [],
+    isPro: false,
+    proUntil: null,
     createdAt: existing?.createdAt || now,
     ...existing,
     ...userData,
@@ -409,6 +411,7 @@ export function findMemorySlideDecksByOwner(ownerId) {
           title: first.title || d.title,
           subtitle: first.subtitle || "",
           imageKey: first.imageKey || "",
+          imageUrl: first.imageUrl || "",
         },
       };
     });

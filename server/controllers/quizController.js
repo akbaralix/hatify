@@ -18,6 +18,8 @@ import {
 } from "../db/memoryStore.js";
 import { clearSessionTimers, endGameByHost } from "../socket/gameSocket.js";
 import { createGeminiClient } from "../utils/geminiClient.js";
+import { hasActivePro } from "../db/User/User.js";
+import { searchTopicImages } from "../services/slideImageService.js";
 
 function isValidDbId(id) {
   return typeof id === "string" && mongoose.Types.ObjectId.isValid(id);
@@ -551,6 +553,14 @@ export async function generateAiSlides(req, res) {
     }
 
     const safeCount = clampInt(count, 5, 20, 8);
+    if (safeCount > 12 && !hasActivePro(req.user)) {
+      return res.status(403).json({
+        code: "PRO_REQUIRED",
+        error:
+          "15 va 20 ta slaydli taqdimotlar faqat Pro obuna foydalanuvchilari uchun mavjud.",
+      });
+    }
+
     const prompt = `Sen dunyo darajasidagi professional Gamma.app taqdimot dizayneri va analitigisan.
 Mavzu: "${cleanTopic}"
 Jami slaydlar soni: ${safeCount} ta.
@@ -563,6 +573,7 @@ QAT'IY QOIDA: Barcha sahifalar bir xil bo'lib qolishi mutlaqo MUMKIN EMAS! Har b
 5. "process" - 3 bosqichli jarayon (01, 02, 03 qadamlar, har birining nomi va tavsifi).
 6. "comparison" - 2 tomonlama taqqoslash (masalan: "An'anaviy usul" vs "Zamonaviy innovatsion usul", har birida 2-3 ta band).
 7. "conclusion" - Yakuniy xulosa (katta ilhomlantiruvchi iqtibos, asosiy xulosalar bulletlari).
+Har bir "cover" va "split" slaydida internetdan aniq rasm topish uchun shu slayd mazmuniga mos 2-4 ta inglizcha so'zdan iborat "imageKeyword" maydoni majburiy bo'lsin (masalan: "solar system planets", "artificial intelligence robotics", "modern university classroom").
 
 Slaydlar ketma-ketligi:
 - 1-slayd doimo "cover"
@@ -692,7 +703,39 @@ Matnlar chuqur, mazmunli, o'zbek tilida bexato va jozibali bo'lsin. Qisqartirib 
       });
     }
 
-    return res.json({ success: true, slides: parsed.slice(0, 20) });
+    const slides = parsed.slice(0, safeCount);
+    const visualSlides = slides.filter(
+      (s) => s && typeof s === "object" && (s.layout === "cover" || s.layout === "split"),
+    );
+
+    if (visualSlides.length > 0) {
+      const usedRemoteUrls = new Set();
+      const fallbackPromise = searchTopicImages(cleanTopic, 8).catch(() => []);
+      const slideImageResults = await Promise.all(
+        visualSlides.map((s) => {
+          const kw =
+            typeof s.imageKeyword === "string" && s.imageKeyword.trim()
+              ? s.imageKeyword.trim()
+              : cleanTopic;
+          return searchTopicImages(kw, 5).catch(() => []);
+        }),
+      );
+      const fallbackPool = await fallbackPromise;
+
+      visualSlides.forEach((s, idx) => {
+        const candidates = [...(slideImageResults[idx] || []), ...fallbackPool];
+        const picked =
+          candidates.find(
+            (img) => img?.proxyUrl && !usedRemoteUrls.has(img.remoteUrl),
+          ) || candidates[0];
+        if (picked?.proxyUrl) {
+          usedRemoteUrls.add(picked.remoteUrl);
+          s.imageUrl = picked.proxyUrl;
+        }
+      });
+    }
+
+    return res.json({ success: true, slides });
   } catch (err) {
     console.error("generateAiSlides error:", err);
     const { status, error } = formatGeminiError(
