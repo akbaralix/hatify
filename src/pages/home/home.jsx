@@ -10,7 +10,7 @@ import {
   subscribeAuthToken,
 } from "../../utils/authSession.js";
 
-import hatifyLogo from "../../assets/hatify-logo.png";
+import hatifyLogo from "../../assets/hatify_black_logo.png";
 import liveJoin from "../../assets/rasmlar/live-join.svg";
 import liveGame from "../../assets/rasmlar/livi-game.svg";
 import slaydCreate from "../../assets/rasmlar/slayd-create.svg";

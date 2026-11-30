@@ -187,10 +187,7 @@
   background-color: var(--bg-card);
   text-decoration: none;
   padding: 14px;
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
+  transition: transform 0.5s ease;
 }
 
 .toolbar-for-business-item:hover {
@@ -388,5 +385,11 @@
   .toolbar-btn {
     margin-top: 0;
     align-self: center;
+  }
+  .home-nav-card {
+    padding: 10px;
+  }
+  .home-card-info p {
+    display: none;
   }
 }

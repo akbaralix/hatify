@@ -42,12 +42,6 @@
   color: var(--text-primary);
 }
 
-.reyting-page .reyting-subtitle {
-  margin: 0;
-  font-size: var(--font-sm);
-  color: var(--text-muted);
-}
-
 .reyting-page .timeframe-tabs {
   display: inline-flex;
   align-items: center;
@@ -404,7 +398,10 @@
 
 .reyting-page .leaderboard-header-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) minmax(110px, auto) 92px minmax(115px, auto);
+  grid-template-columns: 64px minmax(0, 1fr) minmax(110px, auto) 92px minmax(
+      115px,
+      auto
+    );
   align-items: center;
   gap: 12px;
   padding: 14px 20px;
@@ -425,7 +422,10 @@
 
 .reyting-page .reyting-row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) minmax(110px, auto) 92px minmax(115px, auto);
+  grid-template-columns: 64px minmax(0, 1fr) minmax(110px, auto) 92px minmax(
+      115px,
+      auto
+    );
   align-items: center;
   gap: 12px;
   padding: 14px 20px;
@@ -630,7 +630,10 @@
 @media (max-width: 1120px) {
   .reyting-page .leaderboard-header-row,
   .reyting-page .reyting-row {
-    grid-template-columns: 56px minmax(0, 1fr) minmax(100px, auto) minmax(105px, auto);
+    grid-template-columns: 56px minmax(0, 1fr) minmax(100px, auto) minmax(
+        105px,
+        auto
+      );
   }
 
   .reyting-page .hide-tablet {

@@ -43,6 +43,7 @@ import quizBgAstronomy from "../../assets/images/quiz_bg_astronomy_1795793371984
 import quizBgKnowledge from "../../assets/images/quiz_bg_knowledge_1795793372275.jpg";
 import quizBgLogic from "../../assets/images/quiz_bg_logic_1795793372533.jpg";
 import quizBgScience from "../../assets/images/quiz_bg_science_1795793372766.jpg";
+import hostnavlogo from "../../assets/hatify_white_logo.png";
 import lobbyAudio from "../../assets/hatify-lobby-music.mp3";
 import lobbyAudio1 from "../../assets/hatify-lobby-music1.mp3";
 import lobbyAudio2 from "../../assets/hatify-lobby-music2.mp3";
@@ -1062,7 +1063,9 @@ export default function LiveHost() {
             </span>
           )}
         </div>
-
+        <div className="host-nav-logo">
+          <img src={hostnavlogo} alt="" />
+        </div>
         <div className="host-nav-meta">
           <button
             type="button"
@@ -1076,6 +1079,10 @@ export default function LiveHost() {
           <div className="host-players-badge">
             <FaUsers /> {players.length}
           </div>
+
+          <button onClick={handleToggleFullscreen} className="host-sound-btn">
+            {isFullscreen ? <FaCompress /> : <FaExpand />}
+          </button>
 
           {gameState === "lobby" && !isCountingDown && (
             <button
@@ -1349,25 +1356,26 @@ export default function LiveHost() {
                         )}
                         <span className="lb-name">
                           {item.name}{" "}
-                          <span
-                            style={{
-                              display: "inline-block",
-                              width: "3px",
-                              height: "20px",
-                              marginTop: "1px",
-                              marginLeft: "5px",
-                              backgroundColor: "#ddd4f2",
-                              borderRadius: "999px",
-                              verticalAlign: "middle",
-                              flexShrink: 0,
-                            }}
-                          />
                           {item.streak >= 3 && (
                             <span
                               className="player-streak-fire"
                               title={`${item.streak} ta ketma-ket to'g'ri javob!`}
                             >
-                              🔥 {item.streak}
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  width: "3px",
+                                  height: "20px",
+                                  marginTop: "1px",
+                                  marginLeft: "5px",
+                                  marginRight: "5px",
+                                  backgroundColor: "#ddd4f2",
+                                  borderRadius: "999px",
+                                  verticalAlign: "middle",
+                                  flexShrink: 0,
+                                }}
+                              />
+                              {item.streak} 🔥
                             </span>
                           )}
                         </span>

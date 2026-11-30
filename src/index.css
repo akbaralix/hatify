@@ -4,8 +4,8 @@
 :root {
   /* glass shadow */
   --glass-shadow:
-    inset 1.8px 3px 0px -2px #4328cc2a, inset 2px 2px 0px -2px #eae9e990,
-    inset -2px -2px 2px -2px #4328cc2a, inset -1.8px -3px 0px -2px #ffffff7a;
+    inset 1.8px 3px 0px -2px #ffffff0f, inset 2px 2px 0px -2px #ffffff17,
+    inset -2px -2px 2px -2px #ffffff17, inset -1.8px -3px 0px -2px #ffffff0f;
 
   --primary: rgb(81, 52, 228);
   --primary-hover: #4328cc;
