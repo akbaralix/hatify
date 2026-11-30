@@ -1017,25 +1017,11 @@
 
 /* Streak Flame Badge */
 .player-streak-fire {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 3px;
-  margin-right: 6px;
-  font-size: 11px;
+  justify-content: center;
+  font-size: 15px;
   font-weight: 700;
-  color: #ea580c;
-  background: linear-gradient(
-    135deg,
-    rgba(249, 115, 22, 0.16),
-    rgba(239, 68, 68, 0.16)
-  );
-  border: 1px solid rgba(249, 115, 22, 0.4);
-  border-radius: var(--radius-full, 9999px);
-  padding: 1px 6px;
-  line-height: 1.25;
-  vertical-align: middle;
-  animation: streakPulse 1.8s infinite ease-in-out;
-  box-shadow: 0 1px 4px rgba(234, 88, 12, 0.2);
 }
 
 @keyframes streakPulse {

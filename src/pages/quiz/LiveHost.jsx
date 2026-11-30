@@ -42,9 +42,14 @@ import quizBgAstronomy from "../../assets/images/quiz_bg_astronomy_1795793371984
 import quizBgKnowledge from "../../assets/images/quiz_bg_knowledge_1795793372275.jpg";
 import quizBgLogic from "../../assets/images/quiz_bg_logic_1795793372533.jpg";
 import quizBgScience from "../../assets/images/quiz_bg_science_1795793372766.jpg";
-import lobbyAudio from "../../assets/Jason Beauchamp - Kahoot Lobby Music.mp3";
-import liveResponseWait from "../../assets/live-kutish.mp3";
+import lobbyAudio from "../../assets/hatify-lobby-music.mp3";
+import lobbyAudio1 from "../../assets/hatify-lobby-music1.mp3";
+import lobbyAudio2 from "../../assets/hatify-lobby-music2.mp3";
+
+import liveResponseWait from "../../assets/hatify-lobby-wait-music.mp3";
+
 import lobbyStatsAudio from "../../assets/Video Project 4.m4a";
+
 import LiveReactions from "./LiveReactions.jsx";
 import "./LiveHost.css";
 
@@ -114,6 +119,7 @@ export default function LiveHost() {
   const [players, setPlayers] = useState([]);
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [isMuted, setIsMuted] = useState(false);
+  const [waitAudioIndex, setWaitAudioIndex] = useState(0);
 
   // Host drawer & session preferences
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -169,8 +175,8 @@ export default function LiveHost() {
   const timerRef = useRef(null);
   const socketRef = useRef(null);
 
-  const audioRef = useRef(null);
-  const waitAudio = useRef(null);
+  const audioRef = useRef(null); // lobby join musiqasi (liveResponseWait)
+  const waitAudios = useRef([]); // question musiqalari (lobbyAudio 0,1,2)
   const audioStatsRef = useRef(null);
 
   const syncServerClock = useCallback((serverTime) => {
@@ -246,23 +252,29 @@ export default function LiveHost() {
   useEffect(() => {
     if (typeof Audio === "undefined") return undefined;
 
-    audioRef.current = new Audio(lobbyAudio);
+    audioRef.current = new Audio(liveResponseWait);
     audioRef.current.loop = true;
     audioRef.current.preload = "auto";
 
-    waitAudio.current = new Audio(liveResponseWait);
-    waitAudio.current.loop = true;
-    waitAudio.current.preload = "auto";
+    waitAudios.current = [
+      new Audio(lobbyAudio),
+      new Audio(lobbyAudio1),
+      new Audio(lobbyAudio2),
+    ];
+    waitAudios.current.forEach((a) => {
+      a.loop = true;
+      a.preload = "auto";
+    });
 
     audioStatsRef.current = new Audio(lobbyStatsAudio);
     audioStatsRef.current.preload = "auto";
 
     return () => {
       audioRef.current?.pause();
-      waitAudio.current?.pause();
+      waitAudios.current.forEach((a) => a.pause());
       audioStatsRef.current?.pause();
       audioRef.current = null;
-      waitAudio.current = null;
+      waitAudios.current = [];
       audioStatsRef.current = null;
     };
   }, []);
@@ -274,12 +286,12 @@ export default function LiveHost() {
       if (gameState === "lobby" && !isCountingDown) {
         safePlay(audioRef.current);
       } else if (gameState === "question") {
-        safePlay(waitAudio.current);
+        safePlay(waitAudios.current[waitAudioIndex]);
       } else if (gameState === "answer" || gameState === "ended") {
         safePlay(audioStatsRef.current);
       }
     }
-  }, [gameState, isCountingDown, safePlay]);
+  }, [gameState, isCountingDown, safePlay, waitAudioIndex]);
 
   useEffect(() => {
     const handleFirstUserInteraction = () => {
@@ -306,15 +318,16 @@ export default function LiveHost() {
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.pause();
-    if (waitAudio.current) waitAudio.current.pause();
+    waitAudios.current.forEach((a) => a.pause());
     if (audioStatsRef.current) audioStatsRef.current.pause();
 
     if (!isMuted) {
       if (gameState === "lobby" && !isCountingDown) {
         safePlay(audioRef.current);
       } else if (gameState === "question") {
-        if (waitAudio.current) waitAudio.current.currentTime = 0;
-        safePlay(waitAudio.current);
+        const activeWait = waitAudios.current[waitAudioIndex];
+        if (activeWait) activeWait.currentTime = 0;
+        safePlay(activeWait);
       } else if (gameState === "answer" || gameState === "ended") {
         if (audioStatsRef.current) audioStatsRef.current.currentTime = 0;
       }
@@ -322,10 +335,10 @@ export default function LiveHost() {
 
     return () => {
       if (audioRef.current) audioRef.current.pause();
-      if (waitAudio.current) waitAudio.current.pause();
+      waitAudios.current.forEach((a) => a.pause());
       if (audioStatsRef.current) audioStatsRef.current.pause();
     };
-  }, [gameState, isCountingDown, isMuted, safePlay]);
+  }, [gameState, isCountingDown, isMuted, safePlay, waitAudioIndex]);
 
   const triggerConfetti = useCallback(() => {
     const end = Date.now() + 3.5 * 1000;
@@ -615,6 +628,7 @@ export default function LiveHost() {
         isCountingDownRef.current = false;
         pendingQuestionRef.current = null;
         sfx.playStart();
+        setWaitAudioIndex((prev) => (prev + 1) % 3);
         setGameState("question");
         setCurrentQuestion(data);
         setAnsweredCount(0);
@@ -726,6 +740,7 @@ export default function LiveHost() {
       const qData = pendingQuestionRef.current;
       pendingQuestionRef.current = null;
       sfx.playStart();
+      setWaitAudioIndex((prev) => (prev + 1) % 3);
       setGameState("question");
       setCurrentQuestion(qData);
       setAnsweredCount(0);
@@ -799,9 +814,7 @@ export default function LiveHost() {
         applyEndedState(res);
       } catch (err) {
         setIsEnding(false);
-        toast.error(
-          err?.message || "O'yinni yakunlashda xatolik yuz berdi.",
-        );
+        toast.error(err?.message || "O'yinni yakunlashda xatolik yuz berdi.");
       }
     };
 
@@ -848,9 +861,7 @@ export default function LiveHost() {
       (ack) => {
         if (ack && ack.ok === false) {
           setReactionsEnabled(prevVal);
-          toast.error(
-            ack.msg || "Reaksiyalar holatini o'zgartirib bo'lmadi.",
-          );
+          toast.error(ack.msg || "Reaksiyalar holatini o'zgartirib bo'lmadi.");
           return;
         }
         const confirmed =
@@ -1290,9 +1301,7 @@ export default function LiveHost() {
                         {optColor.shape}
                       </span>
                       <span className="option-text-label">{opt}</span>
-                      {isCorrect && (
-                        <span className="correct-badge">✔ To'g'ri</span>
-                      )}
+                      {isCorrect && <span className="correct-badge">✔</span>}
                     </div>
                   );
                 })}
@@ -1333,6 +1342,20 @@ export default function LiveHost() {
                           </span>
                         )}
                         <span className="lb-name">
+                          {item.name}{" "}
+                          <span
+                            style={{
+                              display: "inline-block",
+                              width: "3px",
+                              height: "20px",
+                              marginTop: "1px",
+                              marginLeft: "5px",
+                              backgroundColor: "#ddd4f2",
+                              borderRadius: "999px",
+                              verticalAlign: "middle",
+                              flexShrink: 0,
+                            }}
+                          />
                           {item.streak >= 3 && (
                             <span
                               className="player-streak-fire"
@@ -1341,7 +1364,6 @@ export default function LiveHost() {
                               🔥 {item.streak}
                             </span>
                           )}
-                          {item.name}
                         </span>
                       </div>
                       <div className="lb-score">
