@@ -12,6 +12,7 @@ import {
   isUserAdmin,
   renderOverviewMessage,
   getAdminKeyboard,
+  getAdminReplyKeyboard,
 } from "./admin.js";
 import { setSocketIO } from "../services/analyticsService.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
@@ -100,18 +101,21 @@ export default function startBot(io = null) {
 
         // Tokensiz /start bosilgan holat
         if (!tokenParam) {
-          // Agar foydalanuvchi Admin bo'lsa, to'g'ridan-to'g'ri Admin Panelni ko'rsatish
+          // Agar foydalanuvchi Admin bo'lsa, pastki admin tugmalari va Inline Panelni ko'rsatish
           if (isUserAdmin(telegramId, ADMIN_CHAT_ID)) {
-            const overviewText = await renderOverviewMessage();
             await ctx.reply(
               `👑 <b>Assalomu alaykum, Hurmatli Admin!</b> 👋\n\n` +
-                `Hatif platformasi boshqaruv tizimiga xush kelibsiz. Saytning barcha statistikasi real vaqtda quyida keltirilgan:\n\n` +
-                overviewText,
+                `Hatify platformasi boshqaruv tizimiga xush kelibsiz. Barcha admin bo'limlari quyidagi tugmalarda joylashgan.`,
               {
                 parse_mode: "HTML",
-                ...getAdminKeyboard("overview"),
-              }
+                ...getAdminReplyKeyboard(),
+              },
             );
+            const overviewText = await renderOverviewMessage();
+            await ctx.reply(overviewText, {
+              parse_mode: "HTML",
+              ...getAdminKeyboard("overview"),
+            });
             return;
           }
 
@@ -190,7 +194,7 @@ export default function startBot(io = null) {
           await OTP.findOneAndUpdate(
             { _id: session._id },
             { $set: verifiedUpdate },
-            { new: true }
+            { returnDocument: "after" }
           );
         } else {
           Object.assign(session, verifiedUpdate);
@@ -229,15 +233,9 @@ export default function startBot(io = null) {
       }
     });
 
-    // Bot menyu komandalarini o'rnatish
+    // Bot menyu komandalarini faqat /start bilan cheklash (admin buyruqlari menyudan olib tashlandi)
     bot.telegram
       .setMyCommands([
-        { command: "admin", description: "👑 Admin boshqaruv paneli" },
-        { command: "stats", description: "📊 To'liq statistika" },
-        { command: "online", description: "🟢 Onlayn va tashriflar" },
-        { command: "users", description: "👥 Foydalanuvchilar" },
-        { command: "quizzes", description: "🎯 Viktorinalar" },
-        { command: "broadcast", description: "📢 Foydalanuvchilarga xabar" },
         { command: "start", description: "🚀 Botni ishga tushirish" },
       ])
       .catch(() => {});

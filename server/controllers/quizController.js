@@ -18,6 +18,8 @@ import {
 } from "../db/memoryStore.js";
 import { clearSessionTimers, endGameByHost } from "../socket/gameSocket.js";
 import { createGeminiClient } from "../utils/geminiClient.js";
+import { hasActivePro } from "../db/User/User.js";
+import { searchTopicImages } from "../services/slideImageService.js";
 
 function isValidDbId(id) {
   return typeof id === "string" && mongoose.Types.ObjectId.isValid(id);
@@ -239,7 +241,7 @@ export async function updateQuizGame(req, res) {
       ? await QuizGame.findOneAndUpdate(
           { _id: req.params.id, host: req.user._id },
           data,
-          { new: true, runValidators: true },
+          { returnDocument: "after", runValidators: true },
         )
       : updateMemoryQuizByIdAndHost(req.params.id, req.user._id, data);
     if (!quiz) return res.status(404).json({ error: "Viktorina topilmadi" });
@@ -335,7 +337,7 @@ ${formatRules}
 
 Har bir savolda "explanation" maydonida nima uchun bu javob to'g'riligi o'zbek tilida 1-2 gap bilan qisqa tushuntirilsin.`;
 
-    const response = await ai.models.generateContent({
+    const response = await generateContentWithRetry(ai, {
       model: "gemini-4-hydrogen",
       contents: prompt,
       config: {
@@ -440,11 +442,94 @@ Har bir savolda "explanation" maydonida nima uchun bu javob to'g'riligi o'zbek t
     res.json({ success: true, questions: normalized });
   } catch (err) {
     console.error("generateAiQuiz error:", err);
-    const status = Number(err?.status) || 500;
-    res.status(status >= 400 && status < 600 ? status : 500).json({
-      error: err?.message || "AI orqali savollarni yaratishda xatolik yuz berdi",
+    const { status, error } = formatGeminiError(
+      err,
+      "AI orqali savollarni yaratishda xatolik yuz berdi",
+    );
+    res.status(status).json({ error });
+  }
+}
+
+async function generateContentWithRetry(ai, params, maxAttempts = 2) {
+  let lastErr;
+  const isTransientError = (err) => {
+    const status = Number(err?.status) || 0;
+    const msg = String(err?.message || "");
+    return (
+      status === 503 ||
+      status === 502 ||
+      status === 504 ||
+      msg.includes("UNAVAILABLE") ||
+      msg.includes("high demand")
+    );
+  };
+  const isQuotaError = (err) => {
+    const status = Number(err?.status) || 0;
+    const msg = String(err?.message || "");
+    return status === 429 || msg.includes("RESOURCE_EXHAUSTED");
+  };
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await ai.models.generateContent(params);
+    } catch (err) {
+      lastErr = err;
+      if (!isTransientError(err) || attempt === maxAttempts) {
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 400 * attempt));
+    }
+  }
+
+  if (
+    params.model === "gemini-4-hydrogen" &&
+    (isTransientError(lastErr) || isQuotaError(lastErr))
+  ) {
+    console.warn(
+      `gemini-4-hydrogen failed (${Number(lastErr?.status) || "transient"}); falling back to gemini-3.1-flash-lite`,
+    );
+    return await ai.models.generateContent({
+      ...params,
+      model: "gemini-3.1-flash-lite",
     });
   }
+
+  throw lastErr;
+}
+
+function formatGeminiError(err, fallbackMsg) {
+  const rawMsg = String(err?.message || "");
+  const status = Number(err?.status) || 500;
+  if (
+    rawMsg.includes("API_KEY_INVALID") ||
+    rawMsg.includes("API key not valid") ||
+    status === 403 ||
+    rawMsg.includes("PERMISSION_DENIED")
+  ) {
+    return {
+      status: status === 403 ? 403 : 400,
+      error:
+        "Gemini API kaliti noto'g'ri yoki ruxsati yo'q. Iltimos, Settings > Secrets bo'limidan to'g'ri GEMINI_API_KEY ni tekshiring.",
+    };
+  }
+  if (status === 429 || rawMsg.includes("RESOURCE_EXHAUSTED")) {
+    return {
+      status: 429,
+      error:
+        "Gemini API limiti tugagan. Birozdan keyin urinib ko'ring yoki Settings > Secrets orqali faol kalit tanlang.",
+    };
+  }
+  if (status === 503 || rawMsg.includes("UNAVAILABLE")) {
+    return {
+      status: 503,
+      error:
+        "AI xizmati hozirda yuklama ostida. Iltimos, bir necha soniyadan so'ng qayta urinib ko'ring.",
+    };
+  }
+  return {
+    status: status >= 400 && status < 600 ? status : 500,
+    error: fallbackMsg,
+  };
 }
 
 // ===================== AI SLIDES GENERATOR =====================
@@ -468,6 +553,14 @@ export async function generateAiSlides(req, res) {
     }
 
     const safeCount = clampInt(count, 5, 20, 8);
+    if (safeCount > 12 && !hasActivePro(req.user)) {
+      return res.status(403).json({
+        code: "PRO_REQUIRED",
+        error:
+          "15 va 20 ta slaydli taqdimotlar faqat Pro obuna foydalanuvchilari uchun mavjud.",
+      });
+    }
+
     const prompt = `Sen dunyo darajasidagi professional Gamma.app taqdimot dizayneri va analitigisan.
 Mavzu: "${cleanTopic}"
 Jami slaydlar soni: ${safeCount} ta.
@@ -480,6 +573,7 @@ QAT'IY QOIDA: Barcha sahifalar bir xil bo'lib qolishi mutlaqo MUMKIN EMAS! Har b
 5. "process" - 3 bosqichli jarayon (01, 02, 03 qadamlar, har birining nomi va tavsifi).
 6. "comparison" - 2 tomonlama taqqoslash (masalan: "An'anaviy usul" vs "Zamonaviy innovatsion usul", har birida 2-3 ta band).
 7. "conclusion" - Yakuniy xulosa (katta ilhomlantiruvchi iqtibos, asosiy xulosalar bulletlari).
+Har bir "cover" va "split" slaydida internetdan aniq rasm topish uchun shu slayd mazmuniga mos 2-4 ta inglizcha so'zdan iborat "imageKeyword" maydoni majburiy bo'lsin (masalan: "solar system planets", "artificial intelligence robotics", "modern university classroom").
 
 Slaydlar ketma-ketligi:
 - 1-slayd doimo "cover"
@@ -575,26 +669,13 @@ Javobni FAQAT toza JSON massiv ko'rinishida qaytar (markdown va boshqa matnsiz):
 ]
 Matnlar chuqur, mazmunli, o'zbek tilida bexato va jozibali bo'lsin. Qisqartirib tashlama.`;
 
-    let response;
-    try {
-      response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          temperature: 0.7,
-        },
-      });
-    } catch {
-      response = await ai.models.generateContent({
-        model: "gemini-flash-latest",
-        contents: prompt,
-        config: {
-          responseMimeType: "application/json",
-          temperature: 0.7,
-        },
-      });
-    }
+    const response = await generateContentWithRetry(ai, {
+      model: "gemini-4-hydrogen",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+      },
+    });
 
     let rawJsonText = (response?.text || "[]").trim();
     if (rawJsonText.startsWith("```json")) {
@@ -622,12 +703,46 @@ Matnlar chuqur, mazmunli, o'zbek tilida bexato va jozibali bo'lsin. Qisqartirib 
       });
     }
 
-    return res.json({ success: true, slides: parsed.slice(0, 20) });
+    const slides = parsed.slice(0, safeCount);
+    const visualSlides = slides.filter(
+      (s) => s && typeof s === "object" && (s.layout === "cover" || s.layout === "split"),
+    );
+
+    if (visualSlides.length > 0) {
+      const usedRemoteUrls = new Set();
+      const fallbackPromise = searchTopicImages(cleanTopic, 8).catch(() => []);
+      const slideImageResults = await Promise.all(
+        visualSlides.map((s) => {
+          const kw =
+            typeof s.imageKeyword === "string" && s.imageKeyword.trim()
+              ? s.imageKeyword.trim()
+              : cleanTopic;
+          return searchTopicImages(kw, 5).catch(() => []);
+        }),
+      );
+      const fallbackPool = await fallbackPromise;
+
+      visualSlides.forEach((s, idx) => {
+        const candidates = [...(slideImageResults[idx] || []), ...fallbackPool];
+        const picked =
+          candidates.find(
+            (img) => img?.proxyUrl && !usedRemoteUrls.has(img.remoteUrl),
+          ) || candidates[0];
+        if (picked?.proxyUrl) {
+          usedRemoteUrls.add(picked.remoteUrl);
+          s.imageUrl = picked.proxyUrl;
+        }
+      });
+    }
+
+    return res.json({ success: true, slides });
   } catch (err) {
     console.error("generateAiSlides error:", err);
-    return res.status(500).json({
-      error: "Slayd yaratishda xatolik yuz berdi. Qaytadan urinib ko'ring.",
-    });
+    const { status, error } = formatGeminiError(
+      err,
+      "Slayd yaratishda xatolik yuz berdi. Qaytadan urinib ko'ring.",
+    );
+    return res.status(status).json({ error });
   }
 }
 

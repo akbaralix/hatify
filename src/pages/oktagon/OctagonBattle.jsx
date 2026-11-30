@@ -17,6 +17,7 @@ import {
   getStoredAuthUser,
   updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
+import { getVisitorId } from "../../utils/visitorId.js";
 import "./OctagonBattle.css";
 
 // Fallback questions if offline/standalone testing
@@ -200,7 +201,12 @@ export default function OctagonBattle() {
       import.meta.env.VITE_API_URL || window.location.origin;
 
     const socket = io(socketUrl, {
-      auth: (cb) => cb({ token: getAuthToken() || "" }),
+      auth: (cb) =>
+        cb({
+          token: getAuthToken() || "",
+          visitorId: getVisitorId(),
+          path: window.location.pathname,
+        }),
       withCredentials: true,
       transports: ["websocket", "polling"],
       // FIX: timeout va reconnect sozlamalari

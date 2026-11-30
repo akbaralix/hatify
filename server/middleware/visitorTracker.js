@@ -3,7 +3,21 @@ import { recordVisit } from "../services/analyticsService.js";
 import { JWT_SECRET } from "../utils/jwtSecret.js";
 import { extractRequestToken } from "../utils/tokenExtractor.js";
 
+const STATIC_OR_INTERNAL_RE =
+  /^\/(?:assets\/|booksimg\/|socket\.io\/|api\/health$|favicon|manifest\.json$|robots\.txt$|sitemap\.xml$)/i;
+const STATIC_EXT_RE =
+  /\.(?:js|mjs|css|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|eot|mp3|m4a|wav|ogg|pdf)$/i;
+
 export function visitorTracker(req, res, next) {
+  if (req.method === "OPTIONS" || req.method === "HEAD") {
+    return next();
+  }
+
+  const reqPath = req.path || req.url || "/";
+  if (STATIC_OR_INTERNAL_RE.test(reqPath) || STATIC_EXT_RE.test(reqPath)) {
+    return next();
+  }
+
   // Agar auth token (Bearer yoki cookie) bo'lsa, foydalanuvchi ID sini aniqlash
   try {
     const token = extractRequestToken(req);

@@ -600,10 +600,6 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 </span>
                 <div>
                   <h3>AI bilan test tuzish va JSON yuklash</h3>
-                  <p className="ai-modal-desc">
-                    Mavzuni kiriting, promptni nusxalang va ChatGPT/Gemini
-                    qaytargan JSON kodni yuklang.
-                  </p>
                 </div>
               </div>
               <button

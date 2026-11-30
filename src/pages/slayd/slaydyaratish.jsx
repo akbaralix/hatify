@@ -1,6 +1,12 @@
+import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
+import pptxgen from "pptxgenjs";
 import {
   IoArrowBack,
   IoChevronDown,
+  IoChevronBack,
+  IoChevronForward,
   IoSparkles,
   IoDownloadOutline,
   IoAdd,
@@ -11,64 +17,150 @@ import {
   IoArrowDownOutline,
   IoRefreshOutline,
   IoClose,
+  IoPlayOutline,
+  IoCheckmarkOutline,
+  IoSearchOutline,
+  IoFolderOpenOutline,
+  IoDocumentsOutline,
+  IoLockClosedOutline,
+  IoDiamondOutline,
 } from "react-icons/io5";
-import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import { toast } from "react-toastify";
-import pptxgen from "pptxgenjs";
 import { generateAiSlides } from "../../api/quizApi.js";
+import { getMe } from "../../api/authApi.js";
+import {
+  createSlideDeck,
+  deleteSlideDeck,
+  getMySlideDecks,
+  getSlideDeckById,
+  searchSlideImages,
+  updateSlideDeck,
+} from "../../api/slideApi.js";
+import {
+  getAuthToken,
+  getStoredAuthUser,
+  subscribeAuthToken,
+  updateStoredAuthUserFields,
+} from "../../utils/authSession.js";
+import slideTechImg from "../../assets/images/slide_tech_innovation_1795968808009.jpg";
+import slideStrategyImg from "../../assets/images/slide_strategy_growth_1795968807755.jpg";
+import slideScienceImg from "../../assets/images/slide_science_research_1795968810312.jpg";
+import slideEducationImg from "../../assets/images/slide_education_clarity_1795968807899.jpg";
+import coverIndigoImg from "../../assets/images/cover_indigo_peaks_1795791496631.jpg";
+import coverStudioImg from "../../assets/images/cover_studio_prisms_1795791497263.jpg";
+import coverCosmicImg from "../../assets/images/cover_cosmic_waves_1795791495161.jpg";
+import coverLibraryImg from "../../assets/images/cover_library_dusk_1795791495760.jpg";
 import "./slayd.css";
 
 const DRAFT_KEY = "ziyo_slayd_draft";
+
+const SLIDE_IMAGE_MAP = {
+  tech: slideTechImg,
+  strategy: slideStrategyImg,
+  science: slideScienceImg,
+  education: slideEducationImg,
+  studio: coverStudioImg,
+  indigo: coverIndigoImg,
+  cosmic: coverCosmicImg,
+  library: coverLibraryImg,
+};
+
+const SLIDE_IMAGE_KEYS = Object.keys(SLIDE_IMAGE_MAP);
+
+const SLIDE_IMAGES = SLIDE_IMAGE_KEYS.map((k) => SLIDE_IMAGE_MAP[k]);
 
 const THEMES = [
   {
     id: "ziyo-purple",
     name: "Hatify",
+    isDark: false,
+    titleFont: '"Plus Jakarta Sans", sans-serif',
     bg: "#ffffff",
-    cardBg: "#f8f8fc",
-    cardBorder: "#e4e5ef",
+    cardBg: "#f7f8fc",
+    cardBorder: "#e2e5f1",
     titleColor: "#0f172a",
-    accent: "#5134e4",
+    accent: "#4f46e5",
+    accentSoft: "rgba(79, 70, 229, 0.08)",
+    accentBorder: "rgba(79, 70, 229, 0.28)",
     textColor: "#334155",
-    badgeBg: "rgba(81, 52, 228, 0.12)",
+    mutedColor: "#64748b",
+    hairline: "rgba(15, 23, 42, 0.09)",
   },
   {
     id: "dark-pro",
     name: "Tungi Pro",
-    bg: "#0f172a",
-    cardBg: "#1e293b",
-    cardBorder: "#334155",
+    isDark: true,
+    titleFont: '"Plus Jakarta Sans", sans-serif',
+    bg: "#0b1120",
+    cardBg: "#131c31",
+    cardBorder: "#24324d",
     titleColor: "#f8fafc",
     accent: "#38bdf8",
+    accentSoft: "rgba(56, 189, 248, 0.12)",
+    accentBorder: "rgba(56, 189, 248, 0.35)",
     textColor: "#cbd5e1",
-    badgeBg: "rgba(56, 189, 248, 0.15)",
+    mutedColor: "#94a3b8",
+    hairline: "rgba(148, 163, 184, 0.16)",
   },
   {
     id: "warm-cream",
-    name: "Issiq Krem",
-    bg: "#fdfbf7",
-    cardBg: "#f5efe6",
-    cardBorder: "#e7dec8",
-    titleColor: "#292524",
-    accent: "#d97706",
+    name: "Editorial Krem",
+    isDark: false,
+    titleFont: '"Playfair Display", Georgia, serif',
+    bg: "#faf7f2",
+    cardBg: "#f2ece1",
+    cardBorder: "#e2d7c5",
+    titleColor: "#1c1917",
+    accent: "#b45309",
+    accentSoft: "rgba(180, 83, 9, 0.09)",
+    accentBorder: "rgba(180, 83, 9, 0.3)",
     textColor: "#44403c",
-    badgeBg: "rgba(217, 119, 6, 0.12)",
+    mutedColor: "#78716c",
+    hairline: "rgba(28, 25, 23, 0.1)",
   },
   {
     id: "emerald",
     name: "Zumrad",
-    bg: "#f0fdf4",
+    isDark: false,
+    titleFont: '"Plus Jakarta Sans", sans-serif',
+    bg: "#f6fbf8",
     cardBg: "#ffffff",
-    cardBorder: "#bbf7d0",
+    cardBorder: "#cbe7d6",
     titleColor: "#064e3b",
-    accent: "#059669",
+    accent: "#047857",
+    accentSoft: "rgba(4, 120, 87, 0.08)",
+    accentBorder: "rgba(4, 120, 87, 0.28)",
     textColor: "#1f2937",
-    badgeBg: "rgba(5, 150, 105, 0.12)",
+    mutedColor: "#4b6b5c",
+    hairline: "rgba(6, 78, 59, 0.1)",
+  },
+  {
+    id: "graphite",
+    name: "Grafit",
+    isDark: false,
+    titleFont: '"Plus Jakarta Sans", sans-serif',
+    bg: "#f4f4f5",
+    cardBg: "#ffffff",
+    cardBorder: "#dcdce0",
+    titleColor: "#18181b",
+    accent: "#dc2626",
+    accentSoft: "rgba(220, 38, 38, 0.08)",
+    accentBorder: "rgba(220, 38, 38, 0.28)",
+    textColor: "#3f3f46",
+    mutedColor: "#71717a",
+    hairline: "rgba(24, 24, 27, 0.09)",
   },
 ];
 
-// Tezkor mavzu takliflari (Loyihadagi create.jsx kabi)
+const LAYOUT_LABELS = {
+  cover: "Muqova",
+  cards: "Kartalar",
+  stats: "Statistika",
+  split: "Matn va Surat",
+  process: "Bosqichlar",
+  comparison: "Taqqoslash",
+  conclusion: "Xulosa",
+};
+
 const SUGGESTED_SLIDE_TOPICS = [
   "Sun'iy intellekt kelajagi",
   "Startap va investitsiya rejasi",
@@ -78,28 +170,362 @@ const SUGGESTED_SLIDE_TOPICS = [
   "Koinot va zamonaviy fizika",
 ];
 
-// Mavzuga mos saralangan tasvirlar zaxirasi
-const CURATED_IMAGES = [
-  "https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1551836022-d5d88e9218df?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&w=900&q=80",
-  "https://images.unsplash.com/photo-1553877522-43269d4ea984?auto=format&fit=crop&w=900&q=80",
-];
+function pickContextualSlideImageKey(slide, index) {
+  const hint = `${slide?.imageKeyword || ""} ${slide?.title || ""}`.toLowerCase();
+  if (
+    hint.includes("ai") ||
+    hint.includes("tech") ||
+    hint.includes("digital") ||
+    hint.includes("block") ||
+    hint.includes("cyber") ||
+    hint.includes("intellekt") ||
+    hint.includes("dastur")
+  ) {
+    return index === 0 ? "studio" : "tech";
+  }
+  if (
+    hint.includes("science") ||
+    hint.includes("physics") ||
+    hint.includes("space") ||
+    hint.includes("math") ||
+    hint.includes("lab") ||
+    hint.includes("koinot") ||
+    hint.includes("fizika")
+  ) {
+    return index === 0 ? "cosmic" : "science";
+  }
+  if (
+    hint.includes("business") ||
+    hint.includes("market") ||
+    hint.includes("growth") ||
+    hint.includes("finance") ||
+    hint.includes("invest") ||
+    hint.includes("startap") ||
+    hint.includes("strateg")
+  ) {
+    return index === 0 ? "indigo" : "strategy";
+  }
+  if (
+    hint.includes("educat") ||
+    hint.includes("book") ||
+    hint.includes("study") ||
+    hint.includes("ta'lim") ||
+    hint.includes("kitob") ||
+    hint.includes("maktab")
+  ) {
+    return index === 0 ? "library" : "education";
+  }
+  return SLIDE_IMAGE_KEYS[index % SLIDE_IMAGE_KEYS.length];
+}
+
+function isRemoteProxyImageUrl(url) {
+  return (
+    typeof url === "string" &&
+    url.startsWith("/api/slides/images/proxy?url=") &&
+    url.length <= 1000
+  );
+}
+
+function inferImageKeyFromUrl(url) {
+  if (!url || typeof url !== "string") return "";
+  const found = SLIDE_IMAGE_KEYS.find((k) => SLIDE_IMAGE_MAP[k] === url);
+  return found || "";
+}
+
+function resolveSlideImage(slide, index) {
+  const contextualKey = pickContextualSlideImageKey(slide, index);
+  const validKey =
+    slide?.imageKey && SLIDE_IMAGE_MAP[slide.imageKey]
+      ? slide.imageKey
+      : contextualKey;
+
+  if (isRemoteProxyImageUrl(slide?.imageUrl)) {
+    return {
+      imageKey: validKey,
+      imageUrl: slide.imageUrl,
+    };
+  }
+
+  if (slide?.imageKey && SLIDE_IMAGE_MAP[slide.imageKey]) {
+    return {
+      imageKey: slide.imageKey,
+      imageUrl: SLIDE_IMAGE_MAP[slide.imageKey],
+    };
+  }
+  const inferred = inferImageKeyFromUrl(slide?.imageUrl);
+  if (inferred) {
+    return { imageKey: inferred, imageUrl: SLIDE_IMAGE_MAP[inferred] };
+  }
+  if (
+    typeof slide?.imageUrl === "string" &&
+    slide.imageUrl.length > 0 &&
+    !slide.imageUrl.includes("unsplash.com") &&
+    !slide.imageUrl.includes("picsum.photos")
+  ) {
+    return { imageKey: validKey, imageUrl: slide.imageUrl };
+  }
+  return { imageKey: validKey, imageUrl: SLIDE_IMAGE_MAP[validKey] };
+}
+
+function hydrateSlidesFromDb(rawSlides = []) {
+  return rawSlides.map((s, idx) => {
+    const { imageKey, imageUrl } = resolveSlideImage(s, idx);
+    return {
+      ...s,
+      id: s.id || Date.now() + idx,
+      layout: s.layout || (idx === 0 ? "cover" : "split"),
+      bullets: Array.isArray(s.bullets) ? s.bullets : [],
+      cards: Array.isArray(s.cards) ? s.cards : [],
+      stats: Array.isArray(s.stats) ? s.stats : [],
+      steps: Array.isArray(s.steps) ? s.steps : [],
+      columns: Array.isArray(s.columns) ? s.columns : [],
+      imageKey,
+      imageUrl,
+    };
+  });
+}
+
+function serializeSlidesForDb(slidesList = []) {
+  return slidesList.map((s, idx) => {
+    const imageKey =
+      (s.imageKey && SLIDE_IMAGE_MAP[s.imageKey] ? s.imageKey : "") ||
+      inferImageKeyFromUrl(s.imageUrl) ||
+      pickContextualSlideImageKey(s, idx);
+    const persistedImageUrl = isRemoteProxyImageUrl(s.imageUrl)
+      ? s.imageUrl
+      : "";
+    return {
+      id: s.id,
+      layout: s.layout || (idx === 0 ? "cover" : "split"),
+      badge: s.badge || "",
+      title: s.title || "",
+      subtitle: s.subtitle || "",
+      bullets: Array.isArray(s.bullets) ? s.bullets : [],
+      cards: Array.isArray(s.cards) ? s.cards : [],
+      stats: Array.isArray(s.stats) ? s.stats : [],
+      steps: Array.isArray(s.steps) ? s.steps : [],
+      columns: Array.isArray(s.columns) ? s.columns : [],
+      quote: s.quote || "",
+      imageKeyword: s.imageKeyword || "",
+      imageKey,
+      imageUrl: persistedImageUrl,
+    };
+  });
+}
+
+function formatDeckDate(dateValue) {
+  if (!dateValue) return "";
+  const dt = new Date(dateValue);
+  if (Number.isNaN(dt.getTime())) return "";
+  const now = new Date();
+  const isToday =
+    dt.getFullYear() === now.getFullYear() &&
+    dt.getMonth() === now.getMonth() &&
+    dt.getDate() === now.getDate();
+  const timeStr = dt.toLocaleTimeString("uz-UZ", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  if (isToday) return `Bugun, ${timeStr}`;
+  const months = [
+    "yan",
+    "fev",
+    "mar",
+    "apr",
+    "may",
+    "iyn",
+    "iyl",
+    "avg",
+    "sen",
+    "okt",
+    "noy",
+    "dek",
+  ];
+  return `${dt.getDate()}-${months[dt.getMonth()]}`;
+}
+
+function getThemeVars(theme) {
+  return {
+    "--s-bg": theme.bg,
+    "--s-card-bg": theme.cardBg,
+    "--s-card-border": theme.cardBorder,
+    "--s-title": theme.titleColor,
+    "--s-text": theme.textColor,
+    "--s-muted": theme.mutedColor,
+    "--s-accent": theme.accent,
+    "--s-accent-soft": theme.accentSoft,
+    "--s-accent-border": theme.accentBorder,
+    "--s-hairline": theme.hairline,
+    "--s-title-font": theme.titleFont,
+  };
+}
 
 function readSavedSlideDraft() {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
     const draft = JSON.parse(raw);
-    if (draft?.slides?.length > 0) return draft;
-  } catch {}
+    if (draft?.slides?.length > 0) {
+      draft.slides = hydrateSlidesFromDb(draft.slides);
+      return draft;
+    }
+  } catch {
+    // Draft o'qib bo'lmasa null qaytaramiz
+  }
   return null;
+}
+
+function AutoTextarea({
+  value,
+  onChange,
+  className = "",
+  placeholder = "",
+  readOnly = false,
+  ariaLabel,
+}) {
+  const ref = useRef(null);
+
+  const resize = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, []);
+
+  useLayoutEffect(() => {
+    resize();
+  }, [value, resize]);
+
+  useEffect(() => {
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [resize]);
+
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={onChange}
+      readOnly={readOnly}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      className={`auto-textarea ${className}`}
+    />
+  );
+}
+
+function SlideVisualFrame({
+  src,
+  fallbackSrc = "",
+  alt,
+  onSwap,
+  isSwapping = false,
+  readOnly = false,
+}) {
+  const [failedPrimary, setFailedPrimary] = useState(false);
+  const [failedFallback, setFailedFallback] = useState(false);
+
+  useEffect(() => {
+    setFailedPrimary(false);
+    setFailedFallback(false);
+  }, [src, fallbackSrc]);
+
+  const activeSrc =
+    !failedPrimary && src
+      ? src
+      : !failedFallback && fallbackSrc
+        ? fallbackSrc
+        : "";
+
+  const handleImgError = () => {
+    if (!failedPrimary && src && fallbackSrc && fallbackSrc !== src) {
+      setFailedPrimary(true);
+    } else {
+      setFailedFallback(true);
+    }
+  };
+
+  return (
+    <>
+      {activeSrc ? (
+        <img
+          src={activeSrc}
+          alt={alt}
+          referrerPolicy="no-referrer"
+          className="gamma-styled-image"
+          onError={handleImgError}
+        />
+      ) : (
+        <div className="slide-visual-fallback">
+          <svg
+            width="44"
+            height="44"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            aria-hidden="true"
+          >
+            <rect x="3" y="4" width="18" height="16" rx="3" />
+            <circle cx="8.5" cy="9.5" r="1.5" />
+            <path d="M21 15l-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18" />
+          </svg>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{alt}</span>
+        </div>
+      )}
+      {!readOnly && onSwap && (
+        <button
+          type="button"
+          className="visual-swap-btn"
+          onClick={onSwap}
+          disabled={isSwapping}
+          title="Mavzuga mos boshqa rasm topish"
+        >
+          <IoRefreshOutline className={isSwapping ? "spin-icon" : ""} />{" "}
+          {isSwapping ? "Izlanmoqda..." : "Rasmni almashtirish"}
+        </button>
+      )}
+    </>
+  );
+}
+
+function SavedDeckPreviewThumb({ imageUrl, fallbackUrl, alt, borderColor }) {
+  const [useFallback, setUseFallback] = useState(false);
+  const resolved = !useFallback && imageUrl ? imageUrl : fallbackUrl;
+  if (!resolved) return null;
+  return (
+    <div className="saved-preview-thumb" style={{ borderColor }}>
+      <img
+        src={resolved}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onError={() => {
+          if (!useFallback && fallbackUrl && resolved !== fallbackUrl) {
+            setUseFallback(true);
+          }
+        }}
+      />
+    </div>
+  );
+}
+
+async function imageUrlToDataUri(url) {
+  if (!url) return null;
+  if (url.startsWith("data:")) return url;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
 }
 
 function SlaydYaratish() {
@@ -110,32 +536,197 @@ function SlaydYaratish() {
   const [selectedCount, setSelectedCount] = useState(8);
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
 
   const [slides, setSlides] = useState(() => initialDraft?.slides || null);
+  const [activeDeckId, setActiveDeckId] = useState(
+    () => initialDraft?.deckId || null,
+  );
+  const [saveStatus, setSaveStatus] = useState(() =>
+    initialDraft?.deckId ? "saved" : "idle",
+  );
+  const [hasAuth, setHasAuth] = useState(() => Boolean(getAuthToken()));
+  const [userIsPro, setUserIsPro] = useState(() =>
+    Boolean(getStoredAuthUser()?.isPro),
+  );
+  const [showProModal, setShowProModal] = useState(false);
+  const [swappingSlideIndex, setSwappingSlideIndex] = useState(null);
+  const [savedDecks, setSavedDecks] = useState([]);
+  const [decksLoading, setDecksLoading] = useState(false);
+  const [decksError, setDecksError] = useState("");
+  const [deckSearch, setDeckSearch] = useState("");
+  const [openingDeckId, setOpeningDeckId] = useState(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deletingDeckId, setDeletingDeckId] = useState(null);
+
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [currentTheme, setCurrentTheme] = useState(
     () => THEMES.find((t) => t.id === initialDraft?.themeId) || THEMES[0],
   );
+  const [isPresenting, setIsPresenting] = useState(false);
+  const [presentIndex, setPresentIndex] = useState(0);
 
-  // ── Draft tiklanganda xabar berish (bir marta)
+  const dropdownRef = useRef(null);
+  const draftNotifiedRef = useRef(false);
+  const skipNextAutoSaveRef = useRef(Boolean(initialDraft?.slides));
+  const saveTimerRef = useRef(null);
+  const imageSearchCacheRef = useRef(new Map());
+
   useEffect(() => {
-    if (initialDraft?.slides?.length > 0) {
-      toast.info("Oldingi ishingiz tiklandi! 💾", { autoClose: 3000 });
+    return subscribeAuthToken((token) => {
+      setHasAuth(Boolean(token));
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!hasAuth) {
+      setUserIsPro(false);
+      return;
+    }
+    let cancelled = false;
+    getMe()
+      .then((res) => {
+        if (cancelled || !res?.user) return;
+        const activePro = Boolean(res.user.isPro);
+        setUserIsPro(activePro);
+        if (!activePro) {
+          setSelectedCount((prev) => (prev > 12 ? 8 : prev));
+        }
+        updateStoredAuthUserFields((u) => ({
+          ...u,
+          isPro: activePro,
+          proUntil: res.user.proUntil || null,
+        }));
+      })
+      .catch(() => {
+        // Offline yoki token yangilanmagan bo'lsa stored qiymat qoladi
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasAuth]);
+
+  useEffect(() => {
+    if (!showProModal) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setShowProModal(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showProModal]);
+
+  const loadSavedDecks = useCallback(async () => {
+    if (!getAuthToken()) {
+      setSavedDecks([]);
+      setDecksLoading(false);
+      setDecksError("");
+      return;
+    }
+    setDecksLoading(true);
+    setDecksError("");
+    try {
+      const res = await getMySlideDecks();
+      setSavedDecks(Array.isArray(res?.decks) ? res.decks : []);
+    } catch (err) {
+      setDecksError(
+        err?.message || "Saqlangan taqdimotlarni yuklab bo'lmadi",
+      );
+    } finally {
+      setDecksLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!slides) {
+      loadSavedDecks();
+    }
+  }, [slides, hasAuth, loadSavedDecks]);
+
+  useEffect(() => {
+    if (initialDraft?.slides?.length > 0 && !draftNotifiedRef.current) {
+      draftNotifiedRef.current = true;
+      toast.info("Oldingi tayyorlangan taqdimotingiz tiklandi", {
+        autoClose: 2500,
+      });
     }
   }, [initialDraft]);
 
-  // ── slides yoki theme o'zgarganda avtomatik saqlash
   useEffect(() => {
     if (!slides) return;
     try {
       localStorage.setItem(
         DRAFT_KEY,
-        JSON.stringify({ slides, slaydText, themeId: currentTheme.id }),
+        JSON.stringify({
+          deckId: activeDeckId,
+          slides,
+          slaydText,
+          themeId: currentTheme.id,
+        }),
       );
-    } catch {}
-  }, [slides, slaydText, currentTheme]);
+    } catch {
+      // Storage kvotasi to'lsa jim o'tkazamiz
+    }
+  }, [activeDeckId, slides, slaydText, currentTheme]);
 
-  const dropdownRef = useRef(null);
+  // MongoDB ga tahrirlarni avtomatik saqlash (debounce)
+  const syncDeckToCloud = useCallback(
+    async (slidesToSave, titleToSave, themeIdToSave, deckIdToUpdate) => {
+      if (!getAuthToken() || !Array.isArray(slidesToSave) || slidesToSave.length === 0) {
+        return null;
+      }
+      setSaveStatus("saving");
+      try {
+        const payload = {
+          title:
+            (titleToSave || "").trim() ||
+            slidesToSave[0]?.title ||
+            "Taqdimot",
+          themeId: themeIdToSave || "ziyo-purple",
+          slides: serializeSlidesForDb(slidesToSave),
+        };
+        if (deckIdToUpdate) {
+          const res = await updateSlideDeck(deckIdToUpdate, payload);
+          setSaveStatus("saved");
+          return res?.deck?._id || deckIdToUpdate;
+        }
+        const res = await createSlideDeck(payload);
+        const createdId = res?.deck?._id || null;
+        if (createdId) {
+          setActiveDeckId(createdId);
+        }
+        setSaveStatus("saved");
+        return createdId;
+      } catch (err) {
+        console.error("MongoDB ga saqlashda xatolik:", err);
+        setSaveStatus("error");
+        return null;
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!slides || !hasAuth) return;
+    if (skipNextAutoSaveRef.current) {
+      skipNextAutoSaveRef.current = false;
+      return;
+    }
+
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    setSaveStatus("saving");
+    saveTimerRef.current = setTimeout(() => {
+      saveTimerRef.current = null;
+      syncDeckToCloud(slides, slaydText, currentTheme.id, activeDeckId);
+    }, 900);
+
+    return () => {
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+      }
+    };
+  }, [slides, slaydText, currentTheme, activeDeckId, hasAuth, syncDeckToCloud]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -147,13 +738,31 @@ function SlaydYaratish() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Namoyish (Presentation) klaviatura boshqaruvi
+  useEffect(() => {
+    if (!isPresenting || !slides?.length) return;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setIsPresenting(false);
+      } else if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        setPresentIndex((prev) => Math.min(slides.length - 1, prev + 1));
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        setPresentIndex((prev) => Math.max(0, prev - 1));
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isPresenting, slides]);
+
   const slideOptions = [
-    { id: 1, num: 5 },
-    { id: 2, num: 8 },
-    { id: 3, num: 10 },
-    { id: 4, num: 12 },
-    { id: 5, num: 15, premium: true },
-    { id: 6, num: 20, premium: true },
+    { id: 1, num: 5, note: "Tezkor", proOnly: false },
+    { id: 2, num: 8, note: "Tavsiya", proOnly: false },
+    { id: 3, num: 10, note: "Standart", proOnly: false },
+    { id: 4, num: 12, note: "Batafsil", proOnly: false },
+    { id: 5, num: 15, note: "PRO", proOnly: true },
+    { id: 6, num: 20, note: "PRO", proOnly: true },
   ];
 
   const handleCreateSlayd = async () => {
@@ -161,11 +770,14 @@ function SlaydYaratish() {
       toast.info("Iltimos, taqdimot mavzusini kiriting!");
       return;
     }
+    if (selectedCount > 12 && !userIsPro) {
+      setShowProModal(true);
+      return;
+    }
     setLoading(true);
-    setLoadingStep("Mavzu chuqur tahlil qilinmoqda...");
+    setLoadingStep("Mavzu tarkibi va mos rasmlar tayyorlanmoqda...");
 
     try {
-      setLoadingStep("Hatify slaydlari generatsiya qilinmoqda...");
       const res = await generateAiSlides({
         topic: slaydText.trim(),
         count: selectedCount,
@@ -173,30 +785,83 @@ function SlaydYaratish() {
 
       const parsed = res?.slides;
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const normalized = parsed.map((s, idx) => ({
-          id: s.id || Date.now() + idx,
-          layout: s.layout || (idx === 0 ? "cover" : "split"),
-          badge: s.badge || `Bo'lim ${idx + 1}`,
-          title: s.title || `Slayd ${idx + 1}`,
-          subtitle: s.subtitle || "",
-          bullets: Array.isArray(s.bullets) ? s.bullets : [],
-          cards: Array.isArray(s.cards) ? s.cards : [],
-          stats: Array.isArray(s.stats) ? s.stats : [],
-          steps: Array.isArray(s.steps) ? s.steps : [],
-          columns: Array.isArray(s.columns) ? s.columns : [],
-          quote: s.quote || "",
-          imageKeyword: s.imageKeyword || "modern innovation technology",
-          imageUrl: CURATED_IMAGES[idx % CURATED_IMAGES.length],
-        }));
+        const normalized = parsed.map((s, idx) => {
+          const layout = s.layout || (idx === 0 ? "cover" : "split");
+          const bullets = Array.isArray(s.bullets) ? s.bullets : [];
+          let cards = Array.isArray(s.cards) ? s.cards : [];
+          let stats = Array.isArray(s.stats) ? s.stats : [];
+          let steps = Array.isArray(s.steps) ? s.steps : [];
+          let columns = Array.isArray(s.columns) ? s.columns : [];
 
+          if (layout === "cards" && cards.length === 0 && bullets.length > 0) {
+            cards = bullets.slice(0, 3).map((b, bi) => ({
+              title: `${bi + 1}-Yo'nalish`,
+              desc: b,
+            }));
+          }
+          if (layout === "stats" && stats.length === 0) {
+            stats = [
+              { value: "85%", label: "Samaradorlik", desc: bullets[0] || "Asosiy ko'rsatkich" },
+              { value: "2.4x", label: "O'sish sur'ati", desc: bullets[1] || "Dinamik rivojlanish" },
+              { value: "100+", label: "Natijalar", desc: bullets[2] || "Amaliy qamrov" },
+            ];
+          }
+          if (layout === "process" && steps.length === 0 && bullets.length > 0) {
+            steps = bullets.slice(0, 3).map((b, si) => ({
+              step: String(si + 1).padStart(2, "0"),
+              title: `${si + 1}-Bosqich`,
+              desc: b,
+            }));
+          }
+          if (layout === "comparison" && columns.length === 0) {
+            columns = [
+              {
+                title: "An'anaviy yondashuv",
+                points: bullets.slice(0, 2).length ? bullets.slice(0, 2) : ["Cheklangan tezlik"],
+              },
+              {
+                title: "Zamonaviy yondashuv",
+                points: bullets.slice(2, 4).length ? bullets.slice(2, 4) : ["Yuqori samaradorlik"],
+              },
+            ];
+          }
+
+          const imageKey = pickContextualSlideImageKey(s, idx);
+          const remoteImageUrl = isRemoteProxyImageUrl(s.imageUrl)
+            ? s.imageUrl
+            : "";
+          return {
+            id: s.id || Date.now() + idx,
+            layout,
+            badge: s.badge || `Bo'lim ${idx + 1}`,
+            title: s.title || `Slayd ${idx + 1}`,
+            subtitle: s.subtitle || "",
+            bullets,
+            cards,
+            stats,
+            steps,
+            columns,
+            quote: s.quote || "",
+            imageKeyword: s.imageKeyword || slaydText.trim(),
+            imageKey,
+            imageUrl: remoteImageUrl || SLIDE_IMAGE_MAP[imageKey],
+          };
+        });
+
+        skipNextAutoSaveRef.current = true;
+        setActiveDeckId(null);
         setSlides(normalized);
         setActiveSlideIndex(0);
-        toast.success("Taqdimot muvaffaqiyatli yaratildi! 🎉");
+        toast.success("Taqdimot muvaffaqiyatli yaratildi!");
+        syncDeckToCloud(normalized, slaydText.trim(), currentTheme.id, null);
       } else {
         throw new Error("Bo'sh slaydlar ro'yxati");
       }
     } catch (error) {
       console.error("Xatolik:", error);
+      if (error?.code === "PRO_REQUIRED" || error?.status === 403) {
+        setShowProModal(true);
+      }
       toast.error(
         error?.message ||
           "Slayd yaratishda xatolik yuz berdi. Qaytadan urinib ko'ring.",
@@ -207,154 +872,231 @@ function SlaydYaratish() {
     }
   };
 
-  // Slayd maydonini yangilash
   const updateSlideField = (index, field, value) => {
-    const updated = [...slides];
-    updated[index][field] = value;
-    setSlides(updated);
+    setSlides((prev) =>
+      prev.map((s, i) => (i === index ? { ...s, [field]: value } : s)),
+    );
   };
 
-  // Bulletlarni tahrirlash
   const updateBullet = (slideIndex, bulletIndex, value) => {
-    const updated = [...slides];
-    updated[slideIndex].bullets[bulletIndex] = value;
-    setSlides(updated);
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== slideIndex) return s;
+        const nextBullets = [...(s.bullets || [])];
+        nextBullets[bulletIndex] = value;
+        return { ...s, bullets: nextBullets };
+      }),
+    );
   };
 
   const addBullet = (slideIndex) => {
-    const updated = [...slides];
-    if (!updated[slideIndex].bullets) updated[slideIndex].bullets = [];
-    updated[slideIndex].bullets.push("Yangi tahliliy fikr yoki ko'rsatkich...");
-    setSlides(updated);
+    setSlides((prev) =>
+      prev.map((s, i) =>
+        i === slideIndex
+          ? {
+              ...s,
+              bullets: [
+                ...(s.bullets || []),
+                "Yangi tahliliy fikr yoki ko'rsatkich...",
+              ],
+            }
+          : s,
+      ),
+    );
   };
 
   const removeBullet = (slideIndex, bulletIndex) => {
-    const updated = [...slides];
-    updated[slideIndex].bullets.splice(bulletIndex, 1);
-    setSlides(updated);
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== slideIndex) return s;
+        return {
+          ...s,
+          bullets: (s.bullets || []).filter((_, bi) => bi !== bulletIndex),
+        };
+      }),
+    );
   };
 
-  // Kartalarni tahrirlash (cards layout)
   const updateCardField = (slideIndex, cardIndex, field, value) => {
-    const updated = [...slides];
-    if (!updated[slideIndex].cards[cardIndex]) return;
-    updated[slideIndex].cards[cardIndex][field] = value;
-    setSlides(updated);
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== slideIndex) return s;
+        const nextCards = (s.cards || []).map((c, ci) =>
+          ci === cardIndex ? { ...c, [field]: value } : c,
+        );
+        return { ...s, cards: nextCards };
+      }),
+    );
   };
 
-  // Statlarni tahrirlash (stats layout)
   const updateStatField = (slideIndex, statIndex, field, value) => {
-    const updated = [...slides];
-    if (!updated[slideIndex].stats[statIndex]) return;
-    updated[slideIndex].stats[statIndex][field] = value;
-    setSlides(updated);
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== slideIndex) return s;
+        const nextStats = (s.stats || []).map((st, sti) =>
+          sti === statIndex ? { ...st, [field]: value } : st,
+        );
+        return { ...s, stats: nextStats };
+      }),
+    );
   };
 
-  // Step tahrirlash (process layout)
   const updateStepField = (slideIndex, stepIndex, field, value) => {
-    const updated = [...slides];
-    if (!updated[slideIndex].steps[stepIndex]) return;
-    updated[slideIndex].steps[stepIndex][field] = value;
-    setSlides(updated);
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== slideIndex) return s;
+        const nextSteps = (s.steps || []).map((st, sti) =>
+          sti === stepIndex ? { ...st, [field]: value } : st,
+        );
+        return { ...s, steps: nextSteps };
+      }),
+    );
   };
 
-  // Column tahrirlash (comparison layout)
   const updateColumnTitle = (slideIndex, colIndex, value) => {
-    const updated = [...slides];
-    if (!updated[slideIndex].columns[colIndex]) return;
-    updated[slideIndex].columns[colIndex].title = value;
-    setSlides(updated);
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== slideIndex) return s;
+        const nextCols = (s.columns || []).map((col, ci) =>
+          ci === colIndex ? { ...col, title: value } : col,
+        );
+        return { ...s, columns: nextCols };
+      }),
+    );
   };
 
   const updateColumnPoint = (slideIndex, colIndex, pointIndex, value) => {
-    const updated = [...slides];
-    if (
-      !updated[slideIndex].columns[colIndex] ||
-      !updated[slideIndex].columns[colIndex].points
-    )
-      return;
-    updated[slideIndex].columns[colIndex].points[pointIndex] = value;
-    setSlides(updated);
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== slideIndex) return s;
+        const nextCols = (s.columns || []).map((col, ci) => {
+          if (ci !== colIndex) return col;
+          const nextPts = [...(col.points || [])];
+          nextPts[pointIndex] = value;
+          return { ...col, points: nextPts };
+        });
+        return { ...s, columns: nextCols };
+      }),
+    );
   };
 
-  // Layoutni o'zgartirish
+  const addColumnPoint = (slideIndex, colIndex) => {
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== slideIndex) return s;
+        const nextCols = (s.columns || []).map((col, ci) =>
+          ci === colIndex
+            ? { ...col, points: [...(col.points || []), "Yangi taqqoslash bandi..."] }
+            : col,
+        );
+        return { ...s, columns: nextCols };
+      }),
+    );
+  };
+
+  const removeColumnPoint = (slideIndex, colIndex, pointIndex) => {
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== slideIndex) return s;
+        const nextCols = (s.columns || []).map((col, ci) =>
+          ci === colIndex
+            ? {
+                ...col,
+                points: (col.points || []).filter((_, pi) => pi !== pointIndex),
+              }
+            : col,
+        );
+        return { ...s, columns: nextCols };
+      }),
+    );
+  };
+
   const changeSlideLayout = (slideIndex, newLayout) => {
-    const updated = [...slides];
-    const s = updated[slideIndex];
-    s.layout = newLayout;
-
-    if (newLayout === "cards" && (!s.cards || s.cards.length === 0)) {
-      s.cards = [
-        {
-          title: "1-Yo'nalish",
-          desc: "Ushbu yo'nalish bo'yicha muhim ma'lumot va tahlil.",
-        },
-        {
-          title: "2-Yo'nalish",
-          desc: "Ikkinchi ustuvor omil va uning ahamiyati.",
-        },
-        { title: "3-Yo'nalish", desc: "Uchinchi istiqbolli strategik jihat." },
-      ];
-    } else if (newLayout === "stats" && (!s.stats || s.stats.length === 0)) {
-      s.stats = [
-        {
-          value: "85%",
-          label: "Samaradorlik",
-          desc: "Jarayonlarni optimallashtirish ko'rsatkichi",
-        },
-        {
-          value: "2.4x",
-          label: "O'sish sur'ati",
-          desc: "Yillik rivojlanish ko'rsatkichi",
-        },
-        {
-          value: "100+",
-          label: "Yangi loyihalar",
-          desc: "Joriy etilgan yechimlar soni",
-        },
-      ];
-    } else if (newLayout === "process" && (!s.steps || s.steps.length === 0)) {
-      s.steps = [
-        {
-          step: "01",
-          title: "Tayyorgarlik",
-          desc: "Dastlabki reja va tadqiqot",
-        },
-        {
-          step: "02",
-          title: "Amaliyot",
-          desc: "Asosiy jarayonni joriy qilish",
-        },
-        {
-          step: "03",
-          title: "Natija",
-          desc: "Monitoring va samaradorlikni baholash",
-        },
-      ];
-    } else if (
-      newLayout === "comparison" &&
-      (!s.columns || s.columns.length === 0)
-    ) {
-      s.columns = [
-        {
-          title: "An'anaviy usul",
-          points: ["Cheklangan tezlik", "Qo'lda kiritish talab etiladi"],
-        },
-        {
-          title: "Innovatsion usul",
-          points: ["To'liq avtomatlashtirilgan", "Yuqori aniqlik va tezlik"],
-        },
-      ];
-    } else if (newLayout === "conclusion" && !s.quote) {
-      s.quote =
-        "To'g'ri rejalashtirish va yangi texnologiyalar kelajak muvaffaqiyatini belgilaydi.";
-    }
-
-    setSlides(updated);
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== slideIndex) return s;
+        const next = { ...s, layout: newLayout };
+        if (newLayout === "cards" && (!next.cards || next.cards.length === 0)) {
+          next.cards = [
+            {
+              title: "1-Yo'nalish",
+              desc: "Ushbu yo'nalish bo'yicha muhim ma'lumot va tahlil.",
+            },
+            {
+              title: "2-Yo'nalish",
+              desc: "Ikkinchi ustuvor omil va uning ahamiyati.",
+            },
+            { title: "3-Yo'nalish", desc: "Uchinchi istiqbolli strategik jihat." },
+          ];
+        } else if (
+          newLayout === "stats" &&
+          (!next.stats || next.stats.length === 0)
+        ) {
+          next.stats = [
+            {
+              value: "85%",
+              label: "Samaradorlik",
+              desc: "Jarayonlarni optimallashtirish ko'rsatkichi",
+            },
+            {
+              value: "2.4x",
+              label: "O'sish sur'ati",
+              desc: "Yillik rivojlanish ko'rsatkichi",
+            },
+            {
+              value: "100+",
+              label: "Yangi loyihalar",
+              desc: "Joriy etilgan yechimlar soni",
+            },
+          ];
+        } else if (
+          newLayout === "process" &&
+          (!next.steps || next.steps.length === 0)
+        ) {
+          next.steps = [
+            {
+              step: "01",
+              title: "Tayyorgarlik",
+              desc: "Dastlabki reja va tadqiqot",
+            },
+            {
+              step: "02",
+              title: "Amaliyot",
+              desc: "Asosiy jarayonni joriy qilish",
+            },
+            {
+              step: "03",
+              title: "Natija",
+              desc: "Monitoring va samaradorlikni baholash",
+            },
+          ];
+        } else if (
+          newLayout === "comparison" &&
+          (!next.columns || next.columns.length === 0)
+        ) {
+          next.columns = [
+            {
+              title: "An'anaviy usul",
+              points: ["Cheklangan tezlik", "Qo'lda bajarish talab etiladi"],
+            },
+            {
+              title: "Innovatsion usul",
+              points: [
+                "To'liq avtomatlashtirilgan",
+                "Yuqori aniqlik va tezlik",
+              ],
+            },
+          ];
+        } else if (newLayout === "conclusion" && !next.quote) {
+          next.quote =
+            "To'g'ri rejalashtirish va yangi texnologiyalar kelajak muvaffaqiyatini belgilaydi.";
+        }
+        return next;
+      }),
+    );
   };
 
-  // Yangi slayd qo'shish
-  const addNewSlide = (preferredLayout) => {
+  const addNewSlide = () => {
     const availableLayouts = [
       "cards",
       "stats",
@@ -363,12 +1105,11 @@ function SlaydYaratish() {
       "comparison",
     ];
     const layout =
-      preferredLayout ||
-      availableLayouts[Math.floor(Math.random() * availableLayouts.length)];
+      availableLayouts[slides.length % availableLayouts.length];
 
     const newSlide = {
       id: Date.now(),
-      layout: layout,
+      layout,
       badge: "Yangi bo'lim",
       title: "Yangi slayd sarlavhasi",
       subtitle: "Qo'shimcha tahliliy izoh va maqsad",
@@ -411,307 +1152,438 @@ function SlaydYaratish() {
         { title: "Zamonaviy", points: ["Tejamkor va tezkor", "Yuqori natija"] },
       ],
       quote: "Har bir yangi qadam yangi imkoniyatlar eshigini ochadi.",
-      imageKeyword: "modern professional business technology",
-      imageUrl: CURATED_IMAGES[slides.length % CURATED_IMAGES.length],
+      imageKeyword: slaydText || "modern technology",
+      imageKey: SLIDE_IMAGE_KEYS[slides.length % SLIDE_IMAGE_KEYS.length],
+      imageUrl: SLIDE_IMAGES[slides.length % SLIDE_IMAGES.length],
     };
 
-    const updated = [...slides, newSlide];
-    setSlides(updated);
-    setActiveSlideIndex(updated.length - 1);
+    const nextIndex = slides.length;
+    setSlides((prev) => [...prev, newSlide]);
+    setActiveSlideIndex(nextIndex);
     toast.info("Yangi slayd qo'shildi");
   };
 
-  // Slaydni o'chirish
   const deleteSlide = (index) => {
     if (slides.length <= 1) {
       toast.warning("Oxirgi slaydni o'chirib bo'lmaydi!");
       return;
     }
-    const updated = slides.filter((_, i) => i !== index);
-    setSlides(updated);
-    setActiveSlideIndex(Math.max(0, index - 1));
+    setSlides((prev) => prev.filter((_, i) => i !== index));
+    setActiveSlideIndex((prev) => Math.max(0, Math.min(prev, index - 1)));
     toast.info("Slayd o'chirildi");
   };
 
-  // Slaydni siljitish
   const moveSlide = (index, direction) => {
     const targetIndex = index + direction;
     if (targetIndex < 0 || targetIndex >= slides.length) return;
-    const updated = [...slides];
-    const temp = updated[index];
-    updated[index] = updated[targetIndex];
-    updated[targetIndex] = temp;
-    setSlides(updated);
+    setSlides((prev) => {
+      const updated = [...prev];
+      const temp = updated[index];
+      updated[index] = updated[targetIndex];
+      updated[targetIndex] = temp;
+      return updated;
+    });
     setActiveSlideIndex(targetIndex);
   };
 
-  // Slayd rasmini yangilash
-  const refreshSlideImage = (index) => {
-    const updated = [...slides];
-    const currentUrl = updated[index].imageUrl;
-    let nextIndex =
-      (CURATED_IMAGES.indexOf(currentUrl) + 1) % CURATED_IMAGES.length;
-    if (nextIndex < 0) nextIndex = 0;
-    updated[index].imageUrl = CURATED_IMAGES[nextIndex];
-    setSlides(updated);
-    toast.info("Tasvir yangilandi");
+  const refreshSlideImage = async (index) => {
+    const targetSlide = slides?.[index];
+    if (!targetSlide || swappingSlideIndex !== null) return;
+
+    const query = (
+      targetSlide.imageKeyword ||
+      targetSlide.title ||
+      slaydText ||
+      "modern concept"
+    ).trim();
+
+    setSwappingSlideIndex(index);
+    try {
+      let candidates = imageSearchCacheRef.current.get(query.toLowerCase());
+      if (!candidates) {
+        const res = await searchSlideImages(query);
+        candidates = Array.isArray(res?.images) ? res.images : [];
+        if (candidates.length === 0 && slaydText.trim() && query !== slaydText.trim()) {
+          const fallbackRes = await searchSlideImages(slaydText.trim());
+          candidates = Array.isArray(fallbackRes?.images) ? fallbackRes.images : [];
+        }
+        if (candidates.length > 0) {
+          imageSearchCacheRef.current.set(query.toLowerCase(), candidates);
+        }
+      }
+
+      if (candidates && candidates.length > 0) {
+        const currIdx = candidates.findIndex(
+          (img) => img.url === targetSlide.imageUrl,
+        );
+        const nextImg = candidates[(currIdx + 1) % candidates.length];
+        if (nextImg?.url) {
+          setSlides((prev) =>
+            prev.map((s, i) =>
+              i === index
+                ? {
+                    ...s,
+                    imageUrl: nextImg.url,
+                  }
+                : s,
+            ),
+          );
+          toast.info("Mavzuga mos yangi rasm tanlandi");
+          return;
+        }
+      }
+    } catch {
+      // Internet qidiruvi vaqtincha ishlamasa zaxira rasmga o'tamiz
+    } finally {
+      setSwappingSlideIndex(null);
+    }
+
+    setSlides((prev) =>
+      prev.map((s, i) => {
+        if (i !== index) return s;
+        const currKey = s.imageKey || inferImageKeyFromUrl(s.imageUrl);
+        const currIdx = SLIDE_IMAGE_KEYS.indexOf(currKey);
+        const nextKey =
+          SLIDE_IMAGE_KEYS[(currIdx + 1) % SLIDE_IMAGE_KEYS.length];
+        return {
+          ...s,
+          imageKey: nextKey,
+          imageUrl: SLIDE_IMAGE_MAP[nextKey],
+        };
+      }),
+    );
+    toast.info("Tasvir almashtirildi");
   };
 
   // PowerPoint (.pptx) ga eksport qilish
-  const exportToPPTX = () => {
+  const exportToPPTX = async () => {
+    if (isExporting || !slides?.length) return;
+    setIsExporting(true);
     try {
       const pptx = new pptxgen();
       pptx.layout = "LAYOUT_16x9";
-      pptx.author = "Hatify AI";
+      pptx.author = "Hatify";
       pptx.title = slaydText || "Taqdimot";
 
       const bgColor = currentTheme.bg.replace("#", "");
+      const cardBgColor = currentTheme.cardBg.replace("#", "");
+      const cardBorderColor = currentTheme.cardBorder.replace("#", "");
       const titleColor = currentTheme.titleColor.replace("#", "");
       const accentColor = currentTheme.accent.replace("#", "");
       const textColor = currentTheme.textColor.replace("#", "");
+      const mutedColor = currentTheme.mutedColor.replace("#", "");
+
+      const imageCache = new Map();
+      await Promise.all(
+        slides.map(async (s) => {
+          if ((s.layout === "cover" || s.layout === "split") && s.imageUrl) {
+            if (!imageCache.has(s.imageUrl)) {
+              const dataUri = await imageUrlToDataUri(s.imageUrl);
+              imageCache.set(s.imageUrl, dataUri);
+            }
+          }
+        }),
+      );
 
       slides.forEach((s, idx) => {
         const slide = pptx.addSlide();
         slide.background = { color: bgColor };
 
-        // Badge
-        if (s.badge) {
-          slide.addText(s.badge.toUpperCase(), {
-            x: 0.8,
-            y: 0.4,
-            w: 8.5,
-            h: 0.3,
-            fontSize: 10,
-            bold: true,
-            color: accentColor,
-          });
-        }
+        // Yuqori ingichka aksent chiziq
+        slide.addShape(pptx.ShapeType.rect, {
+          x: 0,
+          y: 0,
+          w: 10,
+          h: 0.06,
+          fill: { color: accentColor },
+          line: { type: "none" },
+        });
 
-        // Layout bo'yicha mos elementlar
+        // Kicker / Bo'lim nomi
+        const kickerText = `${String(idx + 1).padStart(2, "0")} · ${(s.badge || "Bo'lim").toUpperCase()}`;
+        slide.addText(kickerText, {
+          x: 0.7,
+          y: 0.35,
+          w: 8.6,
+          h: 0.28,
+          fontSize: 10,
+          bold: true,
+          color: accentColor,
+        });
+
         if (s.layout === "cover") {
+          const coverImg = imageCache.get(s.imageUrl);
+          const textWidth = coverImg ? 5.1 : 8.6;
           slide.addText(s.title, {
-            x: 0.8,
-            y: 1.8,
-            w: 8.5,
-            h: 1.2,
-            fontSize: 34,
+            x: 0.7,
+            y: 1.0,
+            w: textWidth,
+            h: 1.5,
+            fontSize: 30,
             bold: true,
             color: titleColor,
+            valign: "top",
           });
           if (s.subtitle) {
             slide.addText(s.subtitle, {
-              x: 0.8,
-              y: 3.1,
-              w: 8.5,
-              h: 0.6,
-              fontSize: 16,
-              color: accentColor,
+              x: 0.7,
+              y: 2.55,
+              w: textWidth,
+              h: 0.8,
+              fontSize: 15,
+              color: mutedColor,
+              valign: "top",
             });
           }
-          if (s.bullets && s.bullets.length > 0) {
+          if (s.bullets?.length > 0) {
             const items = s.bullets.map((b) => ({
               text: b,
               options: { bullet: true, breakLine: true },
             }));
             slide.addText(items, {
-              x: 0.8,
-              y: 3.9,
-              w: 8.5,
-              h: 1.2,
-              fontSize: 14,
+              x: 0.7,
+              y: 3.5,
+              w: textWidth,
+              h: 1.4,
+              fontSize: 13,
               color: textColor,
+              valign: "top",
             });
           }
-        } else if (s.layout === "cards" && s.cards && s.cards.length > 0) {
+          if (coverImg) {
+            slide.addImage({
+              data: coverImg,
+              x: 6.1,
+              y: 0.9,
+              w: 3.2,
+              h: 4.0,
+              sizing: { type: "cover", w: 3.2, h: 4.0 },
+            });
+          }
+        } else if (s.layout === "cards" && s.cards?.length > 0) {
           slide.addText(s.title, {
-            x: 0.8,
+            x: 0.7,
             y: 0.7,
-            w: 8.5,
-            h: 0.6,
+            w: 8.6,
+            h: 0.65,
             fontSize: 22,
             bold: true,
             color: titleColor,
           });
           if (s.subtitle) {
             slide.addText(s.subtitle, {
-              x: 0.8,
-              y: 1.3,
-              w: 8.5,
+              x: 0.7,
+              y: 1.35,
+              w: 8.6,
               h: 0.4,
               fontSize: 13,
-              color: accentColor,
+              color: mutedColor,
             });
           }
-          const colWidth = 2.6;
+          const colWidth = 2.65;
           s.cards.slice(0, 3).forEach((card, cIdx) => {
-            const posX = 0.8 + cIdx * (colWidth + 0.35);
+            const posX = 0.7 + cIdx * (colWidth + 0.32);
             slide.addShape(pptx.ShapeType.roundRect, {
               x: posX,
-              y: 2.0,
+              y: 1.95,
               w: colWidth,
-              h: 3.0,
-              fill: { color: currentTheme.cardBg.replace("#", "") },
-              line: { color: accentColor, width: 1 },
-              rectRadius: 0.1,
+              h: 3.05,
+              fill: { color: cardBgColor },
+              line: { color: cardBorderColor, width: 1 },
+              rectRadius: 0.08,
+            });
+            slide.addText(String(cIdx + 1).padStart(2, "0"), {
+              x: posX + 0.18,
+              y: 2.1,
+              w: colWidth - 0.36,
+              h: 0.3,
+              fontSize: 11,
+              bold: true,
+              color: accentColor,
             });
             slide.addText(card.title, {
-              x: posX + 0.15,
-              y: 2.2,
-              w: colWidth - 0.3,
-              h: 0.5,
+              x: posX + 0.18,
+              y: 2.42,
+              w: colWidth - 0.36,
+              h: 0.55,
               fontSize: 14,
               bold: true,
               color: titleColor,
+              valign: "top",
             });
             slide.addText(card.desc, {
-              x: posX + 0.15,
-              y: 2.7,
-              w: colWidth - 0.3,
-              h: 2.1,
-              fontSize: 12,
+              x: posX + 0.18,
+              y: 3.0,
+              w: colWidth - 0.36,
+              h: 1.85,
+              fontSize: 11.5,
               color: textColor,
+              valign: "top",
             });
           });
-        } else if (s.layout === "stats" && s.stats && s.stats.length > 0) {
+        } else if (s.layout === "stats" && s.stats?.length > 0) {
           slide.addText(s.title, {
-            x: 0.8,
+            x: 0.7,
             y: 0.7,
-            w: 8.5,
-            h: 0.6,
+            w: 8.6,
+            h: 0.65,
             fontSize: 22,
             bold: true,
             color: titleColor,
           });
           if (s.subtitle) {
             slide.addText(s.subtitle, {
-              x: 0.8,
-              y: 1.3,
-              w: 8.5,
+              x: 0.7,
+              y: 1.35,
+              w: 8.6,
               h: 0.4,
               fontSize: 13,
-              color: accentColor,
+              color: mutedColor,
             });
           }
-          const colWidth = 2.6;
+          const colWidth = 2.65;
           s.stats.slice(0, 3).forEach((st, sIdx) => {
-            const posX = 0.8 + sIdx * (colWidth + 0.35);
+            const posX = 0.7 + sIdx * (colWidth + 0.32);
             slide.addShape(pptx.ShapeType.roundRect, {
               x: posX,
-              y: 2.0,
+              y: 1.95,
               w: colWidth,
-              h: 3.0,
-              fill: { color: currentTheme.cardBg.replace("#", "") },
-              line: { color: accentColor, width: 2 },
-              rectRadius: 0.1,
+              h: 3.05,
+              fill: { color: cardBgColor },
+              line: { color: cardBorderColor, width: 1 },
+              rectRadius: 0.08,
             });
             slide.addText(st.value, {
-              x: posX + 0.15,
-              y: 2.2,
-              w: colWidth - 0.3,
-              h: 0.7,
+              x: posX + 0.18,
+              y: 2.15,
+              w: colWidth - 0.36,
+              h: 0.75,
               fontSize: 28,
               bold: true,
               color: accentColor,
             });
             slide.addText(st.label, {
-              x: posX + 0.15,
-              y: 2.9,
-              w: colWidth - 0.3,
-              h: 0.4,
+              x: posX + 0.18,
+              y: 2.95,
+              w: colWidth - 0.36,
+              h: 0.45,
               fontSize: 13,
               bold: true,
               color: titleColor,
+              valign: "top",
             });
             slide.addText(st.desc, {
-              x: posX + 0.15,
-              y: 3.3,
-              w: colWidth - 0.3,
-              h: 1.5,
+              x: posX + 0.18,
+              y: 3.45,
+              w: colWidth - 0.36,
+              h: 1.4,
               fontSize: 11,
-              color: textColor,
+              color: mutedColor,
+              valign: "top",
             });
           });
-        } else if (s.layout === "process" && s.steps && s.steps.length > 0) {
+        } else if (s.layout === "process" && s.steps?.length > 0) {
           slide.addText(s.title, {
-            x: 0.8,
+            x: 0.7,
             y: 0.7,
-            w: 8.5,
-            h: 0.6,
+            w: 8.6,
+            h: 0.65,
             fontSize: 22,
             bold: true,
             color: titleColor,
           });
-          const colWidth = 2.6;
+          if (s.subtitle) {
+            slide.addText(s.subtitle, {
+              x: 0.7,
+              y: 1.35,
+              w: 8.6,
+              h: 0.4,
+              fontSize: 13,
+              color: mutedColor,
+            });
+          }
+          const colWidth = 2.65;
           s.steps.slice(0, 3).forEach((st, pIdx) => {
-            const posX = 0.8 + pIdx * (colWidth + 0.35);
+            const posX = 0.7 + pIdx * (colWidth + 0.32);
             slide.addShape(pptx.ShapeType.roundRect, {
               x: posX,
-              y: 2.0,
+              y: 1.95,
               w: colWidth,
-              h: 3.0,
-              fill: { color: currentTheme.cardBg.replace("#", "") },
-              line: { color: accentColor, width: 1 },
-              rectRadius: 0.1,
+              h: 3.05,
+              fill: { color: cardBgColor },
+              line: { color: cardBorderColor, width: 1 },
+              rectRadius: 0.08,
             });
-            slide.addText(`Qadam ${st.step}`, {
-              x: posX + 0.15,
-              y: 2.2,
-              w: colWidth - 0.3,
-              h: 0.4,
-              fontSize: 12,
+            slide.addText(`${st.step || String(pIdx + 1).padStart(2, "0")}-bosqich`, {
+              x: posX + 0.18,
+              y: 2.15,
+              w: colWidth - 0.36,
+              h: 0.35,
+              fontSize: 11,
               bold: true,
               color: accentColor,
             });
             slide.addText(st.title, {
-              x: posX + 0.15,
-              y: 2.6,
-              w: colWidth - 0.3,
+              x: posX + 0.18,
+              y: 2.52,
+              w: colWidth - 0.36,
               h: 0.5,
-              fontSize: 13,
+              fontSize: 14,
               bold: true,
               color: titleColor,
+              valign: "top",
             });
             slide.addText(st.desc, {
-              x: posX + 0.15,
-              y: 3.1,
-              w: colWidth - 0.3,
-              h: 1.7,
-              fontSize: 11,
+              x: posX + 0.18,
+              y: 3.08,
+              w: colWidth - 0.36,
+              h: 1.75,
+              fontSize: 11.5,
               color: textColor,
+              valign: "top",
             });
           });
-        } else if (
-          s.layout === "comparison" &&
-          s.columns &&
-          s.columns.length > 0
-        ) {
+        } else if (s.layout === "comparison" && s.columns?.length > 0) {
           slide.addText(s.title, {
-            x: 0.8,
+            x: 0.7,
             y: 0.7,
-            w: 8.5,
-            h: 0.6,
+            w: 8.6,
+            h: 0.65,
             fontSize: 22,
             bold: true,
             color: titleColor,
           });
-          const colWidth = 4.1;
+          if (s.subtitle) {
+            slide.addText(s.subtitle, {
+              x: 0.7,
+              y: 1.35,
+              w: 8.6,
+              h: 0.4,
+              fontSize: 13,
+              color: mutedColor,
+            });
+          }
+          const colWidth = 4.15;
           s.columns.slice(0, 2).forEach((col, cIdx) => {
-            const posX = 0.8 + cIdx * (colWidth + 0.3);
+            const posX = 0.7 + cIdx * (colWidth + 0.3);
             slide.addShape(pptx.ShapeType.roundRect, {
               x: posX,
-              y: 1.8,
+              y: 1.9,
               w: colWidth,
-              h: 3.2,
-              fill: { color: currentTheme.cardBg.replace("#", "") },
-              line: { color: accentColor, width: 1 },
-              rectRadius: 0.1,
+              h: 3.1,
+              fill: { color: cardBgColor },
+              line: {
+                color: cIdx === 1 ? accentColor : cardBorderColor,
+                width: cIdx === 1 ? 1.25 : 1,
+              },
+              rectRadius: 0.08,
             });
             slide.addText(col.title, {
-              x: posX + 0.2,
-              y: 2.0,
-              w: colWidth - 0.4,
-              h: 0.5,
-              fontSize: 14,
+              x: posX + 0.22,
+              y: 2.08,
+              w: colWidth - 0.44,
+              h: 0.45,
+              fontSize: 15,
               bold: true,
               color: titleColor,
             });
@@ -720,181 +1592,742 @@ function SlaydYaratish() {
               options: { bullet: true, breakLine: true },
             }));
             slide.addText(pItems, {
-              x: posX + 0.2,
-              y: 2.5,
-              w: colWidth - 0.4,
-              h: 2.3,
+              x: posX + 0.22,
+              y: 2.6,
+              w: colWidth - 0.44,
+              h: 2.25,
               fontSize: 12,
               color: textColor,
+              valign: "top",
             });
           });
         } else if (s.layout === "conclusion") {
           slide.addText(s.title, {
-            x: 0.8,
-            y: 1.0,
-            w: 8.5,
-            h: 0.7,
-            fontSize: 26,
+            x: 0.7,
+            y: 0.75,
+            w: 8.6,
+            h: 0.65,
+            fontSize: 24,
             bold: true,
             color: titleColor,
           });
           if (s.quote) {
+            slide.addShape(pptx.ShapeType.roundRect, {
+              x: 0.7,
+              y: 1.55,
+              w: 8.6,
+              h: 1.35,
+              fill: { color: cardBgColor },
+              line: { color: cardBorderColor, width: 1 },
+              rectRadius: 0.08,
+            });
             slide.addText(`"${s.quote}"`, {
-              x: 0.8,
-              y: 1.9,
-              w: 8.5,
-              h: 1.2,
-              fontSize: 16,
+              x: 0.95,
+              y: 1.68,
+              w: 8.1,
+              h: 1.1,
+              fontSize: 15,
               italic: true,
-              color: accentColor,
+              color: titleColor,
+              valign: "middle",
             });
           }
-          if (s.bullets && s.bullets.length > 0) {
+          if (s.bullets?.length > 0) {
             const items = s.bullets.map((b) => ({
               text: b,
               options: { bullet: true, breakLine: true },
             }));
             slide.addText(items, {
-              x: 0.8,
-              y: 3.2,
-              w: 8.5,
+              x: 0.7,
+              y: 3.15,
+              w: 8.6,
               h: 1.8,
               fontSize: 13,
               color: textColor,
+              valign: "top",
             });
           }
         } else {
+          const splitImg = imageCache.get(s.imageUrl);
+          const leftW = splitImg ? 4.9 : 8.6;
           slide.addText(s.title, {
-            x: 0.8,
-            y: 0.8,
-            w: 8.5,
-            h: 0.7,
+            x: 0.7,
+            y: 0.7,
+            w: leftW,
+            h: 0.85,
             fontSize: 22,
             bold: true,
             color: titleColor,
+            valign: "top",
           });
           if (s.subtitle) {
             slide.addText(s.subtitle, {
-              x: 0.8,
-              y: 1.5,
-              w: 8.5,
-              h: 0.4,
+              x: 0.7,
+              y: 1.6,
+              w: leftW,
+              h: 0.45,
               fontSize: 13,
-              color: accentColor,
+              color: mutedColor,
+              valign: "top",
             });
           }
-          if (s.bullets && s.bullets.length > 0) {
+          if (s.bullets?.length > 0) {
             const items = s.bullets.map((b) => ({
               text: b,
               options: { bullet: true, breakLine: true },
             }));
             slide.addText(items, {
-              x: 0.8,
-              y: 2.1,
-              w: 5.2,
-              h: 2.8,
+              x: 0.7,
+              y: 2.2,
+              w: leftW,
+              h: 2.7,
               fontSize: 13,
               color: textColor,
+              valign: "top",
+            });
+          }
+          if (splitImg) {
+            slide.addImage({
+              data: splitImg,
+              x: 5.95,
+              y: 0.85,
+              w: 3.35,
+              h: 4.0,
+              sizing: { type: "cover", w: 3.35, h: 4.0 },
             });
           }
         }
 
-        // Pastki raqam
+        // Pastki satr
+        slide.addText("Hatify Taqdimot", {
+          x: 0.7,
+          y: 5.2,
+          w: 3.0,
+          h: 0.28,
+          fontSize: 9.5,
+          color: mutedColor,
+        });
         slide.addText(`${idx + 1} / ${slides.length}`, {
-          x: 8.8,
+          x: 8.5,
           y: 5.2,
           w: 0.8,
-          h: 0.3,
-          fontSize: 10,
-          color: "888888",
+          h: 0.28,
+          fontSize: 9.5,
+          color: mutedColor,
           align: "right",
         });
       });
 
-      pptx.writeFile({ fileName: `${slaydText || "Taqdimot"}.pptx` });
-      localStorage.removeItem(DRAFT_KEY);
-      toast.success("PowerPoint fayli yuklab olindi!");
+      await pptx.writeFile({ fileName: `${slaydText || "Taqdimot"}.pptx` });
+      toast.success("PowerPoint (.pptx) fayli yuklab olindi!");
     } catch (e) {
       console.error("PPTX eksport xatosi:", e);
-      toast.error("PPTX eksport qilishda xatolik.");
+      toast.error("PPTX eksport qilishda xatolik yuz berdi.");
+    } finally {
+      setIsExporting(false);
     }
   };
 
-  // ── Draft ni tozalash va yangi yaratishga qaytish
-  const handleBackToNew = () => {
+  const handleBackToNew = async () => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+      if (slides && hasAuth) {
+        await syncDeckToCloud(slides, slaydText, currentTheme.id, activeDeckId);
+      }
+    }
     try {
       localStorage.removeItem(DRAFT_KEY);
-    } catch {}
+    } catch {
+      // ignore
+    }
+    skipNextAutoSaveRef.current = false;
+    setActiveDeckId(null);
+    setSaveStatus("idle");
     setSlides(null);
     setSlaydText("");
     setActiveSlideIndex(0);
-    setCurrentTheme(THEMES[0]);
+    setIsPresenting(false);
   };
 
-  // ================= GAMMA INTERAKTIV ISH MAYDONI =================
+  const handleOpenSavedDeck = async (deckId, presentDirectly = false) => {
+    if (!deckId || openingDeckId) return;
+    setOpeningDeckId(deckId);
+    try {
+      const res = await getSlideDeckById(deckId);
+      const deck = res?.deck;
+      if (!deck || !Array.isArray(deck.slides) || deck.slides.length === 0) {
+        toast.error("Taqdimot tarkibi topilmadi");
+        return;
+      }
+      const hydrated = hydrateSlidesFromDb(deck.slides);
+      const theme = THEMES.find((t) => t.id === deck.themeId) || THEMES[0];
+      skipNextAutoSaveRef.current = true;
+      setActiveDeckId(deck._id);
+      setSlaydText(deck.title || "");
+      setCurrentTheme(theme);
+      setSlides(hydrated);
+      setActiveSlideIndex(0);
+      setSaveStatus("saved");
+      if (presentDirectly) {
+        setPresentIndex(0);
+        setIsPresenting(true);
+      }
+    } catch (err) {
+      toast.error(err?.message || "Taqdimotni ochishda xatolik yuz berdi");
+    } finally {
+      setOpeningDeckId(null);
+    }
+  };
+
+  const handleDeleteSavedDeck = async (deckId) => {
+    if (!deckId || deletingDeckId) return;
+    setDeletingDeckId(deckId);
+    try {
+      await deleteSlideDeck(deckId);
+      setSavedDecks((prev) => prev.filter((d) => d._id !== deckId));
+      setConfirmDeleteId(null);
+      if (activeDeckId === deckId) {
+        setActiveDeckId(null);
+        try {
+          localStorage.removeItem(DRAFT_KEY);
+        } catch {
+          // ignore
+        }
+      }
+      toast.success("Taqdimot o'chirildi");
+    } catch (err) {
+      toast.error(err?.message || "Taqdimotni o'chirishda xatolik");
+    } finally {
+      setDeletingDeckId(null);
+    }
+  };
+
+  const renderSlideBody = (slide, sIdx, readOnly = false) => {
+    const isCover = slide.layout === "cover";
+
+    if (isCover) {
+      return (
+        <div className="layout-cover-grid">
+          <div className="layout-cover-left">
+            <div className="cover-hero-text">
+              <AutoTextarea
+                value={slide.title}
+                readOnly={readOnly}
+                onChange={(e) => updateSlideField(sIdx, "title", e.target.value)}
+                className="editable-title cover-title"
+                placeholder="Taqdimot sarlavhasi..."
+                ariaLabel="Muqova sarlavhasi"
+              />
+              <AutoTextarea
+                value={slide.subtitle || ""}
+                readOnly={readOnly}
+                onChange={(e) =>
+                  updateSlideField(sIdx, "subtitle", e.target.value)
+                }
+                className="editable-subtitle cover-subtitle"
+                placeholder="Taqdimot asosiy g'oyasi..."
+                ariaLabel="Muqova taglavhasi"
+              />
+            </div>
+
+            <div className="cover-agenda-box">
+              {slide.bullets?.map((bullet, bIdx) => (
+                <div key={bIdx} className="bullet-row">
+                  <span className="bullet-marker" />
+                  <AutoTextarea
+                    value={bullet}
+                    readOnly={readOnly}
+                    onChange={(e) => updateBullet(sIdx, bIdx, e.target.value)}
+                    className="editable-bullet-input"
+                    ariaLabel={`Kirish bandi ${bIdx + 1}`}
+                  />
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="remove-bullet-btn"
+                      onClick={() => removeBullet(sIdx, bIdx)}
+                      title="O'chirish"
+                    >
+                      <IoClose />
+                    </button>
+                  )}
+                </div>
+              ))}
+              {!readOnly && (
+                <button
+                  type="button"
+                  className="add-bullet-btn"
+                  onClick={() => addBullet(sIdx)}
+                >
+                  <IoAdd /> Kirish bandi qo'shish
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="cover-visual-frame">
+            <SlideVisualFrame
+              key={slide.imageUrl || sIdx}
+              src={slide.imageUrl}
+              fallbackSrc={
+                SLIDE_IMAGE_MAP[
+                  slide.imageKey || pickContextualSlideImageKey(slide, sIdx)
+                ]
+              }
+              alt={slide.title || "Taqdimot muqovasi"}
+              readOnly={readOnly}
+              isSwapping={swappingSlideIndex === sIdx}
+              onSwap={() => refreshSlideImage(sIdx)}
+            />
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="slide-main-body">
+        <div className="slide-heading-group">
+          <AutoTextarea
+            value={slide.title}
+            readOnly={readOnly}
+            onChange={(e) => updateSlideField(sIdx, "title", e.target.value)}
+            className="editable-title"
+            placeholder="Slayd sarlavhasi..."
+            ariaLabel="Slayd sarlavhasi"
+          />
+          {(slide.subtitle || !readOnly) && (
+            <AutoTextarea
+              value={slide.subtitle || ""}
+              readOnly={readOnly}
+              onChange={(e) => updateSlideField(sIdx, "subtitle", e.target.value)}
+              className="editable-subtitle"
+              placeholder="Taglavha yoki qisqacha izoh..."
+              ariaLabel="Slayd taglavhasi"
+            />
+          )}
+        </div>
+
+        {/* CARDS LAYOUT */}
+        {slide.layout === "cards" && (
+          <div className="gamma-cards-grid">
+            {slide.cards?.map((card, cIdx) => (
+              <div key={cIdx} className="gamma-card-item">
+                <div className="card-item-header">
+                  <span className="card-item-num">
+                    {String(cIdx + 1).padStart(2, "0")}
+                  </span>
+                </div>
+                <AutoTextarea
+                  value={card.title}
+                  readOnly={readOnly}
+                  onChange={(e) =>
+                    updateCardField(sIdx, cIdx, "title", e.target.value)
+                  }
+                  className="editable-card-title"
+                  placeholder="Karta nomi..."
+                  ariaLabel={`Karta ${cIdx + 1} sarlavhasi`}
+                />
+                <AutoTextarea
+                  value={card.desc}
+                  readOnly={readOnly}
+                  onChange={(e) =>
+                    updateCardField(sIdx, cIdx, "desc", e.target.value)
+                  }
+                  className="editable-card-desc"
+                  placeholder="Tahliliy ta'rif..."
+                  ariaLabel={`Karta ${cIdx + 1} tavsifi`}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* STATS LAYOUT */}
+        {slide.layout === "stats" && (
+          <div className="gamma-stats-grid">
+            {slide.stats?.map((stat, stIdx) => (
+              <div key={stIdx} className="gamma-stat-card">
+                <AutoTextarea
+                  value={stat.value}
+                  readOnly={readOnly}
+                  onChange={(e) =>
+                    updateStatField(sIdx, stIdx, "value", e.target.value)
+                  }
+                  className="editable-stat-value"
+                  placeholder="85%"
+                  ariaLabel={`Ko'rsatkich ${stIdx + 1} qiymati`}
+                />
+                <div className="stat-divider-line" />
+                <AutoTextarea
+                  value={stat.label}
+                  readOnly={readOnly}
+                  onChange={(e) =>
+                    updateStatField(sIdx, stIdx, "label", e.target.value)
+                  }
+                  className="editable-stat-label"
+                  placeholder="Ko'rsatkich nomi..."
+                  ariaLabel={`Ko'rsatkich ${stIdx + 1} nomi`}
+                />
+                <AutoTextarea
+                  value={stat.desc}
+                  readOnly={readOnly}
+                  onChange={(e) =>
+                    updateStatField(sIdx, stIdx, "desc", e.target.value)
+                  }
+                  className="editable-stat-desc"
+                  placeholder="Tahliliy izoh..."
+                  ariaLabel={`Ko'rsatkich ${stIdx + 1} izohi`}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* PROCESS LAYOUT */}
+        {slide.layout === "process" && (
+          <div className="gamma-process-grid">
+            {slide.steps?.map((stepItem, spIdx) => (
+              <div key={spIdx} className="gamma-process-step">
+                <div className="process-step-header">
+                  <span className="step-num-label">
+                    {(stepItem.step || String(spIdx + 1).padStart(2, "0"))}-BOSQICH
+                  </span>
+                  {spIdx < slide.steps.length - 1 && (
+                    <span className="process-arrow-hint" aria-hidden="true">
+                      <IoChevronForward />
+                    </span>
+                  )}
+                </div>
+                <AutoTextarea
+                  value={stepItem.title}
+                  readOnly={readOnly}
+                  onChange={(e) =>
+                    updateStepField(sIdx, spIdx, "title", e.target.value)
+                  }
+                  className="editable-card-title"
+                  placeholder="Bosqich nomi..."
+                  ariaLabel={`Bosqich ${spIdx + 1} nomi`}
+                />
+                <AutoTextarea
+                  value={stepItem.desc}
+                  readOnly={readOnly}
+                  onChange={(e) =>
+                    updateStepField(sIdx, spIdx, "desc", e.target.value)
+                  }
+                  className="editable-card-desc"
+                  placeholder="Bosqich tavsifi..."
+                  ariaLabel={`Bosqich ${spIdx + 1} tavsifi`}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* COMPARISON LAYOUT */}
+        {slide.layout === "comparison" && (
+          <div className="gamma-comparison-grid">
+            {slide.columns?.map((col, colIdx) => (
+              <div
+                key={colIdx}
+                className={`gamma-comparison-col ${
+                  colIdx === 1 ? "col-recommended" : ""
+                }`}
+              >
+                <div className="comparison-col-header-row">
+                  {colIdx === 1 && (
+                    <IoCheckmarkOutline
+                      style={{ color: "var(--s-accent)", fontSize: 18, flexShrink: 0 }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <AutoTextarea
+                    value={col.title}
+                    readOnly={readOnly}
+                    onChange={(e) =>
+                      updateColumnTitle(sIdx, colIdx, e.target.value)
+                    }
+                    className="comparison-col-header"
+                    placeholder="Ustun sarlavhasi..."
+                    ariaLabel={`Ustun ${colIdx + 1} sarlavhasi`}
+                  />
+                </div>
+                <div className="editable-bullets">
+                  {col.points?.map((pt, pIdx) => (
+                    <div key={pIdx} className="bullet-row">
+                      <span className="bullet-marker" />
+                      <AutoTextarea
+                        value={pt}
+                        readOnly={readOnly}
+                        onChange={(e) =>
+                          updateColumnPoint(sIdx, colIdx, pIdx, e.target.value)
+                        }
+                        className="editable-bullet-input"
+                        ariaLabel={`Taqqoslash bandi ${pIdx + 1}`}
+                      />
+                      {!readOnly && (
+                        <button
+                          type="button"
+                          className="remove-bullet-btn"
+                          onClick={() => removeColumnPoint(sIdx, colIdx, pIdx)}
+                          title="O'chirish"
+                        >
+                          <IoClose />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="add-bullet-btn"
+                      onClick={() => addColumnPoint(sIdx, colIdx)}
+                    >
+                      <IoAdd /> Band qo'shish
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* CONCLUSION LAYOUT */}
+        {slide.layout === "conclusion" && (
+          <div className="gamma-conclusion-box">
+            <div className="quote-bubble">
+              <svg
+                className="quote-mark-svg"
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M9.983 3v7.391c0 5.704-3.731 9.57-8.983 10.609l-.995-2.151c2.432-.917 3.995-3.638 3.995-5.849h-4v-10h9.983zm14.017 0v7.391c0 5.704-3.748 9.571-9 10.609l-.996-2.151c2.433-.917 3.996-3.638 3.996-5.849h-3.983v-10h9.983z" />
+              </svg>
+              <AutoTextarea
+                value={slide.quote || ""}
+                readOnly={readOnly}
+                onChange={(e) => updateSlideField(sIdx, "quote", e.target.value)}
+                className="editable-quote"
+                placeholder="Asosiy yakuniy iqtibos yoki xulosa..."
+                ariaLabel="Yakuniy iqtibos"
+              />
+            </div>
+
+            <div
+              className={`conclusion-bullets-grid ${
+                (slide.bullets?.length || 0) <= 1 ? "single-col" : ""
+              }`}
+            >
+              {slide.bullets?.map((bullet, bIdx) => (
+                <div key={bIdx} className="bullet-row conclusion-takeaway-item">
+                  <span className="bullet-marker" />
+                  <AutoTextarea
+                    value={bullet}
+                    readOnly={readOnly}
+                    onChange={(e) => updateBullet(sIdx, bIdx, e.target.value)}
+                    className="editable-bullet-input"
+                    ariaLabel={`Xulosa bandi ${bIdx + 1}`}
+                  />
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="remove-bullet-btn"
+                      onClick={() => removeBullet(sIdx, bIdx)}
+                      title="O'chirish"
+                    >
+                      <IoClose />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {!readOnly && (
+              <button
+                type="button"
+                className="add-bullet-btn"
+                onClick={() => addBullet(sIdx)}
+              >
+                <IoAdd /> Xulosa bandi qo'shish
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* SPLIT LAYOUT */}
+        {slide.layout === "split" && (
+          <div className="slide-body-grid">
+            <div className="slide-text-area">
+              <div className="editable-bullets">
+                {slide.bullets?.map((bullet, bIdx) => (
+                  <div key={bIdx} className="bullet-row">
+                    <span className="bullet-marker" />
+                    <AutoTextarea
+                      value={bullet}
+                      readOnly={readOnly}
+                      onChange={(e) => updateBullet(sIdx, bIdx, e.target.value)}
+                      className="editable-bullet-input"
+                      ariaLabel={`Band ${bIdx + 1}`}
+                    />
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="remove-bullet-btn"
+                        onClick={() => removeBullet(sIdx, bIdx)}
+                        title="O'chirish"
+                      >
+                        <IoClose />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {!readOnly && (
+                  <button
+                    type="button"
+                    className="add-bullet-btn"
+                    onClick={() => addBullet(sIdx)}
+                  >
+                    <IoAdd /> Tafsilot qo'shish
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="slide-visual-area">
+              <SlideVisualFrame
+                key={slide.imageUrl || sIdx}
+                src={slide.imageUrl}
+                fallbackSrc={
+                  SLIDE_IMAGE_MAP[
+                    slide.imageKey || pickContextualSlideImageKey(slide, sIdx)
+                  ]
+                }
+                alt={slide.title || "Slayd illyustratsiyasi"}
+                readOnly={readOnly}
+                isSwapping={swappingSlideIndex === sIdx}
+                onSwap={() => refreshSlideImage(sIdx)}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ================= TAQDIMOT ISH MAYDONI =================
   if (slides) {
+    const themeVars = getThemeVars(currentTheme);
+    const activeSlideForPresent = slides[presentIndex] || slides[0];
+
     return (
       <div className="gamma-workspace">
-        {/* Yuqori boshqaruv paneli */}
         <header className="gamma-topbar">
           <div className="gamma-topbar-left">
             <button
+              type="button"
               className="gamma-icon-btn"
               onClick={handleBackToNew}
-              title="Yangi yaratishga qaytish"
+              title="Yangi taqdimot yaratishga qaytish"
             >
               <IoArrowBack />
             </button>
-            <span className="gamma-doc-title" title={slaydText}>
-              {slaydText}
-            </span>
+            <div className="gamma-doc-meta">
+              <span className="gamma-doc-title" title={slaydText}>
+                {slaydText || "Taqdimot"}
+              </span>
+              <span className="gamma-doc-count">
+                {slides.length} slayd · {currentTheme.name}
+                {saveStatus === "saving" && " · Saqlanmoqda..."}
+                {saveStatus === "saved" && " · Saqlandi"}
+                {saveStatus === "error" && (
+                  <>
+                    {" · "}
+                    <button
+                      type="button"
+                      className="gamma-save-retry-link"
+                      onClick={() =>
+                        syncDeckToCloud(
+                          slides,
+                          slaydText,
+                          currentTheme.id,
+                          activeDeckId,
+                        )
+                      }
+                    >
+                      Saqlanmadi (qayta urinish)
+                    </button>
+                  </>
+                )}
+              </span>
+            </div>
           </div>
 
-          <div className="gamma-themes">
-            <IoColorPaletteOutline className="theme-icon" />
+          <div className="gamma-themes" role="tablist" aria-label="Taqdimot mavzulari">
+            <span className="theme-icon-wrap" aria-hidden="true">
+              <IoColorPaletteOutline />
+            </span>
             {THEMES.map((theme) => (
               <button
                 key={theme.id}
-                className={`theme-pill ${
+                type="button"
+                role="tab"
+                aria-selected={currentTheme.id === theme.id}
+                className={`theme-tab-btn ${
                   currentTheme.id === theme.id ? "active" : ""
                 }`}
-                style={{
-                  backgroundColor: theme.bg,
-                  borderColor: theme.accent,
-                  color: theme.titleColor,
-                }}
                 onClick={() => setCurrentTheme(theme)}
               >
                 <span
                   className="theme-dot"
-                  style={{ backgroundColor: theme.accent }}
+                  style={{
+                    backgroundColor: theme.isDark ? theme.bg : theme.accent,
+                    borderColor: theme.accent,
+                  }}
                 />
                 {theme.name}
               </button>
             ))}
           </div>
 
-          {/* Eksport tugmalari */}
           <div className="gamma-actions">
             <button
+              type="button"
+              className="gamma-btn-present"
+              onClick={() => {
+                setPresentIndex(activeSlideIndex);
+                setIsPresenting(true);
+              }}
+              title="To'liq ekranda namoyish qilish"
+            >
+              <IoPlayOutline />
+              <span>Namoyish</span>
+            </button>
+            <button
+              type="button"
               className="gamma-btn-secondary"
               onClick={() => window.print()}
               title="PDF qilib saqlash yoki chop etish"
             >
-              <IoPrintOutline /> PDF / Chop etish
+              <IoPrintOutline />
+              <span className="btn-label-hide-xs">PDF</span>
             </button>
             <button
+              type="button"
               className="gamma-btn-primary"
               onClick={exportToPPTX}
+              disabled={isExporting}
               title="PowerPoint .pptx formatida yuklab olish"
             >
-              <IoDownloadOutline /> PPTX yuklash
+              <IoDownloadOutline />
+              <span>{isExporting ? "Yuklanmoqda..." : "PPTX"}</span>
             </button>
           </div>
         </header>
 
         <div className="gamma-main">
-          {/* Chap panel: Slaydlar ro'yxati (Thumbnails) */}
           <aside className="gamma-sidebar">
             <div className="gamma-sidebar-list">
               {slides.map((slide, index) => (
@@ -910,21 +2343,34 @@ function SlaydYaratish() {
                       ?.scrollIntoView({ behavior: "smooth", block: "center" });
                   }}
                 >
-                  <span className="thumb-number">{index + 1}</span>
+                  <span className="thumb-number">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
                   <div
                     className="thumb-preview"
                     style={{
                       backgroundColor: currentTheme.bg,
                       color: currentTheme.titleColor,
+                      borderColor: currentTheme.cardBorder,
                     }}
                   >
+                    <span
+                      className="thumb-accent-line"
+                      style={{ backgroundColor: currentTheme.accent }}
+                    />
                     <p className="thumb-title">{slide.title}</p>
-                    <span className="thumb-layout-tag">{slide.layout}</span>
+                    <span
+                      className="thumb-layout-label"
+                      style={{ color: currentTheme.accent }}
+                    >
+                      {LAYOUT_LABELS[slide.layout] || slide.layout}
+                    </span>
                   </div>
 
                   <div className="thumb-controls">
                     {index > 0 && (
                       <button
+                        type="button"
                         className="thumb-btn"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -937,6 +2383,7 @@ function SlaydYaratish() {
                     )}
                     {index < slides.length - 1 && (
                       <button
+                        type="button"
                         className="thumb-btn"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -949,6 +2396,7 @@ function SlaydYaratish() {
                     )}
                     {slides.length > 1 && (
                       <button
+                        type="button"
                         className="thumb-btn delete"
                         onClick={(e) => {
                           e.stopPropagation();
@@ -965,46 +2413,49 @@ function SlaydYaratish() {
             </div>
 
             <button
+              type="button"
               className="gamma-add-slide-btn"
-              onClick={() => addNewSlide()}
+              onClick={addNewSlide}
             >
-              <IoAdd /> Yangi slayd qo'shish
+              <IoAdd /> Slayd qo'shish
             </button>
           </aside>
 
-          {/* Asosiy Ish Maydoni (Canvas) */}
           <main className="gamma-canvas">
             {slides.map((slide, sIdx) => {
               const isSelected = activeSlideIndex === sIdx;
 
               return (
-                <div
+                <section
                   key={slide.id || sIdx}
                   id={`slide-card-${sIdx}`}
                   className={`gamma-slide-card layout-${slide.layout} ${
-                    isSelected ? "selected-card" : ""
-                  }`}
+                    currentTheme.isDark ? "is-dark-theme" : ""
+                  } ${isSelected ? "selected-card" : ""}`}
+                  style={themeVars}
                   onClick={() => setActiveSlideIndex(sIdx)}
-                  style={{
-                    backgroundColor: currentTheme.bg,
-                    color: currentTheme.textColor,
-                    borderTop: `6px solid ${currentTheme.accent}`,
-                  }}
                 >
-                  {/* Slayd Yuqori Paneli */}
                   <div className="slide-top-bar">
                     <div className="slide-header-info">
-                      <span
-                        className="slide-badge"
-                        style={{
-                          backgroundColor: currentTheme.badgeBg,
-                          color: currentTheme.accent,
-                        }}
-                      >
-                        {slide.badge || `Slayd ${sIdx + 1}`}
+                      <span className="slide-index-tag">
+                        {String(sIdx + 1).padStart(2, "0")}
                       </span>
+                      <span className="slide-sep" aria-hidden="true">
+                        /
+                      </span>
+                      <input
+                        type="text"
+                        className="editable-badge-input"
+                        value={slide.badge || ""}
+                        onChange={(e) =>
+                          updateSlideField(sIdx, "badge", e.target.value)
+                        }
+                        placeholder="Bo'lim..."
+                        aria-label="Bo'lim nomi"
+                      />
+                    </div>
 
-                      {/* Layout tanlash dropdown */}
+                    <div className="slide-quick-toolbar">
                       <select
                         className="layout-picker-select"
                         value={slide.layout}
@@ -1013,23 +2464,23 @@ function SlaydYaratish() {
                         }
                         title="Slayd tartibini (layout) o'zgartirish"
                       >
-                        <option value="cover">Muqova (Cover)</option>
-                        <option value="cards">Kartalar (Cards)</option>
-                        <option value="stats">Statistika (Stats)</option>
-                        <option value="split">Matn va Surat (Split)</option>
-                        <option value="process">Bosqichlar (Process)</option>
-                        <option value="comparison">
-                          Taqqoslash (Comparison)
-                        </option>
-                        <option value="conclusion">Xulosa (Conclusion)</option>
+                        <option value="cover">Muqova</option>
+                        <option value="cards">Kartalar</option>
+                        <option value="stats">Statistika</option>
+                        <option value="split">Matn va Surat</option>
+                        <option value="process">Bosqichlar</option>
+                        <option value="comparison">Taqqoslash</option>
+                        <option value="conclusion">Xulosa</option>
                       </select>
-                    </div>
 
-                    <div className="slide-quick-toolbar">
                       {sIdx > 0 && (
                         <button
+                          type="button"
                           className="card-action-btn"
-                          onClick={() => moveSlide(sIdx, -1)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveSlide(sIdx, -1);
+                          }}
                           title="Yuqoriga surish"
                         >
                           <IoArrowUpOutline />
@@ -1037,8 +2488,12 @@ function SlaydYaratish() {
                       )}
                       {sIdx < slides.length - 1 && (
                         <button
+                          type="button"
                           className="card-action-btn"
-                          onClick={() => moveSlide(sIdx, 1)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveSlide(sIdx, 1);
+                          }}
                           title="Pastga surish"
                         >
                           <IoArrowDownOutline />
@@ -1046,8 +2501,12 @@ function SlaydYaratish() {
                       )}
                       {slides.length > 1 && (
                         <button
+                          type="button"
                           className="card-action-btn delete"
-                          onClick={() => deleteSlide(sIdx)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            deleteSlide(sIdx);
+                          }}
                           title="Slaydni o'chirish"
                         >
                           <IoTrashOutline />
@@ -1056,453 +2515,109 @@ function SlaydYaratish() {
                     </div>
                   </div>
 
-                  {/* Slayd Sarlavhalari */}
-                  <input
-                    type="text"
-                    className={`editable-title ${
-                      slide.layout === "cover" ? "cover-title" : ""
-                    }`}
-                    value={slide.title}
-                    onChange={(e) =>
-                      updateSlideField(sIdx, "title", e.target.value)
-                    }
-                    style={{ color: currentTheme.titleColor }}
-                    placeholder="Slayd sarlavhasi..."
-                  />
+                  {renderSlideBody(slide, sIdx, false)}
 
-                  <input
-                    type="text"
-                    className={`editable-subtitle ${
-                      slide.layout === "cover" ? "cover-subtitle" : ""
-                    }`}
-                    value={slide.subtitle || ""}
-                    placeholder="Taglavha yoki qisqacha mazmun..."
-                    onChange={(e) =>
-                      updateSlideField(sIdx, "subtitle", e.target.value)
-                    }
-                    style={{ color: currentTheme.accent }}
-                  />
-
-                  {/* ================= 1. COVER LAYOUT ================= */}
-                  {slide.layout === "cover" && (
-                    <div className="layout-cover-content">
-                      <div className="cover-footer-text">
-                        {slide.bullets?.map((bullet, bIdx) => (
-                          <div key={bIdx} className="bullet-row">
-                            <span
-                              className="bullet-dot"
-                              style={{ backgroundColor: currentTheme.accent }}
-                            />
-                            <textarea
-                              rows={2}
-                              className="editable-bullet-input"
-                              value={bullet}
-                              onChange={(e) =>
-                                updateBullet(sIdx, bIdx, e.target.value)
-                              }
-                              style={{ color: currentTheme.textColor }}
-                            />
-                            <button
-                              className="remove-bullet-btn"
-                              onClick={() => removeBullet(sIdx, bIdx)}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                        <button
-                          className="add-bullet-btn"
-                          onClick={() => addBullet(sIdx)}
-                          style={{ color: currentTheme.accent }}
-                        >
-                          + Yangi band qo'shish
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ================= 2. CARDS LAYOUT ================= */}
-                  {slide.layout === "cards" && (
-                    <div className="gamma-cards-grid">
-                      {slide.cards?.map((card, cIdx) => (
-                        <div
-                          key={cIdx}
-                          className="gamma-card-item"
-                          style={{
-                            backgroundColor: currentTheme.cardBg,
-                            borderColor: currentTheme.cardBorder,
-                          }}
-                        >
-                          <div className="card-item-header">
-                            <span
-                              className="card-item-num"
-                              style={{ backgroundColor: currentTheme.accent }}
-                            >
-                              {cIdx + 1}
-                            </span>
-                          </div>
-                          <input
-                            type="text"
-                            className="editable-card-title"
-                            value={card.title}
-                            onChange={(e) =>
-                              updateCardField(
-                                sIdx,
-                                cIdx,
-                                "title",
-                                e.target.value,
-                              )
-                            }
-                            style={{ color: currentTheme.titleColor }}
-                            placeholder="Karta nomi..."
-                          />
-                          <textarea
-                            rows={4}
-                            className="editable-card-desc"
-                            value={card.desc}
-                            onChange={(e) =>
-                              updateCardField(
-                                sIdx,
-                                cIdx,
-                                "desc",
-                                e.target.value,
-                              )
-                            }
-                            style={{ color: currentTheme.textColor }}
-                            placeholder="Tahliliy ta'rif..."
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* ================= 3. STATS LAYOUT ================= */}
-                  {slide.layout === "stats" && (
-                    <div className="gamma-stats-grid">
-                      {slide.stats?.map((stat, stIdx) => (
-                        <div
-                          key={stIdx}
-                          className="gamma-stat-card"
-                          style={{
-                            backgroundColor: currentTheme.cardBg,
-                            borderColor: currentTheme.cardBorder,
-                            borderTopColor: currentTheme.accent,
-                          }}
-                        >
-                          <input
-                            type="text"
-                            className="editable-stat-value"
-                            value={stat.value}
-                            onChange={(e) =>
-                              updateStatField(
-                                sIdx,
-                                stIdx,
-                                "value",
-                                e.target.value,
-                              )
-                            }
-                            style={{ color: currentTheme.accent }}
-                            placeholder="85%"
-                          />
-                          <input
-                            type="text"
-                            className="editable-stat-label"
-                            value={stat.label}
-                            onChange={(e) =>
-                              updateStatField(
-                                sIdx,
-                                stIdx,
-                                "label",
-                                e.target.value,
-                              )
-                            }
-                            style={{ color: currentTheme.titleColor }}
-                            placeholder="Ko'rsatkich nomi"
-                          />
-                          <textarea
-                            rows={3}
-                            className="editable-stat-desc"
-                            value={stat.desc}
-                            onChange={(e) =>
-                              updateStatField(
-                                sIdx,
-                                stIdx,
-                                "desc",
-                                e.target.value,
-                              )
-                            }
-                            style={{ color: currentTheme.textColor }}
-                            placeholder="Tahliliy izoh..."
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* ================= 4. PROCESS LAYOUT ================= */}
-                  {slide.layout === "process" && (
-                    <div className="gamma-process-grid">
-                      {slide.steps?.map((stepItem, spIdx) => (
-                        <div
-                          key={spIdx}
-                          className="gamma-process-step"
-                          style={{
-                            backgroundColor: currentTheme.cardBg,
-                            borderColor: currentTheme.cardBorder,
-                          }}
-                        >
-                          <div className="process-step-header">
-                            <span
-                              className="step-num-badge"
-                              style={{ backgroundColor: currentTheme.accent }}
-                            >
-                              {stepItem.step || `0${spIdx + 1}`}
-                            </span>
-                          </div>
-                          <input
-                            type="text"
-                            className="editable-card-title"
-                            value={stepItem.title}
-                            onChange={(e) =>
-                              updateStepField(
-                                sIdx,
-                                spIdx,
-                                "title",
-                                e.target.value,
-                              )
-                            }
-                            style={{ color: currentTheme.titleColor }}
-                            placeholder="Bosqich nomi..."
-                          />
-                          <textarea
-                            rows={3}
-                            className="editable-card-desc"
-                            value={stepItem.desc}
-                            onChange={(e) =>
-                              updateStepField(
-                                sIdx,
-                                spIdx,
-                                "desc",
-                                e.target.value,
-                              )
-                            }
-                            style={{ color: currentTheme.textColor }}
-                            placeholder="Bosqich tavsifi..."
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* ================= 5. COMPARISON LAYOUT ================= */}
-                  {slide.layout === "comparison" && (
-                    <div className="gamma-comparison-grid">
-                      {slide.columns?.map((col, colIdx) => (
-                        <div
-                          key={colIdx}
-                          className="gamma-comparison-col"
-                          style={{
-                            backgroundColor: currentTheme.cardBg,
-                            borderColor: currentTheme.cardBorder,
-                          }}
-                        >
-                          <input
-                            type="text"
-                            className="comparison-col-header"
-                            value={col.title}
-                            onChange={(e) =>
-                              updateColumnTitle(sIdx, colIdx, e.target.value)
-                            }
-                            style={{
-                              color: currentTheme.titleColor,
-                              borderBottomColor: currentTheme.accent,
-                              background: "transparent",
-                              border: "none",
-                              borderBottom: `2px solid ${currentTheme.accent}`,
-                              width: "100%",
-                              outline: "none",
-                            }}
-                            placeholder="Ustun sarlavhasi..."
-                          />
-                          <div className="editable-bullets">
-                            {col.points?.map((pt, pIdx) => (
-                              <div key={pIdx} className="bullet-row">
-                                <span
-                                  className="bullet-dot"
-                                  style={{
-                                    backgroundColor: currentTheme.accent,
-                                  }}
-                                />
-                                <textarea
-                                  rows={2}
-                                  className="editable-bullet-input"
-                                  value={pt}
-                                  onChange={(e) =>
-                                    updateColumnPoint(
-                                      sIdx,
-                                      colIdx,
-                                      pIdx,
-                                      e.target.value,
-                                    )
-                                  }
-                                  style={{ color: currentTheme.textColor }}
-                                />
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* ================= 6. CONCLUSION LAYOUT ================= */}
-                  {slide.layout === "conclusion" && (
-                    <div className="gamma-conclusion-box">
-                      <div
-                        className="quote-bubble"
-                        style={{ borderLeftColor: currentTheme.accent }}
-                      >
-                        <textarea
-                          rows={3}
-                          className="editable-quote"
-                          value={slide.quote || ""}
-                          placeholder="Asosiy yakuniy iqtibos yoki chaqiriq..."
-                          onChange={(e) =>
-                            updateSlideField(sIdx, "quote", e.target.value)
-                          }
-                          style={{ color: currentTheme.titleColor }}
-                        />
-                      </div>
-
-                      <div className="editable-bullets">
-                        {slide.bullets?.map((bullet, bIdx) => (
-                          <div key={bIdx} className="bullet-row">
-                            <span
-                              className="bullet-dot"
-                              style={{ backgroundColor: currentTheme.accent }}
-                            />
-                            <textarea
-                              rows={2}
-                              className="editable-bullet-input"
-                              value={bullet}
-                              onChange={(e) =>
-                                updateBullet(sIdx, bIdx, e.target.value)
-                              }
-                              style={{ color: currentTheme.textColor }}
-                            />
-                            <button
-                              className="remove-bullet-btn"
-                              onClick={() => removeBullet(sIdx, bIdx)}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                        <button
-                          className="add-bullet-btn"
-                          onClick={() => addBullet(sIdx)}
-                          style={{ color: currentTheme.accent }}
-                        >
-                          + Xulosa bandi qo'shish
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* ================= 7. SPLIT LAYOUT ================= */}
-                  {slide.layout === "split" && (
-                    <div className="slide-body-grid">
-                      <div className="slide-text-area">
-                        <div className="editable-bullets">
-                          {slide.bullets?.map((bullet, bIdx) => (
-                            <div key={bIdx} className="bullet-row">
-                              <span
-                                className="bullet-dot"
-                                style={{ backgroundColor: currentTheme.accent }}
-                              />
-                              <textarea
-                                rows={2}
-                                className="editable-bullet-input"
-                                value={bullet}
-                                onChange={(e) =>
-                                  updateBullet(sIdx, bIdx, e.target.value)
-                                }
-                                style={{ color: currentTheme.textColor }}
-                              />
-                              <button
-                                className="remove-bullet-btn"
-                                onClick={() => removeBullet(sIdx, bIdx)}
-                              >
-                                ×
-                              </button>
-                            </div>
-                          ))}
-                          <button
-                            className="add-bullet-btn"
-                            onClick={() => addBullet(sIdx)}
-                            style={{ color: currentTheme.accent }}
-                          >
-                            + Tafsilot qo'shish
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Mavzuga mos haqiqiy rasm bloki */}
-                      <div className="slide-visual-area">
-                        <img
-                          src={
-                            slide.imageUrl ||
-                            CURATED_IMAGES[sIdx % CURATED_IMAGES.length]
-                          }
-                          alt={slide.title}
-                          className="slide-image gamma-styled-image"
-                          onError={(e) => {
-                            e.target.src = CURATED_IMAGES[0];
-                          }}
-                        />
-                        <div
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            alignItems: "center",
-                          }}
-                        >
-                          <span className="image-caption-tag">
-                            Mavzu: {slide.imageKeyword || "ilmiy tahlil"}
-                          </span>
-                          <button
-                            onClick={() => refreshSlideImage(sIdx)}
-                            style={{
-                              background: "transparent",
-                              border: "none",
-                              color: currentTheme.accent,
-                              fontSize: 12,
-                              cursor: "pointer",
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 4,
-                            }}
-                            title="Boshqa rasm tanlash"
-                          >
-                            <IoRefreshOutline /> Rasmni almashtirish
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Slayd pastki ma'lumot qatori */}
                   <div className="slide-footer-row">
-                    <span>Hatify Taqdimot</span>
-                    <span>
+                    <span>{slaydText || "Hatify Taqdimot"}</span>
+                    <span className="slide-footer-num">
                       {sIdx + 1} / {slides.length}
                     </span>
                   </div>
-                </div>
+                </section>
               );
             })}
           </main>
         </div>
+
+        {/* TO'LIQ EKRANLI NAMOYISH OYNASI */}
+        {isPresenting && activeSlideForPresent && (
+          <div className="present-overlay" role="dialog" aria-modal="true">
+            <div className="present-stage">
+              <div
+                key={activeSlideForPresent.id || presentIndex}
+                className={`gamma-slide-card present-slide-card layout-${
+                  activeSlideForPresent.layout
+                } ${currentTheme.isDark ? "is-dark-theme" : ""}`}
+                style={themeVars}
+              >
+                <div className="slide-top-bar">
+                  <div className="slide-header-info">
+                    <span className="slide-index-tag">
+                      {String(presentIndex + 1).padStart(2, "0")}
+                    </span>
+                    <span className="slide-sep" aria-hidden="true">
+                      /
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        letterSpacing: "0.05em",
+                        textTransform: "uppercase",
+                        color: currentTheme.accent,
+                      }}
+                    >
+                      {activeSlideForPresent.badge ||
+                        LAYOUT_LABELS[activeSlideForPresent.layout]}
+                    </span>
+                  </div>
+                </div>
+
+                {renderSlideBody(activeSlideForPresent, presentIndex, true)}
+
+                <div className="slide-footer-row">
+                  <span>{slaydText || "Hatify Taqdimot"}</span>
+                  <span className="slide-footer-num">
+                    {presentIndex + 1} / {slides.length}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="present-controls-bar">
+              <button
+                type="button"
+                className="present-nav-btn"
+                disabled={presentIndex <= 0}
+                onClick={() => setPresentIndex((p) => Math.max(0, p - 1))}
+                title="Oldingi slayd (←)"
+              >
+                <IoChevronBack />
+              </button>
+              <span className="present-counter">
+                {presentIndex + 1} / {slides.length}
+              </span>
+              <div className="present-progress-track">
+                <div
+                  className="present-progress-fill"
+                  style={{
+                    width: `${((presentIndex + 1) / slides.length) * 100}%`,
+                    backgroundColor: currentTheme.accent,
+                  }}
+                />
+              </div>
+              <button
+                type="button"
+                className="present-nav-btn"
+                disabled={presentIndex >= slides.length - 1}
+                onClick={() =>
+                  setPresentIndex((p) => Math.min(slides.length - 1, p + 1))
+                }
+                title="Keyingi slayd (→)"
+              >
+                <IoChevronForward />
+              </button>
+              <button
+                type="button"
+                className="present-nav-btn"
+                onClick={() => setIsPresenting(false)}
+                title="Namoyishni yopish (Esc)"
+              >
+                <IoClose /> Chiqish
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1510,69 +2625,103 @@ function SlaydYaratish() {
   // ================= BOSHLANG'ICH YARATISH OYNASI =================
   return (
     <div className="create-slayd-container">
-      <button
-        className="create-back-btn"
-        onClick={() => navigate(-1)}
-        title="Ortga qaytish"
-      >
-        <IoArrowBack />
-      </button>
-
-      <div className="create-header-text">
-        <h2>Yaratish</h2>
-        <p>Bugun qanday mavzuda Taqdimot yaratmoqchisiz?</p>
+      <div className="create-top-row">
+        <button
+          type="button"
+          className="create-back-btn"
+          onClick={() => navigate(-1)}
+          title="Ortga qaytish"
+        >
+          <IoArrowBack />
+        </button>
       </div>
 
-      <div className="create-action">
-        <div className="slide-dropdown-wrapper" ref={dropdownRef}>
-          <div className="create-action-row">
+      <div className="create-header-text">
+        <span className="create-kicker">Taqdimot studiyasi</span>
+        <h2>Professional slaydlarni bir necha soniyada yarating</h2>
+      </div>
+
+      <div className="create-composer-card">
+        <div className="create-controls-bar">
+          <div className="slide-dropdown-wrapper" ref={dropdownRef}>
             <button
+              type="button"
+              className="create-count-trigger"
               onClick={() => setShowSlideList(!showSlideList)}
               disabled={loading}
             >
               <span>{selectedCount} slayd</span>
-              <span>
-                <IoChevronDown />
-              </span>
+              <IoChevronDown />
             </button>
-          </div>
 
-          {showSlideList && (
-            <div className="board-container">
-              {slideOptions.map((item) => (
-                <button
-                  key={item.id}
-                  className={selectedCount === item.num ? "active-count" : ""}
-                  onClick={() => {
-                    setSelectedCount(item.num);
-                    setShowSlideList(false);
-                  }}
-                >
-                  <span>{item.num} slayd</span>
-                  {item.premium && (
-                    <span
-                      style={{
-                        background: "var(--primary, #5134e4)",
-                        padding: "2px 8px",
-                        color: "white",
-                        fontSize: 11,
-                        borderRadius: 12,
-                        fontWeight: 700,
+            {showSlideList && (
+              <div className="board-container">
+                {slideOptions.map((item) => {
+                  const isLocked = item.proOnly && !userIsPro;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`${
+                        selectedCount === item.num ? "active-count" : ""
+                      } ${isLocked ? "pro-locked-option" : ""}`}
+                      onClick={() => {
+                        if (isLocked) {
+                          setShowSlideList(false);
+                          setShowProModal(true);
+                          return;
+                        }
+                        setSelectedCount(item.num);
+                        setShowSlideList(false);
                       }}
                     >
-                      pro
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
+                      <span>{item.num} slayd</span>
+                      <span
+                        className={`count-tier-note ${
+                          item.proOnly
+                            ? isLocked
+                              ? "is-pro-locked"
+                              : "is-pro-active"
+                            : ""
+                        }`}
+                      >
+                        {isLocked && <IoLockClosedOutline aria-hidden="true" />}
+                        {item.note}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="create-theme-picker-inline">
+            <span className="create-theme-label">Uslub:</span>
+            {THEMES.map((theme) => (
+              <button
+                key={theme.id}
+                type="button"
+                className={`create-theme-swatch-btn ${
+                  currentTheme.id === theme.id ? "active" : ""
+                }`}
+                onClick={() => setCurrentTheme(theme)}
+              >
+                <span
+                  className="swatch-chip"
+                  style={{
+                    backgroundColor: theme.isDark ? theme.bg : theme.accent,
+                  }}
+                />
+                {theme.name}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="create-slayd-input">
           <input
             type="text"
-            placeholder="Nima yaratmoqchisiz tasvirlab bering"
+            placeholder="Taqdimot mavzusini kiriting (masalan: Sun'iy intellekt va ta'lim)..."
             value={slaydText}
             onChange={(e) => setSlaydText(e.target.value)}
             onKeyDown={(e) => {
@@ -1584,6 +2733,7 @@ function SlaydYaratish() {
           />
           {slaydText && !loading && (
             <button
+              type="button"
               className="input-clear-btn"
               onClick={() => setSlaydText("")}
               title="Tozalash"
@@ -1593,10 +2743,9 @@ function SlaydYaratish() {
           )}
         </div>
 
-        {/* Tezkor tavsiya qilingan mavzular (Suggestion Chips) */}
-        {!loading && slaydText.trim().length === 0 && (
+        {!loading && (
           <div className="quick-topics-wrapper">
-            <span className="quick-topics-label">Mavzu g'oyalari:</span>
+            <span className="quick-topics-label">Tayyor mavzu g'oyalari:</span>
             <div className="quick-topics-list">
               {SUGGESTED_SLIDE_TOPICS.map((topic, i) => (
                 <button
@@ -1612,29 +2761,351 @@ function SlaydYaratish() {
           </div>
         )}
 
-        {/* Yuklanish jarayoni holati */}
-        {loading && (
+        {loading ? (
           <div className="create-loading-state">
             <div className="loading-spinner-ring" />
             <p className="loading-status-text">{loadingStep}</p>
           </div>
-        )}
-
-        {!loading && slaydText.trim().length > 0 && (
-          <div className="css-1e54vvi">
+        ) : (
+          <div className="create-submit-row">
             <button
+              type="button"
               onClick={handleCreateSlayd}
               className="create-slyde"
-              disabled={loading}
+              disabled={loading || !slaydText.trim()}
             >
-              <span>
-                <IoSparkles />
-              </span>
+              <IoSparkles />
               <span>Taqdimot yaratish</span>
             </button>
           </div>
         )}
       </div>
+
+      {/* SAQLANGAN TAQDIMOTLAR RO'YXATI */}
+      <section
+        className="saved-decks-section"
+        aria-label="Saqlangan taqdimotlar"
+      >
+        <div className="saved-decks-header">
+          <div className="saved-decks-heading-group">
+            <h3>Saqlangan taqdimotlar</h3>
+            {hasAuth && !decksLoading && savedDecks.length > 0 && (
+              <span className="saved-decks-count">
+                {savedDecks.length} ta
+              </span>
+            )}
+          </div>
+
+          {hasAuth && savedDecks.length >= 4 && (
+            <div className="saved-decks-search">
+              <IoSearchOutline className="saved-search-icon" aria-hidden="true" />
+              <input
+                type="text"
+                value={deckSearch}
+                onChange={(e) => setDeckSearch(e.target.value)}
+                placeholder="Taqdimot qidirish..."
+                aria-label="Saqlangan taqdimotlarni qidirish"
+              />
+              {deckSearch && (
+                <button
+                  type="button"
+                  className="saved-search-clear"
+                  onClick={() => setDeckSearch("")}
+                  title="Tozalash"
+                >
+                  <IoClose />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
+        {!hasAuth ? (
+          <div className="saved-decks-empty-card">
+            <IoDocumentsOutline className="saved-empty-icon" aria-hidden="true" />
+            <div className="saved-empty-copy">
+              <h4>Taqdimotlaringizni saqlash uchun tizimga kiring</h4>
+              <p>
+                Shaxsiy hisobingiz bilan kirganingizda yaratgan barcha
+                slaydlaringiz avtomatik tarzda saqlanadi va shu yerda ko'rinadi.
+              </p>
+            </div>
+          </div>
+        ) : decksLoading ? (
+          <div className="saved-decks-grid">
+            {[0, 1, 2].map((skeletonIdx) => (
+              <div key={skeletonIdx} className="saved-deck-skeleton">
+                <div className="skeleton-preview" />
+                <div className="skeleton-body">
+                  <div className="skeleton-line wide" />
+                  <div className="skeleton-line short" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : decksError ? (
+          <div className="saved-decks-empty-card is-error">
+            <div className="saved-empty-copy">
+              <h4>Saqlangan taqdimotlarni yuklab bo'lmadi</h4>
+              <p>{decksError}</p>
+            </div>
+            <button
+              type="button"
+              className="saved-retry-btn"
+              onClick={loadSavedDecks}
+            >
+              <IoRefreshOutline /> Qayta yuklash
+            </button>
+          </div>
+        ) : savedDecks.length === 0 ? (
+          <div className="saved-decks-empty-card">
+            <IoFolderOpenOutline className="saved-empty-icon" aria-hidden="true" />
+            <div className="saved-empty-copy">
+              <h4>Hozircha saqlangan taqdimotlar yo'q</h4>
+              <p>
+                Yuqoridan mavzu kiriting va birinchi taqdimotingizni yarating —
+                u avtomatik ravishda shu bo'limda saqlanib qoladi.
+              </p>
+            </div>
+          </div>
+        ) : (
+          (() => {
+            const q = deckSearch.trim().toLowerCase();
+            const filteredDecks = q
+              ? savedDecks.filter((d) =>
+                  (d.title || "").toLowerCase().includes(q),
+                )
+              : savedDecks;
+
+            if (filteredDecks.length === 0) {
+              return (
+                <div className="saved-decks-empty-card">
+                  <div className="saved-empty-copy">
+                    <h4>Mos taqdimot topilmadi</h4>
+                    <p>"{deckSearch}" so'rovi bo'yicha saqlangan slayd topilmadi.</p>
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div className="saved-decks-grid">
+                {filteredDecks.map((deck) => {
+                  const theme =
+                    THEMES.find((t) => t.id === deck.themeId) || THEMES[0];
+                  const preview = deck.preview || {};
+                  const fallbackPreviewImage =
+                    preview.imageKey && SLIDE_IMAGE_MAP[preview.imageKey]
+                      ? SLIDE_IMAGE_MAP[preview.imageKey]
+                      : null;
+                  const remotePreviewImage = isRemoteProxyImageUrl(
+                    preview.imageUrl,
+                  )
+                    ? preview.imageUrl
+                    : null;
+                  const isOpening = openingDeckId === deck._id;
+                  const isConfirmingDelete = confirmDeleteId === deck._id;
+                  const isDeleting = deletingDeckId === deck._id;
+                  const dateLabel = formatDeckDate(
+                    deck.updatedAt || deck.createdAt,
+                  );
+
+                  return (
+                    <article key={deck._id} className="saved-deck-card">
+                      <button
+                        type="button"
+                        className="saved-deck-preview"
+                        style={{
+                          backgroundColor: theme.bg,
+                          color: theme.titleColor,
+                          borderBottomColor: theme.hairline,
+                        }}
+                        onClick={() => handleOpenSavedDeck(deck._id, false)}
+                        disabled={Boolean(openingDeckId)}
+                        title="Taqdimotni ochish"
+                      >
+                        <span
+                          className="saved-preview-accent"
+                          style={{ backgroundColor: theme.accent }}
+                        />
+                        <div className="saved-preview-inner">
+                          <div className="saved-preview-text">
+                            <span
+                              className="saved-preview-kicker"
+                              style={{ color: theme.accent }}
+                            >
+                              {preview.badge || "Taqdimot"}
+                            </span>
+                            <h4
+                              className="saved-preview-title"
+                              style={{ fontFamily: theme.titleFont }}
+                            >
+                              {preview.title || deck.title}
+                            </h4>
+                            {preview.subtitle && (
+                              <p
+                                className="saved-preview-sub"
+                                style={{ color: theme.mutedColor }}
+                              >
+                                {preview.subtitle}
+                              </p>
+                            )}
+                          </div>
+                          <SavedDeckPreviewThumb
+                            imageUrl={remotePreviewImage}
+                            fallbackUrl={fallbackPreviewImage}
+                            alt={deck.title}
+                            borderColor={theme.cardBorder}
+                          />
+                        </div>
+                      </button>
+
+                      <div className="saved-deck-body">
+                        <h4 className="saved-deck-title" title={deck.title}>
+                          {deck.title}
+                        </h4>
+                        <div className="saved-deck-meta">
+                          <span>{deck.slideCount} slayd</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{theme.name}</span>
+                          {dateLabel && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>{dateLabel}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="saved-deck-actions">
+                        {isConfirmingDelete ? (
+                          <div className="saved-delete-confirm-row">
+                            <button
+                              type="button"
+                              className="saved-action-danger"
+                              disabled={isDeleting}
+                              onClick={() => handleDeleteSavedDeck(deck._id)}
+                            >
+                              {isDeleting ? "O'chirilmoqda..." : "Tasdiqlash"}
+                            </button>
+                            <button
+                              type="button"
+                              className="saved-action-cancel"
+                              disabled={isDeleting}
+                              onClick={() => setConfirmDeleteId(null)}
+                            >
+                              Bekor
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              className="saved-action-open"
+                              disabled={isOpening}
+                              onClick={() =>
+                                handleOpenSavedDeck(deck._id, false)
+                              }
+                            >
+                              {isOpening ? "Ochilmoqda..." : "Ochish"}
+                            </button>
+                            <button
+                              type="button"
+                              className="saved-action-icon"
+                              disabled={isOpening}
+                              onClick={() =>
+                                handleOpenSavedDeck(deck._id, true)
+                              }
+                              title="To'liq ekranda namoyish qilish"
+                              aria-label="Namoyish qilish"
+                            >
+                              <IoPlayOutline />
+                            </button>
+                            <button
+                              type="button"
+                              className="saved-action-icon delete"
+                              disabled={isOpening}
+                              onClick={() => setConfirmDeleteId(deck._id)}
+                              title="Taqdimotni o'chirish"
+                              aria-label="Taqdimotni o'chirish"
+                            >
+                              <IoTrashOutline />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            );
+          })()
+        )}
+      </section>
+
+      {showProModal && (
+        <div
+          className="pro-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pro-modal-title"
+          onClick={() => setShowProModal(false)}
+        >
+          <div
+            className="pro-modal-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="pro-modal-close"
+              onClick={() => setShowProModal(false)}
+              aria-label="Yopish"
+            >
+              <IoClose />
+            </button>
+
+            <div className="pro-modal-emblem" aria-hidden="true">
+              <IoDiamondOutline />
+            </div>
+
+            <span className="pro-modal-kicker">Pro obuna</span>
+            <h3 id="pro-modal-title">
+              15 va 20 slaydli kengaytirilgan taqdimotlar
+            </h3>
+            <p className="pro-modal-desc">
+              Bepul rejimda 5, 8, 10 va 12 slaydli taqdimotlar to'liq mavjud.
+              15 va 20 slaydli chuqur tahliliy taqdimotlarni yaratish uchun Pro
+              obunani faollashtiring.
+            </p>
+
+            <ul className="pro-modal-perks">
+              <li>15 va 20 slaydli katta hajmli taqdimotlar</li>
+              <li>Mavzuga mos real internet fotosuratlari va PPTX eksport</li>
+              <li>Telegram admin orqali tezkor faollashtirish (@hatifybot)</li>
+            </ul>
+
+            <div className="pro-modal-actions">
+              <button
+                type="button"
+                className="pro-modal-primary"
+                onClick={() => {
+                  setSelectedCount(12);
+                  setShowProModal(false);
+                }}
+              >
+                12 slayd bilan davom etish
+              </button>
+              <button
+                type="button"
+                className="pro-modal-secondary"
+                onClick={() => setShowProModal(false)}
+              >
+                Yopish
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

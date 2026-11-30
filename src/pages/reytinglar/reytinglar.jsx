@@ -11,7 +11,6 @@ import {
 import {
   IoMedalOutline,
   IoBookOutline,
-  IoExtensionPuzzleOutline,
   IoRibbonOutline,
 } from "react-icons/io5";
 import { FaCrown } from "react-icons/fa";
@@ -24,14 +23,6 @@ const TIMEFRAMES = [
   { id: "all", label: "Barcha vaqtlar" },
   { id: "monthly", label: "Shu oy" },
   { id: "weekly", label: "Shu hafta" },
-];
-
-const CATEGORIES = [
-  "Barchasi",
-  "Dasturlash",
-  "Fizika",
-  "Matematika",
-  "Kitobxonlik",
 ];
 
 function Reytinglar() {
@@ -60,7 +51,6 @@ function Reytinglar() {
   };
 
   const [timeframe, setTimeframe] = useState("all");
-  const [selectedCategory, setSelectedCategory] = useState("Barchasi");
   const [searchQuery, setSearchQuery] = useState("");
 
   const currentUserId = useMemo(() => {
@@ -75,8 +65,8 @@ function Reytinglar() {
 
   // TanStack Query orqali serverdan real reyting ma'lumotlarini olish
   const { data: ratingResponse, isLoading } = useQuery({
-    queryKey: ["ratings", timeframe, selectedCategory],
-    queryFn: () => getRatings({ timeframe, category: selectedCategory }),
+    queryKey: ["ratings", timeframe],
+    queryFn: () => getRatings({ timeframe }),
     staleTime: 1000 * 60 * 2,
   });
 
@@ -110,21 +100,12 @@ function Reytinglar() {
         ? userItem.readingBook
         : userItem.readingBook?.currentPage || 0;
 
-    // Kategoriya bo'yicha saralash / filtrlash
-    if (selectedCategory === "Kitobxonlik") {
-      users.sort(
-        (a, b) =>
-          getReadingVal(b) - getReadingVal(a) ||
-          b.calculatedXp - a.calculatedXp,
-      );
-    } else {
-      // XP bo'yicha eng kattasi yuqorida
-      users.sort(
-        (a, b) =>
-          b.calculatedXp - a.calculatedXp ||
-          (b.solvedQuizzes || 0) - (a.solvedQuizzes || 0),
-      );
-    }
+    // XP bo'yicha eng kattasi yuqorida
+    users.sort(
+      (a, b) =>
+        b.calculatedXp - a.calculatedXp ||
+        getReadingVal(b) - getReadingVal(a),
+    );
 
     // Ranklarni belgilash
     users = users.map((u, index) => ({
@@ -147,7 +128,6 @@ function Reytinglar() {
   }, [
     ratings,
     timeframe,
-    selectedCategory,
     searchQuery,
     currentUserId,
     currentUsername,
@@ -212,38 +192,15 @@ function Reytinglar() {
           </div>
         </div>
 
-        <div className="search-and-cat">
-          <div className="reyting-search">
-            <GoSearch className="search-icon" aria-hidden="true" />
-            <input
-              type="text"
-              placeholder="Ism yoki username bo'yicha qidirish..."
-              aria-label="Foydalanuvchini qidirish"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-
-          <div
-            className="category-scroll-bar"
-            role="tablist"
-            aria-label="Yo'nalishlar"
-          >
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                role="tab"
-                aria-selected={selectedCategory === cat}
-                className={`cat-pill ${
-                  selectedCategory === cat ? "active" : ""
-                }`}
-                onClick={() => setSelectedCategory(cat)}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+        <div className="reyting-search">
+          <GoSearch className="search-icon" aria-hidden="true" />
+          <input
+            type="text"
+            placeholder="Ism yoki username bo'yicha qidirish..."
+            aria-label="Foydalanuvchini qidirish"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
         </div>
       </div>
 

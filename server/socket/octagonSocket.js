@@ -749,3 +749,29 @@ async function handlePlayerForfeit(io, battle, forfeitSocketId) {
 
   activeBattles.delete(battle.roomId);
 }
+
+export function getOctagonStats() {
+  let activeCount = 0;
+  for (const battle of activeBattles.values()) {
+    if (battle?.status === "active") {
+      activeCount++;
+    }
+  }
+
+  let waitingInQueue = 0;
+  for (const list of Object.values(queues)) {
+    if (Array.isArray(list)) {
+      for (const entry of list) {
+        if (entry?.socket?.connected) {
+          waitingInQueue++;
+        }
+      }
+    }
+  }
+
+  return {
+    activeBattles: activeCount,
+    waitingInQueue,
+  };
+}
+

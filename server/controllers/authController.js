@@ -2,12 +2,14 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import OTP from "../db/OTP/otp.js";
-import User from "../db/User/User.js";
+import QuizGame from "../db/Quiz/QuizGame.js";
+import User, { hasActivePro } from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import {
   calculateMemoryUserRank,
   createMemoryOtpSession,
   findMemoryOtpByToken,
+  findMemoryQuizzesByHost,
   findMemoryUserByIdentifier,
   findMemoryUserByTelegramId,
   findMemoryUsernameConflict,
@@ -24,6 +26,7 @@ function sanitizePublicUser(user, rank) {
   delete obj.telegramId;
   delete obj.recentQuizSessions;
   delete obj.__v;
+  obj.isPro = hasActivePro(obj);
   if (rank !== undefined) obj.rank = rank;
   return obj;
 }
@@ -32,6 +35,9 @@ function sanitizeSelfUser(user, rank) {
   const obj = user.toObject ? user.toObject() : { ...user };
   delete obj.recentQuizSessions;
   delete obj.__v;
+  const activePro = hasActivePro(obj);
+  obj.isPro = activePro;
+  obj.proUntil = activePro ? obj.proUntil || null : null;
   if (rank !== undefined) obj.rank = rank;
   return obj;
 }
@@ -206,7 +212,7 @@ export const checkTelegramSession = async (req, res) => {
         const claimed = await OTP.findOneAndUpdate(
           { _id: session._id, isClaimed: { $ne: true } },
           { $set: { isClaimed: true } },
-          { new: true },
+          { returnDocument: "after" },
         );
         if (!claimed) {
           return res.json({
@@ -324,7 +330,7 @@ export const registerTelegramUser = async (req, res) => {
           expiresAt: { $gt: new Date() },
         },
         { $set: { isClaimed: true } },
-        { new: true },
+        { returnDocument: "after" },
       );
     }
 
@@ -751,6 +757,9 @@ export const getUserProfileById = async (req, res) => {
 
     const rank = await calculateUserRank(user);
     const userObj = sanitizePublicUser(user, rank);
+    userObj.createdGamesCount = isDbConnected()
+      ? await QuizGame.countDocuments({ host: user._id })
+      : findMemoryQuizzesByHost(user._id).length;
 
     return res.json({
       success: true,
