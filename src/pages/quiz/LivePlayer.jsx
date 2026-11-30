@@ -27,6 +27,11 @@ import {
   getStoredAuthUser,
   updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
+import {
+  getMigratedStorageItem,
+  parseStoredJson,
+  removeStorageKeys,
+} from "../../utils/storageMigration.js";
 import { getVisitorId } from "../../utils/visitorId.js";
 
 import quizAvatar1 from "../../assets/quiz-avatar/quiz-avatar1.jpg";
@@ -120,8 +125,7 @@ function writeSavedLivePlayer(data) {
 function clearSavedLivePlayer() {
   try {
     sessionStorage.removeItem(LIVE_PLAYER_STORAGE_KEY);
-    localStorage.removeItem("hatify_live_player");
-    localStorage.removeItem("ziyo_live_player");
+    removeStorageKeys(["hatify_live_player", "ziyo_live_player"]);
   } catch {}
 }
 
@@ -826,10 +830,14 @@ export default function LivePlayer() {
           // Anti-farm: sessiya ID bo'yicha takroriy XP olishdan himoyalash
           let isAlreadyClaimed = false;
           try {
-            const rawSessions =
-              localStorage.getItem("hatify_awarded_quiz_sessions") ||
-              localStorage.getItem("ziyo_awarded_quiz_sessions");
-            const awardedSessions = rawSessions ? JSON.parse(rawSessions) : [];
+            const rawSessions = getMigratedStorageItem(
+              "hatify_awarded_quiz_sessions",
+              "ziyo_awarded_quiz_sessions",
+            );
+            const parsedSessions = parseStoredJson(rawSessions, []);
+            const awardedSessions = Array.isArray(parsedSessions)
+              ? parsedSessions
+              : [];
             if (sid && awardedSessions.includes(sid)) {
               isAlreadyClaimed = true;
             }
@@ -864,11 +872,13 @@ export default function LivePlayer() {
             try {
               // 1. Sessiyani saqlab qo'yish (Anti-farm ro'yxati)
               if (sid) {
-                const rawSessions =
-                  localStorage.getItem("hatify_awarded_quiz_sessions") ||
-                  localStorage.getItem("ziyo_awarded_quiz_sessions");
-                const awardedSessions = rawSessions
-                  ? JSON.parse(rawSessions)
+                const rawSessions = getMigratedStorageItem(
+                  "hatify_awarded_quiz_sessions",
+                  "ziyo_awarded_quiz_sessions",
+                );
+                const parsedSessions = parseStoredJson(rawSessions, []);
+                const awardedSessions = Array.isArray(parsedSessions)
+                  ? parsedSessions
                   : [];
                 const updatedSessions = [
                   sid,
@@ -876,10 +886,6 @@ export default function LivePlayer() {
                 ].slice(0, 50);
                 localStorage.setItem(
                   "hatify_awarded_quiz_sessions",
-                  JSON.stringify(updatedSessions),
-                );
-                localStorage.setItem(
-                  "ziyo_awarded_quiz_sessions",
                   JSON.stringify(updatedSessions),
                 );
               }

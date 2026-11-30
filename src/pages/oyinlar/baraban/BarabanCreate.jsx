@@ -14,6 +14,11 @@ import {
 } from "react-icons/io5";
 import { toast } from "react-toastify";
 import SpinWheel from "./SpinWheel.jsx";
+import { cleanBarabanQuestion } from "./barabanUtils.js";
+import {
+  getMigratedStorageItem,
+  parseStoredJson,
+} from "../../../utils/storageMigration.js";
 import "./BarabanCreate.css";
 
 export default function BarabanCreate() {
@@ -25,10 +30,11 @@ export default function BarabanCreate() {
   const getExistingGame = () => {
     if (!editId) return null;
     try {
-      const saved =
-        localStorage.getItem(`hatify_baraban_${editId}`) ||
-        localStorage.getItem(`ziyo_baraban_${editId}`);
-      return saved ? JSON.parse(saved) : null;
+      const saved = getMigratedStorageItem(
+        `hatify_baraban_${editId}`,
+        `ziyo_baraban_${editId}`,
+      );
+      return parseStoredJson(saved, null);
     } catch {
       return null;
     }
@@ -93,13 +99,13 @@ export default function BarabanCreate() {
       toast.warning("Savol matnini kiriting!");
       return;
     }
-    const validOptions = newQuestion.options.filter((o) => o.trim().length > 0);
-    if (validOptions.length < 2) {
+    const cleaned = cleanBarabanQuestion(newQuestion);
+    if (cleaned.options.length < 2) {
       toast.warning("Kamida 2 ta javob varianti kiriting!");
       return;
     }
 
-    setQuestions((prev) => [...prev, { ...newQuestion }]);
+    setQuestions((prev) => [...prev, cleaned]);
     setNewQuestion({
       question: "",
       options: ["", "", "", ""],
@@ -169,15 +175,17 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             `${idx + 1}-savol formati noto'g'ri (savol matni yoki variantlar yetishmaydi).`,
           );
         }
-        let correct = Number(item.correctAnswer);
-        if (isNaN(correct) || correct < 0 || correct >= item.options.length) {
-          correct = 0;
+        const cleaned = cleanBarabanQuestion({
+          question: String(item.question),
+          options: item.options,
+          correctAnswer: item.correctAnswer,
+        });
+        if (cleaned.options.length < 2) {
+          throw new Error(
+            `${idx + 1}-savolda kamida 2 ta bo'sh bo'lmagan variant bo'lishi kerak.`,
+          );
         }
-        return {
-          question: String(item.question).trim(),
-          options: item.options.map((o) => String(o).trim()),
-          correctAnswer: correct,
-        };
+        return cleaned;
       });
 
       setQuestions((prev) => [...prev, ...validated]);
@@ -197,41 +205,44 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
       return;
     }
 
+    const sanitizedQuestions = questions
+      .map(cleanBarabanQuestion)
+      .filter((q) => q.question && q.options.length >= 2);
+
     const gameId = editId || `baraban_${Date.now()}`;
     const gameData = {
       id: gameId,
       title: title.trim() || "Aylanuvchi Baraban",
       names,
       removeWinner,
-      questions,
-      createdAt: new Date().toISOString(),
+      questions: sanitizedQuestions,
+      createdAt: existingGame?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
 
     try {
       const gameDataStr = JSON.stringify(gameData);
       localStorage.setItem(`hatify_baraban_${gameId}`, gameDataStr);
-      localStorage.setItem(`ziyo_baraban_${gameId}`, gameDataStr);
+      localStorage.removeItem(`ziyo_baraban_${gameId}`);
       localStorage.setItem("hatify_active_baraban", gameDataStr);
-      localStorage.setItem("ziyo_active_baraban", gameDataStr);
+      localStorage.removeItem("ziyo_active_baraban");
 
       // Also append to games catalog
-      const existingList = JSON.parse(
-        localStorage.getItem("hatify_baraban_list") ||
-          localStorage.getItem("ziyo_baraban_list") ||
-          "[]",
+      const rawList = getMigratedStorageItem(
+        "hatify_baraban_list",
+        "ziyo_baraban_list",
       );
+      const parsedList = parseStoredJson(rawList, []);
+      const existingList = Array.isArray(parsedList) ? parsedList : [];
       const filtered = existingList.filter((g) => g.id !== gameId);
       filtered.unshift({
         id: gameId,
         title: gameData.title,
         namesCount: names.length,
-        questionsCount: questions.length,
+        questionsCount: sanitizedQuestions.length,
         updatedAt: gameData.updatedAt,
       });
-      const filteredStr = JSON.stringify(filtered);
-      localStorage.setItem("hatify_baraban_list", filteredStr);
-      localStorage.setItem("ziyo_baraban_list", filteredStr);
+      localStorage.setItem("hatify_baraban_list", JSON.stringify(filtered));
 
       toast.success("O'yin saqlandi! O'yin sahifasiga o'tilmoqda... 🎮");
       navigate(`/oyinlar/baraban/play/${gameId}`);

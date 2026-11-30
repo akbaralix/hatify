@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
-import mongoose from "mongoose";
 import OTP from "../db/OTP/otp.js";
 import QuizGame from "../db/Quiz/QuizGame.js";
 import User, { hasActivePro } from "../db/User/User.js";
@@ -16,10 +15,9 @@ import {
   saveMemoryUser,
 } from "../db/memoryStore.js";
 import { JWT_SECRET } from "../utils/jwtSecret.js";
-import { ensureBotUsername, getBotUsername } from "../bot/bot.js";
+import { getBotUsername } from "../bot/bot.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
-
-const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+import { escapeRegex, isValidObjectId } from "../utils/validators.js";
 
 function sanitizePublicUser(user, rank) {
   const obj = user.toObject ? user.toObject() : { ...user };
@@ -112,12 +110,13 @@ export const initTelegramSession = async (req, res) => {
       });
     }
 
-    const rawBotUsername =
-      process.env.BOT_USERNAME ||
-      (await ensureBotUsername()) ||
-      getBotUsername() ||
-      "eduziyobot";
-    const botUsername = String(rawBotUsername).replace(/^@/, "").trim();
+    const botUsername = getBotUsername();
+    if (!botUsername) {
+      return res.status(500).json({
+        success: false,
+        message: "BOT_USERNAME muhit o'zgaruvchisi belgilanmagan.",
+      });
+    }
     const botUrl = `https://t.me/${botUsername}?start=${rawToken}`;
 
     return res.status(201).json({
@@ -571,7 +570,12 @@ export const updateProfile = async (req, res) => {
               _id: { $ne: user._id },
               $or: [
                 { username: cleanUsername },
-                { telegramUsername: new RegExp(`^${cleanUsername}$`, "i") },
+                {
+                  telegramUsername: new RegExp(
+                    `^${escapeRegex(cleanUsername)}$`,
+                    "i",
+                  ),
+                },
               ],
             })
           : findMemoryUsernameConflict(cleanUsername, user._id);
@@ -674,7 +678,12 @@ export const checkUsernameAvailability = async (req, res) => {
       const query = {
         $or: [
           { username: cleanUsername },
-          { telegramUsername: new RegExp(`^${cleanUsername}$`, "i") },
+          {
+            telegramUsername: new RegExp(
+              `^${escapeRegex(cleanUsername)}$`,
+              "i",
+            ),
+          },
         ],
       };
 
@@ -724,10 +733,7 @@ export const getUserProfileById = async (req, res) => {
     const cleanUsername = idOrUsername.replace(/^@/, "").trim();
 
     if (isDbConnected()) {
-      if (
-        mongoose.Types.ObjectId.isValid(cleanUsername) &&
-        cleanUsername.length === 24
-      ) {
+      if (isValidObjectId(cleanUsername)) {
         user = await User.findById(cleanUsername);
       }
 

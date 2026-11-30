@@ -4,6 +4,7 @@ import { MdNotificationsNone } from "react-icons/md";
 import { GoTrophy, GoBook } from "react-icons/go";
 import { IoGameControllerOutline, IoArrowForward } from "react-icons/io5";
 import { getUserProfile } from "../../api/userApi";
+import { shouldSuppressApiConsoleError } from "../../api/apiError.js";
 import {
   getAuthToken,
   getStoredAuthUser,
@@ -86,13 +87,15 @@ function Home() {
           xp: realXp ?? currentU.xp,
         });
         localStorage.setItem("hatify_user", updatedUserData);
-        localStorage.setItem("ziyo_user", updatedUserData);
+        localStorage.removeItem("ziyo_user");
       } catch (err) {
         if (err?.status === 401) {
           if (isMounted) setXp(0);
           return;
         }
-        console.error("Foydalanuvchi ma'lumotlarini yuklashda xatolik:", err);
+        if (!shouldSuppressApiConsoleError(err)) {
+          console.error("Foydalanuvchi ma'lumotlarini yuklashda xatolik:", err);
+        }
       }
     };
 

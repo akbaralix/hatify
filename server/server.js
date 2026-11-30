@@ -19,15 +19,30 @@ import slideRoutes from "./routes/slideRoutes.js";
 import { initSocketIO } from "./socket/gameSocket.js";
 import { initOctagonSocket } from "./socket/octagonSocket.js";
 import { initPresenceSocket } from "./services/analyticsService.js";
+import { validateRequiredEnv } from "./utils/envConfig.js";
+
+const envValidation = validateRequiredEnv(process.env);
+if (!envValidation.valid) {
+  console.error(
+    "❌ Server ishga tushmadi — majburiy muhit o'zgaruvchilari (.env) to'liq emas:\n" +
+      envValidation.errors.map((e) => `  • ${e}`).join("\n"),
+  );
+  process.exit(1);
+}
 
 const app = express();
 app.set("trust proxy", 1);
 const httpServer = createServer(app);
 
-const allowedOrigins = (process.env.CLIENT_ORIGIN || "")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+const allowedOrigins = Array.from(
+  new Set([
+    ...(process.env.CLIENT_ORIGIN || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    ...(envValidation.config.appUrl ? [new URL(envValidation.config.appUrl).origin] : []),
+  ]),
+);
 
 function isOriginAllowed(origin, req) {
   if (!origin) return true;

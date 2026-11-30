@@ -21,7 +21,7 @@ import { getVisitorId } from "../../utils/visitorId.js";
 import "./OctagonBattle.css";
 
 // Fallback questions if offline/standalone testing
-import { getBattleQuestions } from "../../../server/socket/octagonQuestions.js";
+import { getBattleQuestions } from "../../../shared/octagonQuestions.js";
 
 const STAGES = {
   MATCHMAKING: "MATCHMAKING",
@@ -97,6 +97,8 @@ export default function OctagonBattle() {
   const hasAnsweredRef = useRef(false);
   const myScoreRef = useRef(0);
   const opponentScoreRef = useRef(0);
+  const currentQuestionRef = useRef(null);
+  const opponentRef = useRef(null);
 
   // Ref'larni state bilan sinxronlash
   useEffect(() => { stageRef.current = stage; }, [stage]);
@@ -106,63 +108,111 @@ export default function OctagonBattle() {
   useEffect(() => { hasAnsweredRef.current = hasAnswered; }, [hasAnswered]);
   useEffect(() => { myScoreRef.current = myScore; }, [myScore]);
   useEffect(() => { opponentScoreRef.current = opponentScore; }, [opponentScore]);
+  useEffect(() => { currentQuestionRef.current = currentQuestion; }, [currentQuestion]);
+  useEffect(() => { opponentRef.current = opponent; }, [opponent]);
+
+  // Local game over
+  const finishLocalBattle = useCallback(() => {
+    setStage(STAGES.GAME_OVER);
+    stageRef.current = STAGES.GAME_OVER;
+
+    const finalMy = myScoreRef.current;
+    const finalOpp = opponentScoreRef.current;
+
+    const win = finalMy > finalOpp;
+    const draw = finalMy === finalOpp;
+
+    const diffXpMap = {
+      murakkab: { win: 60, lose: -40, draw: 20 },
+      qiyin: { win: 40, lose: -25, draw: 15 },
+      oson: { win: 30, lose: -15, draw: 10 },
+    };
+    const xpConfig =
+      (category === "matematika" ? diffXpMap[difficulty] : null) || {
+        win: 30,
+        lose: -15,
+        draw: 10,
+      };
+
+    const xp = win ? xpConfig.win : draw ? xpConfig.draw : xpConfig.lose;
+
+    updateStoredAuthUserFields((u) => ({
+      ...u,
+      xp: Math.max(0, (u.xp || 0) + xp),
+    }));
+
+    const payload = {
+      result: win ? "victory" : draw ? "draw" : "defeat",
+      xpChange: xp,
+      yourScore: finalMy,
+      opponentScore: finalOpp,
+      opponent: opponentRef.current || { name: "Raqib" },
+      difficulty: category === "matematika" ? difficulty : undefined,
+    };
+    setFinalResult(payload);
+
+    if (win) {
+      sfx.playFanfare();
+      confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+    } else {
+      sfx.playWrong();
+    }
+  }, [category, difficulty]);
 
   // --- FIX 2: Standalone Bot Fallback ---
-  const loadLocalQuestion = useCallback((idx) => {
-    if (idx >= 10) {
-      finishLocalBattle();
-      return;
-    }
-    const q = localQuestionsRef.current[idx];
-    setStage(STAGES.BATTLE);
-    stageRef.current = STAGES.BATTLE;
-    setCurrentQIndex(idx);
-    currentQIndexRef.current = idx;
-    setCurrentQuestion({
-      questionIndex: idx,
-      totalQuestions: 10,
-      text: q.text,
-      options: q.options,
-      correctIndex: q.correctIndex,
-      timeLimit: 12,
-    });
-    setTimeLeft(12);
-    timeLeftRef.current = 12;
-    setSelectedOption(null);
-    setHasAnswered(false);
-    hasAnsweredRef.current = false;
-    setOpponentAnswered(false);
-    setRoundResult(null);
-
-    // Bot simulyatsiyasi
-    clearTimeout(botAnswerTimerRef.current);
-    const botDelay = Math.floor(Math.random() * 4000) + 3500;
-    botAnswerTimerRef.current = setTimeout(() => {
-      if (stageRef.current === STAGES.GAME_OVER) return;
-      setOpponentAnswered(true);
-      const isCorrect = Math.random() < 0.7;
-      if (isCorrect) {
-        setOpponentScore((prev) => {
-          const newVal = prev + 140;
-          opponentScoreRef.current = newVal;
-          return newVal;
-        });
+  const loadLocalQuestion = useCallback(
+    (idx) => {
+      if (idx >= 10) {
+        finishLocalBattle();
+        return;
       }
-    }, botDelay);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      const q = localQuestionsRef.current[idx];
+      setStage(STAGES.BATTLE);
+      stageRef.current = STAGES.BATTLE;
+      setCurrentQIndex(idx);
+      currentQIndexRef.current = idx;
+      const nextQ = {
+        questionIndex: idx,
+        totalQuestions: 10,
+        text: q.text,
+        options: q.options,
+        correctIndex: q.correctIndex,
+        timeLimit: 12,
+      };
+      currentQuestionRef.current = nextQ;
+      setCurrentQuestion(nextQ);
+      setTimeLeft(12);
+      timeLeftRef.current = 12;
+      setSelectedOption(null);
+      setHasAnswered(false);
+      hasAnsweredRef.current = false;
+      setOpponentAnswered(false);
+      setRoundResult(null);
+
+      clearTimeout(botAnswerTimerRef.current);
+      const botDelay = Math.floor(Math.random() * 4000) + 3500;
+      botAnswerTimerRef.current = setTimeout(() => {
+        if (stageRef.current === STAGES.GAME_OVER) return;
+        setOpponentAnswered(true);
+        const isCorrect = Math.random() < 0.7;
+        if (isCorrect) {
+          const nextOpp = opponentScoreRef.current + 140;
+          opponentScoreRef.current = nextOpp;
+          setOpponentScore(nextOpp);
+        }
+      }, botDelay);
+    },
+    [finishLocalBattle],
+  );
 
   const startStandaloneBotMode = useCallback(() => {
-    // Bir martadan ko'p ishlamasligi uchun guard
     if (standaloneModeStartedRef.current) return;
-    // Agar allaqachon match topilgan bo'lsa, bot mode kerak emas
     if (stageRef.current !== STAGES.MATCHMAKING) return;
 
     standaloneModeStartedRef.current = true;
 
     clearTimeout(botMatchTimerRef.current);
     botMatchTimerRef.current = setTimeout(() => {
-      // Oxirgi tekshiruv
       if (stageRef.current !== STAGES.MATCHMAKING) return;
 
       const bot = {
@@ -170,6 +220,7 @@ export default function OctagonBattle() {
         xp: Math.floor(Math.random() * 300) + 120,
         profilePic: "",
       };
+      opponentRef.current = bot;
       setOpponent(bot);
       setStage(STAGES.COUNTDOWN);
       stageRef.current = STAGES.COUNTDOWN;
@@ -367,61 +418,33 @@ export default function OctagonBattle() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category, difficulty, battleSessionNonce]);
 
-  // Savol taymeri
-  useEffect(() => {
-    if (stage === STAGES.BATTLE && timeLeft > 0) {
-      timerRef.current = setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            clearInterval(timerRef.current);
-            handleTimeExpire();
-            return 0;
-          }
-          if (prev <= 4) sfx.playTick(true);
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => clearInterval(timerRef.current);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, currentQIndex]);
-
-  const handleTimeExpire = () => {
-    if (!hasAnsweredRef.current) {
-      handleAnswerSelect(-1); // time expired
-    }
-  };
-
   // Javob tanlash
-  const handleAnswerSelect = (optionIndex) => {
-    if (hasAnsweredRef.current) return;
-    setHasAnswered(true);
-    hasAnsweredRef.current = true;
-    setSelectedOption(optionIndex);
+  const handleAnswerSelect = useCallback(
+    (optionIndex) => {
+      if (hasAnsweredRef.current) return;
+      setHasAnswered(true);
+      hasAnsweredRef.current = true;
+      setSelectedOption(optionIndex);
 
-    const currentSocket = socketRef.current;
-    const currentMatchData = matchDataRef.current;
+      const currentSocket = socketRef.current;
+      const currentMatchData = matchDataRef.current;
 
-    // Agar socket ulangan bo'lsa
-    if (currentSocket?.connected && currentMatchData?.roomId) {
-      currentSocket.emit("octagon:submit_answer", {
-        roomId: currentMatchData.roomId,
-        questionIndex: currentQIndexRef.current,
-        answerIndex: optionIndex,
-        timeRemaining: timeLeftRef.current,
-      });
-    } else {
-      // Local bot mode
-      setCurrentQuestion((cq) => {
+      if (currentSocket?.connected && currentMatchData?.roomId) {
+        currentSocket.emit("octagon:submit_answer", {
+          roomId: currentMatchData.roomId,
+          questionIndex: currentQIndexRef.current,
+          answerIndex: optionIndex,
+          timeRemaining: timeLeftRef.current,
+        });
+      } else {
+        const cq = currentQuestionRef.current;
         const isCorrect = optionIndex === cq?.correctIndex;
         const points = isCorrect ? 100 + timeLeftRef.current * 10 : 0;
         if (isCorrect) {
           sfx.playCorrect();
-          setMyScore((prev) => {
-            const newVal = prev + points;
-            myScoreRef.current = newVal;
-            return newVal;
-          });
+          const newScore = myScoreRef.current + points;
+          myScoreRef.current = newScore;
+          setMyScore(newScore);
         } else {
           sfx.playWrong();
         }
@@ -434,60 +457,47 @@ export default function OctagonBattle() {
         localNextTimerRef.current = setTimeout(() => {
           loadLocalQuestion(currentQIndexRef.current + 1);
         }, 2000);
+      }
+    },
+    [loadLocalQuestion],
+  );
 
-        return cq;
-      });
+  const handleTimeExpire = useCallback(() => {
+    if (!hasAnsweredRef.current) {
+      handleAnswerSelect(-1);
     }
-  };
+  }, [handleAnswerSelect]);
 
-  // Local game over
-  const finishLocalBattle = () => {
-    setStage(STAGES.GAME_OVER);
-    stageRef.current = STAGES.GAME_OVER;
-
-    const finalMy = myScoreRef.current;
-    const finalOpp = opponentScoreRef.current;
-
-    const win = finalMy > finalOpp;
-    const draw = finalMy === finalOpp;
-
-    const diffXpMap = {
-      murakkab: { win: 60, lose: -40, draw: 20 },
-      qiyin: { win: 40, lose: -25, draw: 15 },
-      oson: { win: 30, lose: -15, draw: 10 },
-    };
-    const xpConfig =
-      (category === "matematika" ? diffXpMap[difficulty] : null) || {
-        win: 30,
-        lose: -15,
-        draw: 10,
-      };
-
-    const xp = win ? xpConfig.win : draw ? xpConfig.draw : xpConfig.lose;
-
-    // XP update
-    updateStoredAuthUserFields((u) => ({
-      ...u,
-      xp: Math.max(0, (u.xp || 0) + xp),
-    }));
-
-    const payload = {
-      result: win ? "victory" : draw ? "draw" : "defeat",
-      xpChange: xp,
-      yourScore: finalMy,
-      opponentScore: finalOpp,
-      opponent: opponent || { name: "Raqib" },
-      difficulty: category === "matematika" ? difficulty : undefined,
-    };
-    setFinalResult(payload);
-
-    if (win) {
-      sfx.playFanfare();
-      confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
-    } else {
-      sfx.playWrong();
+  // Savol taymeri (state updater ichida hech qanday side-effect yo'q)
+  useEffect(() => {
+    if (stage !== STAGES.BATTLE || timeLeftRef.current <= 0) {
+      return undefined;
     }
-  };
+
+    timerRef.current = setInterval(() => {
+      const prev = timeLeftRef.current;
+      if (prev <= 1) {
+        timeLeftRef.current = 0;
+        setTimeLeft(0);
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+        handleTimeExpire();
+        return;
+      }
+
+      const next = prev - 1;
+      timeLeftRef.current = next;
+      setTimeLeft(next);
+      if (prev <= 4) {
+        sfx.playTick(true);
+      }
+    }, 1000);
+
+    return () => {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    };
+  }, [stage, currentQIndex, handleTimeExpire]);
 
   // Navbatdan chiqish
   const handleLeaveQueue = () => {

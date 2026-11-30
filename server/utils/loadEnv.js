@@ -16,7 +16,6 @@ function applyNonEmptyEnvFile(filePath) {
   }
 }
 
-// Load local .env overrides (only non-empty values), then .env.example as non-overriding fallback
+// Load local .env overrides (only non-empty values)
 applyNonEmptyEnvFile(path.resolve(__dirname, "../../.env"));
 applyNonEmptyEnvFile(path.resolve(__dirname, "../.env"));
-dotenv.config({ path: path.resolve(__dirname, "../../.env.example") });

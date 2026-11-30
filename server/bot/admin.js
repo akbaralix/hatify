@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import { Markup } from "telegraf";
 import User, { hasActivePro } from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
@@ -19,6 +18,8 @@ import {
   getServerStats,
 } from "../services/analyticsService.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
+import { escapeRegex, isValidObjectId } from "../utils/validators.js";
+import { TtlMap } from "../utils/ttlMap.js";
 
 export const ADMIN_BUTTON_LABELS = {
   OVERVIEW: "📊 Bosh Panel",
@@ -32,8 +33,6 @@ export const ADMIN_BUTTON_LABELS = {
 };
 
 const ADMIN_BUTTON_SET = new Set(Object.values(ADMIN_BUTTON_LABELS));
-
-const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function getAdminIds(defaultAdminId) {
   const ids = new Set();
@@ -365,9 +364,10 @@ export async function renderServerMessage() {
   return text;
 }
 
-// Interaktiv admin holatlari (faqat tugmalar orqali boshqariladi)
-const adminInteractionMode = new Map(); // userId -> "broadcast" | "pro_lookup"
-const broadcastDrafts = new Map();
+// Interaktiv admin holatlari (faqat tugmalar orqali boshqariladi, 15 daqiqa TTL)
+const ADMIN_INTERACTION_TTL_MS = 15 * 60 * 1000;
+const adminInteractionMode = new TtlMap(ADMIN_INTERACTION_TTL_MS); // userId -> "broadcast" | "pro_lookup"
+const broadcastDrafts = new TtlMap(ADMIN_INTERACTION_TTL_MS);
 
 function clearAdminInteraction(userId) {
   adminInteractionMode.delete(userId);
@@ -462,7 +462,7 @@ async function findTargetUserForPro(rawIdentifier) {
       { username: cleanId.toLowerCase() },
       { telegramUsername: new RegExp(`^${escaped}$`, "i") },
     ];
-    if (mongoose.Types.ObjectId.isValid(cleanId) && cleanId.length === 24) {
+    if (isValidObjectId(cleanId)) {
       orClauses.push({ _id: cleanId });
     }
     return await User.findOne({ $or: orClauses }).lean();
@@ -483,7 +483,7 @@ async function updateTargetUserPro(targetId, mode) {
     nextIsPro && days ? new Date(Date.now() + days * 24 * 60 * 60 * 1000) : null;
 
   if (isDbConnected()) {
-    if (!mongoose.Types.ObjectId.isValid(targetId)) return null;
+    if (!isValidObjectId(targetId)) return null;
     return await User.findOneAndUpdate(
       { _id: targetId },
       { $set: { isPro: nextIsPro, proUntil: nextProUntil } },

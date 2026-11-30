@@ -34,6 +34,7 @@ import { FaDiamond } from "react-icons/fa6";
 import { toast } from "react-toastify";
 import { sfx } from "../../utils/soundEffects.js";
 import { getAuthToken, getStoredAuthUser } from "../../utils/authSession.js";
+import { getMigratedStorageItem } from "../../utils/storageMigration.js";
 import { getVisitorId } from "../../utils/visitorId.js";
 import { endGameSession } from "../../api/quizApi.js";
 import KahootCountdown from "./countdown.jsx";
@@ -55,7 +56,8 @@ import lobbyStatsAudio from "../../assets/Video Project 4.m4a";
 import LiveReactions from "./LiveReactions.jsx";
 import "./LiveHost.css";
 
-const HOST_BG_STORAGE_KEY = "ziyo_host_bg_theme";
+const HOST_BG_STORAGE_KEY = "hatify_host_bg_theme";
+const LEGACY_HOST_BG_STORAGE_KEY = "ziyo_host_bg_theme";
 
 const QUIZ_BACKGROUNDS = [
   { id: "default", label: "Klassik arena", src: backgroundImage },
@@ -137,7 +139,10 @@ export default function LiveHost() {
   );
   const [selectedBgId, setSelectedBgId] = useState(() => {
     try {
-      const saved = localStorage.getItem(HOST_BG_STORAGE_KEY);
+      const saved = getMigratedStorageItem(
+        HOST_BG_STORAGE_KEY,
+        LEGACY_HOST_BG_STORAGE_KEY,
+      );
       if (saved && QUIZ_BACKGROUNDS.some((bg) => bg.id === saved)) {
         return saved;
       }
@@ -176,6 +181,8 @@ export default function LiveHost() {
 
   const timerRef = useRef(null);
   const socketRef = useRef(null);
+  const confettiRafRef = useRef(null);
+  const isMountedRef = useRef(true);
 
   const audioRef = useRef(null); // lobby join musiqasi (liveResponseWait)
   const waitAudios = useRef([]); // question musiqalari (lobbyAudio 0,1,2)
@@ -330,8 +337,6 @@ export default function LiveHost() {
         const activeWait = waitAudios.current[waitAudioIndex];
         if (activeWait) activeWait.currentTime = 0;
         safePlay(activeWait);
-      } else if (gameState === "answer" || gameState === "ended") {
-        if (audioStatsRef.current) audioStatsRef.current.currentTime = 0;
       }
     }
 
@@ -342,11 +347,27 @@ export default function LiveHost() {
     };
   }, [gameState, isCountingDown, isMuted, safePlay, waitAudioIndex]);
 
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (confettiRafRef.current) {
+        cancelAnimationFrame(confettiRafRef.current);
+        confettiRafRef.current = null;
+      }
+    };
+  }, []);
+
   const triggerConfetti = useCallback(() => {
+    if (confettiRafRef.current) {
+      cancelAnimationFrame(confettiRafRef.current);
+      confettiRafRef.current = null;
+    }
     const end = Date.now() + 3.5 * 1000;
     const colors = ["#bb0000", "#ffffff", "#2563eb", "#eab308", "#10b981"];
 
     (function frame() {
+      if (!isMountedRef.current) return;
       confetti({
         particleCount: 4,
         angle: 60,
@@ -363,7 +384,9 @@ export default function LiveHost() {
       });
 
       if (Date.now() < end) {
-        requestAnimationFrame(frame);
+        confettiRafRef.current = requestAnimationFrame(frame);
+      } else {
+        confettiRafRef.current = null;
       }
     })();
   }, []);
@@ -1242,7 +1265,7 @@ export default function LiveHost() {
 
               <div className="host-question-banner">
                 {isTrueFalseQ && (
-                  <span className="host-tf-type-tag">To'ri / Noto'ri</span>
+                  <span className="host-tf-type-tag">To&apos;g&apos;ri / Noto&apos;g&apos;ri</span>
                 )}
                 <h1>{currentQuestion.text}</h1>
               </div>
@@ -1284,7 +1307,7 @@ export default function LiveHost() {
           return (
             <div className="host-answer-view">
               <div className="answer-header-box">
-                <h2>Natijalar & To'ri javob</h2>
+                <h2>Natijalar & To&apos;g&apos;ri javob</h2>
                 <button
                   type="button"
                   className="host-next-btn"
@@ -1771,7 +1794,7 @@ export default function LiveHost() {
                           <strong>Avtomatik o'tkazish</strong>
                           <span>
                             {avtoNextResponse
-                              ? "Avtomatik o'tishni o'chrish"
+                              ? "Avtomatik o'tishni o'chirish"
                               : "Javobdan so'ng keyingi savolga avtomatik o'tish"}
                           </span>
                         </div>

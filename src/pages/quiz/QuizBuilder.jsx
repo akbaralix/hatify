@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   FaPlus,
@@ -136,6 +136,16 @@ export default function QuizBuilder() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const saveNavTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (saveNavTimerRef.current) {
+        clearTimeout(saveNavTimerRef.current);
+        saveNavTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const getAiPrompt = () => {
     const topic = aiTopic.trim() || "Umumiy bilimlar";
@@ -203,7 +213,10 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
   };
 
   // JSON matnini yoki obyektini tekshirib, toza savollar massiviga aylantirish
-  const parseAndValidateQuestions = (rawInput) => {
+  const parseAndValidateQuestions = (
+    rawInput,
+    { defaultFormat = aiFormat, defaultTimeLimit = aiTimeLimit } = {},
+  ) => {
     let parsed = rawInput;
 
     if (typeof rawInput === "string") {
@@ -238,7 +251,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
 
       const isTrueFalseItem =
         item.type === "true_false" ||
-        aiFormat === "true_false" ||
+        defaultFormat === "true_false" ||
         (Array.isArray(rawOpts) && rawOpts.length === 2) ||
         typeof item.isTrue === "boolean" ||
         typeof item.correct === "boolean";
@@ -277,7 +290,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
           text: String(questionText).trim(),
           options: [opt0, opt1],
           correctIndex: tfCorrect,
-          timeLimit: Number(item.timeLimit) || aiTimeLimit || 20,
+          timeLimit: Number(item.timeLimit) || defaultTimeLimit || 20,
           points: Number(item.points) || 100,
           explanation: item.explanation ? String(item.explanation).trim() : "",
         };
@@ -321,7 +334,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
         text: String(questionText).trim(),
         options: finalOptions,
         correctIndex: correct,
-        timeLimit: Number(item.timeLimit) || aiTimeLimit || 20,
+        timeLimit: Number(item.timeLimit) || defaultTimeLimit || 20,
         points: Number(item.points) || 100,
         explanation: item.explanation ? String(item.explanation).trim() : "",
       };
@@ -337,7 +350,10 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
     }
 
     try {
-      const validated = parseAndValidateQuestions(aiJsonInput);
+      const validated = parseAndValidateQuestions(aiJsonInput, {
+        defaultFormat: aiFormat,
+        defaultTimeLimit: aiTimeLimit,
+      });
 
       if (!title.trim() && aiTopic.trim()) {
         setTitle(`${aiTopic.trim()} viktorinasi`);
@@ -383,7 +399,10 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
         throw new Error("AI savollar yaratmadi, qayta urinib ko'ring");
       }
 
-      const validated = parseAndValidateQuestions(generated);
+      const validated = parseAndValidateQuestions(generated, {
+        defaultFormat: aiFormat,
+        defaultTimeLimit: aiTimeLimit,
+      });
 
       if (!title.trim() && topic) {
         const suffix =
@@ -707,7 +726,11 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
       }
 
       setSaveSuccess(true);
-      setTimeout(() => {
+      if (saveNavTimerRef.current) {
+        clearTimeout(saveNavTimerRef.current);
+      }
+      saveNavTimerRef.current = setTimeout(() => {
+        saveNavTimerRef.current = null;
         navigate("/profil");
       }, 1200);
     } catch (err) {

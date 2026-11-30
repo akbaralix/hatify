@@ -1,4 +1,8 @@
 import { getAuthToken, clearAuthSession } from "../utils/authSession.js";
+import {
+  normalizeApiError,
+  shouldSuppressApiConsoleError,
+} from "./apiError.js";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "";
 
@@ -15,7 +19,7 @@ export async function apiClient(endpoint, options = {}) {
   };
 
   const config = {
-    credentials: "same-origin",
+    credentials: "include",
     ...options,
     headers,
   };
@@ -48,16 +52,18 @@ export async function apiClient(endpoint, options = {}) {
       );
       apiErr.status = response.status;
       apiErr.code = data.code || "";
+      apiErr.offline = Boolean(data.offline || response.status === 503);
       apiErr.data = data;
       throw apiErr;
     }
 
     return data;
   } catch (error) {
-    if (error?.status !== 401) {
-      console.error(`API Error [${endpoint}]:`, error);
+    const normalizedError = normalizeApiError(error);
+    if (!shouldSuppressApiConsoleError(normalizedError)) {
+      console.error(`API Error [${endpoint}]:`, normalizedError);
     }
-    throw error;
+    throw normalizedError;
   }
 }
 

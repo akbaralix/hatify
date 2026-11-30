@@ -10,6 +10,7 @@ import {
 } from "../db/memoryStore.js";
 import { JWT_SECRET } from "../utils/jwtSecret.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
+import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 
 const COUNTDOWN_MS = 3500;
 const LOBBY_DISCONNECT_GRACE_MS = 45000;
@@ -472,7 +473,6 @@ export function initSocketIO(io) {
         playerToken,
         name,
         profilePic,
-        userId,
       } = {}) => {
         if (!sessionId) {
           return socket.emit("player:join:error", {
@@ -480,10 +480,10 @@ export function initSocketIO(io) {
           });
         }
 
-        const effectiveUserId =
-          socket.userId || (typeof userId === "string" && userId ? userId : null);
+        const effectiveUserId = socket.userId ? String(socket.userId) : null;
         const cleanName =
           typeof name === "string" ? name.trim().slice(0, 30) : "";
+        const sanitizedAvatarInput = sanitizeMediaUrl(profilePic, null);
 
         try {
           await withSessionLock(sessionId, async () => {
@@ -525,8 +525,8 @@ export function initSocketIO(io) {
               player.socketId = socket.id;
               player.connected = true;
               player.lastSeenAt = new Date();
-              if (profilePic && typeof profilePic === "string") {
-                player.profilePic = profilePic;
+              if (sanitizedAvatarInput !== null) {
+                player.profilePic = sanitizedAvatarInput;
               }
               await persistSession(session);
 
@@ -725,10 +725,10 @@ export function initSocketIO(io) {
             const newPlayer = {
               _id: session._isMemory ? generateMemoryId() : undefined,
               socketId: socket.id,
-              userId: effectiveUserId || socket.userId || null,
+              userId: effectiveUserId,
               playerToken: generatedPlayerToken,
               name: cleanName,
-              profilePic: typeof profilePic === "string" ? profilePic : "",
+              profilePic: sanitizedAvatarInput ?? "",
               score: 0,
               streak: 0,
               connected: true,
@@ -802,12 +802,15 @@ export function initSocketIO(io) {
               return;
             }
 
-            player.profilePic = profilePic;
+            const safePic = sanitizeMediaUrl(profilePic, null);
+            if (safePic === null) return;
+
+            player.profilePic = safePic;
             await persistSession(session);
 
             io.to(`session:${sId}`).emit("player:avatar:updated", {
               playerId: String(pId),
-              profilePic,
+              profilePic: safePic,
             });
           });
         } catch (err) {

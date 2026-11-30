@@ -64,6 +64,6 @@ export function logout() {
   const baseUrl = import.meta.env.VITE_API_URL || "";
   fetch(`${baseUrl}/api/auth/logout`, {
     method: "POST",
-    credentials: "same-origin",
+    credentials: "include",
   }).catch(() => {});
 }
