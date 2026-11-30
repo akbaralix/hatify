@@ -82,6 +82,7 @@ const slideItemSchema = new mongoose.Schema(
     quote: { type: String, default: "", maxlength: 800 },
     imageKeyword: { type: String, default: "", maxlength: 200 },
     imageKey: { type: String, default: "", maxlength: 40 },
+    imageUrl: { type: String, default: "", maxlength: 1000 },
   },
   { _id: false },
 );

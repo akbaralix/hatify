@@ -12,6 +12,11 @@ import {
   findMemorySlideDecksByOwner,
   updateMemorySlideDeckByIdAndOwner,
 } from "../db/memoryStore.js";
+import {
+  fetchProxiedImage,
+  isSafeStoredSlideImageUrl,
+  searchTopicImages,
+} from "../services/slideImageService.js";
 
 function isValidDbId(id) {
   return typeof id === "string" && mongoose.Types.ObjectId.isValid(id);
@@ -107,6 +112,7 @@ function normalizeAndValidateSlideDeckPayload(body = {}) {
       quote: cleanStr(s?.quote, 800),
       imageKeyword: cleanStr(s?.imageKeyword, 200),
       imageKey,
+      imageUrl: isSafeStoredSlideImageUrl(s?.imageUrl),
     };
   });
 
@@ -146,6 +152,7 @@ function toDeckSummary(doc) {
       title: first.title || obj.title,
       subtitle: first.subtitle || "",
       imageKey: first.imageKey || "",
+      imageUrl: isSafeStoredSlideImageUrl(first.imageUrl),
     },
   };
 }
@@ -281,5 +288,43 @@ export async function deleteSlideDeck(req, res) {
   } catch (err) {
     console.error("deleteSlideDeck error:", err);
     return res.status(500).json({ error: "Taqdimotni o'chirishda xatolik" });
+  }
+}
+
+export async function searchSlideImagesHandler(req, res) {
+  try {
+    const rawQ = typeof req.query?.q === "string" ? req.query.q.trim() : "";
+    if (!rawQ) {
+      return res.status(400).json({ error: "Qidiruv so'rovi kiritilmadi" });
+    }
+    const images = await searchTopicImages(rawQ, 8);
+    return res.json({
+      images: images.map((img) => ({
+        url: img.proxyUrl,
+        alt: img.alt,
+        source: img.source,
+      })),
+    });
+  } catch (err) {
+    console.error("searchSlideImagesHandler error:", err);
+    return res.status(500).json({ error: "Rasmlarni qidirishda xatolik" });
+  }
+}
+
+export async function proxySlideImageHandler(req, res) {
+  try {
+    const rawUrl = typeof req.query?.url === "string" ? req.query.url : "";
+    const { buffer, contentType } = await fetchProxiedImage(rawUrl);
+    res.set({
+      "Content-Type": contentType,
+      "Content-Length": String(buffer.length),
+      "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+      "Cross-Origin-Resource-Policy": "same-origin",
+    });
+    return res.send(buffer);
+  } catch (err) {
+    const status = err?.status && err.status >= 400 && err.status < 600 ? err.status : 502;
+    return res.status(status).json({ error: err?.message || "Rasm yuklanmadi" });
   }
 }

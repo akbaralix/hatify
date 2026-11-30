@@ -1,7 +1,13 @@
+import mongoose from "mongoose";
 import { Markup } from "telegraf";
-import User from "../db/User/User.js";
+import User, { hasActivePro } from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
-import { listMemoryUsers } from "../db/memoryStore.js";
+import {
+  findMemoryUserById,
+  findMemoryUserByIdentifier,
+  listMemoryUsers,
+  saveMemoryUser,
+} from "../db/memoryStore.js";
 import {
   formatTashkentTime,
   getFullDashboardStats,
@@ -13,6 +19,21 @@ import {
   getServerStats,
 } from "../services/analyticsService.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
+
+export const ADMIN_BUTTON_LABELS = {
+  OVERVIEW: "📊 Bosh Panel",
+  TRAFFIC: "🟢 Onlayn & Tashrif",
+  USERS: "👥 Foydalanuvchilar",
+  QUIZZES: "🎯 O'yinlar & Quiz",
+  OTP: "🔐 OTP & Kirish",
+  SERVER: "🖥 Server holati",
+  PRO: "💎 PRO boshqaruvi",
+  BROADCAST: "📢 Xabar yuborish",
+};
+
+const ADMIN_BUTTON_SET = new Set(Object.values(ADMIN_BUTTON_LABELS));
+
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function getAdminIds(defaultAdminId) {
   const ids = new Set();
@@ -50,7 +71,17 @@ function formatStudyPlace(place) {
   return "—";
 }
 
-// Boshqaruv tugmalari (Inline Keyboards)
+// Faqat admin uchun ko'rinadigan doimiy pastki tugmalar (Reply Keyboard)
+export function getAdminReplyKeyboard() {
+  return Markup.keyboard([
+    [ADMIN_BUTTON_LABELS.OVERVIEW, ADMIN_BUTTON_LABELS.TRAFFIC],
+    [ADMIN_BUTTON_LABELS.USERS, ADMIN_BUTTON_LABELS.QUIZZES],
+    [ADMIN_BUTTON_LABELS.OTP, ADMIN_BUTTON_LABELS.SERVER],
+    [ADMIN_BUTTON_LABELS.PRO, ADMIN_BUTTON_LABELS.BROADCAST],
+  ]).resize();
+}
+
+// Xabar ostidagi boshqaruv tugmalari (Inline Keyboards)
 export function getAdminKeyboard(currentSection = "overview") {
   return Markup.inlineKeyboard([
     [
@@ -90,7 +121,10 @@ export function getAdminKeyboard(currentSection = "overview") {
       ),
     ],
     [
+      Markup.button.callback("💎 PRO boshqaruvi", "admin:pro_prompt"),
       Markup.button.callback("📢 Xabar yuborish", "admin:broadcast_prompt"),
+    ],
+    [
       Markup.button.callback("🔄 Yangilash", `admin:refresh:${currentSection}`),
     ],
   ]);
@@ -163,7 +197,8 @@ export async function renderUsersMessage() {
     users.topUsers.forEach((u, i) => {
       const medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"];
       const fullName = `${u.firstName || ""} ${u.lastName || ""}`.trim() || "Foydalanuvchi";
-      text += `${medals[i]} <b>${escapeHtml(fullName)}</b> (${formatUserHandle(u)})\n`;
+      const proTag = hasActivePro(u) ? " · 💎 PRO" : "";
+      text += `${medals[i]} <b>${escapeHtml(fullName)}</b> (${formatUserHandle(u)})${proTag}\n`;
       text += `   └ ⚡ <code>${formatNum(u.xp)} XP</code> · 📍 ${formatStudyPlace(u.studyPlace)}\n`;
     });
   } else {
@@ -179,7 +214,8 @@ export async function renderUsersMessage() {
           })
         : "—";
       const fullName = `${u.firstName || ""} ${u.lastName || ""}`.trim() || "Foydalanuvchi";
-      text += `• <b>${escapeHtml(fullName)}</b> (${formatUserHandle(u)}) — <i>${dateStr}</i>\n`;
+      const proTag = hasActivePro(u) ? " · 💎 PRO" : "";
+      text += `• <b>${escapeHtml(fullName)}</b> (${formatUserHandle(u)})${proTag} — <i>${dateStr}</i>\n`;
     });
   } else {
     text += `<i>Hozircha ma'lumot yo'q</i>\n`;
@@ -329,9 +365,14 @@ export async function renderServerMessage() {
   return text;
 }
 
-// Broadcast holati (admin ID -> kutilayotgan rejim / tayyor matn)
-const broadcastPendingAdmins = new Set();
+// Interaktiv admin holatlari (faqat tugmalar orqali boshqariladi)
+const adminInteractionMode = new Map(); // userId -> "broadcast" | "pro_lookup"
 const broadcastDrafts = new Map();
+
+function clearAdminInteraction(userId) {
+  adminInteractionMode.delete(userId);
+  broadcastDrafts.delete(userId);
+}
 
 async function getBroadcastRecipients() {
   const users = isDbConnected()
@@ -348,6 +389,21 @@ async function getBroadcastRecipients() {
     if (cleanId) uniqueIds.add(cleanId);
   }
   return [...uniqueIds];
+}
+
+async function promptBroadcastStart(ctx, userId) {
+  broadcastDrafts.delete(userId);
+  adminInteractionMode.set(userId, "broadcast");
+  await ctx.reply(
+    "📢 <b>Barcha foydalanuvchilarga xabar yuborish</b>\n\n" +
+      "Yubormoqchi bo'lgan xabaringiz matnini yozib yuboring:",
+    {
+      parse_mode: "HTML",
+      ...Markup.inlineKeyboard([
+        [Markup.button.callback("❌ Bekor qilish", "admin:broadcast_cancel")],
+      ]),
+    },
+  );
 }
 
 async function promptBroadcastPreview(ctx, userId, messageText) {
@@ -379,149 +435,124 @@ async function promptBroadcastPreview(ctx, userId, messageText) {
   );
 }
 
-// Admin komandalari va callbacklarini ro'yxatga olish
+async function promptProLookup(ctx, userId) {
+  broadcastDrafts.delete(userId);
+  adminInteractionMode.set(userId, "pro_lookup");
+  await ctx.reply(
+    "💎 <b>PRO obunani boshqarish</b>\n" +
+      "━━━━━━━━━━━━━━━━━━━━━━\n\n" +
+      "Foydalanuvchining <code>@username</code> yoki <b>Telegram ID</b> sini yozib yuboring:",
+    {
+      parse_mode: "HTML",
+      ...Markup.inlineKeyboard([
+        [Markup.button.callback("❌ Bekor qilish", "admin:pro_cancel")],
+      ]),
+    },
+  );
+}
+
+async function findTargetUserForPro(rawIdentifier) {
+  const cleanId = String(rawIdentifier || "").replace(/^@/, "").trim();
+  if (!cleanId) return null;
+
+  if (isDbConnected()) {
+    const escaped = escapeRegex(cleanId);
+    const orClauses = [
+      { telegramId: cleanId },
+      { username: cleanId.toLowerCase() },
+      { telegramUsername: new RegExp(`^${escaped}$`, "i") },
+    ];
+    if (mongoose.Types.ObjectId.isValid(cleanId) && cleanId.length === 24) {
+      orClauses.push({ _id: cleanId });
+    }
+    return await User.findOne({ $or: orClauses }).lean();
+  }
+
+  return findMemoryUserByIdentifier(cleanId);
+}
+
+async function updateTargetUserPro(targetId, mode) {
+  const isRevoke = mode === "off";
+  const days =
+    !isRevoke && /^\d+$/.test(mode)
+      ? Math.min(Math.max(Number(mode), 1), 3650)
+      : null;
+
+  const nextIsPro = !isRevoke;
+  const nextProUntil =
+    nextIsPro && days ? new Date(Date.now() + days * 24 * 60 * 60 * 1000) : null;
+
+  if (isDbConnected()) {
+    if (!mongoose.Types.ObjectId.isValid(targetId)) return null;
+    return await User.findOneAndUpdate(
+      { _id: targetId },
+      { $set: { isPro: nextIsPro, proUntil: nextProUntil } },
+      { returnDocument: "after" },
+    ).lean();
+  }
+
+  const memUser = findMemoryUserById(targetId);
+  if (!memUser) return null;
+  return saveMemoryUser({
+    ...memUser,
+    isPro: nextIsPro,
+    proUntil: nextProUntil,
+  });
+}
+
+function renderProUserCard(userDoc, noticeLine = "") {
+  const fullName =
+    `${userDoc.firstName || ""} ${userDoc.lastName || ""}`.trim() ||
+    "Foydalanuvchi";
+  const activePro = hasActivePro(userDoc);
+
+  let proStatusText = "❌ Faol emas (Oddiy)";
+  if (activePro) {
+    proStatusText = userDoc.proUntil
+      ? `💎 Faol (${new Date(userDoc.proUntil).toLocaleDateString("uz-UZ", { timeZone: "Asia/Tashkent" })} gacha)`
+      : "💎 Faol (Umrbod)";
+  }
+
+  let text = `💎 <b>PRO OBUNA BOSHQARUVI</b>\n`;
+  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  text += `👤 <b>Foydalanuvchi:</b> ${escapeHtml(fullName)}\n`;
+  text += `🔗 <b>Username:</b> ${formatUserHandle(userDoc)}\n`;
+  text += `🆔 <b>Telegram ID:</b> <code>${escapeHtml(String(userDoc.telegramId || "—"))}</code>\n`;
+  text += `📍 <b>Yo'nalish:</b> ${formatStudyPlace(userDoc.studyPlace)}\n`;
+  text += `⚡ <b>Tajriba:</b> <code>${formatNum(userDoc.xp)} XP</code>\n`;
+  text += `📌 <b>PRO holati:</b> <b>${proStatusText}</b>\n`;
+  if (noticeLine) {
+    text += `\n${noticeLine}\n`;
+  }
+  text += `\nQuyidagi tugmalardan birini tanlang:`;
+
+  const uid = String(userDoc._id);
+  const keyboard = Markup.inlineKeyboard([
+    [
+      Markup.button.callback("⚡ 7 kun", `admin:pro_set:${uid}:7`),
+      Markup.button.callback("💎 30 kun", `admin:pro_set:${uid}:30`),
+    ],
+    [
+      Markup.button.callback("♾ Umrbod PRO", `admin:pro_set:${uid}:lifetime`),
+      Markup.button.callback("🚫 PRO ni o'chirish", `admin:pro_set:${uid}:off`),
+    ],
+    [
+      Markup.button.callback("🔎 Boshqa foydalanuvchi", "admin:pro_prompt"),
+      Markup.button.callback("❌ Yopish", "admin:pro_cancel"),
+    ],
+  ]);
+
+  return { text, keyboard };
+}
+
+// Admin tugmalari, interaktiv jarayonlar va callbacklarni ro'yxatga olish
 export function handleRegisterAdmin(bot, defaultAdminId) {
   const checkAdmin = (ctx) => {
     const userId = ctx.from?.id;
     return isUserAdmin(userId, defaultAdminId);
   };
 
-  // /admin komandasi
-  bot.command("admin", async (ctx) => {
-    if (!checkAdmin(ctx)) {
-      return ctx.reply("❌ Sizda admin paneliga kirish huquqi mavjud emas.");
-    }
-
-    try {
-      const text = await renderOverviewMessage();
-      await ctx.reply(text, {
-        parse_mode: "HTML",
-        ...getAdminKeyboard("overview"),
-      });
-    } catch (error) {
-      console.error("Admin dashboard xatosi:", error);
-      await ctx.reply(
-        "❌ Ma'lumotlarni yuklashda xatolik yuz berdi: " + error.message,
-      );
-    }
-  });
-
-  // /stats komandasi
-  bot.command("stats", async (ctx) => {
-    if (!checkAdmin(ctx)) return;
-    try {
-      const text = await renderOverviewMessage();
-      await ctx.reply(text, {
-        parse_mode: "HTML",
-        ...getAdminKeyboard("overview"),
-      });
-    } catch (err) {
-      await ctx.reply("Xatolik: " + err.message);
-    }
-  });
-
-  // /online komandasi
-  bot.command("online", async (ctx) => {
-    if (!checkAdmin(ctx)) return;
-    try {
-      const text = await renderTrafficMessage();
-      await ctx.reply(text, {
-        parse_mode: "HTML",
-        ...getAdminKeyboard("traffic"),
-      });
-    } catch (err) {
-      await ctx.reply("Xatolik: " + err.message);
-    }
-  });
-
-  // /users komandasi
-  bot.command("users", async (ctx) => {
-    if (!checkAdmin(ctx)) return;
-    try {
-      const text = await renderUsersMessage();
-      await ctx.reply(text, {
-        parse_mode: "HTML",
-        ...getAdminKeyboard("users"),
-      });
-    } catch (err) {
-      await ctx.reply("Xatolik: " + err.message);
-    }
-  });
-
-  // /quizzes komandasi
-  bot.command("quizzes", async (ctx) => {
-    if (!checkAdmin(ctx)) return;
-    try {
-      const text = await renderQuizzesMessage();
-      await ctx.reply(text, {
-        parse_mode: "HTML",
-        ...getAdminKeyboard("quizzes"),
-      });
-    } catch (err) {
-      await ctx.reply("Xatolik: " + err.message);
-    }
-  });
-
-  // /otp komandasi
-  bot.command("otp", async (ctx) => {
-    if (!checkAdmin(ctx)) return;
-    try {
-      const text = await renderOtpMessage();
-      await ctx.reply(text, {
-        parse_mode: "HTML",
-        ...getAdminKeyboard("otp"),
-      });
-    } catch (err) {
-      await ctx.reply("Xatolik: " + err.message);
-    }
-  });
-
-  // /server komandasi
-  bot.command("server", async (ctx) => {
-    if (!checkAdmin(ctx)) return;
-    try {
-      const text = await renderServerMessage();
-      await ctx.reply(text, {
-        parse_mode: "HTML",
-        ...getAdminKeyboard("server"),
-      });
-    } catch (err) {
-      await ctx.reply("Xatolik: " + err.message);
-    }
-  });
-
-  // /broadcast komandasi
-  bot.command("broadcast", async (ctx) => {
-    if (!checkAdmin(ctx)) return;
-
-    const userId = String(ctx.from.id);
-    const messageText = ctx.message.text.replace(/^\/broadcast\s*/i, "").trim();
-    if (!messageText) {
-      broadcastDrafts.delete(userId);
-      broadcastPendingAdmins.add(userId);
-      await ctx.reply(
-        "📢 <b>Barcha foydalanuvchilarga xabar yuborish</b>\n\n" +
-          "Yubormoqchi bo'lgan xabaringiz matnini yozing (bekor qilish uchun /cancel):",
-        { parse_mode: "HTML" },
-      );
-      return;
-    }
-
-    await promptBroadcastPreview(ctx, userId, messageText);
-  });
-
-  // /cancel komandasi
-  bot.command("cancel", async (ctx) => {
-    if (!checkAdmin(ctx)) return;
-    const userId = String(ctx.from.id);
-    if (broadcastPendingAdmins.has(userId) || broadcastDrafts.has(userId)) {
-      broadcastPendingAdmins.delete(userId);
-      broadcastDrafts.delete(userId);
-      await ctx.reply("Xabar yuborish bekor qilindi. ❌");
-    }
-  });
-
-  // Inline callback querylarni boshqarish
+  // Inline callback querylarni boshqarish (faqat adminlar uchun)
   bot.on("callback_query", async (ctx, next) => {
     const data = ctx.callbackQuery?.data;
     if (!data || !data.startsWith("admin:")) {
@@ -568,15 +599,42 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
         const text = await renderServerMessage();
         await safeEditMessage(ctx, text, getAdminKeyboard("server"));
         await ctx.answerCbQuery("⚡ Server holati yangilandi");
-      } else if (data === "admin:broadcast_prompt") {
-        broadcastDrafts.delete(userId);
-        broadcastPendingAdmins.add(userId);
+      } else if (data === "admin:pro_prompt") {
         await ctx.answerCbQuery();
-        await ctx.reply(
-          "📢 <b>Barcha foydalanuvchilarga xabar yuborish</b>\n\n" +
-            "Yubormoqchi bo'lgan xabaringizni yozib yuboring (bekor qilish uchun: /cancel):",
-          { parse_mode: "HTML" },
+        await promptProLookup(ctx, userId);
+      } else if (data === "admin:pro_cancel") {
+        clearAdminInteraction(userId);
+        await ctx.answerCbQuery("Yopildi");
+        await safeEditMessage(ctx, "❌ PRO obuna boshqaruvi yopildi.", null);
+      } else if (data.startsWith("admin:pro_set:")) {
+        const parts = data.split(":");
+        const targetId = parts[2] || "";
+        const mode = parts[3] || "";
+        if (!targetId || !["7", "30", "lifetime", "off"].includes(mode)) {
+          await ctx.answerCbQuery("Noto'g'ri amal", { show_alert: true });
+          return;
+        }
+        const updatedUser = await updateTargetUserPro(targetId, mode);
+        if (!updatedUser) {
+          await ctx.answerCbQuery("Foydalanuvchi topilmadi", {
+            show_alert: true,
+          });
+          return;
+        }
+        const notice =
+          mode === "off"
+            ? "ℹ️ <b>PRO obuna bekor qilindi.</b>"
+            : mode === "lifetime"
+              ? "✅ <b>Umrbod PRO obuna yoqildi!</b>"
+              : `✅ <b>${mode} kunlik PRO obuna yoqildi!</b>`;
+        const { text, keyboard } = renderProUserCard(updatedUser, notice);
+        await safeEditMessage(ctx, text, keyboard);
+        await ctx.answerCbQuery(
+          mode === "off" ? "PRO o'chirildi" : "💎 PRO yangilandi",
         );
+      } else if (data === "admin:broadcast_prompt") {
+        await ctx.answerCbQuery();
+        await promptBroadcastStart(ctx, userId);
       } else if (data === "admin:broadcast_confirm") {
         const draft = broadcastDrafts.get(userId);
         if (!draft) {
@@ -585,13 +643,11 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
           });
           return;
         }
-        broadcastDrafts.delete(userId);
-        broadcastPendingAdmins.delete(userId);
+        clearAdminInteraction(userId);
         await ctx.answerCbQuery("Yuborish boshlandi...");
         await executeBroadcast(ctx, bot, draft);
       } else if (data === "admin:broadcast_cancel") {
-        broadcastDrafts.delete(userId);
-        broadcastPendingAdmins.delete(userId);
+        clearAdminInteraction(userId);
         await ctx.answerCbQuery("Bekor qilindi");
         await safeEditMessage(ctx, "❌ Xabar yuborish bekor qilindi.", null);
       } else {
@@ -605,20 +661,112 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
     }
   });
 
-  // Admin xabar yozganda (agar broadcast kutilayotgan bo'lsa)
+  // Faqat adminlar uchun pastki tugmalar (Reply Keyboard) va interaktiv kiritish oqimi
   bot.use(async (ctx, next) => {
     const userId = String(ctx.from?.id || "");
-    if (
-      userId &&
-      checkAdmin(ctx) &&
-      broadcastPendingAdmins.has(userId) &&
-      ctx.message?.text &&
-      !ctx.message.text.startsWith("/")
-    ) {
-      broadcastPendingAdmins.delete(userId);
-      await promptBroadcastPreview(ctx, userId, ctx.message.text.trim());
+    const rawText = ctx.message?.text;
+    if (!userId || !rawText || rawText.startsWith("/")) {
+      return next();
+    }
+
+    if (!checkAdmin(ctx)) {
+      return next();
+    }
+
+    const text = rawText.trim();
+
+    // 1. Doimiy pastki admin tugmalaridan biri bosilganda
+    if (ADMIN_BUTTON_SET.has(text)) {
+      clearAdminInteraction(userId);
+      try {
+        if (text === ADMIN_BUTTON_LABELS.OVERVIEW) {
+          const msg = await renderOverviewMessage();
+          await ctx.reply(msg, {
+            parse_mode: "HTML",
+            ...getAdminKeyboard("overview"),
+          });
+        } else if (text === ADMIN_BUTTON_LABELS.TRAFFIC) {
+          const msg = await renderTrafficMessage();
+          await ctx.reply(msg, {
+            parse_mode: "HTML",
+            ...getAdminKeyboard("traffic"),
+          });
+        } else if (text === ADMIN_BUTTON_LABELS.USERS) {
+          const msg = await renderUsersMessage();
+          await ctx.reply(msg, {
+            parse_mode: "HTML",
+            ...getAdminKeyboard("users"),
+          });
+        } else if (text === ADMIN_BUTTON_LABELS.QUIZZES) {
+          const msg = await renderQuizzesMessage();
+          await ctx.reply(msg, {
+            parse_mode: "HTML",
+            ...getAdminKeyboard("quizzes"),
+          });
+        } else if (text === ADMIN_BUTTON_LABELS.OTP) {
+          const msg = await renderOtpMessage();
+          await ctx.reply(msg, {
+            parse_mode: "HTML",
+            ...getAdminKeyboard("otp"),
+          });
+        } else if (text === ADMIN_BUTTON_LABELS.SERVER) {
+          const msg = await renderServerMessage();
+          await ctx.reply(msg, {
+            parse_mode: "HTML",
+            ...getAdminKeyboard("server"),
+          });
+        } else if (text === ADMIN_BUTTON_LABELS.PRO) {
+          await promptProLookup(ctx, userId);
+        } else if (text === ADMIN_BUTTON_LABELS.BROADCAST) {
+          await promptBroadcastStart(ctx, userId);
+        }
+      } catch (error) {
+        console.error("Admin reply button xatosi:", error);
+        await ctx.reply("❌ Ma'lumotlarni yuklashda xatolik yuz berdi.");
+      }
       return;
     }
+
+    // 2. Interaktiv rejim: PRO foydalanuvchi qidirish yoki Broadcast matni
+    const mode = adminInteractionMode.get(userId);
+    if (mode === "pro_lookup") {
+      adminInteractionMode.delete(userId);
+      try {
+        const found = await findTargetUserForPro(text);
+        if (!found) {
+          await ctx.reply(
+            `❌ Foydalanuvchi topilmadi: <code>${escapeHtml(text)}</code>\n\nQayta urinib ko'ring yoki bekor qiling.`,
+            {
+              parse_mode: "HTML",
+              ...Markup.inlineKeyboard([
+                [
+                  Markup.button.callback("🔎 Qayta qidirish", "admin:pro_prompt"),
+                  Markup.button.callback("❌ Yopish", "admin:pro_cancel"),
+                ],
+              ]),
+            },
+          );
+          return;
+        }
+
+        const { text: cardText, keyboard } = renderProUserCard(found);
+        await ctx.reply(cardText, {
+          parse_mode: "HTML",
+          ...keyboard,
+        });
+      } catch (err) {
+        console.error("Admin PRO lookup xatosi:", err);
+        await ctx.reply("❌ Foydalanuvchini qidirishda xatolik yuz berdi.");
+      }
+      return;
+    }
+
+    if (mode === "broadcast") {
+      adminInteractionMode.delete(userId);
+      await promptBroadcastPreview(ctx, userId, text);
+      return;
+    }
+
     return next();
   });
 }

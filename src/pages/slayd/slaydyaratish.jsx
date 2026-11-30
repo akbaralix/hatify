@@ -22,16 +22,25 @@ import {
   IoSearchOutline,
   IoFolderOpenOutline,
   IoDocumentsOutline,
+  IoLockClosedOutline,
+  IoDiamondOutline,
 } from "react-icons/io5";
 import { generateAiSlides } from "../../api/quizApi.js";
+import { getMe } from "../../api/authApi.js";
 import {
   createSlideDeck,
   deleteSlideDeck,
   getMySlideDecks,
   getSlideDeckById,
+  searchSlideImages,
   updateSlideDeck,
 } from "../../api/slideApi.js";
-import { getAuthToken, subscribeAuthToken } from "../../utils/authSession.js";
+import {
+  getAuthToken,
+  getStoredAuthUser,
+  subscribeAuthToken,
+  updateStoredAuthUserFields,
+} from "../../utils/authSession.js";
 import slideTechImg from "../../assets/images/slide_tech_innovation_1795968808009.jpg";
 import slideStrategyImg from "../../assets/images/slide_strategy_growth_1795968807755.jpg";
 import slideScienceImg from "../../assets/images/slide_science_research_1795968810312.jpg";
@@ -209,6 +218,14 @@ function pickContextualSlideImageKey(slide, index) {
   return SLIDE_IMAGE_KEYS[index % SLIDE_IMAGE_KEYS.length];
 }
 
+function isRemoteProxyImageUrl(url) {
+  return (
+    typeof url === "string" &&
+    url.startsWith("/api/slides/images/proxy?url=") &&
+    url.length <= 1000
+  );
+}
+
 function inferImageKeyFromUrl(url) {
   if (!url || typeof url !== "string") return "";
   const found = SLIDE_IMAGE_KEYS.find((k) => SLIDE_IMAGE_MAP[k] === url);
@@ -216,6 +233,19 @@ function inferImageKeyFromUrl(url) {
 }
 
 function resolveSlideImage(slide, index) {
+  const contextualKey = pickContextualSlideImageKey(slide, index);
+  const validKey =
+    slide?.imageKey && SLIDE_IMAGE_MAP[slide.imageKey]
+      ? slide.imageKey
+      : contextualKey;
+
+  if (isRemoteProxyImageUrl(slide?.imageUrl)) {
+    return {
+      imageKey: validKey,
+      imageUrl: slide.imageUrl,
+    };
+  }
+
   if (slide?.imageKey && SLIDE_IMAGE_MAP[slide.imageKey]) {
     return {
       imageKey: slide.imageKey,
@@ -232,10 +262,9 @@ function resolveSlideImage(slide, index) {
     !slide.imageUrl.includes("unsplash.com") &&
     !slide.imageUrl.includes("picsum.photos")
   ) {
-    return { imageKey: "", imageUrl: slide.imageUrl };
+    return { imageKey: validKey, imageUrl: slide.imageUrl };
   }
-  const fallbackKey = pickContextualSlideImageKey(slide, index);
-  return { imageKey: fallbackKey, imageUrl: SLIDE_IMAGE_MAP[fallbackKey] };
+  return { imageKey: validKey, imageUrl: SLIDE_IMAGE_MAP[validKey] };
 }
 
 function hydrateSlidesFromDb(rawSlides = []) {
@@ -262,6 +291,9 @@ function serializeSlidesForDb(slidesList = []) {
       (s.imageKey && SLIDE_IMAGE_MAP[s.imageKey] ? s.imageKey : "") ||
       inferImageKeyFromUrl(s.imageUrl) ||
       pickContextualSlideImageKey(s, idx);
+    const persistedImageUrl = isRemoteProxyImageUrl(s.imageUrl)
+      ? s.imageUrl
+      : "";
     return {
       id: s.id,
       layout: s.layout || (idx === 0 ? "cover" : "split"),
@@ -276,6 +308,7 @@ function serializeSlidesForDb(slidesList = []) {
       quote: s.quote || "",
       imageKeyword: s.imageKeyword || "",
       imageKey,
+      imageUrl: persistedImageUrl,
     };
   });
 }
@@ -382,18 +415,46 @@ function AutoTextarea({
   );
 }
 
-function SlideVisualFrame({ src, alt, onSwap, readOnly = false }) {
-  const [hasError, setHasError] = useState(false);
+function SlideVisualFrame({
+  src,
+  fallbackSrc = "",
+  alt,
+  onSwap,
+  isSwapping = false,
+  readOnly = false,
+}) {
+  const [failedPrimary, setFailedPrimary] = useState(false);
+  const [failedFallback, setFailedFallback] = useState(false);
+
+  useEffect(() => {
+    setFailedPrimary(false);
+    setFailedFallback(false);
+  }, [src, fallbackSrc]);
+
+  const activeSrc =
+    !failedPrimary && src
+      ? src
+      : !failedFallback && fallbackSrc
+        ? fallbackSrc
+        : "";
+
+  const handleImgError = () => {
+    if (!failedPrimary && src && fallbackSrc && fallbackSrc !== src) {
+      setFailedPrimary(true);
+    } else {
+      setFailedFallback(true);
+    }
+  };
 
   return (
     <>
-      {!hasError && src ? (
+      {activeSrc ? (
         <img
-          src={src}
+          src={activeSrc}
           alt={alt}
           referrerPolicy="no-referrer"
           className="gamma-styled-image"
-          onError={() => setHasError(true)}
+          onError={handleImgError}
         />
       ) : (
         <div className="slide-visual-fallback">
@@ -418,12 +479,34 @@ function SlideVisualFrame({ src, alt, onSwap, readOnly = false }) {
           type="button"
           className="visual-swap-btn"
           onClick={onSwap}
-          title="Boshqa rasm tanlash"
+          disabled={isSwapping}
+          title="Mavzuga mos boshqa rasm topish"
         >
-          <IoRefreshOutline /> Rasmni almashtirish
+          <IoRefreshOutline className={isSwapping ? "spin-icon" : ""} />{" "}
+          {isSwapping ? "Izlanmoqda..." : "Rasmni almashtirish"}
         </button>
       )}
     </>
+  );
+}
+
+function SavedDeckPreviewThumb({ imageUrl, fallbackUrl, alt, borderColor }) {
+  const [useFallback, setUseFallback] = useState(false);
+  const resolved = !useFallback && imageUrl ? imageUrl : fallbackUrl;
+  if (!resolved) return null;
+  return (
+    <div className="saved-preview-thumb" style={{ borderColor }}>
+      <img
+        src={resolved}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onError={() => {
+          if (!useFallback && fallbackUrl && resolved !== fallbackUrl) {
+            setUseFallback(true);
+          }
+        }}
+      />
+    </div>
   );
 }
 
@@ -463,6 +546,11 @@ function SlaydYaratish() {
     initialDraft?.deckId ? "saved" : "idle",
   );
   const [hasAuth, setHasAuth] = useState(() => Boolean(getAuthToken()));
+  const [userIsPro, setUserIsPro] = useState(() =>
+    Boolean(getStoredAuthUser()?.isPro),
+  );
+  const [showProModal, setShowProModal] = useState(false);
+  const [swappingSlideIndex, setSwappingSlideIndex] = useState(null);
   const [savedDecks, setSavedDecks] = useState([]);
   const [decksLoading, setDecksLoading] = useState(false);
   const [decksError, setDecksError] = useState("");
@@ -482,12 +570,50 @@ function SlaydYaratish() {
   const draftNotifiedRef = useRef(false);
   const skipNextAutoSaveRef = useRef(Boolean(initialDraft?.slides));
   const saveTimerRef = useRef(null);
+  const imageSearchCacheRef = useRef(new Map());
 
   useEffect(() => {
     return subscribeAuthToken((token) => {
       setHasAuth(Boolean(token));
     });
   }, []);
+
+  useEffect(() => {
+    if (!hasAuth) {
+      setUserIsPro(false);
+      return;
+    }
+    let cancelled = false;
+    getMe()
+      .then((res) => {
+        if (cancelled || !res?.user) return;
+        const activePro = Boolean(res.user.isPro);
+        setUserIsPro(activePro);
+        if (!activePro) {
+          setSelectedCount((prev) => (prev > 12 ? 8 : prev));
+        }
+        updateStoredAuthUserFields((u) => ({
+          ...u,
+          isPro: activePro,
+          proUntil: res.user.proUntil || null,
+        }));
+      })
+      .catch(() => {
+        // Offline yoki token yangilanmagan bo'lsa stored qiymat qoladi
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasAuth]);
+
+  useEffect(() => {
+    if (!showProModal) return;
+    const onKey = (e) => {
+      if (e.key === "Escape") setShowProModal(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showProModal]);
 
   const loadSavedDecks = useCallback(async () => {
     if (!getAuthToken()) {
@@ -631,12 +757,12 @@ function SlaydYaratish() {
   }, [isPresenting, slides]);
 
   const slideOptions = [
-    { id: 1, num: 5, note: "Tezkor" },
-    { id: 2, num: 8, note: "Tavsiya" },
-    { id: 3, num: 10, note: "Standart" },
-    { id: 4, num: 12, note: "Batafsil" },
-    { id: 5, num: 15, note: "Kengaytirilgan" },
-    { id: 6, num: 20, note: "Maksimal" },
+    { id: 1, num: 5, note: "Tezkor", proOnly: false },
+    { id: 2, num: 8, note: "Tavsiya", proOnly: false },
+    { id: 3, num: 10, note: "Standart", proOnly: false },
+    { id: 4, num: 12, note: "Batafsil", proOnly: false },
+    { id: 5, num: 15, note: "PRO", proOnly: true },
+    { id: 6, num: 20, note: "PRO", proOnly: true },
   ];
 
   const handleCreateSlayd = async () => {
@@ -644,8 +770,12 @@ function SlaydYaratish() {
       toast.info("Iltimos, taqdimot mavzusini kiriting!");
       return;
     }
+    if (selectedCount > 12 && !userIsPro) {
+      setShowProModal(true);
+      return;
+    }
     setLoading(true);
-    setLoadingStep("Mavzu tarkibi va tuzilmasi rejalashtirilmoqda...");
+    setLoadingStep("Mavzu tarkibi va mos rasmlar tayyorlanmoqda...");
 
     try {
       const res = await generateAiSlides({
@@ -697,6 +827,9 @@ function SlaydYaratish() {
           }
 
           const imageKey = pickContextualSlideImageKey(s, idx);
+          const remoteImageUrl = isRemoteProxyImageUrl(s.imageUrl)
+            ? s.imageUrl
+            : "";
           return {
             id: s.id || Date.now() + idx,
             layout,
@@ -711,7 +844,7 @@ function SlaydYaratish() {
             quote: s.quote || "",
             imageKeyword: s.imageKeyword || slaydText.trim(),
             imageKey,
-            imageUrl: SLIDE_IMAGE_MAP[imageKey],
+            imageUrl: remoteImageUrl || SLIDE_IMAGE_MAP[imageKey],
           };
         });
 
@@ -726,6 +859,9 @@ function SlaydYaratish() {
       }
     } catch (error) {
       console.error("Xatolik:", error);
+      if (error?.code === "PRO_REQUIRED" || error?.status === 403) {
+        setShowProModal(true);
+      }
       toast.error(
         error?.message ||
           "Slayd yaratishda xatolik yuz berdi. Qaytadan urinib ko'ring.",
@@ -1050,7 +1186,58 @@ function SlaydYaratish() {
     setActiveSlideIndex(targetIndex);
   };
 
-  const refreshSlideImage = (index) => {
+  const refreshSlideImage = async (index) => {
+    const targetSlide = slides?.[index];
+    if (!targetSlide || swappingSlideIndex !== null) return;
+
+    const query = (
+      targetSlide.imageKeyword ||
+      targetSlide.title ||
+      slaydText ||
+      "modern concept"
+    ).trim();
+
+    setSwappingSlideIndex(index);
+    try {
+      let candidates = imageSearchCacheRef.current.get(query.toLowerCase());
+      if (!candidates) {
+        const res = await searchSlideImages(query);
+        candidates = Array.isArray(res?.images) ? res.images : [];
+        if (candidates.length === 0 && slaydText.trim() && query !== slaydText.trim()) {
+          const fallbackRes = await searchSlideImages(slaydText.trim());
+          candidates = Array.isArray(fallbackRes?.images) ? fallbackRes.images : [];
+        }
+        if (candidates.length > 0) {
+          imageSearchCacheRef.current.set(query.toLowerCase(), candidates);
+        }
+      }
+
+      if (candidates && candidates.length > 0) {
+        const currIdx = candidates.findIndex(
+          (img) => img.url === targetSlide.imageUrl,
+        );
+        const nextImg = candidates[(currIdx + 1) % candidates.length];
+        if (nextImg?.url) {
+          setSlides((prev) =>
+            prev.map((s, i) =>
+              i === index
+                ? {
+                    ...s,
+                    imageUrl: nextImg.url,
+                  }
+                : s,
+            ),
+          );
+          toast.info("Mavzuga mos yangi rasm tanlandi");
+          return;
+        }
+      }
+    } catch {
+      // Internet qidiruvi vaqtincha ishlamasa zaxira rasmga o'tamiz
+    } finally {
+      setSwappingSlideIndex(null);
+    }
+
     setSlides((prev) =>
       prev.map((s, i) => {
         if (i !== index) return s;
@@ -1683,8 +1870,14 @@ function SlaydYaratish() {
             <SlideVisualFrame
               key={slide.imageUrl || sIdx}
               src={slide.imageUrl}
+              fallbackSrc={
+                SLIDE_IMAGE_MAP[
+                  slide.imageKey || pickContextualSlideImageKey(slide, sIdx)
+                ]
+              }
               alt={slide.title || "Taqdimot muqovasi"}
               readOnly={readOnly}
+              isSwapping={swappingSlideIndex === sIdx}
               onSwap={() => refreshSlideImage(sIdx)}
             />
           </div>
@@ -2007,8 +2200,14 @@ function SlaydYaratish() {
               <SlideVisualFrame
                 key={slide.imageUrl || sIdx}
                 src={slide.imageUrl}
+                fallbackSrc={
+                  SLIDE_IMAGE_MAP[
+                    slide.imageKey || pickContextualSlideImageKey(slide, sIdx)
+                  ]
+                }
                 alt={slide.title || "Slayd illyustratsiyasi"}
                 readOnly={readOnly}
+                isSwapping={swappingSlideIndex === sIdx}
                 onSwap={() => refreshSlideImage(sIdx)}
               />
             </div>
@@ -2457,20 +2656,41 @@ function SlaydYaratish() {
 
             {showSlideList && (
               <div className="board-container">
-                {slideOptions.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={selectedCount === item.num ? "active-count" : ""}
-                    onClick={() => {
-                      setSelectedCount(item.num);
-                      setShowSlideList(false);
-                    }}
-                  >
-                    <span>{item.num} slayd</span>
-                    <span className="count-tier-note">{item.note}</span>
-                  </button>
-                ))}
+                {slideOptions.map((item) => {
+                  const isLocked = item.proOnly && !userIsPro;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`${
+                        selectedCount === item.num ? "active-count" : ""
+                      } ${isLocked ? "pro-locked-option" : ""}`}
+                      onClick={() => {
+                        if (isLocked) {
+                          setShowSlideList(false);
+                          setShowProModal(true);
+                          return;
+                        }
+                        setSelectedCount(item.num);
+                        setShowSlideList(false);
+                      }}
+                    >
+                      <span>{item.num} slayd</span>
+                      <span
+                        className={`count-tier-note ${
+                          item.proOnly
+                            ? isLocked
+                              ? "is-pro-locked"
+                              : "is-pro-active"
+                            : ""
+                        }`}
+                      >
+                        {isLocked && <IoLockClosedOutline aria-hidden="true" />}
+                        {item.note}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2674,10 +2894,15 @@ function SlaydYaratish() {
                   const theme =
                     THEMES.find((t) => t.id === deck.themeId) || THEMES[0];
                   const preview = deck.preview || {};
-                  const previewImage =
+                  const fallbackPreviewImage =
                     preview.imageKey && SLIDE_IMAGE_MAP[preview.imageKey]
                       ? SLIDE_IMAGE_MAP[preview.imageKey]
                       : null;
+                  const remotePreviewImage = isRemoteProxyImageUrl(
+                    preview.imageUrl,
+                  )
+                    ? preview.imageUrl
+                    : null;
                   const isOpening = openingDeckId === deck._id;
                   const isConfirmingDelete = confirmDeleteId === deck._id;
                   const isDeleting = deletingDeckId === deck._id;
@@ -2726,18 +2951,12 @@ function SlaydYaratish() {
                               </p>
                             )}
                           </div>
-                          {previewImage && (
-                            <div
-                              className="saved-preview-thumb"
-                              style={{ borderColor: theme.cardBorder }}
-                            >
-                              <img
-                                src={previewImage}
-                                alt={deck.title}
-                                referrerPolicy="no-referrer"
-                              />
-                            </div>
-                          )}
+                          <SavedDeckPreviewThumb
+                            imageUrl={remotePreviewImage}
+                            fallbackUrl={fallbackPreviewImage}
+                            alt={deck.title}
+                            borderColor={theme.cardBorder}
+                          />
                         </div>
                       </button>
 
@@ -2823,6 +3042,70 @@ function SlaydYaratish() {
           })()
         )}
       </section>
+
+      {showProModal && (
+        <div
+          className="pro-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pro-modal-title"
+          onClick={() => setShowProModal(false)}
+        >
+          <div
+            className="pro-modal-card"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="pro-modal-close"
+              onClick={() => setShowProModal(false)}
+              aria-label="Yopish"
+            >
+              <IoClose />
+            </button>
+
+            <div className="pro-modal-emblem" aria-hidden="true">
+              <IoDiamondOutline />
+            </div>
+
+            <span className="pro-modal-kicker">Pro obuna</span>
+            <h3 id="pro-modal-title">
+              15 va 20 slaydli kengaytirilgan taqdimotlar
+            </h3>
+            <p className="pro-modal-desc">
+              Bepul rejimda 5, 8, 10 va 12 slaydli taqdimotlar to'liq mavjud.
+              15 va 20 slaydli chuqur tahliliy taqdimotlarni yaratish uchun Pro
+              obunani faollashtiring.
+            </p>
+
+            <ul className="pro-modal-perks">
+              <li>15 va 20 slaydli katta hajmli taqdimotlar</li>
+              <li>Mavzuga mos real internet fotosuratlari va PPTX eksport</li>
+              <li>Telegram admin orqali tezkor faollashtirish (@hatifybot)</li>
+            </ul>
+
+            <div className="pro-modal-actions">
+              <button
+                type="button"
+                className="pro-modal-primary"
+                onClick={() => {
+                  setSelectedCount(12);
+                  setShowProModal(false);
+                }}
+              >
+                12 slayd bilan davom etish
+              </button>
+              <button
+                type="button"
+                className="pro-modal-secondary"
+                onClick={() => setShowProModal(false)}
+              >
+                Yopish
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -5,13 +5,19 @@ import {
   deleteSlideDeck,
   getMySlideDecks,
   getSlideDeckById,
+  proxySlideImageHandler,
+  searchSlideImagesHandler,
   updateSlideDeck,
 } from "../controllers/slideController.js";
 
 const router = express.Router();
 
+// Brauzer <img> va PPTX eksport uchun ruxsat etilgan ochiq manba rasmlari proksisi
+router.get("/images/proxy", proxySlideImageHandler);
+
 router.use(authMiddleware);
 
+router.get("/images/search", searchSlideImagesHandler);
 router.get("/", getMySlideDecks);
 router.post("/", createSlideDeck);
 router.get("/:id", getSlideDeckById);

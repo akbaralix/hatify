@@ -3,7 +3,7 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import OTP from "../db/OTP/otp.js";
 import QuizGame from "../db/Quiz/QuizGame.js";
-import User from "../db/User/User.js";
+import User, { hasActivePro } from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import {
   calculateMemoryUserRank,
@@ -26,6 +26,7 @@ function sanitizePublicUser(user, rank) {
   delete obj.telegramId;
   delete obj.recentQuizSessions;
   delete obj.__v;
+  obj.isPro = hasActivePro(obj);
   if (rank !== undefined) obj.rank = rank;
   return obj;
 }
@@ -34,6 +35,9 @@ function sanitizeSelfUser(user, rank) {
   const obj = user.toObject ? user.toObject() : { ...user };
   delete obj.recentQuizSessions;
   delete obj.__v;
+  const activePro = hasActivePro(obj);
+  obj.isPro = activePro;
+  obj.proUntil = activePro ? obj.proUntil || null : null;
   if (rank !== undefined) obj.rank = rank;
   return obj;
 }

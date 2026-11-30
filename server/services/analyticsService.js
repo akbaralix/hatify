@@ -766,11 +766,11 @@ export async function getUserStats() {
         },
       },
     ]),
-    User.find({}, "firstName lastName username telegramUsername xp rank studyPlace")
+    User.find({}, "firstName lastName username telegramUsername xp rank studyPlace isPro proUntil")
       .sort({ xp: -1 })
       .limit(5)
       .lean(),
-    User.find({}, "firstName lastName username telegramUsername studyPlace createdAt")
+    User.find({}, "firstName lastName username telegramUsername studyPlace createdAt isPro proUntil")
       .sort({ createdAt: -1 })
       .limit(5)
       .lean(),
