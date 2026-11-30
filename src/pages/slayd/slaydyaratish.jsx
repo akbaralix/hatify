@@ -1,7 +1,6 @@
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import pptxgen from "pptxgenjs";
 import {
   IoArrowBack,
   IoChevronDown,
@@ -26,6 +25,7 @@ import {
   IoDiamondOutline,
 } from "react-icons/io5";
 import { generateAiSlides } from "../../api/quizApi.js";
+import { shouldSuppressApiConsoleError } from "../../api/apiError.js";
 import { getMe } from "../../api/authApi.js";
 import {
   createSlideDeck,
@@ -41,6 +41,14 @@ import {
   subscribeAuthToken,
   updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
+import {
+  getMigratedStorageItem,
+  removeStorageKeys,
+} from "../../utils/storageMigration.js";
+import {
+  buildDeckSyncSignature,
+  getActiveSlideIndexAfterDelete,
+} from "./slideStateUtils.js";
 import slideTechImg from "../../assets/images/slide_tech_innovation_1795968808009.jpg";
 import slideStrategyImg from "../../assets/images/slide_strategy_growth_1795968807755.jpg";
 import slideScienceImg from "../../assets/images/slide_science_research_1795968810312.jpg";
@@ -51,7 +59,8 @@ import coverCosmicImg from "../../assets/images/cover_cosmic_waves_1795791495161
 import coverLibraryImg from "../../assets/images/cover_library_dusk_1795791495760.jpg";
 import "./slayd.css";
 
-const DRAFT_KEY = "ziyo_slayd_draft";
+const DRAFT_KEY = "hatify_slayd_draft";
+const LEGACY_DRAFT_KEY = "ziyo_slayd_draft";
 
 const SLIDE_IMAGE_MAP = {
   tech: slideTechImg,
@@ -362,7 +371,7 @@ function getThemeVars(theme) {
 
 function readSavedSlideDraft() {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
+    const raw = getMigratedStorageItem(DRAFT_KEY, LEGACY_DRAFT_KEY);
     if (!raw) return null;
     const draft = JSON.parse(raw);
     if (draft?.slides?.length > 0) {
@@ -568,7 +577,15 @@ function SlaydYaratish() {
 
   const dropdownRef = useRef(null);
   const draftNotifiedRef = useRef(false);
-  const skipNextAutoSaveRef = useRef(Boolean(initialDraft?.slides));
+  const lastSyncedSignatureRef = useRef(
+    initialDraft?.slides
+      ? buildDeckSyncSignature(
+          initialDraft.slaydText || "",
+          initialDraft.themeId || THEMES[0].id,
+          serializeSlidesForDb(initialDraft.slides),
+        )
+      : null,
+  );
   const saveTimerRef = useRef(null);
   const imageSearchCacheRef = useRef(new Map());
 
@@ -674,6 +691,12 @@ function SlaydYaratish() {
       if (!getAuthToken() || !Array.isArray(slidesToSave) || slidesToSave.length === 0) {
         return null;
       }
+      const serialized = serializeSlidesForDb(slidesToSave);
+      const nextSignature = buildDeckSyncSignature(
+        titleToSave || "",
+        themeIdToSave || "ziyo-purple",
+        serialized,
+      );
       setSaveStatus("saving");
       try {
         const payload = {
@@ -682,10 +705,11 @@ function SlaydYaratish() {
             slidesToSave[0]?.title ||
             "Taqdimot",
           themeId: themeIdToSave || "ziyo-purple",
-          slides: serializeSlidesForDb(slidesToSave),
+          slides: serialized,
         };
         if (deckIdToUpdate) {
           const res = await updateSlideDeck(deckIdToUpdate, payload);
+          lastSyncedSignatureRef.current = nextSignature;
           setSaveStatus("saved");
           return res?.deck?._id || deckIdToUpdate;
         }
@@ -694,10 +718,13 @@ function SlaydYaratish() {
         if (createdId) {
           setActiveDeckId(createdId);
         }
+        lastSyncedSignatureRef.current = nextSignature;
         setSaveStatus("saved");
         return createdId;
       } catch (err) {
-        console.error("MongoDB ga saqlashda xatolik:", err);
+        if (!shouldSuppressApiConsoleError(err)) {
+          console.error("MongoDB ga saqlashda xatolik:", err);
+        }
         setSaveStatus("error");
         return null;
       }
@@ -707,8 +734,12 @@ function SlaydYaratish() {
 
   useEffect(() => {
     if (!slides || !hasAuth) return;
-    if (skipNextAutoSaveRef.current) {
-      skipNextAutoSaveRef.current = false;
+    const currentSignature = buildDeckSyncSignature(
+      slaydText,
+      currentTheme.id,
+      serializeSlidesForDb(slides),
+    );
+    if (lastSyncedSignatureRef.current === currentSignature) {
       return;
     }
 
@@ -848,7 +879,11 @@ function SlaydYaratish() {
           };
         });
 
-        skipNextAutoSaveRef.current = true;
+        lastSyncedSignatureRef.current = buildDeckSyncSignature(
+          slaydText,
+          currentTheme.id,
+          serializeSlidesForDb(normalized),
+        );
         setActiveDeckId(null);
         setSlides(normalized);
         setActiveSlideIndex(0);
@@ -1168,8 +1203,11 @@ function SlaydYaratish() {
       toast.warning("Oxirgi slaydni o'chirib bo'lmaydi!");
       return;
     }
+    const nextLength = slides.length - 1;
     setSlides((prev) => prev.filter((_, i) => i !== index));
-    setActiveSlideIndex((prev) => Math.max(0, Math.min(prev, index - 1)));
+    setActiveSlideIndex((prev) =>
+      getActiveSlideIndexAfterDelete(prev, index, nextLength),
+    );
     toast.info("Slayd o'chirildi");
   };
 
@@ -1260,6 +1298,7 @@ function SlaydYaratish() {
     if (isExporting || !slides?.length) return;
     setIsExporting(true);
     try {
+      const { default: pptxgen } = await import("pptxgenjs");
       const pptx = new pptxgen();
       pptx.layout = "LAYOUT_16x9";
       pptx.author = "Hatify";
@@ -1736,12 +1775,8 @@ function SlaydYaratish() {
         await syncDeckToCloud(slides, slaydText, currentTheme.id, activeDeckId);
       }
     }
-    try {
-      localStorage.removeItem(DRAFT_KEY);
-    } catch {
-      // ignore
-    }
-    skipNextAutoSaveRef.current = false;
+    removeStorageKeys([DRAFT_KEY, LEGACY_DRAFT_KEY]);
+    lastSyncedSignatureRef.current = null;
     setActiveDeckId(null);
     setSaveStatus("idle");
     setSlides(null);
@@ -1762,7 +1797,11 @@ function SlaydYaratish() {
       }
       const hydrated = hydrateSlidesFromDb(deck.slides);
       const theme = THEMES.find((t) => t.id === deck.themeId) || THEMES[0];
-      skipNextAutoSaveRef.current = true;
+      lastSyncedSignatureRef.current = buildDeckSyncSignature(
+        deck.title || "",
+        theme.id,
+        serializeSlidesForDb(hydrated),
+      );
       setActiveDeckId(deck._id);
       setSlaydText(deck.title || "");
       setCurrentTheme(theme);
@@ -1789,11 +1828,7 @@ function SlaydYaratish() {
       setConfirmDeleteId(null);
       if (activeDeckId === deckId) {
         setActiveDeckId(null);
-        try {
-          localStorage.removeItem(DRAFT_KEY);
-        } catch {
-          // ignore
-        }
+        removeStorageKeys([DRAFT_KEY, LEGACY_DRAFT_KEY]);
       }
       toast.success("Taqdimot o'chirildi");
     } catch (err) {

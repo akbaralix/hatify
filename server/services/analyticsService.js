@@ -33,6 +33,8 @@ const userSummaryCache = new Map();
 // So'nggi 15 daqiqadagi HTTP/Socket faollik (in-memory)
 // key: user:<id> yoki ip:<hash>, value: { lastSeen, ipHash }
 const recentActiveClients = new Map();
+// IP -> Map<userKey, lastSeen> (O(1) anonim IP dublikat tekshiruvi uchun)
+const activeUsersByIpHash = new Map();
 
 // Baza ulanmagan holatda ham kunlik/haftalik/oylik tashriflar statistikasi
 // dateStr -> Map<ipHash, { hits, device, lastSeenAt }>
@@ -75,6 +77,15 @@ const cleanupInterval = setInterval(() => {
   for (const [key, info] of recentActiveClients.entries()) {
     if ((info?.lastSeen || 0) < fifteenMinutesAgo) {
       recentActiveClients.delete(key);
+      if (key.startsWith("user:") && info?.ipHash) {
+        const ipBucket = activeUsersByIpHash.get(info.ipHash);
+        if (ipBucket) {
+          ipBucket.delete(key);
+          if (ipBucket.size === 0) {
+            activeUsersByIpHash.delete(info.ipHash);
+          }
+        }
+      }
     }
   }
 
@@ -148,6 +159,7 @@ export function getPageLabel(path = "/") {
   if (p.startsWith("/oktagon")) return "Oktagon 1v1";
   if (p.startsWith("/oyinlar/baraban")) return "Baraban o'yini";
   if (p.startsWith("/oyinlar")) return "O'yinlar";
+  if (p.startsWith("/slayd")) return "Slayd studiyasi";
   if (p.startsWith("/login")) return "Kirish sahifasi";
   return "Saytda";
 }
@@ -200,19 +212,29 @@ function touchRecentClient({ userId, ipHash }) {
     // Shu IP dan oldingi anonim yozuv bo'lsa o'chiramiz, ikki marta sanalmasin
     if (ipHash) {
       recentActiveClients.delete(`ip:${ipHash}`);
+      let ipBucket = activeUsersByIpHash.get(ipHash);
+      if (!ipBucket) {
+        ipBucket = new Map();
+        activeUsersByIpHash.set(ipHash, ipBucket);
+      }
+      ipBucket.set(uidKey, now);
     }
     recentActiveClients.set(uidKey, { lastSeen: now, ipHash });
   } else if (ipHash) {
     // Agar shu IP da allaqachon login bo'lgan aktiv foydalanuvchi bo'lsa, ip: qo'shmaymiz
     let hasUserOnSameIp = false;
-    for (const [k, v] of recentActiveClients.entries()) {
-      if (
-        k.startsWith("user:") &&
-        v.ipHash === ipHash &&
-        now - v.lastSeen < 5 * 60 * 1000
-      ) {
-        hasUserOnSameIp = true;
-        break;
+    const ipBucket = activeUsersByIpHash.get(ipHash);
+    if (ipBucket) {
+      for (const [uidKey, lastSeen] of ipBucket.entries()) {
+        if (now - lastSeen < 5 * 60 * 1000) {
+          hasUserOnSameIp = true;
+          break;
+        } else {
+          ipBucket.delete(uidKey);
+        }
+      }
+      if (ipBucket.size === 0) {
+        activeUsersByIpHash.delete(ipHash);
       }
     }
     if (!hasUserOnSameIp) {
@@ -356,7 +378,7 @@ export function initPresenceSocket(io) {
 }
 
 // Tashrifni qayd qilish (Express middleware orqali chaqiriladi)
-export async function recordVisit(req) {
+export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
   try {
     const rawIp =
       req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
@@ -369,7 +391,8 @@ export async function recordVisit(req) {
     const path = sanitizePath(req.originalUrl || req.url || "/");
     const now = new Date();
     const todayStr = getTashkentDateStr(now);
-    const userId = req.user?._id ? String(req.user._id) : null;
+    const resolvedId = explicitUserId || req.user?._id;
+    const userId = resolvedId ? String(resolvedId) : null;
 
     // In-memory active tracker yangilash
     touchRecentClient({ userId, ipHash });

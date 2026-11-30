@@ -54,9 +54,16 @@ import {
   deleteQuizGame,
 } from "../../api/quizApi.js";
 import {
+  getAuthToken,
   getStoredAuthUser,
   updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
+import {
+  getMigratedStorageItem,
+  migrateStoragePrefix,
+  parseStoredJson,
+  removeStorageKeys,
+} from "../../utils/storageMigration.js";
 
 import userPic from "../../assets/user.jpg";
 import coverCosmicWaves from "../../assets/images/cover_cosmic_waves_1795791495161.jpg";
@@ -211,7 +218,7 @@ function Profil() {
   const { data: myQuizzesResponse, refetch: refetchQuizzes } = useQuery({
     queryKey: ["myQuizGames"],
     queryFn: getMyQuizGames,
-    enabled: isMe,
+    enabled: isMe && Boolean(getAuthToken() || myProfileResponse?.user?._id),
     staleTime: 1000 * 60 * 2,
   });
 
@@ -223,28 +230,29 @@ function Profil() {
   const [barabanGames, setBarabanGames] = useState(() => {
     if (!isMe) return [];
     try {
-      const savedList = JSON.parse(
-        localStorage.getItem("hatify_baraban_list") ||
-          localStorage.getItem("ziyo_baraban_list") ||
-          "[]",
+      migrateStoragePrefix("ziyo_baraban_", "hatify_baraban_");
+      const rawList = getMigratedStorageItem(
+        "hatify_baraban_list",
+        "ziyo_baraban_list",
       );
+      const parsedList = parseStoredJson(rawList, []);
+      const savedList = Array.isArray(parsedList) ? parsedList : [];
       if (savedList.length === 0) {
-        const active =
-          localStorage.getItem("hatify_active_baraban") ||
-          localStorage.getItem("ziyo_active_baraban");
-        if (active) {
-          const parsed = JSON.parse(active);
-          if (parsed && parsed.title) {
-            savedList.push({
-              id: parsed.id || "default",
-              title: parsed.title,
-              namesCount: Array.isArray(parsed.names) ? parsed.names.length : 0,
-              questionsCount: Array.isArray(parsed.questions)
-                ? parsed.questions.length
-                : 0,
-              updatedAt: parsed.updatedAt || new Date().toISOString(),
-            });
-          }
+        const active = getMigratedStorageItem(
+          "hatify_active_baraban",
+          "ziyo_active_baraban",
+        );
+        const parsed = parseStoredJson(active, null);
+        if (parsed && parsed.title) {
+          savedList.push({
+            id: parsed.id || "default",
+            title: parsed.title,
+            namesCount: Array.isArray(parsed.names) ? parsed.names.length : 0,
+            questionsCount: Array.isArray(parsed.questions)
+              ? parsed.questions.length
+              : 0,
+            updatedAt: parsed.updatedAt || new Date().toISOString(),
+          });
         }
       }
       return savedList;
@@ -290,12 +298,10 @@ function Profil() {
 
     if (type === "baraban") {
       try {
-        localStorage.removeItem(`hatify_baraban_${id}`);
-        localStorage.removeItem(`ziyo_baraban_${id}`);
+        removeStorageKeys([`hatify_baraban_${id}`, `ziyo_baraban_${id}`]);
         const updated = barabanGames.filter((g) => g.id !== id);
-        const updatedStr = JSON.stringify(updated);
-        localStorage.setItem("hatify_baraban_list", updatedStr);
-        localStorage.setItem("ziyo_baraban_list", updatedStr);
+        localStorage.setItem("hatify_baraban_list", JSON.stringify(updated));
+        localStorage.removeItem("ziyo_baraban_list");
         setBarabanGames(updated);
         toast.success("Baraban o'yini o'chirildi!");
       } catch {
@@ -376,9 +382,10 @@ function Profil() {
       return `${u.firstName || ""} ${u.lastName || ""}`.trim();
     }
     try {
-      const p =
-        JSON.parse(localStorage.getItem("hatify_user_profile")) ||
-        JSON.parse(localStorage.getItem("ziyo_user_profile"));
+      const p = parseStoredJson(
+        getMigratedStorageItem("hatify_user_profile", "ziyo_user_profile"),
+        null,
+      );
       if (p && p.name) return p.name;
     } catch {}
     return u?.telegramUsername || "Foydalanuvchi";
@@ -462,11 +469,12 @@ function Profil() {
     let list = [];
     if (isMe) {
       try {
-        const localList =
-          localStorage.getItem("hatify_current_reading_books") ||
-          localStorage.getItem("ziyo_current_reading_books");
+        const localList = getMigratedStorageItem(
+          "hatify_current_reading_books",
+          "ziyo_current_reading_books",
+        );
         if (localList) {
-          const parsed = JSON.parse(localList);
+          const parsed = parseStoredJson(localList, []);
           if (Array.isArray(parsed) && parsed.length > 0) {
             list = parsed.filter((b) => b && b.title);
           }
@@ -476,11 +484,12 @@ function Profil() {
       // Agar multiple list bo'sh bo'lsa, eski yagona kalitni tekshiramiz
       if (list.length === 0) {
         try {
-          const single =
-            localStorage.getItem("hatify_current_reading_book") ||
-            localStorage.getItem("ziyo_current_reading_book");
+          const single = getMigratedStorageItem(
+            "hatify_current_reading_book",
+            "ziyo_current_reading_book",
+          );
           if (single) {
-            const parsed = JSON.parse(single);
+            const parsed = parseStoredJson(single, null);
             if (parsed && parsed.title) {
               list = [parsed];
             }
@@ -490,15 +499,12 @@ function Profil() {
 
       // Agar hali ham bo'sh yoki kam bo'lsa, last_page_ kalitlaridan qidiramiz
       try {
-        const knownKeys = Object.keys(localStorage).filter(
-          (k) =>
-            k.startsWith("hatify_last_page_") ||
-            k.startsWith("ziyo_last_page_"),
+        migrateStoragePrefix("ziyo_last_page_", "hatify_last_page_");
+        const knownKeys = Object.keys(localStorage).filter((k) =>
+          k.startsWith("hatify_last_page_"),
         );
         knownKeys.forEach((key) => {
-          const bookId = key
-            .replace("hatify_last_page_", "")
-            .replace("ziyo_last_page_", "");
+          const bookId = key.replace("hatify_last_page_", "");
           if (!list.some((b) => b.bookId === bookId)) {
             const page = parseInt(localStorage.getItem(key), 10);
             if (page > 1) {
@@ -538,10 +544,12 @@ function Profil() {
     let list = [];
     if (isMe) {
       try {
-        const localFin =
-          localStorage.getItem("hatify_finished_books") ||
-          localStorage.getItem("ziyo_finished_books");
-        if (localFin) list = JSON.parse(localFin) || [];
+        const localFin = getMigratedStorageItem(
+          "hatify_finished_books",
+          "ziyo_finished_books",
+        );
+        const parsedFin = parseStoredJson(localFin, []);
+        if (Array.isArray(parsedFin)) list = parsedFin;
       } catch {}
     }
 

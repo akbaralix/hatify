@@ -31,6 +31,19 @@ const SpinWheel = forwardRef(function SpinWheel(
   const isSpinningRef = useRef(false);
   const animFrameRef = useRef(null);
   const lastTickSliceRef = useRef(-1);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      isSpinningRef.current = false;
+      if (animFrameRef.current) {
+        cancelAnimationFrame(animFrameRef.current);
+        animFrameRef.current = null;
+      }
+    };
+  }, []);
 
   const drawPointer = (ctx, cx, cy, radius) => {
     const pointerY = cy - radius - 2;
@@ -200,6 +213,7 @@ const SpinWheel = forwardRef(function SpinWheel(
     const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
 
     const animate = (now) => {
+      if (!isMountedRef.current) return;
       const elapsed = now - startTime;
       const progress = Math.min(elapsed / duration, 1);
       const eased = easeOutCubic(progress);
@@ -219,6 +233,7 @@ const SpinWheel = forwardRef(function SpinWheel(
       if (progress < 1) {
         animFrameRef.current = requestAnimationFrame(animate);
       } else {
+        animFrameRef.current = null;
         isSpinningRef.current = false;
         const winnerIndex = getWinnerIndex(currentRot);
         const winner = items[winnerIndex];

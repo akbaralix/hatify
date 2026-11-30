@@ -1,3 +1,9 @@
+import {
+  getMigratedStorageItem,
+  parseStoredJson,
+  removeStorageKeys,
+} from "./storageMigration.js";
+
 const AUTH_TOKEN_KEY = "hatify_auth_token";
 const listeners = new Set();
 
@@ -123,8 +129,7 @@ export function setAuthSession(token, user) {
 
       window.localStorage?.setItem("hatify_user", userStr);
       window.localStorage?.setItem("hatify_user_profile", profileStr);
-      window.localStorage?.setItem("ziyo_user", userStr);
-      window.localStorage?.setItem("ziyo_user_profile", profileStr);
+      removeStorageKeys(["ziyo_user", "ziyo_user_profile"]);
       window.dispatchEvent(new Event("storage"));
     }
   } catch {
@@ -138,10 +143,12 @@ export function clearAuthSession() {
   writePersistedToken(null);
   try {
     if (typeof window !== "undefined") {
-      window.localStorage?.removeItem("hatify_user");
-      window.localStorage?.removeItem("hatify_user_profile");
-      window.localStorage?.removeItem("ziyo_user");
-      window.localStorage?.removeItem("ziyo_user_profile");
+      removeStorageKeys([
+        "hatify_user",
+        "hatify_user_profile",
+        "ziyo_user",
+        "ziyo_user_profile",
+      ]);
       window.dispatchEvent(new Event("storage"));
     }
   } catch {
@@ -153,19 +160,19 @@ export function clearAuthSession() {
 export function getStoredAuthUser(fallback = null) {
   if (typeof window === "undefined") return fallback;
   try {
-    const keys = [
-      "hatify_user",
-      "ziyo_user",
+    const rawUser = getMigratedStorageItem("hatify_user", "ziyo_user");
+    const parsedUser = parseStoredJson(rawUser);
+    if (parsedUser && typeof parsedUser === "object") {
+      return parsedUser;
+    }
+
+    const rawProfile = getMigratedStorageItem(
       "hatify_user_profile",
       "ziyo_user_profile",
-    ];
-    for (const key of keys) {
-      const raw = window.localStorage?.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") {
-        return parsed;
-      }
+    );
+    const parsedProfile = parseStoredJson(rawProfile);
+    if (parsedProfile && typeof parsedProfile === "object") {
+      return parsedProfile;
     }
   } catch {
     // Ignore storage parse errors
@@ -176,29 +183,27 @@ export function getStoredAuthUser(fallback = null) {
 export function updateStoredAuthUserFields(updater) {
   if (typeof window === "undefined" || typeof updater !== "function") return;
   try {
-    const rawUser =
-      window.localStorage?.getItem("hatify_user") ||
-      window.localStorage?.getItem("ziyo_user");
+    const rawUser = getMigratedStorageItem("hatify_user", "ziyo_user");
     if (rawUser) {
-      const parsedUser = JSON.parse(rawUser);
+      const parsedUser = parseStoredJson(rawUser);
       const nextUser = updater(parsedUser || {});
       if (nextUser) {
-        const userJson = JSON.stringify(nextUser);
-        window.localStorage?.setItem("hatify_user", userJson);
-        window.localStorage?.setItem("ziyo_user", userJson);
+        window.localStorage?.setItem("hatify_user", JSON.stringify(nextUser));
       }
     }
 
-    const rawProf =
-      window.localStorage?.getItem("hatify_user_profile") ||
-      window.localStorage?.getItem("ziyo_user_profile");
+    const rawProf = getMigratedStorageItem(
+      "hatify_user_profile",
+      "ziyo_user_profile",
+    );
     if (rawProf) {
-      const parsedProf = JSON.parse(rawProf);
+      const parsedProf = parseStoredJson(rawProf);
       const nextProf = updater(parsedProf || {});
       if (nextProf) {
-        const profJson = JSON.stringify(nextProf);
-        window.localStorage?.setItem("hatify_user_profile", profJson);
-        window.localStorage?.setItem("ziyo_user_profile", profJson);
+        window.localStorage?.setItem(
+          "hatify_user_profile",
+          JSON.stringify(nextProf),
+        );
       }
     }
 

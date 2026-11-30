@@ -19,18 +19,19 @@ export function visitorTracker(req, res, next) {
   }
 
   // Agar auth token (Bearer yoki cookie) bo'lsa, foydalanuvchi ID sini aniqlash
+  let trackedUserId = null;
   try {
     const token = extractRequestToken(req);
     if (token) {
       const decoded = jwt.verify(token, JWT_SECRET);
       if (decoded?.userId) {
-        req.user = { _id: decoded.userId };
+        trackedUserId = String(decoded.userId);
       }
     }
   } catch {}
 
   // Tashrifni asinxron hisoblash (foydalanuvchi javobini kechiktirmaydi)
-  recordVisit(req).catch(() => {});
+  recordVisit(req, { userId: trackedUserId }).catch(() => {});
 
   next();
 }

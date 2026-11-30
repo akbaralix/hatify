@@ -1,5 +1,5 @@
 // ====================================================
-// OKTAGON QUESTIONS GENERATOR & POOL
+// OKTAGON QUESTIONS GENERATOR & POOL (Shared Client & Server)
 // ====================================================
 
 // 1. Oson daraja generatorlari: 1000 gacha qo'shish, ayirish, ko'paytirish, bo'lish

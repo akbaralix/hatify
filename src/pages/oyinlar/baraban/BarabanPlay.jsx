@@ -15,6 +15,10 @@ import {
 import { toast } from "react-toastify";
 import SpinWheel from "./SpinWheel.jsx";
 import { sfx } from "../../../utils/soundEffects.js";
+import {
+  getMigratedStorageItem,
+  parseStoredJson,
+} from "../../../utils/storageMigration.js";
 import "./BarabanPlay.css";
 
 export default function BarabanPlay() {
@@ -25,23 +29,20 @@ export default function BarabanPlay() {
   const getInitialGame = () => {
     let saved = null;
     if (id) {
-      saved =
-        localStorage.getItem(`hatify_baraban_${id}`) ||
-        localStorage.getItem(`ziyo_baraban_${id}`);
+      saved = getMigratedStorageItem(
+        `hatify_baraban_${id}`,
+        `ziyo_baraban_${id}`,
+      );
     }
     if (!saved) {
-      saved =
-        localStorage.getItem("hatify_active_baraban") ||
-        localStorage.getItem("ziyo_active_baraban");
+      saved = getMigratedStorageItem(
+        "hatify_active_baraban",
+        "ziyo_active_baraban",
+      );
     }
 
-    if (saved) {
-      try {
-        return JSON.parse(saved);
-      } catch (e) {
-        console.error(e);
-      }
-    }
+    const parsed = parseStoredJson(saved, null);
+    if (parsed) return parsed;
 
     return {
       id: "demo",

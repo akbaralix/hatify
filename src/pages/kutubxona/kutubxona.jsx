@@ -22,6 +22,11 @@ import {
 import { FaBookOpen } from "react-icons/fa";
 import { BOOKS_DATA } from "./booksData";
 import { saveReadingProgress } from "../../api/userApi";
+import {
+  getMigratedStorageItem,
+  migrateStoragePrefix,
+  parseStoredJson,
+} from "../../utils/storageMigration.js";
 import "./kutubxona.css";
 
 // PDF.js worker sozlamalari (Local bundle worker)
@@ -61,19 +66,54 @@ function Kutubxona() {
   const canvasRef = useRef(null);
   const readerContainerRef = useRef(null);
   const renderTaskRef = useRef(null);
+  const activePdfRef = useRef(null);
 
-  // LocalStorage dan progressni olish
+  // LocalStorage dan progressni olish va eski kalitlarni migratsiya qilish
   useEffect(() => {
+    migrateStoragePrefix("ziyo_last_page_", "hatify_last_page_");
+    migrateStoragePrefix("ziyo_bookmarks_", "hatify_bookmarks_");
+    getMigratedStorageItem(
+      "hatify_current_reading_book",
+      "ziyo_current_reading_book",
+    );
+    getMigratedStorageItem(
+      "hatify_current_reading_books",
+      "ziyo_current_reading_books",
+    );
+    getMigratedStorageItem("hatify_finished_books", "ziyo_finished_books");
+
     const progressMap = {};
     BOOKS_DATA.forEach((book) => {
-      const savedPage =
-        localStorage.getItem(`hatify_last_page_${book.id}`) ||
-        localStorage.getItem(`ziyo_last_page_${book.id}`);
+      const savedPage = getMigratedStorageItem(
+        `hatify_last_page_${book.id}`,
+        `ziyo_last_page_${book.id}`,
+      );
       if (savedPage) {
-        progressMap[book.id] = parseInt(savedPage, 10);
+        const parsedPage = parseInt(savedPage, 10);
+        if (!Number.isNaN(parsedPage)) {
+          progressMap[book.id] = parsedPage;
+        }
       }
     });
     setBookProgress(progressMap);
+  }, []);
+
+  // Unmount paytida PDF resurslarini tozalash
+  useEffect(() => {
+    return () => {
+      if (renderTaskRef.current) {
+        try {
+          renderTaskRef.current.cancel();
+        } catch {}
+        renderTaskRef.current = null;
+      }
+      if (activePdfRef.current) {
+        try {
+          activePdfRef.current.destroy?.();
+        } catch {}
+        activePdfRef.current = null;
+      }
+    };
   }, []);
 
   // Sahifani render qilish funksiyasi
@@ -152,21 +192,33 @@ function Kutubxona() {
 
   // Kitobni ochish
   const handleOpenBook = useCallback(async (book) => {
+    if (activePdfRef.current) {
+      try {
+        activePdfRef.current.destroy?.();
+      } catch {}
+      activePdfRef.current = null;
+    }
+
     setActiveBook(book);
     setIsLoadingPdf(true);
     setRenderError(null);
 
-    const savedLastPage =
-      localStorage.getItem(`hatify_last_page_${book.id}`) ||
-      localStorage.getItem(`ziyo_last_page_${book.id}`);
-    const initialPage = savedLastPage ? parseInt(savedLastPage, 10) : 1;
+    const savedLastPage = getMigratedStorageItem(
+      `hatify_last_page_${book.id}`,
+      `ziyo_last_page_${book.id}`,
+    );
+    const parsedInitial = savedLastPage ? parseInt(savedLastPage, 10) : 1;
+    const initialPage =
+      !Number.isNaN(parsedInitial) && parsedInitial >= 1 ? parsedInitial : 1;
     setCurrentPage(initialPage);
     setPageInputValue(String(initialPage));
 
-    const savedBookmarks =
-      localStorage.getItem(`hatify_bookmarks_${book.id}`) ||
-      localStorage.getItem(`ziyo_bookmarks_${book.id}`);
-    setBookmarks(savedBookmarks ? JSON.parse(savedBookmarks) : []);
+    const savedBookmarks = getMigratedStorageItem(
+      `hatify_bookmarks_${book.id}`,
+      `ziyo_bookmarks_${book.id}`,
+    );
+    const parsedBookmarks = parseStoredJson(savedBookmarks, []);
+    setBookmarks(Array.isArray(parsedBookmarks) ? parsedBookmarks : []);
 
     try {
       const loadingTask = pdfjsLib.getDocument({
@@ -177,6 +229,7 @@ function Kutubxona() {
       });
 
       const pdf = await loadingTask.promise;
+      activePdfRef.current = pdf;
       setPdfDoc(pdf);
       setTotalPages(pdf.numPages);
       setIsLoadingPdf(false);
@@ -206,6 +259,15 @@ function Kutubxona() {
       } catch {
         // ignore
       }
+      renderTaskRef.current = null;
+    }
+    if (activePdfRef.current) {
+      try {
+        activePdfRef.current.destroy?.();
+      } catch {
+        // ignore
+      }
+      activePdfRef.current = null;
     }
     setActiveBook(null);
     setPdfDoc(null);
@@ -215,112 +277,116 @@ function Kutubxona() {
     setIsFullscreen(false);
   };
 
-  // Sahifa yoki zoom o'zgarganda qayta chizish
+  // Sahifa yoki zoom o'zgarganda faqat canvasni qayta chizish
   useEffect(() => {
     if (pdfDoc && currentPage) {
       renderPage(currentPage, pdfDoc, zoomScale);
-
-      // Oxirgi sahifani saqlash
-      if (activeBook) {
-        localStorage.setItem(
-          `hatify_last_page_${activeBook.id}`,
-          String(currentPage),
-        );
-        localStorage.setItem(
-          `ziyo_last_page_${activeBook.id}`,
-          String(currentPage),
-        );
-        setBookProgress((prev) => ({
-          ...prev,
-          [activeBook.id]: currentPage,
-        }));
-
-        // Hozir o'qiyotgan kitob ma'lumotlarini localStorage ga ham saqlash
-        const currentReadingObj = {
-          bookId: activeBook.id,
-          title: activeBook.title,
-          author: activeBook.author,
-          img: activeBook.img,
-          pages: activeBook.pages,
-          currentPage: currentPage,
-          updatedAt: new Date().toISOString(),
-        };
-        const currentReadingStr = JSON.stringify(currentReadingObj);
-        localStorage.setItem("hatify_current_reading_book", currentReadingStr);
-        localStorage.setItem("ziyo_current_reading_book", currentReadingStr);
-
-        // Bir nechta o'qilayotgan kitoblar ro'yxatiga ham saqlash / yangilash
-        try {
-          const listStr =
-            localStorage.getItem("hatify_current_reading_books") ||
-            localStorage.getItem("ziyo_current_reading_books") ||
-            "[]";
-          let readingList = JSON.parse(listStr);
-          if (!Array.isArray(readingList)) readingList = [];
-          const existingIdx = readingList.findIndex((b) => b.bookId === activeBook.id);
-          if (existingIdx !== -1) {
-            readingList[existingIdx] = currentReadingObj;
-          } else {
-            readingList.unshift(currentReadingObj);
-          }
-          const readingListStr = JSON.stringify(readingList);
-          localStorage.setItem("hatify_current_reading_books", readingListStr);
-          localStorage.setItem("ziyo_current_reading_books", readingListStr);
-        } catch {}
-
-        // Agar kitob oxirgi betigacha o'qilgan bo'lsa
-        if (currentPage >= (activeBook.pages || totalPages)) {
-          try {
-            const finStr =
-              localStorage.getItem("hatify_finished_books") ||
-              localStorage.getItem("ziyo_finished_books") ||
-              "[]";
-            const finList = JSON.parse(finStr);
-            if (!finList.some((b) => b.bookId === activeBook.id)) {
-              finList.push({
-                bookId: activeBook.id,
-                title: activeBook.title,
-                author: activeBook.author,
-                img: activeBook.img,
-                pages: activeBook.pages,
-                finishedAt: new Date().toISOString(),
-              });
-              const finListStr = JSON.stringify(finList);
-              localStorage.setItem("hatify_finished_books", finListStr);
-              localStorage.setItem("ziyo_finished_books", finListStr);
-            }
-          } catch {}
-        }
-
-        // Serverga saqlash
-        saveReadingProgress({
-          bookId: activeBook.id,
-          title: activeBook.title,
-          author: activeBook.author,
-          img: activeBook.img,
-          pages: activeBook.pages || totalPages || 100,
-          currentPage: currentPage,
-        }).catch(() => {});
-      }
     }
-  }, [pdfDoc, currentPage, zoomScale, renderPage, activeBook, totalPages]);
+  }, [pdfDoc, currentPage, zoomScale, renderPage]);
+
+  // Kitob sahifasi o'zgarganda progressni saqlash (zoom o'zgarganda API ga spam ketmaydi)
+  useEffect(() => {
+    if (!pdfDoc || !activeBook || !currentPage) return;
+
+    localStorage.setItem(
+      `hatify_last_page_${activeBook.id}`,
+      String(currentPage),
+    );
+    localStorage.removeItem(`ziyo_last_page_${activeBook.id}`);
+    setBookProgress((prev) => ({
+      ...prev,
+      [activeBook.id]: currentPage,
+    }));
+
+    const currentReadingObj = {
+      bookId: activeBook.id,
+      title: activeBook.title,
+      author: activeBook.author,
+      img: activeBook.img,
+      pages: activeBook.pages,
+      currentPage: currentPage,
+      updatedAt: new Date().toISOString(),
+    };
+    const currentReadingStr = JSON.stringify(currentReadingObj);
+    localStorage.setItem("hatify_current_reading_book", currentReadingStr);
+    localStorage.removeItem("ziyo_current_reading_book");
+
+    try {
+      const listStr =
+        getMigratedStorageItem(
+          "hatify_current_reading_books",
+          "ziyo_current_reading_books",
+        ) || "[]";
+      let readingList = parseStoredJson(listStr, []);
+      if (!Array.isArray(readingList)) readingList = [];
+      const existingIdx = readingList.findIndex(
+        (b) => b.bookId === activeBook.id,
+      );
+      if (existingIdx !== -1) {
+        readingList[existingIdx] = currentReadingObj;
+      } else {
+        readingList.unshift(currentReadingObj);
+      }
+      localStorage.setItem(
+        "hatify_current_reading_books",
+        JSON.stringify(readingList),
+      );
+    } catch {}
+
+    if (currentPage >= (activeBook.pages || totalPages)) {
+      try {
+        const finStr =
+          getMigratedStorageItem(
+            "hatify_finished_books",
+            "ziyo_finished_books",
+          ) || "[]";
+        const parsedFin = parseStoredJson(finStr, []);
+        const finList = Array.isArray(parsedFin) ? parsedFin : [];
+        if (!finList.some((b) => b.bookId === activeBook.id)) {
+          finList.push({
+            bookId: activeBook.id,
+            title: activeBook.title,
+            author: activeBook.author,
+            img: activeBook.img,
+            pages: activeBook.pages,
+            finishedAt: new Date().toISOString(),
+          });
+          localStorage.setItem(
+            "hatify_finished_books",
+            JSON.stringify(finList),
+          );
+        }
+      } catch {}
+    }
+
+    saveReadingProgress({
+      bookId: activeBook.id,
+      title: activeBook.title,
+      author: activeBook.author,
+      img: activeBook.img,
+      pages: activeBook.pages || totalPages || 100,
+      currentPage: currentPage,
+    }).catch(() => {});
+  }, [pdfDoc, currentPage, activeBook, totalPages]);
 
   // Sahifa navigatsiyasi
-  const handlePrevPage = () => {
-    if (currentPage > 1) {
-      const newPage = currentPage - 1;
-      setCurrentPage(newPage);
+  const handlePrevPage = useCallback(() => {
+    setCurrentPage((prev) => {
+      if (prev <= 1) return prev;
+      const newPage = prev - 1;
       setPageInputValue(String(newPage));
-    }
-  };
+      return newPage;
+    });
+  }, []);
 
-  const handleNextPage = () => {
-    if (currentPage < totalPages) {
-      const newPage = currentPage + 1;
-      setCurrentPage(newPage);
+  const handleNextPage = useCallback(() => {
+    setCurrentPage((prev) => {
+      if (prev >= totalPages) return prev;
+      const newPage = prev + 1;
       setPageInputValue(String(newPage));
-    }
-  };
+      return newPage;
+    });
+  }, [totalPages]);
 
   const handlePageInputSubmit = (e) => {
     e.preventDefault();
@@ -378,9 +444,11 @@ function Kutubxona() {
     }
 
     setBookmarks(updated);
-    const updatedStr = JSON.stringify(updated);
-    localStorage.setItem(`hatify_bookmarks_${activeBook.id}`, updatedStr);
-    localStorage.setItem(`ziyo_bookmarks_${activeBook.id}`, updatedStr);
+    localStorage.setItem(
+      `hatify_bookmarks_${activeBook.id}`,
+      JSON.stringify(updated),
+    );
+    localStorage.removeItem(`ziyo_bookmarks_${activeBook.id}`);
   };
 
   // Klaviatura hodisalarini tinglash
@@ -394,7 +462,7 @@ function Kutubxona() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeBook, currentPage, totalPages, isFullscreen]);
+  }, [activeBook, isFullscreen, handlePrevPage, handleNextPage]);
 
   // Ekran o'lchami o'zgarganda canvasni qayta chizish (orientatsiya o'zgarishi)
   useEffect(() => {

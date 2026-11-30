@@ -16,43 +16,25 @@ import {
 } from "./admin.js";
 import { setSocketIO } from "../services/analyticsService.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
+import { resolveEnvConfig } from "../utils/envConfig.js";
 
 let bot = null;
-let resolvedBotUsername = "";
-let getMePromise = null;
 let launchRetryTimer = null;
-export const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || 907402803;
+
+export function getAdminChatId() {
+  return resolveEnvConfig().adminChatId;
+}
 
 export function getBot() {
   return bot;
 }
 
 export function getBotUsername() {
-  return resolvedBotUsername;
+  return resolveEnvConfig().botUsername;
 }
 
 export async function ensureBotUsername() {
-  const envName = (process.env.BOT_USERNAME || "").replace(/^@/, "").trim();
-  if (envName) return envName;
-  if (resolvedBotUsername) return resolvedBotUsername;
-  if (!bot) return "";
-
-  if (!getMePromise) {
-    getMePromise = bot.telegram
-      .getMe()
-      .then((me) => {
-        if (me?.username) {
-          resolvedBotUsername = me.username;
-        }
-        return resolvedBotUsername;
-      })
-      .catch(() => resolvedBotUsername)
-      .finally(() => {
-        getMePromise = null;
-      });
-  }
-
-  return await getMePromise;
+  return resolveEnvConfig().botUsername;
 }
 
 export default function startBot(io = null) {
@@ -72,10 +54,11 @@ export default function startBot(io = null) {
   }
 
   try {
+    const adminChatId = getAdminChatId();
     bot = new Telegraf(token);
 
     // Admin boshqaruv panelini ulash
-    handleRegisterAdmin(bot, ADMIN_CHAT_ID);
+    handleRegisterAdmin(bot, adminChatId);
 
     // /start komandasi
     bot.command("start", async (ctx) => {
@@ -102,7 +85,7 @@ export default function startBot(io = null) {
         // Tokensiz /start bosilgan holat
         if (!tokenParam) {
           // Agar foydalanuvchi Admin bo'lsa, pastki admin tugmalari va Inline Panelni ko'rsatish
-          if (isUserAdmin(telegramId, ADMIN_CHAT_ID)) {
+          if (isUserAdmin(telegramId, getAdminChatId())) {
             await ctx.reply(
               `👑 <b>Assalomu alaykum, Hurmatli Admin!</b> 👋\n\n` +
                 `Hatify platformasi boshqaruv tizimiga xush kelibsiz. Barcha admin bo'limlari quyidagi tugmalarda joylashgan.`,
@@ -123,20 +106,20 @@ export default function startBot(io = null) {
             ? await User.findOne({ telegramId })
             : findMemoryUserByTelegramId(telegramId);
           if (existingUser) {
+            const { appUrl } = resolveEnvConfig();
+            const replyExtra = appUrl
+              ? {
+                  parse_mode: "HTML",
+                  ...Markup.inlineKeyboard([
+                    [Markup.button.webApp("🚀 Hatif platformasiga kirish", appUrl)],
+                  ]),
+                }
+              : { parse_mode: "HTML" };
+
             await ctx.reply(
               `Assalomu alaykum, <b>${escapeHtml(existingUser.firstName)} ${escapeHtml(existingUser.lastName)}</b>! 👋\n\n` +
                 `Siz Hatif platformasidan ro‘yxatdan o‘tgansiz. Tizimga kirish uchun quyidagi tugmani bosing.`,
-              {
-                parse_mode: "HTML",
-                ...Markup.inlineKeyboard([
-                  [
-                    Markup.button.webApp(
-                      "🚀 Hatif platformasiga kirish",
-                      "https://eduziyo.web.app"
-                    ),
-                  ],
-                ]),
-              }
+              replyExtra,
             );
           } else {
             await ctx.reply(
@@ -216,14 +199,17 @@ export default function startBot(io = null) {
         await ctx.reply(replyText, { parse_mode: "HTML" });
 
         // Adminga xabar yuborish
-        try {
-          await bot.telegram.sendMessage(
-            ADMIN_CHAT_ID,
-            `✅ Telegram bot orqali tasdiqlandi: <a href="tg://user?id=${telegramId}">${escapeHtml(firstName)}</a> (@${username || "—"})`,
-            { parse_mode: "HTML" }
-          );
-        } catch {
-          // Admin chat mavjud bo'lmasa xatolik chiqmasligi uchun
+        const targetAdminChatId = getAdminChatId();
+        if (targetAdminChatId) {
+          try {
+            await bot.telegram.sendMessage(
+              targetAdminChatId,
+              `✅ Telegram bot orqali tasdiqlandi: <a href="tg://user?id=${telegramId}">${escapeHtml(firstName)}</a> (@${username || "—"})`,
+              { parse_mode: "HTML" }
+            );
+          } catch {
+            // Admin chat mavjud bo'lmasa xatolik chiqmasligi uchun
+          }
         }
       } catch (err) {
         console.error("Bot start xatosi:", err);

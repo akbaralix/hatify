@@ -2,23 +2,14 @@ import mongoose from "mongoose";
 import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import { findMemoryUserById } from "../db/memoryStore.js";
-import { getBattleQuestions } from "./octagonQuestions.js";
-
-function sanitizeProfilePic(url) {
-  if (typeof url !== "string") return "";
-  const trimmed = url.trim().slice(0, 500);
-  if (!trimmed) return "";
-  if (trimmed.startsWith("https://") || trimmed.startsWith("http://") || trimmed.startsWith("/")) {
-    return trimmed;
-  }
-  return "";
-}
+import { getBattleQuestions } from "../../shared/octagonQuestions.js";
+import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 
 async function resolveAuthenticatedPlayerProfile(userId, fallbackUser = {}) {
   const safeFallback = {
     id: userId || "",
     name: `${String(fallbackUser?.firstName || fallbackUser?.name || "O'yinchi").slice(0, 40)} ${String(fallbackUser?.lastName || "").slice(0, 40)}`.trim() || "O'yinchi",
-    profilePic: sanitizeProfilePic(fallbackUser?.profilePic),
+    profilePic: sanitizeMediaUrl(fallbackUser?.profilePic, ""),
     xp: Math.max(0, Number(fallbackUser?.xp) || 0),
   };
 
@@ -37,7 +28,7 @@ async function resolveAuthenticatedPlayerProfile(userId, fallbackUser = {}) {
     return {
       id: String(userId),
       name: fullName || safeFallback.name,
-      profilePic: sanitizeProfilePic(dbUser.profilePic) || safeFallback.profilePic,
+      profilePic: sanitizeMediaUrl(dbUser.profilePic, "") || safeFallback.profilePic,
       xp: Math.max(0, Number(dbUser.xp) || 0),
     };
   } catch {
