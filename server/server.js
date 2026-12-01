@@ -23,11 +23,10 @@ import { validateRequiredEnv } from "./utils/envConfig.js";
 
 const envValidation = validateRequiredEnv(process.env);
 if (!envValidation.valid) {
-  console.error(
-    "❌ Server ishga tushmadi — majburiy muhit o'zgaruvchilari (.env) to'liq emas:\n" +
+  console.warn(
+    "⚠️ Ba'zi muhit o'zgaruvchilari (.env) belgilanmagan (ba'zi funksiyalar cheklangan holda ishga tushmoqda):\n" +
       envValidation.errors.map((e) => `  • ${e}`).join("\n"),
   );
-  process.exit(1);
 }
 
 const app = express();
