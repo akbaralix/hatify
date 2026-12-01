@@ -1265,7 +1265,7 @@ export default function LiveHost() {
 
               <div className="host-question-banner">
                 {isTrueFalseQ && (
-                  <span className="host-tf-type-tag">To&apos;g&apos;ri / Noto&apos;g&apos;ri</span>
+                  <span className="host-tf-type-tag">To'g'ri / Noto'g'ri</span>
                 )}
                 <h1>{currentQuestion.text}</h1>
               </div>
@@ -1307,7 +1307,7 @@ export default function LiveHost() {
           return (
             <div className="host-answer-view">
               <div className="answer-header-box">
-                <h2>Natijalar & To&apos;g&apos;ri javob</h2>
+                <h2>Natijalar & To'g'ri javob</h2>
                 <button
                   type="button"
                   className="host-next-btn"

@@ -159,7 +159,7 @@ function Home() {
                 >
                   <span className="notif-item-title">Oktagon 1v1 Duel</span>
                   <span className="notif-item-sub">
-                    Jonli bellashuvda XP to&apos;plang
+                    Jonli bellashuvda XP to'plang
                   </span>
                 </button>
                 <button

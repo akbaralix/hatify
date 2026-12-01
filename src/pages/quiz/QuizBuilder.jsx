@@ -567,8 +567,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
       toast.warning(`Maksimal ${MAX_QUESTIONS} ta savol qo'shish mumkin!`);
       return;
     }
-    const resolvedType =
-      qType || currentQ?.type || initialModeParam || "quiz";
+    const resolvedType = qType || currentQ?.type || initialModeParam || "quiz";
     setQuestions([...questions, DEFAULT_QUESTION(resolvedType)]);
     setCurrentIndex(questions.length);
   };
@@ -610,10 +609,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
       return;
     }
 
-    if (
-      questions.length < MIN_QUESTIONS ||
-      questions.length > MAX_QUESTIONS
-    ) {
+    if (questions.length < MIN_QUESTIONS || questions.length > MAX_QUESTIONS) {
       toast.warning(
         `Savollar soni ${MIN_QUESTIONS} tadan ${MAX_QUESTIONS} tagacha bo'lishi kerak!`,
       );
@@ -634,9 +630,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
 
       if (q.type === "true_false") {
         if (q.correctIndex !== 0 && q.correctIndex !== 1) {
-          toast.warning(
-            `${i + 1}-savolda To'g'ri yoki Noto'g'ri tanlanmagan!`,
-          );
+          toast.warning(`${i + 1}-savolda To'g'ri yoki Noto'g'ri tanlanmagan!`);
           setErrorMsg(`${i + 1}-savolda To'g'ri yoki Noto'g'ri tanlanmagan!`);
           setCurrentIndex(i);
           return;
@@ -670,7 +664,8 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
         description: description.trim(),
         questions: questions.map((q) => {
           if (q.type === "true_false") {
-            const opt0 = String(q.options?.[0] || "To'g'ri").trim() || "To'g'ri";
+            const opt0 =
+              String(q.options?.[0] || "To'g'ri").trim() || "To'g'ri";
             const opt1 =
               String(q.options?.[1] || "Noto'g'ri").trim() || "Noto'g'ri";
             return {
@@ -868,7 +863,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
               onClick={() => handleAddQuestion("true_false")}
               disabled={questions.length >= MAX_QUESTIONS}
             >
-              <FaCheck /> To&apos;g&apos;ri / Noto&apos;g&apos;ri
+              <FaCheck /> To'g'ri / Noto'g'ri
             </button>
           </div>
         </aside>
@@ -882,7 +877,11 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 <IoSparkles /> {currentIndex + 1}-savol matnini kiriting:
               </label>
 
-              <div className="q-type-switcher" role="group" aria-label="Savol turi">
+              <div
+                className="q-type-switcher"
+                role="group"
+                aria-label="Savol turi"
+              >
                 <button
                   type="button"
                   className={`q-type-btn ${!isCurrentTrueFalse ? "active" : ""}`}
@@ -895,7 +894,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                   className={`q-type-btn tf ${isCurrentTrueFalse ? "active" : ""}`}
                   onClick={() => handleQuestionTypeChange("true_false")}
                 >
-                  To&apos;g&apos;ri / Noto&apos;g&apos;ri
+                  To'g'ri / Noto'g'ri
                 </button>
               </div>
             </div>
@@ -937,7 +936,9 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                       className="option-edit-input tf-edit-input"
                       value={labelVal}
                       onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => handleOptionChange(optIdx, e.target.value)}
+                      onChange={(e) =>
+                        handleOptionChange(optIdx, e.target.value)
+                      }
                       maxLength={60}
                     />
 
@@ -981,7 +982,9 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                       className="option-edit-input"
                       placeholder={`${optIdx + 1}-variant matni...`}
                       value={opt}
-                      onChange={(e) => handleOptionChange(optIdx, e.target.value)}
+                      onChange={(e) =>
+                        handleOptionChange(optIdx, e.target.value)
+                      }
                     />
 
                     <button
@@ -1036,7 +1039,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
           {/* Question Explanation Box */}
           <div className="question-explanation-card">
             <label className="explanation-label">
-              <FaInfoCircle /> To&apos;g&apos;ri javob tushuntirishi (ixtiyoriy):
+              <FaInfoCircle /> To'g'ri javob tushuntirishi (ixtiyoriy):
             </label>
             <input
               type="text"
@@ -1074,7 +1077,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 onClick={() => handleAddQuestion()}
                 disabled={questions.length >= MAX_QUESTIONS}
               >
-                <FaPlus /> Yangi savol qo&apos;shish
+                <FaPlus /> Yangi savol qo'shish
               </button>
             )}
           </div>
@@ -1130,7 +1133,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 className={`aiQuiz-tab-btn ${aiMode === "manual" ? "active" : ""}`}
                 onClick={() => setAiMode("manual")}
               >
-                <FaEdit /> Qo&apos;lda yaratish
+                <FaEdit /> Qo'lda yaratish
               </button>
             </div>
           </div>
@@ -1138,7 +1141,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
           <div className="aiQuiz-body">
             {/* Savol formati tanlovi: Test / True-False / Aralash */}
             <div className="ai-format-picker">
-              <label>O&apos;yin formati</label>
+              <label>O'yin formati</label>
               <div className="ai-format-grid">
                 <button
                   type="button"
@@ -1154,7 +1157,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                   onClick={() => setAiFormat("true_false")}
                   disabled={isGenerating}
                 >
-                  To&apos;g&apos;ri / Noto&apos;g&apos;ri
+                  To'g'ri / Noto'g'ri
                 </button>
                 <button
                   type="button"
@@ -1175,7 +1178,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 </div>
 
                 <div className="ai-input-field">
-                  <label>Mavzu yoki yo&apos;nalish nomi</label>
+                  <label>Mavzu yoki yo'nalish nomi</label>
                   <input
                     type="text"
                     placeholder="Masalan: Quyosh sistemasi, Alisher Navoiy, Fizika..."
@@ -1212,7 +1215,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                       onChange={(e) => setAiDifficulty(e.target.value)}
                       disabled={isGenerating}
                     >
-                      <option value="o'rtacha">O&apos;rtacha</option>
+                      <option value="o'rtacha">O'rtacha</option>
                       <option value="oson">Oson</option>
                       <option value="qiyin">Qiyin</option>
                       <option value="aralash">Aralash</option>
@@ -1238,9 +1241,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 {isGenerating && (
                   <div className="ai-generating-indicator">
                     <div className="ai-spinner" />
-                    <span>
-                      AI savollarni tuzmoqda, iltimos kuting...
-                    </span>
+                    <span>AI savollarni tuzmoqda, iltimos kuting...</span>
                   </div>
                 )}
               </div>
@@ -1341,7 +1342,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 className="aiQuiz-submit-btn"
                 onClick={handleImportAiJson}
               >
-                <IoCheckmark /> JSON&apos;dan testlarni yuklash
+                <IoCheckmark /> JSON'dan testlarni yuklash
               </button>
             )}
           </div>
