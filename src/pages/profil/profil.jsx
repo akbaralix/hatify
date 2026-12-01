@@ -1091,10 +1091,6 @@ function Profil() {
               </span>
               <div>
                 <h3 className="profile-section-title">Viktorinalar</h3>
-                <p className="profile-section-subtitle">
-                  Jonli test va To&apos;g&apos;ri/Noto&apos;g&apos;ri
-                  o&apos;yinlaringiz
-                </p>
               </div>
             </div>
             <div className="profile-quiz-header-actions">
@@ -1244,9 +1240,8 @@ function Profil() {
               </div>
               <h4>Hali viktorinalar tuzmagansiz</h4>
               <p>
-                O&apos;quvchilaringiz yoki do&apos;stlaringiz uchun qiziqarli
-                jonli viktorina yoki To&apos;g&apos;ri/Noto&apos;g&apos;ri
-                o&apos;yin yarating!
+                O'quvchilaringiz yoki do'stlaringiz uchun qiziqarli jonli
+                viktorina yoki To'g'ri/Noto'g'ri o'yin yarating!
               </p>
               <button
                 type="button"
@@ -1270,11 +1265,8 @@ function Profil() {
               </span>
               <div>
                 <h3 className="profile-section-title">
-                  Aylanuvchi Baraban o&apos;yinlari
+                  Aylanuvchi Baraban o'yinlari
                 </h3>
-                <p className="profile-section-subtitle">
-                  Tasodifiy tanlov va savol-javob g&apos;ildiraklari
-                </p>
               </div>
             </div>
             <button
@@ -1358,7 +1350,7 @@ function Profil() {
                       }
                     >
                       <Play size={15} strokeWidth={2.2} aria-hidden="true" />
-                      <span>O&apos;ynash</span>
+                      <span>O'ynash</span>
                     </button>
                     <button
                       type="button"
@@ -1389,10 +1381,10 @@ function Profil() {
               <div className="empty-tab-icon-box" aria-hidden="true">
                 <Disc3 size={28} strokeWidth={1.8} />
               </div>
-              <h4>Hali Baraban o&apos;yinlari yaratmagansiz</h4>
+              <h4>Hali Baraban o'yinlari yaratmagansiz</h4>
               <p>
-                O&apos;quvchilar yoki do&apos;stlaringizni tasodifiy tanlash
-                uchun aylanuvchi g&apos;ildirak yarating!
+                O'quvchilar yoki do'stlaringizni tasodifiy tanlash uchun
+                aylanuvchi g'ildirak yarating!
               </p>
               <button
                 type="button"
