@@ -446,11 +446,7 @@ function Profil() {
     profilePic: formatAvatarUrl(u?.profilePic),
     coverImage: resolveCoverBanner(u?.coverImage).id,
     coverSrc: resolveCoverBanner(u?.coverImage).src,
-    bio:
-      u?.bio ||
-      (isMe
-        ? "Kitob mutolaasi va bilimlarni oshirish yo'lidaman."
-        : "Hatify platformasi foydalanuvchisi."),
+    bio: u?.bio,
     studyPlace: studyPlaceType,
     studyLabel: `${studyLabel} ${studyCourseText}`.trim(),
     course: isTeacher ? "" : u?.course || (isSchool ? "Maktab" : "1-kurs"),

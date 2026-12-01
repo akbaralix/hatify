@@ -16,10 +16,7 @@ const queryClient = new QueryClient({
   },
 });
 
-const rootElement =
-  document.getElementById("hatify") ||
-  document.getElementById("ziyo") ||
-  document.getElementById("root");
+const rootElement = document.getElementById("hatify");
 
 createRoot(rootElement).render(
   <StrictMode>

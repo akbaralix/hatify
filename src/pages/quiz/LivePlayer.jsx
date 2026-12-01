@@ -47,7 +47,7 @@ import quizAvatar10 from "../../assets/quiz-avatar/quiz-avatar10.png";
 import quizAvatar11 from "../../assets/quiz-avatar/quiz-avatar11.png";
 import quizAvatar12 from "../../assets/quiz-avatar/quiz-avatar12.jpg";
 
-import hatifyLogo from "../../assets/hatify-logo.png";
+import hatifyLogo from "../../assets/hatify_white_logo.png";
 
 export const QUIZ_AVATARS = [
   { id: 1, src: quizAvatar1, name: "Qahramon 1" },
@@ -1214,8 +1214,8 @@ export default function LivePlayer() {
       )}
 
       {/* Top mini header */}
-      <header className="player-top-header">
-        {name && playerState !== "join" && (
+      {name && playerState !== "join" && (
+        <header className="player-top-header">
           <div className="player-name-badge">
             <span className="player-badge-avatar-wrap">
               {profilePic ? (
@@ -1245,8 +1245,8 @@ export default function LivePlayer() {
               )}
             <span className="player-badge-score">⭐ {totalScore} ball</span>
           </div>
-        )}
-      </header>
+        </header>
+      )}
 
       {/* ==================== 1. JOIN SCREEN ==================== */}
       {playerState === "join" && (
@@ -1255,11 +1255,10 @@ export default function LivePlayer() {
             <img src={hatifyLogo} alt="Hatify" />
             {joinStep === "pin" ? (
               <form onSubmit={handlePinSubmit} className="player-join-form">
-                {errorMsg && <div className="join-error-text">{errorMsg}</div>}
                 <div className="join-input-group">
                   <label>O'YIN KODI (PIN)</label>
                   <input
-                    type="text"
+                    type="number"
                     placeholder="Kodni kiritish"
                     value={pin}
                     onChange={(e) => setPin(e.target.value)}
@@ -1276,6 +1275,7 @@ export default function LivePlayer() {
                 >
                   {isVerifyingPin ? "Tekshirilmoqda..." : "Qo'shilish"}
                 </button>
+                {errorMsg && <div className="join-error-text">{errorMsg}</div>}
               </form>
             ) : (
               <form onSubmit={handleNameSubmit} className="player-join-form">

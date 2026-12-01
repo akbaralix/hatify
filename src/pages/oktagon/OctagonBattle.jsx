@@ -41,11 +41,10 @@ export default function OctagonBattle() {
   const navigate = useNavigate();
 
   // Foydalanuvchi
-  const currentUser =
-    getStoredAuthUser({ firstName: "Siz", xp: 100 }) || {
-      firstName: "Siz",
-      xp: 100,
-    };
+  const currentUser = getStoredAuthUser({ firstName: "Siz", xp: 100 }) || {
+    firstName: "Siz",
+    xp: 100,
+  };
 
   // States
   const [stage, setStage] = useState(STAGES.MATCHMAKING);
@@ -101,15 +100,33 @@ export default function OctagonBattle() {
   const opponentRef = useRef(null);
 
   // Ref'larni state bilan sinxronlash
-  useEffect(() => { stageRef.current = stage; }, [stage]);
-  useEffect(() => { matchDataRef.current = matchData; }, [matchData]);
-  useEffect(() => { currentQIndexRef.current = currentQIndex; }, [currentQIndex]);
-  useEffect(() => { timeLeftRef.current = timeLeft; }, [timeLeft]);
-  useEffect(() => { hasAnsweredRef.current = hasAnswered; }, [hasAnswered]);
-  useEffect(() => { myScoreRef.current = myScore; }, [myScore]);
-  useEffect(() => { opponentScoreRef.current = opponentScore; }, [opponentScore]);
-  useEffect(() => { currentQuestionRef.current = currentQuestion; }, [currentQuestion]);
-  useEffect(() => { opponentRef.current = opponent; }, [opponent]);
+  useEffect(() => {
+    stageRef.current = stage;
+  }, [stage]);
+  useEffect(() => {
+    matchDataRef.current = matchData;
+  }, [matchData]);
+  useEffect(() => {
+    currentQIndexRef.current = currentQIndex;
+  }, [currentQIndex]);
+  useEffect(() => {
+    timeLeftRef.current = timeLeft;
+  }, [timeLeft]);
+  useEffect(() => {
+    hasAnsweredRef.current = hasAnswered;
+  }, [hasAnswered]);
+  useEffect(() => {
+    myScoreRef.current = myScore;
+  }, [myScore]);
+  useEffect(() => {
+    opponentScoreRef.current = opponentScore;
+  }, [opponentScore]);
+  useEffect(() => {
+    currentQuestionRef.current = currentQuestion;
+  }, [currentQuestion]);
+  useEffect(() => {
+    opponentRef.current = opponent;
+  }, [opponent]);
 
   // Local game over
   const finishLocalBattle = useCallback(() => {
@@ -127,12 +144,13 @@ export default function OctagonBattle() {
       qiyin: { win: 40, lose: -25, draw: 15 },
       oson: { win: 30, lose: -15, draw: 10 },
     };
-    const xpConfig =
-      (category === "matematika" ? diffXpMap[difficulty] : null) || {
-        win: 30,
-        lose: -15,
-        draw: 10,
-      };
+    const xpConfig = (category === "matematika"
+      ? diffXpMap[difficulty]
+      : null) || {
+      win: 30,
+      lose: -15,
+      draw: 10,
+    };
 
     const xp = win ? xpConfig.win : draw ? xpConfig.draw : xpConfig.lose;
 
@@ -248,8 +266,7 @@ export default function OctagonBattle() {
 
   // Socket Connection
   useEffect(() => {
-    const socketUrl =
-      import.meta.env.VITE_API_URL || window.location.origin;
+    const socketUrl = import.meta.env.VITE_API_URL || window.location.origin;
 
     const socket = io(socketUrl, {
       auth: (cb) =>
@@ -260,7 +277,6 @@ export default function OctagonBattle() {
         }),
       withCredentials: true,
       transports: ["websocket", "polling"],
-      // FIX: timeout va reconnect sozlamalari
       timeout: 10000,
       reconnection: true,
       reconnectionAttempts: 3,
@@ -276,7 +292,6 @@ export default function OctagonBattle() {
           category,
           difficulty: category === "matematika" ? difficulty : "oson",
           user: {
-            // "me" yubormaslik — server socket.id ni fallback sifatida ishlatadi
             id: currentUser._id || currentUser.id || "",
             firstName: currentUser.firstName || currentUser.name || "Siz",
             lastName: currentUser.lastName || "",
@@ -289,7 +304,6 @@ export default function OctagonBattle() {
 
     // Raqib topildi
     socket.on("octagon:match_found", (data) => {
-      // FIX: youAre ni ref'da saqlash (player1 yoki player2)
       youAreRef.current = data.youAre || "player1";
       setMatchData(data);
       matchDataRef.current = data;
@@ -377,7 +391,10 @@ export default function OctagonBattle() {
             ? fData.newXp
             : Math.max(0, (u.xp || 0) + (fData.xpChange || 0)),
         ...(fData.solvedInc
-          ? { solvedQuizzes: (Number(u.solvedQuizzes) || 0) + Number(fData.solvedInc) }
+          ? {
+              solvedQuizzes:
+                (Number(u.solvedQuizzes) || 0) + Number(fData.solvedInc),
+            }
           : {}),
       }));
 
@@ -415,7 +432,7 @@ export default function OctagonBattle() {
       clearInterval(timerRef.current);
       socket.disconnect();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [category, difficulty, battleSessionNonce]);
 
   // Javob tanlash
@@ -556,11 +573,12 @@ export default function OctagonBattle() {
               <IoFlame /> {category.toUpperCase()} ARENASI
               {category === "matematika" && (
                 <span className={`diff-tag-pill diff-${difficulty}`}>
-                  • {difficulty === "murakkab"
+                  •{" "}
+                  {difficulty === "murakkab"
                     ? "MURAKKAB"
                     : difficulty === "qiyin"
-                    ? "QIYIN"
-                    : "OSON"}
+                      ? "QIYIN"
+                      : "OSON"}
                 </span>
               )}
             </span>
@@ -569,19 +587,31 @@ export default function OctagonBattle() {
               {connectionStatus === "connecting"
                 ? "Serverga ulanilmoqda..."
                 : category === "matematika"
-                ? `Tizim sizga "${difficulty}" darajani tanlagan munosib raqibni qidirmoqda.`
-                : "Tizim sizga munosib raqibni qidirmoqda. Bir necha soniya kuting."}
+                  ? `Tizim sizga "${difficulty}" darajani tanlagan munosib raqibni qidirmoqda.`
+                  : "Tizim sizga munosib raqibni qidirmoqda. Bir necha soniya kuting."}
             </p>
 
             {category === "matematika" && (
               <div className="matchmaking-stakes-pill">
                 🏆 Yutsa:{" "}
                 <strong>
-                  +{difficulty === "murakkab" ? 60 : difficulty === "qiyin" ? 40 : 30} XP
+                  +
+                  {difficulty === "murakkab"
+                    ? 60
+                    : difficulty === "qiyin"
+                      ? 40
+                      : 30}{" "}
+                  XP
                 </strong>{" "}
                 | 💔 Yutqazsa:{" "}
                 <strong>
-                  -{difficulty === "murakkab" ? 40 : difficulty === "qiyin" ? 25 : 15} XP
+                  -
+                  {difficulty === "murakkab"
+                    ? 40
+                    : difficulty === "qiyin"
+                      ? 25
+                      : 15}{" "}
+                  XP
                 </strong>
               </div>
             )}
@@ -627,109 +657,121 @@ export default function OctagonBattle() {
               </div>
             </div>
 
-            <div className="vs-ready-notice">Jang boshlanmoqda! Tayyorlaning!</div>
+            <div className="vs-ready-notice">
+              Jang boshlanmoqda! Tayyorlaning!
+            </div>
           </div>
         </div>
       )}
 
       {/* 3. BATTLE ARENA (10 QUESTIONS) */}
-      {(stage === STAGES.BATTLE || stage === STAGES.ROUND_RESULT) && currentQuestion && (
-        <div className="battle-arena-view">
-          {/* Top Fighters Bar */}
-          <header className="arena-top-header">
-            <div className="fighter-badge you">
-              <div className="fighter-avatar">
-                {currentUser.firstName?.[0] || "S"}
-              </div>
-              <div className="fighter-info">
-                <span className="fighter-name">{currentUser.firstName || "Siz"}</span>
-                <span className="fighter-score">{myScore} ball</span>
-              </div>
-            </div>
-
-            {/* Middle: Question counter & timer */}
-            <div className="arena-center-status">
-              <span className="question-step-badge">
-                Savol {currentQIndex + 1} / 10
-              </span>
-              <div className={`arena-timer-pill ${timeLeft <= 4 ? "urgent" : ""}`}>
-                ⏱ {timeLeft}s
-              </div>
-            </div>
-
-            <div className="fighter-badge rival">
-              <div className="fighter-info text-right">
-                <span className="fighter-name">{opponent?.name || "Raqib"}</span>
-                <span className="fighter-score">{opponentScore} ball</span>
-              </div>
-              <div className="fighter-avatar rival">
-                {opponent?.name?.[0] || "R"}
-              </div>
-            </div>
-          </header>
-
-          {/* Opponent Answered Indicator */}
-          <div className="opponent-status-strip">
-            {opponentAnswered ? (
-              <span className="opp-indicator ready">
-                ⚡ {opponent?.name || "Raqib"} javob berdi!
-              </span>
-            ) : (
-              <span className="opp-indicator waiting">
-                💭 {opponent?.name || "Raqib"} o'ylamoqda...
-              </span>
-            )}
-          </div>
-
-          {/* Question Banner */}
-          <div className="arena-question-card">
-            <span className="q-category-tag">100 ball + Tezlik bonusi</span>
-            <h2 className="arena-question-text">{currentQuestion.text}</h2>
-          </div>
-
-          {/* Options Grid */}
-          <div className="arena-options-grid">
-            {currentQuestion.options.map((opt, idx) => {
-              const isSelected = selectedOption === idx;
-              let btnClass = "";
-
-              if (stage === STAGES.ROUND_RESULT && roundResult) {
-                if (idx === roundResult.correctIndex) {
-                  btnClass = "is-correct";
-                } else if (isSelected) {
-                  btnClass = "is-wrong";
-                } else {
-                  btnClass = "is-dimmed";
-                }
-              } else if (isSelected) {
-                btnClass = "is-selected";
-              }
-
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  className={`arena-opt-btn ${btnClass}`}
-                  disabled={hasAnswered}
-                  onClick={() => handleAnswerSelect(idx)}
-                >
-                  <span className="opt-number-char">
-                    {String.fromCharCode(65 + idx)}
+      {(stage === STAGES.BATTLE || stage === STAGES.ROUND_RESULT) &&
+        currentQuestion && (
+          <div className="battle-arena-view">
+            {/* Top Fighters Bar */}
+            <header className="arena-top-header">
+              <div className="fighter-badge you">
+                <div className="fighter-avatar">
+                  {currentUser.firstName?.[0] || "S"}
+                </div>
+                <div className="fighter-info">
+                  <span className="fighter-name">
+                    {currentUser.firstName || "Siz"}
                   </span>
-                  <span className="opt-text-val">{opt}</span>
+                  <span className="fighter-score">{myScore} ball</span>
+                </div>
+              </div>
 
-                  {stage === STAGES.ROUND_RESULT && idx === roundResult?.correctIndex && (
-                    <IoCheckmarkCircle className="opt-icon-status success" />
-                  )}
-                  {stage === STAGES.ROUND_RESULT && isSelected && idx !== roundResult?.correctIndex && (
-                    <IoCloseCircle className="opt-icon-status error" />
-                  )}
-                </button>
-              );
-            })}
+              {/* Middle: Question counter & timer */}
+              <div className="arena-center-status">
+                <span className="question-step-badge">
+                  Savol {currentQIndex + 1} / 10
+                </span>
+                <div
+                  className={`arena-timer-pill ${timeLeft <= 4 ? "urgent" : ""}`}
+                >
+                  ⏱ {timeLeft}s
+                </div>
+              </div>
+
+              <div className="fighter-badge rival">
+                <div className="fighter-info text-right">
+                  <span className="fighter-name">
+                    {opponent?.name || "Raqib"}
+                  </span>
+                  <span className="fighter-score">{opponentScore} ball</span>
+                </div>
+                <div className="fighter-avatar rival">
+                  {opponent?.name?.[0] || "R"}
+                </div>
+              </div>
+            </header>
+
+            {/* Opponent Answered Indicator */}
+            <div className="opponent-status-strip">
+              {opponentAnswered ? (
+                <span className="opp-indicator ready">
+                  ⚡ {opponent?.name || "Raqib"} javob berdi!
+                </span>
+              ) : (
+                <span className="opp-indicator waiting">
+                  💭 {opponent?.name || "Raqib"} o'ylamoqda...
+                </span>
+              )}
+            </div>
+
+            {/* Question Banner */}
+            <div className="arena-question-card">
+              <span className="q-category-tag">100 ball + Tezlik bonusi</span>
+              <h2 className="arena-question-text">{currentQuestion.text}</h2>
+            </div>
+
+            {/* Options Grid */}
+            <div className="arena-options-grid">
+              {currentQuestion.options.map((opt, idx) => {
+                const isSelected = selectedOption === idx;
+                let btnClass = "";
+
+                if (stage === STAGES.ROUND_RESULT && roundResult) {
+                  if (idx === roundResult.correctIndex) {
+                    btnClass = "is-correct";
+                  } else if (isSelected) {
+                    btnClass = "is-wrong";
+                  } else {
+                    btnClass = "is-dimmed";
+                  }
+                } else if (isSelected) {
+                  btnClass = "is-selected";
+                }
+
+                return (
+                  <button
+                    key={idx}
+                    type="button"
+                    className={`arena-opt-btn ${btnClass}`}
+                    disabled={hasAnswered}
+                    onClick={() => handleAnswerSelect(idx)}
+                  >
+                    <span className="opt-number-char">
+                      {String.fromCharCode(65 + idx)}
+                    </span>
+                    <span className="opt-text-val">{opt}</span>
+
+                    {stage === STAGES.ROUND_RESULT &&
+                      idx === roundResult?.correctIndex && (
+                        <IoCheckmarkCircle className="opt-icon-status success" />
+                      )}
+                    {stage === STAGES.ROUND_RESULT &&
+                      isSelected &&
+                      idx !== roundResult?.correctIndex && (
+                        <IoCloseCircle className="opt-icon-status error" />
+                      )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/* 4. GAME OVER / RESULT VIEW */}
       {stage === STAGES.GAME_OVER && finalResult && (
@@ -744,8 +786,8 @@ export default function OctagonBattle() {
               {finalResult.result === "victory"
                 ? "G'alaba! Qoyilmaqom! 🏆"
                 : finalResult.result === "defeat"
-                ? "Mag'lubiyat! Keyingi safar yutasiz!"
-                : "Durang! Teng kurash!"}
+                  ? "Mag'lubiyat! Keyingi safar yutasiz!"
+                  : "Durang! Teng kurash!"}
             </h1>
 
             {/* XP Badge */}
@@ -768,13 +810,21 @@ export default function OctagonBattle() {
             {/* Score Comparison Box */}
             <div className="result-score-comparison">
               <div className="comparison-box you">
-                <span className="comp-label">{currentUser.firstName || "Siz"}</span>
-                <span className="comp-points">{finalResult.yourScore} ball</span>
+                <span className="comp-label">
+                  {currentUser.firstName || "Siz"}
+                </span>
+                <span className="comp-points">
+                  {finalResult.yourScore} ball
+                </span>
               </div>
               <div className="comp-vs">VS</div>
               <div className="comparison-box rival">
-                <span className="comp-label">{finalResult.opponent?.name || "Raqib"}</span>
-                <span className="comp-points">{finalResult.opponentScore} ball</span>
+                <span className="comp-label">
+                  {finalResult.opponent?.name || "Raqib"}
+                </span>
+                <span className="comp-points">
+                  {finalResult.opponentScore} ball
+                </span>
               </div>
             </div>
 
