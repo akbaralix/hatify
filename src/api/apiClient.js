@@ -1,10 +1,11 @@
 import { getAuthToken, clearAuthSession } from "../utils/authSession.js";
+import { frontendEnv } from "../config/env.js";
 import {
   normalizeApiError,
   shouldSuppressApiConsoleError,
 } from "./apiError.js";
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "";
+const API_BASE_URL = frontendEnv.apiUrl;
 
 /**
  * Universal fetch wrapper to handle JSON requests, token headers, and error parsing

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { io } from "socket.io-client";
+import { getSocketUrl } from "../../config/env.js";
 import QRCode from "qrcode";
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
@@ -34,7 +35,6 @@ import { FaDiamond } from "react-icons/fa6";
 import { toast } from "react-toastify";
 import { sfx } from "../../utils/soundEffects.js";
 import { getAuthToken, getStoredAuthUser } from "../../utils/authSession.js";
-import { getMigratedStorageItem } from "../../utils/storageMigration.js";
 import { getVisitorId } from "../../utils/visitorId.js";
 import { endGameSession } from "../../api/quizApi.js";
 import KahootCountdown from "./countdown.jsx";
@@ -57,7 +57,6 @@ import LiveReactions from "./LiveReactions.jsx";
 import "./LiveHost.css";
 
 const HOST_BG_STORAGE_KEY = "hatify_host_bg_theme";
-const LEGACY_HOST_BG_STORAGE_KEY = "ziyo_host_bg_theme";
 
 const QUIZ_BACKGROUNDS = [
   { id: "default", label: "Klassik arena", src: backgroundImage },
@@ -139,10 +138,7 @@ export default function LiveHost() {
   );
   const [selectedBgId, setSelectedBgId] = useState(() => {
     try {
-      const saved = getMigratedStorageItem(
-        HOST_BG_STORAGE_KEY,
-        LEGACY_HOST_BG_STORAGE_KEY,
-      );
+      const saved = localStorage.getItem(HOST_BG_STORAGE_KEY);
       if (saved && QUIZ_BACKGROUNDS.some((bg) => bg.id === saved)) {
         return saved;
       }
@@ -414,7 +410,7 @@ export default function LiveHost() {
 
   // Connect socket
   useEffect(() => {
-    const socketUrl = import.meta.env.VITE_API_URL || window.location.origin;
+    const socketUrl = getSocketUrl();
     const newSocket = io(socketUrl, {
       auth: (cb) =>
         cb({

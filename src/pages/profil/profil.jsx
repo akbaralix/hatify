@@ -59,8 +59,6 @@ import {
   updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
 import {
-  getMigratedStorageItem,
-  migrateStoragePrefix,
   parseStoredJson,
   removeStorageKeys,
 } from "../../utils/storageMigration.js";
@@ -230,18 +228,11 @@ function Profil() {
   const [barabanGames, setBarabanGames] = useState(() => {
     if (!isMe) return [];
     try {
-      migrateStoragePrefix("ziyo_baraban_", "hatify_baraban_");
-      const rawList = getMigratedStorageItem(
-        "hatify_baraban_list",
-        "ziyo_baraban_list",
-      );
+      const rawList = localStorage.getItem("hatify_baraban_list");
       const parsedList = parseStoredJson(rawList, []);
       const savedList = Array.isArray(parsedList) ? parsedList : [];
       if (savedList.length === 0) {
-        const active = getMigratedStorageItem(
-          "hatify_active_baraban",
-          "ziyo_active_baraban",
-        );
+        const active = localStorage.getItem("hatify_active_baraban");
         const parsed = parseStoredJson(active, null);
         if (parsed && parsed.title) {
           savedList.push({
@@ -298,10 +289,9 @@ function Profil() {
 
     if (type === "baraban") {
       try {
-        removeStorageKeys([`hatify_baraban_${id}`, `ziyo_baraban_${id}`]);
+        removeStorageKeys([`hatify_baraban_${id}`]);
         const updated = barabanGames.filter((g) => g.id !== id);
         localStorage.setItem("hatify_baraban_list", JSON.stringify(updated));
-        localStorage.removeItem("ziyo_baraban_list");
         setBarabanGames(updated);
         toast.success("Baraban o'yini o'chirildi!");
       } catch {
@@ -383,7 +373,7 @@ function Profil() {
     }
     try {
       const p = parseStoredJson(
-        getMigratedStorageItem("hatify_user_profile", "ziyo_user_profile"),
+        localStorage.getItem("hatify_user_profile"),
         null,
       );
       if (p && p.name) return p.name;
@@ -465,10 +455,7 @@ function Profil() {
     let list = [];
     if (isMe) {
       try {
-        const localList = getMigratedStorageItem(
-          "hatify_current_reading_books",
-          "ziyo_current_reading_books",
-        );
+        const localList = localStorage.getItem("hatify_current_reading_books");
         if (localList) {
           const parsed = parseStoredJson(localList, []);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -480,10 +467,7 @@ function Profil() {
       // Agar multiple list bo'sh bo'lsa, eski yagona kalitni tekshiramiz
       if (list.length === 0) {
         try {
-          const single = getMigratedStorageItem(
-            "hatify_current_reading_book",
-            "ziyo_current_reading_book",
-          );
+          const single = localStorage.getItem("hatify_current_reading_book");
           if (single) {
             const parsed = parseStoredJson(single, null);
             if (parsed && parsed.title) {
@@ -495,7 +479,6 @@ function Profil() {
 
       // Agar hali ham bo'sh yoki kam bo'lsa, last_page_ kalitlaridan qidiramiz
       try {
-        migrateStoragePrefix("ziyo_last_page_", "hatify_last_page_");
         const knownKeys = Object.keys(localStorage).filter((k) =>
           k.startsWith("hatify_last_page_"),
         );
@@ -540,10 +523,7 @@ function Profil() {
     let list = [];
     if (isMe) {
       try {
-        const localFin = getMigratedStorageItem(
-          "hatify_finished_books",
-          "ziyo_finished_books",
-        );
+        const localFin = localStorage.getItem("hatify_finished_books");
         const parsedFin = parseStoredJson(localFin, []);
         if (Array.isArray(parsedFin)) list = parsedFin;
       } catch {}

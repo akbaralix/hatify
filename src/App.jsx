@@ -12,6 +12,7 @@ import {
   subscribeAuthToken,
 } from "./utils/authSession.js";
 import { getVisitorId } from "./utils/visitorId.js";
+import { getSocketUrl } from "./config/env.js";
 import "./App.css";
 const NO_NAVBAR_PAGES = ["/login"];
 
@@ -54,7 +55,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const socketUrl = import.meta.env.VITE_API_URL || window.location.origin;
+    const socketUrl = getSocketUrl();
     const visitorId = getVisitorId();
 
     const socket = io(socketUrl, {

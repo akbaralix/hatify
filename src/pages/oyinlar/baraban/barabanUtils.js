@@ -1,3 +1,56 @@
+export const WHEEL_COLORS = [
+  "#5134E4", // Hatify Indigo
+  "#0EA5E9", // Sky Blue
+  "#10B981", // Emerald
+  "#F59E0B", // Amber
+  "#EF4444", // Crimson
+  "#8B5CF6", // Violet
+  "#EC4899", // Rose
+  "#14B8A6", // Teal
+  "#F97316", // Coral Orange
+  "#3B82F6", // Royal Blue
+];
+
+export const BARABAN_NAME_PRESETS = [
+  {
+    id: "groups",
+    label: "4 ta guruh",
+    names: ["1-guruh", "2-guruh", "3-guruh", "4-guruh"],
+  },
+  {
+    id: "numbers",
+    label: "1–10 raqamlar",
+    names: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+  },
+];
+
+export function parseBulkNames(rawInput = "", existingNames = []) {
+  const existingSet = new Set(
+    (Array.isArray(existingNames) ? existingNames : []).map((n) =>
+      String(n).trim().toLowerCase(),
+    ),
+  );
+  const tokens = String(rawInput)
+    .split(/[\n,;\t]+/)
+    .map((part) => part.replace(/^\s*(?:\d+[.)]\s*|[-•*]\s*)/, "").trim())
+    .filter(Boolean);
+
+  const added = [];
+  let skippedCount = 0;
+
+  for (const token of tokens) {
+    const key = token.toLowerCase();
+    if (existingSet.has(key)) {
+      skippedCount += 1;
+      continue;
+    }
+    existingSet.add(key);
+    added.push(token);
+  }
+
+  return { added, skippedCount };
+}
+
 export function sanitizeBarabanQuestionOptions(options = [], correctAnswer = 0) {
   const rawList = Array.isArray(options) ? options : [];
   const rawCorrect = Number(correctAnswer);

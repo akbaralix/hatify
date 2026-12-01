@@ -22,11 +22,7 @@ import {
 import { FaBookOpen } from "react-icons/fa";
 import { BOOKS_DATA } from "./booksData";
 import { saveReadingProgress } from "../../api/userApi";
-import {
-  getMigratedStorageItem,
-  migrateStoragePrefix,
-  parseStoredJson,
-} from "../../utils/storageMigration.js";
+import { parseStoredJson } from "../../utils/storageMigration.js";
 import "./kutubxona.css";
 
 // PDF.js worker sozlamalari (Local bundle worker)
@@ -68,26 +64,11 @@ function Kutubxona() {
   const renderTaskRef = useRef(null);
   const activePdfRef = useRef(null);
 
-  // LocalStorage dan progressni olish va eski kalitlarni migratsiya qilish
+  // LocalStorage dan progressni olish
   useEffect(() => {
-    migrateStoragePrefix("ziyo_last_page_", "hatify_last_page_");
-    migrateStoragePrefix("ziyo_bookmarks_", "hatify_bookmarks_");
-    getMigratedStorageItem(
-      "hatify_current_reading_book",
-      "ziyo_current_reading_book",
-    );
-    getMigratedStorageItem(
-      "hatify_current_reading_books",
-      "ziyo_current_reading_books",
-    );
-    getMigratedStorageItem("hatify_finished_books", "ziyo_finished_books");
-
     const progressMap = {};
     BOOKS_DATA.forEach((book) => {
-      const savedPage = getMigratedStorageItem(
-        `hatify_last_page_${book.id}`,
-        `ziyo_last_page_${book.id}`,
-      );
+      const savedPage = localStorage.getItem(`hatify_last_page_${book.id}`);
       if (savedPage) {
         const parsedPage = parseInt(savedPage, 10);
         if (!Number.isNaN(parsedPage)) {
@@ -203,20 +184,14 @@ function Kutubxona() {
     setIsLoadingPdf(true);
     setRenderError(null);
 
-    const savedLastPage = getMigratedStorageItem(
-      `hatify_last_page_${book.id}`,
-      `ziyo_last_page_${book.id}`,
-    );
+    const savedLastPage = localStorage.getItem(`hatify_last_page_${book.id}`);
     const parsedInitial = savedLastPage ? parseInt(savedLastPage, 10) : 1;
     const initialPage =
       !Number.isNaN(parsedInitial) && parsedInitial >= 1 ? parsedInitial : 1;
     setCurrentPage(initialPage);
     setPageInputValue(String(initialPage));
 
-    const savedBookmarks = getMigratedStorageItem(
-      `hatify_bookmarks_${book.id}`,
-      `ziyo_bookmarks_${book.id}`,
-    );
+    const savedBookmarks = localStorage.getItem(`hatify_bookmarks_${book.id}`);
     const parsedBookmarks = parseStoredJson(savedBookmarks, []);
     setBookmarks(Array.isArray(parsedBookmarks) ? parsedBookmarks : []);
 
@@ -292,7 +267,6 @@ function Kutubxona() {
       `hatify_last_page_${activeBook.id}`,
       String(currentPage),
     );
-    localStorage.removeItem(`ziyo_last_page_${activeBook.id}`);
     setBookProgress((prev) => ({
       ...prev,
       [activeBook.id]: currentPage,
@@ -309,14 +283,10 @@ function Kutubxona() {
     };
     const currentReadingStr = JSON.stringify(currentReadingObj);
     localStorage.setItem("hatify_current_reading_book", currentReadingStr);
-    localStorage.removeItem("ziyo_current_reading_book");
 
     try {
       const listStr =
-        getMigratedStorageItem(
-          "hatify_current_reading_books",
-          "ziyo_current_reading_books",
-        ) || "[]";
+        localStorage.getItem("hatify_current_reading_books") || "[]";
       let readingList = parseStoredJson(listStr, []);
       if (!Array.isArray(readingList)) readingList = [];
       const existingIdx = readingList.findIndex(
@@ -335,11 +305,7 @@ function Kutubxona() {
 
     if (currentPage >= (activeBook.pages || totalPages)) {
       try {
-        const finStr =
-          getMigratedStorageItem(
-            "hatify_finished_books",
-            "ziyo_finished_books",
-          ) || "[]";
+        const finStr = localStorage.getItem("hatify_finished_books") || "[]";
         const parsedFin = parseStoredJson(finStr, []);
         const finList = Array.isArray(parsedFin) ? parsedFin : [];
         if (!finList.some((b) => b.bookId === activeBook.id)) {
@@ -448,7 +414,6 @@ function Kutubxona() {
       `hatify_bookmarks_${activeBook.id}`,
       JSON.stringify(updated),
     );
-    localStorage.removeItem(`ziyo_bookmarks_${activeBook.id}`);
   };
 
   // Klaviatura hodisalarini tinglash

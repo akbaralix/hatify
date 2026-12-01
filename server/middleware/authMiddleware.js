@@ -2,7 +2,7 @@ import jwt from "jsonwebtoken";
 import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import { findMemoryUserById, saveMemoryUser } from "../db/memoryStore.js";
-import { JWT_SECRET } from "../utils/jwtSecret.js";
+import { JWT_SECRET } from "../config/env.js";
 import { extractRequestToken } from "../utils/tokenExtractor.js";
 
 async function resolveUserFromToken(decoded) {

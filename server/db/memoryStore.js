@@ -380,7 +380,7 @@ export function createMemorySlideDeck({ owner, title, themeId, slides }) {
     _id,
     owner: String(owner),
     title,
-    themeId: themeId || "ziyo-purple",
+    themeId: themeId || "hatify-purple",
     slideCount: slides.length,
     slides,
     createdAt: now,

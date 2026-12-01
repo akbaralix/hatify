@@ -78,41 +78,41 @@ function Oyinlar() {
   };
 
   return (
-    <div className="ziyo-hub-container">
-      <header className="ziyo-hub-header">
-        <div className="ziyo-hub-top-bar">
+    <div className="hatify-hub-container">
+      <header className="hatify-hub-header">
+        <div className="hatify-hub-top-bar">
           <button
             type="button"
-            className="ziyo-hub-back-btn"
+            className="hatify-hub-back-btn"
             onClick={() => navigate(-1)}
             title="Yaratish sahifasiga qaytish"
           >
             <IoArrowBack />
           </button>
           <div>
-            <h1 className="ziyo-hub-title">O‘yin yaratish markazi</h1>
+            <h1 className="hatify-hub-title">O‘yin yaratish markazi</h1>
           </div>
         </div>
       </header>
 
-      <div className="ziyo-games-grid">
+      <div className="hatify-games-grid">
         {gamesList.map((game) => (
-          <div className="ziyo-game-card" key={game.id}>
+          <div className="hatify-game-card" key={game.id}>
             <div className="game-imge">
               <img src={game.bgimg} alt={game.title} referrerPolicy="no-referrer" />
             </div>
-            <div className="ziyo-game-top">
-              <span className="ziyo-game-category">{game.category}</span>
-              <span className="ziyo-game-icon">{game.icon}</span>
+            <div className="hatify-game-top">
+              <span className="hatify-game-category">{game.category}</span>
+              <span className="hatify-game-icon">{game.icon}</span>
             </div>
 
-            <div className="ziyo-game-content">
-              <h3 className="ziyo-game-title">{game.title}</h3>
+            <div className="hatify-game-content">
+              <h3 className="hatify-game-title">{game.title}</h3>
             </div>
 
             <button
               type="button"
-              className={`ziyo-game-btn ${!game.isReady ? "disabled" : ""}`}
+              className={`hatify-game-btn ${!game.isReady ? "disabled" : ""}`}
               onClick={() => handleGameClick(game)}
             >
               {game.isReady ? "Yaratishni boshlash" : "Tez kunda"}

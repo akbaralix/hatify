@@ -1,4 +1,5 @@
 import { apiClient } from "./apiClient.js";
+import { frontendEnv } from "../config/env.js";
 import { clearAuthSession } from "../utils/authSession.js";
 
 /**
@@ -61,7 +62,7 @@ export async function getMe() {
  */
 export function logout() {
   clearAuthSession();
-  const baseUrl = import.meta.env.VITE_API_URL || "";
+  const baseUrl = frontendEnv.apiUrl;
   fetch(`${baseUrl}/api/auth/logout`, {
     method: "POST",
     credentials: "include",

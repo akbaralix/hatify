@@ -87,7 +87,6 @@ function Home() {
           xp: realXp ?? currentU.xp,
         });
         localStorage.setItem("hatify_user", updatedUserData);
-        localStorage.removeItem("ziyo_user");
       } catch (err) {
         if (err?.status === 401) {
           if (isMounted) setXp(0);

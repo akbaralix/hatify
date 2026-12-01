@@ -124,7 +124,7 @@ function normalizeAndValidateSlideDeckPayload(body = {}) {
   const rawThemeId = cleanStr(themeId, 40);
   const safeThemeId = VALID_SLIDE_THEMES.includes(rawThemeId)
     ? rawThemeId
-    : "ziyo-purple";
+    : "hatify-purple";
 
   return {
     data: {

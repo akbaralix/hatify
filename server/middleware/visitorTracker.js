@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import { recordVisit } from "../services/analyticsService.js";
-import { JWT_SECRET } from "../utils/jwtSecret.js";
+import { JWT_SECRET } from "../config/env.js";
 import { extractRequestToken } from "../utils/tokenExtractor.js";
 
 const STATIC_OR_INTERNAL_RE =

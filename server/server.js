@@ -1,4 +1,3 @@
-import "./utils/loadEnv.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,13 +18,19 @@ import slideRoutes from "./routes/slideRoutes.js";
 import { initSocketIO } from "./socket/gameSocket.js";
 import { initOctagonSocket } from "./socket/octagonSocket.js";
 import { initPresenceSocket } from "./services/analyticsService.js";
-import { validateRequiredEnv } from "./utils/envConfig.js";
+import env, { assertValidEnv } from "./config/env.js";
 
-const envValidation = validateRequiredEnv(process.env);
-if (!envValidation.valid) {
+let envCheck;
+try {
+  envCheck = assertValidEnv();
+} catch (err) {
+  console.error("❌ Server ishga tushmadi:\n" + err.message);
+  process.exit(1);
+}
+if (envCheck.missingErrors.length > 0) {
   console.warn(
-    "⚠️ Ba'zi muhit o'zgaruvchilari (.env) belgilanmagan (ba'zi funksiyalar cheklangan holda ishga tushmoqda):\n" +
-      envValidation.errors.map((e) => `  • ${e}`).join("\n"),
+    "⚠️ Muhit o'zgaruvchilari (.env) to'liq emas (zaxira rejimida ishlamoqda):\n" +
+      envCheck.missingErrors.map((e) => `  • ${e}`).join("\n"),
   );
 }
 
@@ -33,15 +38,7 @@ const app = express();
 app.set("trust proxy", 1);
 const httpServer = createServer(app);
 
-const allowedOrigins = Array.from(
-  new Set([
-    ...(process.env.CLIENT_ORIGIN || "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
-    ...(envValidation.config.appUrl ? [new URL(envValidation.config.appUrl).origin] : []),
-  ]),
-);
+const allowedOrigins = env.corsOrigins;
 
 function isOriginAllowed(origin, req) {
   if (!origin) return true;
@@ -160,7 +157,7 @@ initOctagonSocket(io);
 
 await connectDB();
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = env.port;
 
 httpServer.listen(PORT, "0.0.0.0", () => {
   console.log(`🚀 Server http://0.0.0.0:${PORT} da ishlayapti`);

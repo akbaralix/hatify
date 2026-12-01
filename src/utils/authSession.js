@@ -1,5 +1,4 @@
 import {
-  getMigratedStorageItem,
   parseStoredJson,
   removeStorageKeys,
 } from "./storageMigration.js";
@@ -129,7 +128,6 @@ export function setAuthSession(token, user) {
 
       window.localStorage?.setItem("hatify_user", userStr);
       window.localStorage?.setItem("hatify_user_profile", profileStr);
-      removeStorageKeys(["ziyo_user", "ziyo_user_profile"]);
       window.dispatchEvent(new Event("storage"));
     }
   } catch {
@@ -146,8 +144,6 @@ export function clearAuthSession() {
       removeStorageKeys([
         "hatify_user",
         "hatify_user_profile",
-        "ziyo_user",
-        "ziyo_user_profile",
       ]);
       window.dispatchEvent(new Event("storage"));
     }
@@ -160,16 +156,13 @@ export function clearAuthSession() {
 export function getStoredAuthUser(fallback = null) {
   if (typeof window === "undefined") return fallback;
   try {
-    const rawUser = getMigratedStorageItem("hatify_user", "ziyo_user");
+    const rawUser = window.localStorage?.getItem("hatify_user");
     const parsedUser = parseStoredJson(rawUser);
     if (parsedUser && typeof parsedUser === "object") {
       return parsedUser;
     }
 
-    const rawProfile = getMigratedStorageItem(
-      "hatify_user_profile",
-      "ziyo_user_profile",
-    );
+    const rawProfile = window.localStorage?.getItem("hatify_user_profile");
     const parsedProfile = parseStoredJson(rawProfile);
     if (parsedProfile && typeof parsedProfile === "object") {
       return parsedProfile;
@@ -183,7 +176,7 @@ export function getStoredAuthUser(fallback = null) {
 export function updateStoredAuthUserFields(updater) {
   if (typeof window === "undefined" || typeof updater !== "function") return;
   try {
-    const rawUser = getMigratedStorageItem("hatify_user", "ziyo_user");
+    const rawUser = window.localStorage?.getItem("hatify_user");
     if (rawUser) {
       const parsedUser = parseStoredJson(rawUser);
       const nextUser = updater(parsedUser || {});
@@ -192,10 +185,7 @@ export function updateStoredAuthUserFields(updater) {
       }
     }
 
-    const rawProf = getMigratedStorageItem(
-      "hatify_user_profile",
-      "ziyo_user_profile",
-    );
+    const rawProf = window.localStorage?.getItem("hatify_user_profile");
     if (rawProf) {
       const parsedProf = parseStoredJson(rawProf);
       const nextProf = updater(parsedProf || {});
