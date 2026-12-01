@@ -2598,9 +2598,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  .create-slayd-container *,
+  .create-slayd-container *::before,
+  .create-slayd-container *::after,
+  .gamma-workspace *,
+  .gamma-workspace *::before,
+  .gamma-workspace *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

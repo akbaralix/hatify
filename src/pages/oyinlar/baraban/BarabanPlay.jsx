@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import confetti from "canvas-confetti";
 import {
@@ -11,14 +11,15 @@ import {
   IoCloseCircle,
   IoHelpCircleOutline,
   IoClose,
+  IoVolumeHighOutline,
+  IoVolumeMuteOutline,
+  IoPersonAddOutline,
 } from "react-icons/io5";
 import { toast } from "react-toastify";
 import SpinWheel from "./SpinWheel.jsx";
+import { WHEEL_COLORS } from "./barabanUtils.js";
 import { sfx } from "../../../utils/soundEffects.js";
-import {
-  getMigratedStorageItem,
-  parseStoredJson,
-} from "../../../utils/storageMigration.js";
+import { parseStoredJson } from "../../../utils/storageMigration.js";
 import "./BarabanPlay.css";
 
 export default function BarabanPlay() {
@@ -29,16 +30,10 @@ export default function BarabanPlay() {
   const getInitialGame = () => {
     let saved = null;
     if (id) {
-      saved = getMigratedStorageItem(
-        `hatify_baraban_${id}`,
-        `ziyo_baraban_${id}`,
-      );
+      saved = localStorage.getItem(`hatify_baraban_${id}`);
     }
     if (!saved) {
-      saved = getMigratedStorageItem(
-        "hatify_active_baraban",
-        "ziyo_active_baraban",
-      );
+      saved = localStorage.getItem("hatify_active_baraban");
     }
 
     const parsed = parseStoredJson(saved, null);
@@ -53,48 +48,57 @@ export default function BarabanPlay() {
     };
   };
 
-  const initialGame = getInitialGame();
-
-  const game = initialGame;
+  const [game] = useState(() => getInitialGame());
   const [activeNames, setActiveNames] = useState(() =>
-    Array.isArray(initialGame?.names) ? initialGame.names : [],
+    Array.isArray(game?.names) ? game.names : [],
   );
-  const [removedNames, setRemovedNames] = useState([]);
+  const [selectedHistory, setSelectedHistory] = useState([]); // [{ name, color, answerStatus }]
   const [isSpinning, setIsSpinning] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => Boolean(sfx.isMuted));
+  const [quickAddName, setQuickAddName] = useState("");
 
   // Winner & Question Modal states
   const [winner, setWinner] = useState(null);
+  const [winnerColor, setWinnerColor] = useState(WHEEL_COLORS[0]);
   const [showWinnerModal, setShowWinnerModal] = useState(false);
   const [currentQuestion, setCurrentQuestion] = useState(null);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [answeredQuestion, setAnsweredQuestion] = useState(false);
   const [askedQuestionIndexes, setAskedQuestionIndexes] = useState([]);
 
+  const handleToggleSound = () => {
+    const muted = sfx.toggleMute();
+    setIsMuted(muted);
+  };
+
   const handleSpinStart = () => {
     setIsSpinning(true);
     setWinner(null);
   };
 
-  const handleSpinEnd = (winningName) => {
+  const handleSpinEnd = (winningName, winnerIndex) => {
     setIsSpinning(false);
     setWinner(winningName);
+    setWinnerColor(WHEEL_COLORS[(winnerIndex || 0) % WHEEL_COLORS.length]);
     setShowWinnerModal(true);
 
-    // Fanfare sound
     sfx.playFanfare();
 
-    // Confetti celebration
-    try {
-      confetti({
-        particleCount: 80,
-        spread: 70,
-        origin: { y: 0.6 },
-      });
-    } catch {}
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 
-    // Prepare question if questions exist
+    if (!prefersReducedMotion) {
+      try {
+        confetti({
+          particleCount: 75,
+          spread: 68,
+          origin: { y: 0.58 },
+        });
+      } catch {}
+    }
+
     if (game?.questions && game.questions.length > 0) {
-      // pick question not yet asked if possible
       const availableIndexes = game.questions
         .map((_, idx) => idx)
         .filter((idx) => !askedQuestionIndexes.includes(idx));
@@ -115,59 +119,133 @@ export default function BarabanPlay() {
     }
   };
 
-  const handleCloseWinnerModal = () => {
+  const handleCloseWinnerModal = useCallback(() => {
     setShowWinnerModal(false);
 
-    // Apply rule: if removeWinner is true, remove from active names
-    if (game?.removeWinner && winner) {
-      setActiveNames((prev) => prev.filter((n) => n !== winner));
-      setRemovedNames((prev) => [...prev, winner]);
-      toast.info(
-        `"${winner}" keyingi aylanish uchun barabandan olib tashlandi.`,
-      );
+    if (winner) {
+      let answerStatus = null;
+      if (currentQuestion && answeredQuestion) {
+        answerStatus =
+          selectedAnswer === currentQuestion.correctAnswer ? "correct" : "wrong";
+      }
+
+      setSelectedHistory((prev) => [
+        ...prev,
+        { name: winner, color: winnerColor, answerStatus },
+      ]);
+
+      if (game?.removeWinner) {
+        setActiveNames((prev) => prev.filter((n) => n !== winner));
+      }
     }
+
     setWinner(null);
     setCurrentQuestion(null);
-  };
+  }, [
+    winner,
+    winnerColor,
+    currentQuestion,
+    answeredQuestion,
+    selectedAnswer,
+    game?.removeWinner,
+  ]);
 
-  const handleAnswerSelect = (optionIndex) => {
-    if (answeredQuestion) return;
-    setSelectedAnswer(optionIndex);
-    setAnsweredQuestion(true);
+  const handleAnswerSelect = useCallback(
+    (optionIndex) => {
+      if (answeredQuestion || !currentQuestion) return;
+      setSelectedAnswer(optionIndex);
+      setAnsweredQuestion(true);
 
-    if (optionIndex === currentQuestion?.correctAnswer) {
-      sfx.playCorrect();
-      toast.success("To'g'ri javob! 🎉");
-    } else {
-      sfx.playWrong();
-      toast.error("Noto'g'ri javob!");
-    }
-  };
+      if (optionIndex === currentQuestion.correctAnswer) {
+        sfx.playCorrect();
+        toast.success("To‘g‘ri javob!");
+      } else {
+        sfx.playWrong();
+        toast.error("Noto‘g‘ri javob");
+      }
+    },
+    [answeredQuestion, currentQuestion],
+  );
 
   const handleResetAllNames = () => {
     if (game?.names) {
       setActiveNames([...game.names]);
-      setRemovedNames([]);
+      setSelectedHistory([]);
       setAskedQuestionIndexes([]);
       toast.success("Barcha qatnashchilar barabanga qaytarildi!");
     }
   };
 
-  const triggerSpin = () => {
-    if (isSpinning || activeNames.length === 0) return;
-    wheelRef.current?.spin();
+  const handleQuickAddParticipant = (e) => {
+    e.preventDefault();
+    const clean = quickAddName.trim();
+    if (!clean) return;
+    if (activeNames.some((n) => n.toLowerCase() === clean.toLowerCase())) {
+      toast.warning("Bu ism allaqachon barabanda bor");
+      return;
+    }
+    setActiveNames((prev) => [...prev, clean]);
+    setQuickAddName("");
+    sfx.playJoin();
   };
+
+  const triggerSpin = useCallback(() => {
+    if (isSpinning || activeNames.length < 2 || showWinnerModal) return;
+    wheelRef.current?.spin();
+  }, [isSpinning, activeNames.length, showWinnerModal]);
+
+  // Keyboard shortcuts: Space to spin, 1-4 for options, Escape/Enter when modal open
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+
+      if (showWinnerModal) {
+        if (e.key === "Escape") {
+          handleCloseWinnerModal();
+          return;
+        }
+        if (currentQuestion && !answeredQuestion) {
+          const num = Number(e.key);
+          if (num >= 1 && num <= currentQuestion.options.length) {
+            handleAnswerSelect(num - 1);
+          }
+        }
+        return;
+      }
+
+      if (e.code === "Space" && activeNames.length >= 2 && !isSpinning) {
+        e.preventDefault();
+        triggerSpin();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    showWinnerModal,
+    currentQuestion,
+    answeredQuestion,
+    activeNames.length,
+    isSpinning,
+    triggerSpin,
+    handleAnswerSelect,
+    handleCloseWinnerModal,
+  ]);
+
+  const roundNumber = selectedHistory.length + 1;
 
   return (
     <div className="baraban-play-page">
       {/* Play Header */}
-      <div className="baraban-play-header">
+      <header className="baraban-play-header">
         <div className="play-header-left">
           <button
             type="button"
             className="baraban-circle-btn"
             onClick={() => navigate("/oyinlar")}
-            title="O'yinlarga qaytish"
+            aria-label="O‘yinlarga qaytish"
+            title="O‘yinlarga qaytish"
           >
             <IoArrowBack />
           </button>
@@ -175,32 +253,42 @@ export default function BarabanPlay() {
             <h1 className="play-title">
               {game?.title || "Aylanuvchi Baraban"}
             </h1>
-            <div className="play-meta-tags">
-              <span className="play-badge">
-                {activeNames.length} ta qatnashchi faol
-              </span>
-              <span className="play-badge secondary">
+            <p className="play-meta-line tabular-nums">
+              <span>{activeNames.length} ta faol</span>
+              <span aria-hidden="true">·</span>
+              <span>
                 {game?.removeWinner
-                  ? "Tushgan ism olib tashlanadi"
+                  ? "Tushgan ism chiqariladi"
                   : "Ism barabanda qoladi"}
               </span>
               {game?.questions?.length > 0 && (
-                <span className="play-badge info">
-                  {game.questions.length} ta test savoli
-                </span>
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{game.questions.length} ta savol</span>
+                </>
               )}
-            </div>
+            </p>
           </div>
         </div>
 
         <div className="play-header-actions">
           <button
             type="button"
+            className="baraban-circle-btn"
+            onClick={handleToggleSound}
+            aria-label={isMuted ? "Ovozni yoqish" : "Ovozni o‘chirish"}
+            title={isMuted ? "Ovozni yoqish" : "Ovozni o‘chirish"}
+          >
+            {isMuted ? <IoVolumeMuteOutline /> : <IoVolumeHighOutline />}
+          </button>
+
+          <button
+            type="button"
             className="baraban-secondary-btn"
             onClick={handleResetAllNames}
-            title="Ismlarni qaytarish"
+            title="Ismlarni qayta tiklash"
           >
-            <IoRefreshOutline /> Qayta yuklash
+            <IoRefreshOutline /> Qayta boshlash
           </button>
 
           <button
@@ -208,37 +296,39 @@ export default function BarabanPlay() {
             className="baraban-secondary-btn"
             onClick={() =>
               navigate(
-                `/oyinlar/baraban/create${game?.id ? `?id=${game.id}` : ""}`,
+                `/oyinlar/baraban/create${game?.id && game.id !== "demo" ? `?id=${game.id}` : ""}`,
               )
             }
           >
             <IoSettingsOutline /> Tahrirlash
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Main Play Arena */}
       <div className="baraban-play-arena">
         {/* Wheel Center */}
-        <div className="play-wheel-box">
+        <section className="play-wheel-box">
           <div className="wheel-stage">
             <SpinWheel
               ref={wheelRef}
               items={activeNames}
-              size={420}
+              size={430}
               onSpinStart={handleSpinStart}
               onSpinEnd={handleSpinEnd}
-              disabled={isSpinning || activeNames.length === 0}
+              disabled={isSpinning || activeNames.length < 2}
             />
           </div>
 
           <div className="play-controls-box">
-            {activeNames.length === 0 ? (
+            {activeNames.length < 2 ? (
               <div className="all-finished-notice">
                 <p>
-                  {game?.names?.length > 0
-                    ? "Barcha qatnashchilar tanlandi! 🎉"
-                    : "Barabanda hali qatnashchilar yo'q."}
+                  {activeNames.length === 1 && selectedHistory.length > 0
+                    ? `Oxirgi qatnashchi: ${activeNames[0]}`
+                    : game?.names?.length > 0
+                      ? "Barcha qatnashchilar tanlandi!"
+                      : "Barabanda hali qatnashchilar yo‘q."}
                 </p>
                 {game?.names?.length > 0 ? (
                   <button
@@ -246,7 +336,7 @@ export default function BarabanPlay() {
                     className="baraban-primary-btn"
                     onClick={handleResetAllNames}
                   >
-                    <IoRefreshOutline /> Ro'yxatni yangidan boshlash
+                    <IoRefreshOutline /> Ro‘yxatni yangidan boshlash
                   </button>
                 ) : (
                   <button
@@ -254,85 +344,161 @@ export default function BarabanPlay() {
                     className="baraban-primary-btn"
                     onClick={() =>
                       navigate(
-                        `/oyinlar/baraban/create${game?.id ? `?id=${game.id}` : ""}`,
+                        `/oyinlar/baraban/create${game?.id && game.id !== "demo" ? `?id=${game.id}` : ""}`,
                       )
                     }
                   >
-                    <IoSettingsOutline /> Qatnashchi qo'shish
+                    <IoSettingsOutline /> Qatnashchi qo‘shish
                   </button>
                 )}
               </div>
             ) : (
-              <button
-                type="button"
-                className="baraban-primary-btn big-spin-btn"
-                disabled={isSpinning || activeNames.length === 0}
-                onClick={triggerSpin}
-              >
-                <IoPlay />{" "}
-                {isSpinning ? "Aylanmoqda..." : "Barabanni aylantirish"}
-              </button>
+              <div className="spin-action-stack">
+                <button
+                  type="button"
+                  className="baraban-primary-btn big-spin-btn"
+                  disabled={isSpinning || activeNames.length < 2}
+                  onClick={triggerSpin}
+                >
+                  <IoPlay />{" "}
+                  {isSpinning ? "Aylanmoqda..." : "Barabanni aylantirish"}
+                </button>
+                <span className="spin-shortcut-hint">
+                  Yoki Space tugmasini bosing
+                </span>
+              </div>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* Side Panel: Active & Removed Participants */}
-        <div className="play-sidebar-panel">
+        {/* Side Panel: Roster & Selection History */}
+        <aside className="play-sidebar-panel">
           <div className="baraban-card sidebar-card">
-            <h3 className="sidebar-section-title">
-              Barabandagi ismlar ({activeNames.length})
-            </h3>
-            <div className="play-names-list">
-              {activeNames.map((name, i) => (
-                <span key={i} className="play-name-pill">
-                  {name}
-                </span>
-              ))}
+            <div className="sidebar-card-head">
+              <h2 className="sidebar-section-title tabular-nums">
+                Navbatdagi ismlar ({activeNames.length})
+              </h2>
             </div>
+
+            {activeNames.length === 0 ? (
+              <p className="sidebar-empty-text">Faol ismlar qolmadi.</p>
+            ) : (
+              <div className="play-names-list">
+                {activeNames.map((name, i) => (
+                  <div key={`${name}-${i}`} className="play-name-item">
+                    <span
+                      className="play-name-swatch"
+                      style={{
+                        backgroundColor:
+                          WHEEL_COLORS[i % WHEEL_COLORS.length],
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span className="play-name-text">{name}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <form
+              onSubmit={handleQuickAddParticipant}
+              className="quick-add-form"
+            >
+              <input
+                type="text"
+                className="quick-add-input"
+                placeholder="Tez ism qo‘shish..."
+                value={quickAddName}
+                onChange={(e) => setQuickAddName(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="quick-add-btn"
+                disabled={!quickAddName.trim()}
+                aria-label="Ism qo‘shish"
+                title="Qo‘shish"
+              >
+                <IoPersonAddOutline />
+              </button>
+            </form>
           </div>
 
-          {game?.removeWinner && removedNames.length > 0 && (
+          {selectedHistory.length > 0 && (
             <div className="baraban-card sidebar-card">
-              <h3 className="sidebar-section-title text-muted">
-                Tanlab bo'linganlar ({removedNames.length})
-              </h3>
-              <div className="play-names-list">
-                {removedNames.map((name, i) => (
-                  <span key={i} className="play-name-pill strike">
-                    ✓ {name}
-                  </span>
+              <div className="sidebar-card-head">
+                <h2 className="sidebar-section-title tabular-nums">
+                  Tanlanganlar ({selectedHistory.length})
+                </h2>
+              </div>
+              <div className="history-list">
+                {selectedHistory.map((entry, idx) => (
+                  <div key={idx} className="history-row">
+                    <span className="history-order tabular-nums">
+                      {String(idx + 1).padStart(2, "0")}.
+                    </span>
+                    <span className="history-name">{entry.name}</span>
+                    {entry.answerStatus === "correct" && (
+                      <span className="history-status success">
+                        <IoCheckmarkCircle /> To‘g‘ri
+                      </span>
+                    )}
+                    {entry.answerStatus === "wrong" && (
+                      <span className="history-status wrong">
+                        <IoCloseCircle /> Noto‘g‘ri
+                      </span>
+                    )}
+                  </div>
                 ))}
               </div>
             </div>
           )}
-        </div>
+        </aside>
       </div>
 
       {/* Winner / Question Modal */}
       {showWinnerModal && (
-        <div className="baraban-modal-backdrop">
+        <div
+          className="baraban-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="winner-modal-name"
+        >
           <div className="baraban-modal-card winner-modal-card">
             <div className="winner-modal-top">
-              <span className="winner-trophy-icon">
-                <IoTrophyOutline />
-              </span>
+              <div className="winner-round-indicator">
+                <span
+                  className="winner-color-mark"
+                  style={{ backgroundColor: winnerColor }}
+                  aria-hidden="true"
+                />
+                <span className="winner-round-text tabular-nums">
+                  {roundNumber}-bosqich · Nomzod tanlandi
+                </span>
+              </div>
               <button
                 type="button"
                 className="modal-close-btn"
                 onClick={handleCloseWinnerModal}
+                aria-label="Yopish"
               >
                 <IoClose />
               </button>
             </div>
 
             <div className="winner-content">
-              <span className="winner-announce-sub">Nomzod tanlandi!</span>
-              <h2 className="winner-name-highlight">{winner}</h2>
+              <div className="winner-trophy-row">
+                <span className="winner-trophy-icon">
+                  <IoTrophyOutline />
+                </span>
+              </div>
+              <h2 id="winner-modal-name" className="winner-name-highlight">
+                {winner}
+              </h2>
 
               {currentQuestion && (
                 <div className="winner-question-card">
                   <div className="question-header-tag">
-                    <IoHelpCircleOutline /> {winner} uchun test savoli:
+                    <IoHelpCircleOutline /> {winner} uchun savol
                   </div>
                   <h3 className="question-main-text">
                     {currentQuestion.question}
@@ -361,10 +527,14 @@ export default function BarabanPlay() {
                           </span>
                           <span className="opt-text">{opt}</span>
                           {answeredQuestion && isCorrect && (
-                            <IoCheckmarkCircle className="opt-status-icon success" />
+                            <span className="opt-feedback success">
+                              <IoCheckmarkCircle /> To‘g‘ri
+                            </span>
                           )}
                           {answeredQuestion && isSelected && !isCorrect && (
-                            <IoCloseCircle className="opt-status-icon error" />
+                            <span className="opt-feedback error">
+                              <IoCloseCircle /> Noto‘g‘ri
+                            </span>
                           )}
                         </button>
                       );
@@ -380,7 +550,9 @@ export default function BarabanPlay() {
                 className="baraban-primary-btn winner-next-btn"
                 onClick={handleCloseWinnerModal}
               >
-                Davom etish
+                {game?.removeWinner
+                  ? "Keyingi aylanishga o‘tish"
+                  : "Davom etish"}
               </button>
             </div>
           </div>

@@ -16,7 +16,7 @@ import {
   listMemoryUsers,
 } from "../db/memoryStore.js";
 import { getOctagonStats } from "../socket/octagonSocket.js";
-import { JWT_SECRET } from "../utils/jwtSecret.js";
+import { JWT_SECRET } from "../config/env.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
 
 const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000;

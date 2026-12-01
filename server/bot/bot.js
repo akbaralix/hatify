@@ -16,13 +16,13 @@ import {
 } from "./admin.js";
 import { setSocketIO } from "../services/analyticsService.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
-import { resolveEnvConfig } from "../utils/envConfig.js";
+import { env } from "../config/env.js";
 
 let bot = null;
 let launchRetryTimer = null;
 
 export function getAdminChatId() {
-  return resolveEnvConfig().adminChatId;
+  return env.telegram.primaryAdminId;
 }
 
 export function getBot() {
@@ -30,11 +30,11 @@ export function getBot() {
 }
 
 export function getBotUsername() {
-  return resolveEnvConfig().botUsername;
+  return env.telegram.botUsername;
 }
 
 export async function ensureBotUsername() {
-  return resolveEnvConfig().botUsername;
+  return env.telegram.botUsername;
 }
 
 export default function startBot(io = null) {
@@ -42,10 +42,10 @@ export default function startBot(io = null) {
     setSocketIO(io);
   }
 
-  const token = process.env.BOT_TOKEN;
+  const token = env.telegram.botToken;
 
   if (!token) {
-    console.error("❌ BOT_TOKEN belgilanmagan (.env faylini tekshiring).");
+    console.warn("⚠️ TELEGRAM_BOT_TOKEN belgilanmagan — Telegram bot ishga tushirilmadi.");
     return null;
   }
 
@@ -106,7 +106,7 @@ export default function startBot(io = null) {
             ? await User.findOne({ telegramId })
             : findMemoryUserByTelegramId(telegramId);
           if (existingUser) {
-            const { appUrl } = resolveEnvConfig();
+            const { appUrl } = env;
             const replyExtra = appUrl
               ? {
                   parse_mode: "HTML",

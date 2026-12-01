@@ -1,20 +1,12 @@
-import { useEffect, useRef, forwardRef, useImperativeHandle, useCallback } from "react";
+import {
+  useEffect,
+  useRef,
+  forwardRef,
+  useImperativeHandle,
+  useCallback,
+} from "react";
 import { sfx } from "../../../utils/soundEffects.js";
-
-const WHEEL_COLORS = [
-  "#4F46E5", // Indigo
-  "#06B6D4", // Cyan
-  "#10B981", // Emerald
-  "#F59E0B", // Amber
-  "#EF4444", // Red
-  "#8B5CF6", // Purple
-  "#EC4899", // Pink
-  "#3B82F6", // Blue
-  "#14B8A6", // Teal
-  "#F97316", // Orange
-  "#6366F1", // Violet
-  "#84CC16", // Lime
-];
+import { WHEEL_COLORS } from "./barabanUtils.js";
 
 const SpinWheel = forwardRef(function SpinWheel(
   {
@@ -22,12 +14,14 @@ const SpinWheel = forwardRef(function SpinWheel(
     size = 380,
     onSpinStart,
     onSpinEnd,
+    onCenterClick,
     disabled = false,
   },
   ref,
 ) {
   const canvasRef = useRef(null);
   const rotationRef = useRef(0);
+  const pointerKickRef = useRef(0);
   const isSpinningRef = useRef(false);
   const animFrameRef = useRef(null);
   const lastTickSliceRef = useRef(-1);
@@ -45,22 +39,47 @@ const SpinWheel = forwardRef(function SpinWheel(
     };
   }, []);
 
-  const drawPointer = (ctx, cx, cy, radius) => {
-    const pointerY = cy - radius - 2;
-    const pointerSize = 18;
+  const drawPointer = (ctx, cx, cy, radius, kickAngle = 0) => {
+    const pivotY = cy - radius - 8;
+    const pointerLen = 28;
+    const pointerHalfW = 12;
 
     ctx.save();
+    ctx.translate(cx, pivotY);
+    ctx.rotate(kickAngle);
+
+    // Subtle drop shadow
+    ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+
+    // Pointer body
     ctx.beginPath();
-    ctx.moveTo(cx, pointerY + pointerSize + 8); // Tip pointing down into the wheel
-    ctx.lineTo(cx - pointerSize / 2, pointerY);
-    ctx.lineTo(cx + pointerSize / 2, pointerY);
+    ctx.moveTo(0, pointerLen);
+    ctx.lineTo(-pointerHalfW, 2);
+    ctx.quadraticCurveTo(0, -6, pointerHalfW, 2);
     ctx.closePath();
 
-    ctx.fillStyle = "#ef4444";
+    const pointerGrad = ctx.createLinearGradient(0, -4, 0, pointerLen);
+    pointerGrad.addColorStop(0, "#EF4444");
+    pointerGrad.addColorStop(1, "#B91C1C");
+    ctx.fillStyle = pointerGrad;
     ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#ffffff";
+
+    ctx.shadowColor = "transparent";
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#FFFFFF";
     ctx.stroke();
+
+    // Metallic pivot pin
+    ctx.beginPath();
+    ctx.arc(0, 4, 4.5, 0, 2 * Math.PI);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = "#991B1B";
+    ctx.stroke();
+
     ctx.restore();
   };
 
@@ -70,54 +89,108 @@ const SpinWheel = forwardRef(function SpinWheel(
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const width = size;
-    const height = size;
-    const cx = width / 2;
-    const cy = height / 2;
-    const radius = width / 2 - 18; // margin for pointer and border
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const backingSize = Math.round(size * dpr);
+    if (canvas.width !== backingSize || canvas.height !== backingSize) {
+      canvas.width = backingSize;
+      canvas.height = backingSize;
+    }
 
-    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    ctx.clearRect(0, 0, size, size);
+
+    const cx = size / 2;
+    const cy = size / 2 + 4; // small top headroom for pointer
+    const radius = size / 2 - 24;
 
     const count = items.length;
     if (count === 0) {
-      // Empty placeholder wheel
+      // Decorative empty wheel state
+      ctx.save();
+      ctx.shadowColor = "rgba(15, 23, 42, 0.08)";
+      ctx.shadowBlur = 16;
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-      ctx.fillStyle = "#f1f5f9";
+      ctx.fillStyle = "#F8FAFC";
       ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#cbd5e1";
+      ctx.restore();
+
+      // Subtle dashed inner ring
+      ctx.beginPath();
+      ctx.setLineDash([6, 6]);
+      ctx.arc(cx, cy, radius - 16, 0, 2 * Math.PI);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Outer rim
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "#E2E8F0";
       ctx.stroke();
 
-      ctx.fillStyle = "#64748b";
-      ctx.font = "600 16px Inter, Poppins, sans-serif";
+      // Center hub
+      ctx.beginPath();
+      ctx.arc(cx, cy, 28, 0, 2 * Math.PI);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.stroke();
+
+      ctx.fillStyle = "#64748B";
+      ctx.font = '600 14px "Plus Jakarta Sans", Poppins, sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("Qatnashchi qo'shing", cx, cy);
+      ctx.fillText("Ismlar qo‘shing", cx, cy + 56);
+      ctx.restore();
       return;
     }
+
+    // Outer ambient shadow under wheel
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 8;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 7, 0, 2 * Math.PI);
+    ctx.fillStyle = "#1E293B";
+    ctx.fill();
+    ctx.restore();
 
     const sliceAngle = (2 * Math.PI) / count;
     const currentRotation = rotationRef.current;
 
     // Slices
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count; i += 1) {
       const startAngle = currentRotation + i * sliceAngle;
       const endAngle = startAngle + sliceAngle;
+      const baseColor = WHEEL_COLORS[i % WHEEL_COLORS.length];
 
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, radius, startAngle, endAngle);
       ctx.closePath();
-      ctx.fillStyle = WHEEL_COLORS[i % WHEEL_COLORS.length];
+      ctx.fillStyle = baseColor;
       ctx.fill();
 
-      // Border between slices
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = "#ffffff";
+      // Subtle radial lighting overlay for studio depth
+      const sheen = ctx.createRadialGradient(cx, cy, 24, cx, cy, radius);
+      sheen.addColorStop(0, "rgba(255, 255, 255, 0.16)");
+      sheen.addColorStop(0.65, "rgba(255, 255, 255, 0)");
+      sheen.addColorStop(1, "rgba(15, 23, 42, 0.14)");
+      ctx.fillStyle = sheen;
+      ctx.fill();
+
+      // Crisp slice divider
+      ctx.lineWidth = count > 24 ? 1.2 : 2;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
       ctx.stroke();
 
-      // Radial text alignment
+      // Radial label
       const midAngle = startAngle + sliceAngle / 2;
       ctx.save();
       ctx.translate(cx, cy);
@@ -125,89 +198,124 @@ const SpinWheel = forwardRef(function SpinWheel(
       ctx.textAlign = "right";
       ctx.textBaseline = "middle";
 
-      // Dynamic font size depending on count and length
-      const fontSize = count > 20 ? 11 : count > 12 ? 13 : count > 8 ? 14 : 16;
-      ctx.font = `600 ${fontSize}px Inter, Poppins, sans-serif`;
-      ctx.fillStyle = "#ffffff";
+      const fontSize =
+        count > 24 ? 10.5 : count > 16 ? 12 : count > 10 ? 13.5 : 15;
+      ctx.font = `600 ${fontSize}px "Plus Jakarta Sans", Poppins, sans-serif`;
 
-      // Text truncation
-      const rawText = typeof items[i] === "object" ? items[i].name : String(items[i]);
+      const rawText =
+        typeof items[i] === "object" ? items[i].name : String(items[i]);
       let text = rawText;
-      const maxTextWidth = radius - 45;
+      const maxTextWidth = radius - 52;
       while (ctx.measureText(text).width > maxTextWidth && text.length > 3) {
-        text = text.slice(0, -2) + "…";
+        text = `${text.slice(0, -2)}…`;
       }
 
+      ctx.shadowColor = "rgba(0, 0, 0, 0.28)";
+      ctx.shadowBlur = 3;
+      ctx.shadowOffsetY = 1;
+      ctx.fillStyle = "#FFFFFF";
       ctx.fillText(text, radius - 22, 0);
       ctx.restore();
     }
 
-    // Outer wheel ring
+    // Outer metallic slate bezel
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius + 4, 0, 2 * Math.PI);
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = "#1E293B";
+    ctx.stroke();
+
+    // Inner bright rim accent
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-    ctx.lineWidth = 6;
-    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
     ctx.stroke();
 
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius + 3, 0, 2 * Math.PI);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#e2e8f0";
-    ctx.stroke();
+    // Perimeter pegs on slice boundaries (classic prize wheel craftsmanship)
+    for (let i = 0; i < count; i += 1) {
+      const pegAngle = currentRotation + i * sliceAngle;
+      const pegX = cx + Math.cos(pegAngle) * (radius + 4);
+      const pegY = cy + Math.sin(pegAngle) * (radius + 4);
+      ctx.beginPath();
+      ctx.arc(pegX, pegY, count > 24 ? 2.2 : 3, 0, 2 * Math.PI);
+      ctx.fillStyle = "#F8FAFC";
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "#475569";
+      ctx.stroke();
+    }
 
-    // Center hub
+    // Center Hub Cap
+    ctx.save();
+    ctx.shadowColor = "rgba(15, 23, 42, 0.22)";
+    ctx.shadowBlur = 10;
+    ctx.shadowOffsetY = 2;
     ctx.beginPath();
-    ctx.arc(cx, cy, 32, 0, 2 * Math.PI);
-    ctx.fillStyle = "#ffffff";
+    ctx.arc(cx, cy, 36, 0, 2 * Math.PI);
+    ctx.fillStyle = "#FFFFFF";
     ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#e2e8f0";
-    ctx.stroke();
+    ctx.restore();
 
     ctx.beginPath();
-    ctx.arc(cx, cy, 22, 0, 2 * Math.PI);
-    ctx.fillStyle = "#5134e4";
+    ctx.arc(cx, cy, 36, 0, 2 * Math.PI);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = "#E2E8F0";
+    ctx.stroke();
+
+    const hubGrad = ctx.createLinearGradient(cx - 28, cy - 28, cx + 28, cy + 28);
+    hubGrad.addColorStop(0, "#6347F5");
+    hubGrad.addColorStop(1, "#4328CC");
+    ctx.beginPath();
+    ctx.arc(cx, cy, 28, 0, 2 * Math.PI);
+    ctx.fillStyle = hubGrad;
     ctx.fill();
 
-    // Center star / symbol
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 12px Inter, Poppins, sans-serif";
+    // Center hub text
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = '700 9.5px "Plus Jakarta Sans", Poppins, sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("HATIFY", cx, cy);
+    ctx.fillText(count >= 2 && !disabled ? "AYLANTIR" : "HATIFY", cx, cy + 0.5);
 
     // Top Pointer Arrow
-    drawPointer(ctx, cx, cy, radius);
-  }, [items, size]);
+    drawPointer(ctx, cx, cy, radius, pointerKickRef.current);
 
-  // Redraw whenever items or size changes
+    ctx.restore();
+  }, [items, size, disabled]);
+
   useEffect(() => {
     drawWheel();
   }, [drawWheel]);
 
-  const getWinnerIndex = (rotation) => {
-    const count = items.length;
-    if (count === 0) return -1;
-    const sliceAngle = (2 * Math.PI) / count;
-    // Pointer is at top: 3 * Math.PI / 2
-    const pointerAngle = (3 * Math.PI) / 2;
-    let relative = (pointerAngle - rotation) % (2 * Math.PI);
-    if (relative < 0) relative += 2 * Math.PI;
-    return Math.floor(relative / sliceAngle) % count;
-  };
+  const getWinnerIndex = useCallback(
+    (rotation) => {
+      const count = items.length;
+      if (count === 0) return -1;
+      const sliceAngle = (2 * Math.PI) / count;
+      const pointerAngle = (3 * Math.PI) / 2;
+      let relative = (pointerAngle - rotation) % (2 * Math.PI);
+      if (relative < 0) relative += 2 * Math.PI;
+      return Math.floor(relative / sliceAngle) % count;
+    },
+    [items.length],
+  );
 
-  const spin = () => {
+  const spin = useCallback(() => {
     if (disabled || isSpinningRef.current || items.length === 0) return;
 
     isSpinningRef.current = true;
     if (onSpinStart) onSpinStart();
 
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+
     const startRotation = rotationRef.current;
-    // Spin between 5 and 8 full turns + random angle
-    const extraSpins = (5 + Math.random() * 3) * 2 * Math.PI;
+    const extraSpins = (13 + Math.random() * 3) * 2 * Math.PI;
     const randomOffset = Math.random() * 2 * Math.PI;
     const targetDelta = extraSpins + randomOffset;
-    const duration = 4800; // 4.8 seconds
+    const duration = 15000;
     const startTime = performance.now();
 
     const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
@@ -221,11 +329,16 @@ const SpinWheel = forwardRef(function SpinWheel(
       const currentRot = startRotation + targetDelta * eased;
       rotationRef.current = currentRot;
 
-      // Sound tick on slice change
+      // Tick sound & subtle pointer deflection on slice change
       const currentIdx = getWinnerIndex(currentRot);
       if (currentIdx !== lastTickSliceRef.current) {
         lastTickSliceRef.current = currentIdx;
-        sfx.playTick(progress > 0.85);
+        if (!prefersReducedMotion) {
+          pointerKickRef.current = -0.22;
+        }
+        sfx.playTick(progress > 0.82);
+      } else {
+        pointerKickRef.current *= 0.84;
       }
 
       drawWheel();
@@ -234,7 +347,9 @@ const SpinWheel = forwardRef(function SpinWheel(
         animFrameRef.current = requestAnimationFrame(animate);
       } else {
         animFrameRef.current = null;
+        pointerKickRef.current = 0;
         isSpinningRef.current = false;
+        drawWheel();
         const winnerIndex = getWinnerIndex(currentRot);
         const winner = items[winnerIndex];
         if (onSpinEnd) {
@@ -244,13 +359,26 @@ const SpinWheel = forwardRef(function SpinWheel(
     };
 
     animFrameRef.current = requestAnimationFrame(animate);
-  };
+  }, [disabled, items, onSpinStart, onSpinEnd, drawWheel, getWinnerIndex]);
 
-  useImperativeHandle(ref, () => ({
-    spin,
-    isSpinning: () => isSpinningRef.current,
-    getCurrentWinnerIndex: () => getWinnerIndex(rotationRef.current),
-  }));
+  useImperativeHandle(
+    ref,
+    () => ({
+      spin,
+      isSpinning: () => isSpinningRef.current,
+      getCurrentWinnerIndex: () => getWinnerIndex(rotationRef.current),
+    }),
+    [spin, getWinnerIndex],
+  );
+
+  const handleCanvasClick = () => {
+    if (disabled || items.length < 2) return;
+    if (onCenterClick) {
+      onCenterClick();
+    } else {
+      spin();
+    }
+  };
 
   return (
     <div
@@ -262,17 +390,20 @@ const SpinWheel = forwardRef(function SpinWheel(
         position: "relative",
         userSelect: "none",
         width: "100%",
-        maxWidth: "100%",
+        maxWidth: `${size}px`,
       }}
     >
       <canvas
         ref={canvasRef}
-        width={size}
-        height={size}
+        onClick={handleCanvasClick}
+        aria-label="Aylanuvchi baraban g'ildiragi"
         style={{
           display: "block",
-          maxWidth: "100%",
+          width: "100%",
+          maxWidth: `${size}px`,
           height: "auto",
+          aspectRatio: "1 / 1",
+          cursor: !disabled && items.length >= 2 ? "pointer" : "default",
         }}
       />
     </div>

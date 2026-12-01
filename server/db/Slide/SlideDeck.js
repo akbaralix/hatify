@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 
 export const VALID_SLIDE_THEMES = [
-  "ziyo-purple",
+  "hatify-purple",
   "dark-pro",
   "warm-cream",
   "emerald",
@@ -99,7 +99,7 @@ const slideDeckSchema = new mongoose.Schema(
     themeId: {
       type: String,
       enum: VALID_SLIDE_THEMES,
-      default: "ziyo-purple",
+      default: "hatify-purple",
     },
     slideCount: { type: Number, default: 0 },
     slides: {

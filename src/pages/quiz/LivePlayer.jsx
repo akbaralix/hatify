@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { io } from "socket.io-client";
+import { getSocketUrl } from "../../config/env.js";
 import confetti from "canvas-confetti";
 import { motion } from "framer-motion";
 import {
@@ -28,7 +29,6 @@ import {
   updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
 import {
-  getMigratedStorageItem,
   parseStoredJson,
   removeStorageKeys,
 } from "../../utils/storageMigration.js";
@@ -125,7 +125,7 @@ function writeSavedLivePlayer(data) {
 function clearSavedLivePlayer() {
   try {
     sessionStorage.removeItem(LIVE_PLAYER_STORAGE_KEY);
-    removeStorageKeys(["hatify_live_player", "ziyo_live_player"]);
+    removeStorageKeys(["hatify_live_player"]);
   } catch {}
 }
 
@@ -425,7 +425,7 @@ export default function LivePlayer() {
         profilePic: activePic,
       };
 
-      const socketUrl = import.meta.env.VITE_API_URL || window.location.origin;
+      const socketUrl = getSocketUrl();
       const newSocket = io(socketUrl, {
         auth: (cb) =>
           cb({
@@ -830,9 +830,8 @@ export default function LivePlayer() {
           // Anti-farm: sessiya ID bo'yicha takroriy XP olishdan himoyalash
           let isAlreadyClaimed = false;
           try {
-            const rawSessions = getMigratedStorageItem(
+            const rawSessions = localStorage.getItem(
               "hatify_awarded_quiz_sessions",
-              "ziyo_awarded_quiz_sessions",
             );
             const parsedSessions = parseStoredJson(rawSessions, []);
             const awardedSessions = Array.isArray(parsedSessions)
@@ -872,9 +871,8 @@ export default function LivePlayer() {
             try {
               // 1. Sessiyani saqlab qo'yish (Anti-farm ro'yxati)
               if (sid) {
-                const rawSessions = getMigratedStorageItem(
+                const rawSessions = localStorage.getItem(
                   "hatify_awarded_quiz_sessions",
-                  "ziyo_awarded_quiz_sessions",
                 );
                 const parsedSessions = parseStoredJson(rawSessions, []);
                 const awardedSessions = Array.isArray(parsedSessions)

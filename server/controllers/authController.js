@@ -14,7 +14,7 @@ import {
   findMemoryUsernameConflict,
   saveMemoryUser,
 } from "../db/memoryStore.js";
-import { JWT_SECRET } from "../utils/jwtSecret.js";
+import { env, JWT_SECRET } from "../config/env.js";
 import { getBotUsername } from "../bot/bot.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
@@ -64,7 +64,7 @@ function isSecureRequest(req) {
   return (
     req?.secure ||
     req?.headers?.["x-forwarded-proto"] === "https" ||
-    process.env.NODE_ENV === "production"
+    env.isProduction
   );
 }
 
@@ -114,7 +114,7 @@ export const initTelegramSession = async (req, res) => {
     if (!botUsername) {
       return res.status(500).json({
         success: false,
-        message: "BOT_USERNAME muhit o'zgaruvchisi belgilanmagan.",
+        message: "TELEGRAM_BOT_USERNAME muhit o'zgaruvchisi belgilanmagan.",
       });
     }
     const botUrl = `https://t.me/${botUsername}?start=${rawToken}`;

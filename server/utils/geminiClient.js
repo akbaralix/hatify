@@ -1,10 +1,10 @@
 import { GoogleGenAI } from "@google/genai";
+import { env } from "../config/env.js";
 
 export function createGeminiClient() {
-  const apiKey = (process.env.GEMINI_API_KEY || "").trim();
-  if (!apiKey) return null;
+  if (!env.geminiApiKey) return null;
   return new GoogleGenAI({
-    apiKey,
+    apiKey: env.geminiApiKey,
     httpOptions: {
       headers: {
         "User-Agent": "aistudio-build",

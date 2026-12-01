@@ -18,6 +18,7 @@ import {
   updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
 import { getVisitorId } from "../../utils/visitorId.js";
+import { getSocketUrl } from "../../config/env.js";
 import "./OctagonBattle.css";
 
 // Fallback questions if offline/standalone testing
@@ -266,7 +267,7 @@ export default function OctagonBattle() {
 
   // Socket Connection
   useEffect(() => {
-    const socketUrl = import.meta.env.VITE_API_URL || window.location.origin;
+    const socketUrl = getSocketUrl();
 
     const socket = io(socketUrl, {
       auth: (cb) =>

@@ -20,6 +20,7 @@ import {
 import { escapeHtml } from "../utils/escapeHtml.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
 import { TtlMap } from "../utils/ttlMap.js";
+import { env } from "../config/env.js";
 
 export const ADMIN_BUTTON_LABELS = {
   OVERVIEW: "📊 Bosh Panel",
@@ -35,16 +36,8 @@ export const ADMIN_BUTTON_LABELS = {
 const ADMIN_BUTTON_SET = new Set(Object.values(ADMIN_BUTTON_LABELS));
 
 function getAdminIds(defaultAdminId) {
-  const ids = new Set();
+  const ids = new Set(env.telegram.adminIds);
   if (defaultAdminId) ids.add(String(defaultAdminId));
-  if (process.env.ADMIN_CHAT_ID)
-    ids.add(String(process.env.ADMIN_CHAT_ID).trim());
-  if (process.env.ADMIN_IDS) {
-    process.env.ADMIN_IDS.split(",")
-      .map((id) => id.trim())
-      .filter(Boolean)
-      .forEach((id) => ids.add(id));
-  }
   return ids;
 }
 

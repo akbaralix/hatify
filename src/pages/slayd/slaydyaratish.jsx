@@ -41,10 +41,7 @@ import {
   subscribeAuthToken,
   updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
-import {
-  getMigratedStorageItem,
-  removeStorageKeys,
-} from "../../utils/storageMigration.js";
+import { removeStorageKeys } from "../../utils/storageMigration.js";
 import {
   buildDeckSyncSignature,
   getActiveSlideIndexAfterDelete,
@@ -60,7 +57,6 @@ import coverLibraryImg from "../../assets/images/cover_library_dusk_179579149576
 import "./slayd.css";
 
 const DRAFT_KEY = "hatify_slayd_draft";
-const LEGACY_DRAFT_KEY = "ziyo_slayd_draft";
 
 const SLIDE_IMAGE_MAP = {
   tech: slideTechImg,
@@ -79,7 +75,7 @@ const SLIDE_IMAGES = SLIDE_IMAGE_KEYS.map((k) => SLIDE_IMAGE_MAP[k]);
 
 const THEMES = [
   {
-    id: "ziyo-purple",
+    id: "hatify-purple",
     name: "Hatify",
     isDark: false,
     titleFont: '"Plus Jakarta Sans", sans-serif',
@@ -371,7 +367,7 @@ function getThemeVars(theme) {
 
 function readSavedSlideDraft() {
   try {
-    const raw = getMigratedStorageItem(DRAFT_KEY, LEGACY_DRAFT_KEY);
+    const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
     const draft = JSON.parse(raw);
     if (draft?.slides?.length > 0) {
@@ -694,7 +690,7 @@ function SlaydYaratish() {
       const serialized = serializeSlidesForDb(slidesToSave);
       const nextSignature = buildDeckSyncSignature(
         titleToSave || "",
-        themeIdToSave || "ziyo-purple",
+        themeIdToSave || "hatify-purple",
         serialized,
       );
       setSaveStatus("saving");
@@ -704,7 +700,7 @@ function SlaydYaratish() {
             (titleToSave || "").trim() ||
             slidesToSave[0]?.title ||
             "Taqdimot",
-          themeId: themeIdToSave || "ziyo-purple",
+          themeId: themeIdToSave || "hatify-purple",
           slides: serialized,
         };
         if (deckIdToUpdate) {
@@ -1775,7 +1771,7 @@ function SlaydYaratish() {
         await syncDeckToCloud(slides, slaydText, currentTheme.id, activeDeckId);
       }
     }
-    removeStorageKeys([DRAFT_KEY, LEGACY_DRAFT_KEY]);
+    removeStorageKeys([DRAFT_KEY]);
     lastSyncedSignatureRef.current = null;
     setActiveDeckId(null);
     setSaveStatus("idle");
@@ -1828,7 +1824,7 @@ function SlaydYaratish() {
       setConfirmDeleteId(null);
       if (activeDeckId === deckId) {
         setActiveDeckId(null);
-        removeStorageKeys([DRAFT_KEY, LEGACY_DRAFT_KEY]);
+        removeStorageKeys([DRAFT_KEY]);
       }
       toast.success("Taqdimot o'chirildi");
     } catch (err) {

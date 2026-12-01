@@ -8,7 +8,7 @@ import {
   findMemoryUserById,
   generateMemoryId,
 } from "../db/memoryStore.js";
-import { JWT_SECRET } from "../utils/jwtSecret.js";
+import { JWT_SECRET } from "../config/env.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 
