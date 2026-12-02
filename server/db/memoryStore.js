@@ -163,16 +163,6 @@ export function saveMemoryUser(userData) {
     telegramUsername: "",
     profilePic: "",
     coverImage: "cosmic-waves",
-    readingBook: {
-      bookId: "",
-      title: "",
-      author: "",
-      img: "",
-      pages: 0,
-      currentPage: 0,
-      updatedAt: null,
-    },
-    finishedBooks: [],
     isPro: false,
     proUntil: null,
     createdAt: existing?.createdAt || now,
@@ -193,7 +183,6 @@ export function calculateMemoryUserRank(targetUser) {
   if (!targetUser) return 1;
   const curXp = targetUser.xp || 0;
   const curSolved = targetUser.solvedQuizzes || 0;
-  const curPage = targetUser.readingBook?.currentPage || 0;
   const curCreated = targetUser.createdAt
     ? new Date(targetUser.createdAt).getTime()
     : Date.now();
@@ -202,17 +191,12 @@ export function calculateMemoryUserRank(targetUser) {
   for (const u of users.values()) {
     const xp = u.xp || 0;
     const solved = u.solvedQuizzes || 0;
-    const page = u.readingBook?.currentPage || 0;
     const created = u.createdAt ? new Date(u.createdAt).getTime() : Date.now();
 
     if (
       xp > curXp ||
       (xp === curXp && solved > curSolved) ||
-      (xp === curXp && solved === curSolved && page > curPage) ||
-      (xp === curXp &&
-        solved === curSolved &&
-        page === curPage &&
-        created < curCreated)
+      (xp === curXp && solved === curSolved && created < curCreated)
     ) {
       higherCount += 1;
     }

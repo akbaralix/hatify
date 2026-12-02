@@ -122,7 +122,6 @@ export function setAuthSession(token, user) {
         studyPlace: user.studyPlace,
         course: user.course,
         xp: user.xp || 0,
-        readingBook: user.readingBook?.currentPage || 0,
         solvedQuizzes: user.solvedQuizzes || 0,
       });
 

@@ -143,8 +143,7 @@ export async function renderOverviewMessage() {
 
   text += `👥 <b>FOYDALANUVCHILAR</b>\n`;
   text += `├ 👤 <b>Jami ro'yxatdan o'tgan:</b> <code>${formatNum(data.users.totalUsers)}</code> ta\n`;
-  text += `├ 🆕 <b>Bugun:</b> +<code>${formatNum(data.users.todayUsers)}</code> | <b>Shu oy:</b> +<code>${formatNum(data.users.monthUsers)}</code>\n`;
-  text += `└ 📖 <b>Kitob o'qiyotganlar:</b> <code>${formatNum(data.users.activeReaders)}</code> ta\n\n`;
+  text += `└ 🆕 <b>Bugun:</b> +<code>${formatNum(data.users.todayUsers)}</code> | <b>Shu oy:</b> +<code>${formatNum(data.users.monthUsers)}</code>\n\n`;
 
   text += `🎮 <b>O'YINLAR VA VIKTORINALAR</b>\n`;
   text += `├ 📝 <b>Jami viktorinalar:</b> <code>${formatNum(data.quizzes.totalQuizzes)}</code> ta (🔓 ${formatNum(data.quizzes.publicQuizzes)} ommaviy)\n`;

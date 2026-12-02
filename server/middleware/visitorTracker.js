@@ -4,7 +4,7 @@ import { JWT_SECRET } from "../config/env.js";
 import { extractRequestToken } from "../utils/tokenExtractor.js";
 
 const STATIC_OR_INTERNAL_RE =
-  /^\/(?:assets\/|booksimg\/|socket\.io\/|api\/health$|favicon|manifest\.json$|robots\.txt$|sitemap\.xml$)/i;
+  /^\/(?:assets\/|socket\.io\/|api\/health$|favicon|manifest\.json$|robots\.txt$|sitemap\.xml$)/i;
 const STATIC_EXT_RE =
   /\.(?:js|mjs|css|map|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|eot|mp3|m4a|wav|ogg|pdf)$/i;
 

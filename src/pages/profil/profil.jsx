@@ -1,12 +1,10 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  FaBook,
   FaEdit,
   FaSignOutAlt,
   FaAward,
   FaFire,
-  FaCheckCircle,
 } from "react-icons/fa";
 import {
   IoExtensionPuzzleOutline,
@@ -16,7 +14,7 @@ import {
   IoCheckmark,
   IoShareSocialOutline,
 } from "react-icons/io5";
-import { MdAddAPhoto, MdOutlineAutoStories, MdSchool } from "react-icons/md";
+import { MdAddAPhoto, MdSchool } from "react-icons/md";
 import { GoTrophy } from "react-icons/go";
 import {
   Calendar,
@@ -166,8 +164,7 @@ function Profil() {
     return false;
   }, [cleanUsername, currentLoggedUser]);
 
-  const [activeTab, setActiveTab] = useState("quizzes"); // 'quizzes' | 'books' | 'saved'
-  const effectiveTab = isMe ? activeTab : "books";
+  const [activeTab, setActiveTab] = useState("quizzes"); // 'quizzes' | 'saved'
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editLastName, setEditLastName] = useState("");
@@ -443,102 +440,11 @@ function Profil() {
     level: (u?.xp || 0) > 1000 ? "Usta 🌟" : "Bilimdon ⚡",
     rank: computedRank,
     xp: u?.xp || 0,
-    readingBook: u?.readingBook?.currentPage || 0,
   };
 
   const createdGamesCount = isMe
     ? myQuizzes.length + barabanGames.length
     : u?.createdGamesCount || 0;
-
-  // O'qiyotgan kitoblari ro'yxati (1 ta yoki undan ortiq)
-  const readingBooks = useMemo(() => {
-    let list = [];
-    if (isMe) {
-      try {
-        const localList = localStorage.getItem("hatify_current_reading_books");
-        if (localList) {
-          const parsed = parseStoredJson(localList, []);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            list = parsed.filter((b) => b && b.title);
-          }
-        }
-      } catch {}
-
-      // Agar multiple list bo'sh bo'lsa, eski yagona kalitni tekshiramiz
-      if (list.length === 0) {
-        try {
-          const single = localStorage.getItem("hatify_current_reading_book");
-          if (single) {
-            const parsed = parseStoredJson(single, null);
-            if (parsed && parsed.title) {
-              list = [parsed];
-            }
-          }
-        } catch {}
-      }
-
-      // Agar hali ham bo'sh yoki kam bo'lsa, last_page_ kalitlaridan qidiramiz
-      try {
-        const knownKeys = Object.keys(localStorage).filter((k) =>
-          k.startsWith("hatify_last_page_"),
-        );
-        knownKeys.forEach((key) => {
-          const bookId = key.replace("hatify_last_page_", "");
-          if (!list.some((b) => b.bookId === bookId)) {
-            const page = parseInt(localStorage.getItem(key), 10);
-            if (page > 1) {
-              list.push({
-                bookId,
-                title: bookId.replace(/-/g, " "),
-                author: "Muallif",
-                img: "/booksimg/O'tgan-kunlar.jpg",
-                pages: 100,
-                currentPage: page,
-                updatedAt: new Date().toISOString(),
-              });
-            }
-          }
-        });
-      } catch {}
-    }
-
-    // Backenddan kelgan readingBook yoki readingBooks bo'lsa
-    if (Array.isArray(u?.readingBooks) && u.readingBooks.length > 0) {
-      u.readingBooks.forEach((rb) => {
-        if (!list.some((b) => b.bookId === rb.bookId)) {
-          list.push(rb);
-        }
-      });
-    } else if (u?.readingBook && u.readingBook.bookId) {
-      if (!list.some((b) => b.bookId === u.readingBook.bookId)) {
-        list.push(u.readingBook);
-      }
-    }
-
-    return list;
-  }, [u, isMe]);
-
-  // O'qib bo'lingan kitoblar ("agar o'qib bo'lgan bo'lsa")
-  const finishedBooks = useMemo(() => {
-    let list = [];
-    if (isMe) {
-      try {
-        const localFin = localStorage.getItem("hatify_finished_books");
-        const parsedFin = parseStoredJson(localFin, []);
-        if (Array.isArray(parsedFin)) list = parsedFin;
-      } catch {}
-    }
-
-    if (Array.isArray(u?.finishedBooks) && u.finishedBooks.length > 0) {
-      u.finishedBooks.forEach((fb) => {
-        if (!list.some((item) => item.bookId === fb.bookId)) {
-          list.push(fb);
-        }
-      });
-    }
-
-    return list;
-  }, [u, isMe]);
 
   // Profilni tahrirlash mutatsiyasi
   const updateProfileMutation = useMutation({
@@ -688,14 +594,6 @@ function Profil() {
   };
 
   const profileStats = [
-    {
-      id: 1,
-      title: "O'qilgan kitoblar",
-      count: `${finishedBooks.length} ta`,
-      icon: <FaBook />,
-      color: "#ffffff",
-      bgColor: "#5134e4",
-    },
     {
       id: 2,
       title: "Yaratilgan o'yinlar",
@@ -871,190 +769,33 @@ function Profil() {
         ))}
       </div>
 
-      <div className="profile-tabs-wrapper">
-        <div className="profile-nav-tabs">
-          {isMe && (
+      {isMe && (
+        <div className="profile-tabs-wrapper">
+          <div className="profile-nav-tabs">
             <button
               type="button"
-              className={`profile-tab-btn ${effectiveTab === "quizzes" ? "active" : ""}`}
+              className={`profile-tab-btn ${activeTab === "quizzes" ? "active" : ""}`}
               onClick={() => setActiveTab("quizzes")}
             >
               <IoExtensionPuzzleOutline />
               <span>O'yinlar</span>
               <span className="tab-count-badge">{createdGamesCount}</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            className={`profile-tab-btn ${effectiveTab === "books" ? "active" : ""}`}
-            onClick={() => setActiveTab("books")}
-          >
-            <FaBook />
-            <span>Kitoblar</span>
-            <span className="tab-count-badge">
-              {readingBooks.length + finishedBooks.length}
-            </span>
-          </button>
-
-          {isMe && (
             <button
               type="button"
-              className={`profile-tab-btn ${effectiveTab === "saved" ? "active" : ""}`}
+              className={`profile-tab-btn ${activeTab === "saved" ? "active" : ""}`}
               onClick={() => setActiveTab("saved")}
             >
               <IoBookmarkOutline />
               <span>Saqlanganlar</span>
             </button>
-          )}
-        </div>
-      </div>
-      {effectiveTab === "books" && (
-        <div>
-          {readingBooks && readingBooks.length > 0 && (
-            <div className="profile-reading-card-wrapper">
-              <div className="profile-reading-list-header">
-                <div className="profile-reading-badge">
-                  <span className="reading-pulse-dot" />
-                  <span>Hozir mutolaa qilinmoqda ({readingBooks.length})</span>
-                </div>
-              </div>
-
-              <div className="profile-reading-grid">
-                {readingBooks.map((book, idx) => {
-                  const pagesTotal = book.pages || 100;
-                  const curPage = book.currentPage || 1;
-                  const p = Math.round((curPage / pagesTotal) * 100);
-                  const percent = Math.min(Math.max(p, 1), 100);
-                  const remaining = pagesTotal - curPage;
-
-                  return (
-                    <div
-                      className="profile-reading-card"
-                      key={book.bookId || idx}
-                    >
-                      <div className="profile-reading-header">
-                        <span className="profile-reading-card-index">
-                          #{idx + 1} Kitob
-                        </span>
-                        <span className="profile-reading-percent">
-                          {percent}%
-                        </span>
-                      </div>
-
-                      <div className="profile-reading-content">
-                        <div className="profile-book-cover-wrap">
-                          <img
-                            src={book.img || "/booksimg/O'tgan-kunlar.jpg"}
-                            alt={book.title}
-                            className="profile-book-cover"
-                            onError={(e) => {
-                              e.target.src = "/booksimg/O'tgan-kunlar.jpg";
-                            }}
-                          />
-                          <div
-                            style={{
-                              flex: 1,
-                              marginLeft: "12px",
-                            }}
-                          >
-                            <h4 className="profile-book-title">{book.title}</h4>
-                            <p className="profile-book-author">{book.author}</p>
-                          </div>
-                        </div>
-
-                        <div className="profile-book-details">
-                          <div className="profile-page-progress-info">
-                            <MdOutlineAutoStories className="profile-book-icon" />
-                            <span>
-                              <strong>{pagesTotal}</strong> / {curPage}-sahifaga
-                              kelgan
-                            </span>
-                          </div>
-
-                          <div className="profile-progress-bar-track">
-                            <div
-                              className="profile-progress-bar-fill"
-                              style={{ width: `${percent}%` }}
-                            />
-                          </div>
-
-                          <div className="profile-reading-actions">
-                            <span className="profile-progress-subtext">
-                              {remaining > 0
-                                ? `Yana ${remaining} bet qoldi`
-                                : "Kitob tugatilish arafasida! 🎉"}
-                            </span>
-                            {isMe && (
-                              <button
-                                type="button"
-                                className="profile-continue-read-btn"
-                                onClick={() =>
-                                  navigate("/kutubxona", {
-                                    state: { bookId: book.bookId },
-                                  })
-                                }
-                              >
-                                Davom ettirish 📖
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-          {finishedBooks && finishedBooks.length > 0 && (
-            <div className="profile-finished-section">
-              <div className="profile-section-title-row">
-                <div className="profile-title-with-icon">
-                  <FaBook className="profile-sec-icon" />
-                  <h3>O'qib bo'lingan kitoblar</h3>
-                </div>
-                <span className="profile-count-chip">
-                  {finishedBooks.length} ta kitob
-                </span>
-              </div>
-
-              <div className="profile-finished-slider">
-                {finishedBooks.map((book, idx) => (
-                  <div
-                    key={book.bookId || idx}
-                    className="profile-finished-book-card"
-                  >
-                    <div className="profile-finished-cover-box">
-                      <img
-                        src={book.img || "/booksimg/O'tgan-kunlar.jpg"}
-                        alt={book.title}
-                        className="profile-finished-img"
-                        onError={(e) => {
-                          e.target.src = "/booksimg/O'tgan-kunlar.jpg";
-                        }}
-                      />
-                      <span className="profile-completed-badge">
-                        <FaCheckCircle /> O'qib bo'lingan
-                      </span>
-                    </div>
-                    <h5 className="profile-finished-title">{book.title}</h5>
-                    <p className="profile-finished-author">{book.author}</p>
-                    <span className="profile-finished-pages">
-                      {book.pages
-                        ? `${book.pages} sahifa to'liq`
-                        : "Muvaffaqiyatli mutolaa"}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          </div>
         </div>
       )}
 
       {/* TAB CONTENTS: QUIZZES */}
-      {isMe && effectiveTab === "quizzes" && (
+      {isMe && activeTab === "quizzes" && (
         <div className="profile-quizzes-section">
           {/* 1. HATIFY LIVE VIKTORINALAR */}
           <div className="profile-posts-header">
@@ -1376,14 +1117,14 @@ function Profil() {
       )}
 
       {/* TAB CONTENTS: SAVED */}
-      {isMe && effectiveTab === "saved" && (
+      {isMe && activeTab === "saved" && (
         <div className="profile-empty-tab">
           <div className="empty-tab-icon">
             <IoBookmarkOutline />
           </div>
           <h4>Saqlangan materiallar yo'q</h4>
           <p>
-            Sizga yoqqan kitob yoki testlarni saqlab qo'ying, ular shu yerda
+            Sizga yoqqan test yoki o'yinlarni saqlab qo'ying, ular shu yerda
             ko'rinadi.
           </p>
         </div>

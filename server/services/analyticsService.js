@@ -148,7 +148,6 @@ function sanitizePath(raw) {
 export function getPageLabel(path = "/") {
   const p = String(path || "/").toLowerCase();
   if (p === "/" || p === "") return "Asosiy sahifa";
-  if (p.startsWith("/kutubxona")) return "Kutubxona";
   if (p.startsWith("/reytinglar")) return "Reytinglar";
   if (p.startsWith("/profil") || p.startsWith("/@")) return "Profil";
   if (p.startsWith("/quiz/host")) return "Live Quiz (Host)";
@@ -718,14 +717,12 @@ export async function getUserStats() {
     const allUsers = listMemoryUsers();
     const places = { maktab: 0, institut: 0, ustoz: 0 };
     let totalXp = 0;
-    let activeReaders = 0;
     let todayUsers = 0;
     let weekUsers = 0;
     let monthUsers = 0;
 
     for (const u of allUsers) {
       totalXp += u.xp || 0;
-      if (u.readingBook?.bookId) activeReaders++;
       if (u.studyPlace && places[u.studyPlace] !== undefined) {
         places[u.studyPlace]++;
       }
@@ -748,7 +745,6 @@ export async function getUserStats() {
       weekUsers,
       monthUsers,
       studyPlaces: places,
-      activeReaders,
       totalXp,
       avgXp: allUsers.length ? Math.round(totalXp / allUsers.length) : 0,
       topUsers,
@@ -762,7 +758,6 @@ export async function getUserStats() {
     weekUsers,
     monthUsers,
     studyPlaces,
-    activeReaders,
     totalXpData,
     topUsers,
     recentUsers,
@@ -779,7 +774,6 @@ export async function getUserStats() {
         },
       },
     ]),
-    User.countDocuments({ "readingBook.bookId": { $exists: true, $ne: "" } }),
     User.aggregate([
       {
         $group: {
@@ -812,7 +806,6 @@ export async function getUserStats() {
     weekUsers,
     monthUsers,
     studyPlaces: places,
-    activeReaders,
     totalXp: totalXpData[0]?.totalXp || 0,
     avgXp: Math.round(totalXpData[0]?.avgXp || 0),
     topUsers,

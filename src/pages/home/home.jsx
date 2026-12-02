@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { MdNotificationsNone } from "react-icons/md";
-import { GoTrophy, GoBook } from "react-icons/go";
+import { GoTrophy } from "react-icons/go";
 import { IoGameControllerOutline, IoArrowForward } from "react-icons/io5";
 import { getUserProfile } from "../../api/userApi";
 import { shouldSuppressApiConsoleError } from "../../api/apiError.js";
@@ -166,19 +166,6 @@ function Home() {
                   className="notif-item-btn"
                   onClick={() => {
                     setShowNotifications(false);
-                    navigate("/kutubxona");
-                  }}
-                >
-                  <span className="notif-item-title">Elektron kutubxona</span>
-                  <span className="notif-item-sub">
-                    Kitobni tugatib +50 XP oling
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="notif-item-btn"
-                  onClick={() => {
-                    setShowNotifications(false);
                     navigate("/reytinglar");
                   }}
                 >
@@ -223,16 +210,6 @@ function Home() {
       </div>
 
       <div className="home-sections-grid">
-        <Link to="/kutubxona" className="home-nav-card card-library">
-          <div className="home-card-icon">
-            <GoBook />
-          </div>
-          <div className="home-card-info">
-            <h3>Elektron Kutubxona</h3>
-            <p>Eng sara kitoblar va badiiy asarlarni onlayn mutolaa qiling.</p>
-          </div>
-        </Link>
-
         <Link to="/oyinlar" className="home-nav-card card-games">
           <div className="home-card-icon">
             <IoGameControllerOutline />
