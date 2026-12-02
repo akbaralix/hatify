@@ -1,4 +1,10 @@
-import { useState, useEffect, useLayoutEffect, useRef, useCallback } from "react";
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import {
@@ -176,7 +182,8 @@ const SUGGESTED_SLIDE_TOPICS = [
 ];
 
 function pickContextualSlideImageKey(slide, index) {
-  const hint = `${slide?.imageKeyword || ""} ${slide?.title || ""}`.toLowerCase();
+  const hint =
+    `${slide?.imageKeyword || ""} ${slide?.title || ""}`.toLowerCase();
   if (
     hint.includes("ai") ||
     hint.includes("tech") ||
@@ -536,7 +543,9 @@ async function imageUrlToDataUri(url) {
 function SlaydYaratish() {
   const navigate = useNavigate();
   const [initialDraft] = useState(() => readSavedSlideDraft());
-  const [slaydText, setSlaydText] = useState(() => initialDraft?.slaydText || "");
+  const [slaydText, setSlaydText] = useState(
+    () => initialDraft?.slaydText || "",
+  );
   const [showSlideList, setShowSlideList] = useState(false);
   const [selectedCount, setSelectedCount] = useState(8);
   const [loading, setLoading] = useState(false);
@@ -641,9 +650,7 @@ function SlaydYaratish() {
       const res = await getMySlideDecks();
       setSavedDecks(Array.isArray(res?.decks) ? res.decks : []);
     } catch (err) {
-      setDecksError(
-        err?.message || "Saqlangan taqdimotlarni yuklab bo'lmadi",
-      );
+      setDecksError(err?.message || "Saqlangan taqdimotlarni yuklab bo'lmadi");
     } finally {
       setDecksLoading(false);
     }
@@ -684,7 +691,11 @@ function SlaydYaratish() {
   // MongoDB ga tahrirlarni avtomatik saqlash (debounce)
   const syncDeckToCloud = useCallback(
     async (slidesToSave, titleToSave, themeIdToSave, deckIdToUpdate) => {
-      if (!getAuthToken() || !Array.isArray(slidesToSave) || slidesToSave.length === 0) {
+      if (
+        !getAuthToken() ||
+        !Array.isArray(slidesToSave) ||
+        slidesToSave.length === 0
+      ) {
         return null;
       }
       const serialized = serializeSlidesForDb(slidesToSave);
@@ -697,9 +708,7 @@ function SlaydYaratish() {
       try {
         const payload = {
           title:
-            (titleToSave || "").trim() ||
-            slidesToSave[0]?.title ||
-            "Taqdimot",
+            (titleToSave || "").trim() || slidesToSave[0]?.title || "Taqdimot",
           themeId: themeIdToSave || "hatify-purple",
           slides: serialized,
         };
@@ -828,12 +837,28 @@ function SlaydYaratish() {
           }
           if (layout === "stats" && stats.length === 0) {
             stats = [
-              { value: "85%", label: "Samaradorlik", desc: bullets[0] || "Asosiy ko'rsatkich" },
-              { value: "2.4x", label: "O'sish sur'ati", desc: bullets[1] || "Dinamik rivojlanish" },
-              { value: "100+", label: "Natijalar", desc: bullets[2] || "Amaliy qamrov" },
+              {
+                value: "85%",
+                label: "Samaradorlik",
+                desc: bullets[0] || "Asosiy ko'rsatkich",
+              },
+              {
+                value: "2.4x",
+                label: "O'sish sur'ati",
+                desc: bullets[1] || "Dinamik rivojlanish",
+              },
+              {
+                value: "100+",
+                label: "Natijalar",
+                desc: bullets[2] || "Amaliy qamrov",
+              },
             ];
           }
-          if (layout === "process" && steps.length === 0 && bullets.length > 0) {
+          if (
+            layout === "process" &&
+            steps.length === 0 &&
+            bullets.length > 0
+          ) {
             steps = bullets.slice(0, 3).map((b, si) => ({
               step: String(si + 1).padStart(2, "0"),
               title: `${si + 1}-Bosqich`,
@@ -844,11 +869,15 @@ function SlaydYaratish() {
             columns = [
               {
                 title: "An'anaviy yondashuv",
-                points: bullets.slice(0, 2).length ? bullets.slice(0, 2) : ["Cheklangan tezlik"],
+                points: bullets.slice(0, 2).length
+                  ? bullets.slice(0, 2)
+                  : ["Cheklangan tezlik"],
               },
               {
                 title: "Zamonaviy yondashuv",
-                points: bullets.slice(2, 4).length ? bullets.slice(2, 4) : ["Yuqori samaradorlik"],
+                points: bullets.slice(2, 4).length
+                  ? bullets.slice(2, 4)
+                  : ["Yuqori samaradorlik"],
               },
             ];
           }
@@ -1017,7 +1046,10 @@ function SlaydYaratish() {
         if (i !== slideIndex) return s;
         const nextCols = (s.columns || []).map((col, ci) =>
           ci === colIndex
-            ? { ...col, points: [...(col.points || []), "Yangi taqqoslash bandi..."] }
+            ? {
+                ...col,
+                points: [...(col.points || []), "Yangi taqqoslash bandi..."],
+              }
             : col,
         );
         return { ...s, columns: nextCols };
@@ -1057,7 +1089,10 @@ function SlaydYaratish() {
               title: "2-Yo'nalish",
               desc: "Ikkinchi ustuvor omil va uning ahamiyati.",
             },
-            { title: "3-Yo'nalish", desc: "Uchinchi istiqbolli strategik jihat." },
+            {
+              title: "3-Yo'nalish",
+              desc: "Uchinchi istiqbolli strategik jihat.",
+            },
           ];
         } else if (
           newLayout === "stats" &&
@@ -1135,8 +1170,7 @@ function SlaydYaratish() {
       "process",
       "comparison",
     ];
-    const layout =
-      availableLayouts[slides.length % availableLayouts.length];
+    const layout = availableLayouts[slides.length % availableLayouts.length];
 
     const newSlide = {
       id: Date.now(),
@@ -1237,9 +1271,15 @@ function SlaydYaratish() {
       if (!candidates) {
         const res = await searchSlideImages(query);
         candidates = Array.isArray(res?.images) ? res.images : [];
-        if (candidates.length === 0 && slaydText.trim() && query !== slaydText.trim()) {
+        if (
+          candidates.length === 0 &&
+          slaydText.trim() &&
+          query !== slaydText.trim()
+        ) {
           const fallbackRes = await searchSlideImages(slaydText.trim());
-          candidates = Array.isArray(fallbackRes?.images) ? fallbackRes.images : [];
+          candidates = Array.isArray(fallbackRes?.images)
+            ? fallbackRes.images
+            : [];
         }
         if (candidates.length > 0) {
           imageSearchCacheRef.current.set(query.toLowerCase(), candidates);
@@ -1549,15 +1589,18 @@ function SlaydYaratish() {
               line: { color: cardBorderColor, width: 1 },
               rectRadius: 0.08,
             });
-            slide.addText(`${st.step || String(pIdx + 1).padStart(2, "0")}-bosqich`, {
-              x: posX + 0.18,
-              y: 2.15,
-              w: colWidth - 0.36,
-              h: 0.35,
-              fontSize: 11,
-              bold: true,
-              color: accentColor,
-            });
+            slide.addText(
+              `${st.step || String(pIdx + 1).padStart(2, "0")}-bosqich`,
+              {
+                x: posX + 0.18,
+                y: 2.15,
+                w: colWidth - 0.36,
+                h: 0.35,
+                fontSize: 11,
+                bold: true,
+                color: accentColor,
+              },
+            );
             slide.addText(st.title, {
               x: posX + 0.18,
               y: 2.52,
@@ -1845,7 +1888,9 @@ function SlaydYaratish() {
               <AutoTextarea
                 value={slide.title}
                 readOnly={readOnly}
-                onChange={(e) => updateSlideField(sIdx, "title", e.target.value)}
+                onChange={(e) =>
+                  updateSlideField(sIdx, "title", e.target.value)
+                }
                 className="editable-title cover-title"
                 placeholder="Taqdimot sarlavhasi..."
                 ariaLabel="Muqova sarlavhasi"
@@ -1931,7 +1976,9 @@ function SlaydYaratish() {
             <AutoTextarea
               value={slide.subtitle || ""}
               readOnly={readOnly}
-              onChange={(e) => updateSlideField(sIdx, "subtitle", e.target.value)}
+              onChange={(e) =>
+                updateSlideField(sIdx, "subtitle", e.target.value)
+              }
               className="editable-subtitle"
               placeholder="Taglavha yoki qisqacha izoh..."
               ariaLabel="Slayd taglavhasi"
@@ -2022,7 +2069,8 @@ function SlaydYaratish() {
               <div key={spIdx} className="gamma-process-step">
                 <div className="process-step-header">
                   <span className="step-num-label">
-                    {(stepItem.step || String(spIdx + 1).padStart(2, "0"))}-BOSQICH
+                    {stepItem.step || String(spIdx + 1).padStart(2, "0")}
+                    -BOSQICH
                   </span>
                   {spIdx < slide.steps.length - 1 && (
                     <span className="process-arrow-hint" aria-hidden="true">
@@ -2068,7 +2116,11 @@ function SlaydYaratish() {
                 <div className="comparison-col-header-row">
                   {colIdx === 1 && (
                     <IoCheckmarkOutline
-                      style={{ color: "var(--s-accent)", fontSize: 18, flexShrink: 0 }}
+                      style={{
+                        color: "var(--s-accent)",
+                        fontSize: 18,
+                        flexShrink: 0,
+                      }}
                       aria-hidden="true"
                     />
                   )}
@@ -2140,7 +2192,9 @@ function SlaydYaratish() {
               <AutoTextarea
                 value={slide.quote || ""}
                 readOnly={readOnly}
-                onChange={(e) => updateSlideField(sIdx, "quote", e.target.value)}
+                onChange={(e) =>
+                  updateSlideField(sIdx, "quote", e.target.value)
+                }
                 className="editable-quote"
                 placeholder="Asosiy yakuniy iqtibos yoki xulosa..."
                 ariaLabel="Yakuniy iqtibos"
@@ -2296,7 +2350,11 @@ function SlaydYaratish() {
             </div>
           </div>
 
-          <div className="gamma-themes" role="tablist" aria-label="Taqdimot mavzulari">
+          <div
+            className="gamma-themes"
+            role="tablist"
+            aria-label="Taqdimot mavzulari"
+          >
             <span className="theme-icon-wrap" aria-hidden="true">
               <IoColorPaletteOutline />
             </span>
@@ -2821,15 +2879,16 @@ function SlaydYaratish() {
           <div className="saved-decks-heading-group">
             <h3>Saqlangan taqdimotlar</h3>
             {hasAuth && !decksLoading && savedDecks.length > 0 && (
-              <span className="saved-decks-count">
-                {savedDecks.length} ta
-              </span>
+              <span className="saved-decks-count">{savedDecks.length} ta</span>
             )}
           </div>
 
           {hasAuth && savedDecks.length >= 4 && (
             <div className="saved-decks-search">
-              <IoSearchOutline className="saved-search-icon" aria-hidden="true" />
+              <IoSearchOutline
+                className="saved-search-icon"
+                aria-hidden="true"
+              />
               <input
                 type="text"
                 value={deckSearch}
@@ -2853,7 +2912,10 @@ function SlaydYaratish() {
 
         {!hasAuth ? (
           <div className="saved-decks-empty-card">
-            <IoDocumentsOutline className="saved-empty-icon" aria-hidden="true" />
+            <IoDocumentsOutline
+              className="saved-empty-icon"
+              aria-hidden="true"
+            />
             <div className="saved-empty-copy">
               <h4>Taqdimotlaringizni saqlash uchun tizimga kiring</h4>
               <p>
@@ -2890,12 +2952,14 @@ function SlaydYaratish() {
           </div>
         ) : savedDecks.length === 0 ? (
           <div className="saved-decks-empty-card">
-            <IoFolderOpenOutline className="saved-empty-icon" aria-hidden="true" />
+            <IoFolderOpenOutline
+              className="saved-empty-icon"
+              aria-hidden="true"
+            />
             <div className="saved-empty-copy">
-              <h4>Hozircha saqlangan taqdimotlar yo'q</h4>
+              <h4>Hozircha Taqdimotlar yo'q</h4>
               <p>
-                Yuqoridan mavzu kiriting va birinchi taqdimotingizni yarating —
-                u avtomatik ravishda shu bo'limda saqlanib qoladi.
+                Yuqoridan mavzu kiriting va birinchi taqdimotingizni yarating
               </p>
             </div>
           </div>
@@ -2913,7 +2977,9 @@ function SlaydYaratish() {
                 <div className="saved-decks-empty-card">
                   <div className="saved-empty-copy">
                     <h4>Mos taqdimot topilmadi</h4>
-                    <p>"{deckSearch}" so'rovi bo'yicha saqlangan slayd topilmadi.</p>
+                    <p>
+                      "{deckSearch}" so'rovi bo'yicha saqlangan slayd topilmadi.
+                    </p>
                   </div>
                 </div>
               );
@@ -3082,10 +3148,7 @@ function SlaydYaratish() {
           aria-labelledby="pro-modal-title"
           onClick={() => setShowProModal(false)}
         >
-          <div
-            className="pro-modal-card"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="pro-modal-card" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               className="pro-modal-close"
@@ -3104,8 +3167,8 @@ function SlaydYaratish() {
               15 va 20 slaydli kengaytirilgan taqdimotlar
             </h3>
             <p className="pro-modal-desc">
-              Bepul rejimda 5, 8, 10 va 12 slaydli taqdimotlar to'liq mavjud.
-              15 va 20 slaydli chuqur tahliliy taqdimotlarni yaratish uchun Pro
+              Bepul rejimda 5, 8, 10 va 12 slaydli taqdimotlar to'liq mavjud. 15
+              va 20 slaydli chuqur tahliliy taqdimotlarni yaratish uchun Pro
               obunani faollashtiring.
             </p>
 
