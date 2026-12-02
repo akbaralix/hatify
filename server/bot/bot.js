@@ -111,20 +111,20 @@ export default function startBot(io = null) {
               ? {
                   parse_mode: "HTML",
                   ...Markup.inlineKeyboard([
-                    [Markup.button.webApp("🚀 Hatif platformasiga kirish", appUrl)],
+                    [Markup.button.webApp("🚀 Hatify platformasiga kirish", appUrl)],
                   ]),
                 }
               : { parse_mode: "HTML" };
 
             await ctx.reply(
               `Assalomu alaykum, <b>${escapeHtml(existingUser.firstName)} ${escapeHtml(existingUser.lastName)}</b>! 👋\n\n` +
-                `Siz Hatif platformasidan ro‘yxatdan o‘tgansiz. Tizimga kirish uchun quyidagi tugmani bosing.`,
+                `Siz Hatify platformasidan ro‘yxatdan o‘tgansiz. Tizimga kirish uchun quyidagi tugmani bosing.`,
               replyExtra,
             );
           } else {
             await ctx.reply(
               `Assalomu alaykum, <b>${escapeHtml(firstName)}</b>! 👋\n\n` +
-                `Hatif platformasining rasmiy botiga xush kelibsiz. Sayt orqali kirish uchun platformadagi "Telegram orqali kirish" tugmasini bosing.`,
+                `Hatify platformasining rasmiy botiga xush kelibsiz. Sayt orqali kirish uchun platformadagi "Telegram orqali kirish" tugmasini bosing.`,
               { parse_mode: "HTML" }
             );
           }
@@ -193,7 +193,7 @@ export default function startBot(io = null) {
         if (existingUser) {
           replyText += `🎉 Siz muvaffaqiyatli tizimga kirdingiz! Brauzeringizga qaytib ishlashni davom ettirishingiz mumkin.`;
         } else {
-          replyText += `🎓 Hatif platformasiga xush kelibsiz!\nSaytga qayting va ism-familiya hamda ta'lim ma'lumotlaringizni to‘ldirib ro‘yxatdan o‘tishni yakunlang.`;
+          replyText += `🎓 Hatify platformasiga xush kelibsiz!\nSaytga qayting va ism-familiya hamda ta'lim ma'lumotlaringizni to‘ldirib ro‘yxatdan o‘tishni yakunlang.`;
         }
 
         await ctx.reply(replyText, { parse_mode: "HTML" });

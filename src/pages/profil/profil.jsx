@@ -368,13 +368,8 @@ function Profil() {
     if (u && (u.firstName || u.lastName)) {
       return `${u.firstName || ""} ${u.lastName || ""}`.trim();
     }
-    try {
-      const p = parseStoredJson(
-        localStorage.getItem("hatify_user_profile"),
-        null,
-      );
-      if (p && p.name) return p.name;
-    } catch {}
+    const stored = getStoredAuthUser(null);
+    if (stored?.name) return stored.name;
     return u?.telegramUsername || "Foydalanuvchi";
   }, [u, isMe, cleanUsername]);
 

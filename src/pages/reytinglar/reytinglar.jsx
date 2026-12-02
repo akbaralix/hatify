@@ -322,7 +322,7 @@ function Reytinglar() {
             <span className="col-user">Foydalanuvchi</span>
             <span className="col-stats hide-mobile">Faollik</span>
             <span className="col-trend hide-tablet">O'zgarish</span>
-            <span className="col-xp">Ball (XP)</span>
+            <span className="col-xp">XP</span>
           </div>
 
           <div className="leaderboard-list">
@@ -378,8 +378,8 @@ function Reytinglar() {
 
                     <div className="col-stats hide-mobile">
                       <div className="activity-badges">
-                        <span className="act-pill" title="Yechilgan quizlar">
-                          <IoGameControllerOutline aria-hidden="true" /> {solvedCount} ta quiz
+                        <span className="act-pill" title="Yechilgan viktorinalar">
+                          <IoGameControllerOutline aria-hidden="true" /> {solvedCount} ta viktorina
                         </span>
                       </div>
                     </div>

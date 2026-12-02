@@ -2,7 +2,6 @@ import { useNavigate } from "react-router-dom";
 import { IoArrowBack } from "react-icons/io5";
 import { toast } from "react-toastify";
 import quiz from "../../assets/game/quiz.jpg";
-import octagon from "../../assets/game/octagon.jpg";
 import baraban from "../../assets/game/baraban.jpg";
 import arvoh from "../../assets/game/arvoh.jpg";
 import trueFalseImg from "../../assets/images/true_false_uz_1795882501921.jpg";
@@ -26,20 +25,9 @@ const gamesList = [
     href: "/quiz/builder?mode=true_false",
     bgimg: trueFalseImg,
     description:
-      "Kahoot uslubidagi tezkor To‘g‘ri yoki Noto‘g‘ri viktorinalarini yarating va jonli o‘ynang.",
+      "Hatify uslubidagi tezkor To‘g‘ri yoki Noto‘g‘ri viktorinalarini yarating va jonli o‘ynang.",
     icon: "✓✕",
     category: "Tezkor Bellashuv",
-    isReady: true,
-  },
-  {
-    id: "oktagon",
-    title: "Oktagon (1v1 Duel)",
-    href: "/oktagon",
-    bgimg: octagon,
-    description:
-      "Jonli 1v1 aql jangi! Matematika, Tarix va Ingliz tilida raqib bilan 10 ta savol bo‘yicha bellashing, XP to‘plang.",
-    icon: "⚔️",
-    category: "Jonli Duel",
     isReady: true,
   },
   {
@@ -85,7 +73,7 @@ function Oyinlar() {
             type="button"
             className="hatify-hub-back-btn"
             onClick={() => navigate(-1)}
-            title="Yaratish sahifasiga qaytish"
+            title="Orqaga qaytish"
           >
             <IoArrowBack />
           </button>

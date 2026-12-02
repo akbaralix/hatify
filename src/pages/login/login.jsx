@@ -593,7 +593,7 @@ function Login() {
             <span className="study-emoji">👩‍💼</span>
             <div className="study-info">
               <h4>Ustoz</h4>
-              <p>O'qituchi va murabbiylar uchun</p>
+              <p>O'qituvchi va murabbiylar uchun</p>
             </div>
           </div>
 

@@ -23,14 +23,14 @@ const TOOLBAR_ITEMS = [
     id: 1,
     href: "/quiz/builder",
     img: liveGame,
-    title: "Hatify yarating",
+    title: "Viktorina yarating",
     description: "Qiziqarli viktorina va savol-javob o'yinlarini tuzing",
   },
   {
     id: 2,
     href: "/live",
     img: liveJoin,
-    title: "Hatify qo'shiling",
+    title: "Jonli o'yinga qo'shiling",
     description: "Maxsus kod orqali jonli o'yinlarda ishtirok eting",
   },
   {
@@ -53,7 +53,7 @@ function Home() {
 
   const [xp, setXp] = useState(() => {
     const u = getStoredAuthUser({});
-    return u?.xp ?? u?.points ?? 0;
+    return u?.xp ?? 0;
   });
 
   useEffect(() => {
@@ -73,8 +73,7 @@ function Home() {
       if (!getAuthToken()) return;
       try {
         const data = await getUserProfile();
-        const realXp =
-          data?.user?.xp ?? data?.xp ?? data?.user?.points ?? data?.points;
+        const realXp = data?.user?.xp ?? data?.xp;
 
         if (isMounted) {
           if (realXp !== undefined && realXp !== null) setXp(realXp);
@@ -103,7 +102,7 @@ function Home() {
     const handleStorageChange = () => {
       if (isMounted) {
         const u = getStoredUser();
-        setXp(u?.xp ?? u?.points ?? 0);
+        setXp(u?.xp ?? 0);
       }
     };
 
@@ -153,19 +152,6 @@ function Home() {
                   className="notif-item-btn"
                   onClick={() => {
                     setShowNotifications(false);
-                    navigate("/oktagon");
-                  }}
-                >
-                  <span className="notif-item-title">Oktagon 1v1 Duel</span>
-                  <span className="notif-item-sub">
-                    Jonli bellashuvda XP to'plang
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="notif-item-btn"
-                  onClick={() => {
-                    setShowNotifications(false);
                     navigate("/reytinglar");
                   }}
                 >
@@ -178,7 +164,7 @@ function Home() {
             )}
           </div>
           <span className="header-divider" />
-          <div className="user-pointes" title="To'plangan ballar">
+          <div className="user-pointes" title="To'plangan XP">
             <GoTrophy />
             <span>{Number(xp || 0).toLocaleString()} XP</span>
           </div>
@@ -216,7 +202,7 @@ function Home() {
           </div>
           <div className="home-card-info">
             <h3>Intellektual O'yinlar</h3>
-            <p>Oktagon, Sehrli Baraban va Hatify Quiz o'yinlari.</p>
+            <p>Aylanuvchi Baraban, To'g'ri/Noto'g'ri va Hatify Quiz o'yinlari.</p>
           </div>
         </Link>
 

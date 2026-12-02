@@ -24,7 +24,6 @@
   .app-content:has(
       .live-host-screen,
       .live-player-layout,
-      .octagon-battle-page,
       .gamma-workspace
     ) {
     padding-bottom: 0;

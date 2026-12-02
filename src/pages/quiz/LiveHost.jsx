@@ -37,7 +37,7 @@ import { sfx } from "../../utils/soundEffects.js";
 import { getAuthToken, getStoredAuthUser } from "../../utils/authSession.js";
 import { getVisitorId } from "../../utils/visitorId.js";
 import { endGameSession } from "../../api/quizApi.js";
-import KahootCountdown from "./countdown.jsx";
+import LiveCountdown from "./countdown.jsx";
 import backgroundImage from "../../assets/game/live-game-bg.jpg";
 import quizBgMath from "../../assets/images/quiz_bg_math_1795793371507.jpg";
 import quizBgAstronomy from "../../assets/images/quiz_bg_astronomy_1795793371984.jpg";
@@ -164,7 +164,7 @@ export default function LiveHost() {
   // Final Ended State
   const [finalLeaderboard, setFinalLeaderboard] = useState([]);
 
-  // Kahoot Countdown State
+  // Hatify Live Countdown State
   const [isCountingDown, setIsCountingDown] = useState(false);
   const [countdownStartsAt, setCountdownStartsAt] = useState(null);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
@@ -1131,7 +1131,7 @@ export default function LiveHost() {
       </header>
 
       {isCountingDown && (
-        <KahootCountdown
+        <LiveCountdown
           quizTitle={quizTitle}
           startsAt={countdownStartsAt}
           serverOffsetMs={serverOffsetMs}

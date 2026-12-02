@@ -67,7 +67,7 @@ export const QUIZ_AVATARS = [
 import { joinByPin } from "../../api/quizApi.js";
 import { sfx } from "../../utils/soundEffects.js";
 import { toast } from "react-toastify";
-import KahootCountdown from "./countdown.jsx";
+import LiveCountdown from "./countdown.jsx";
 import LiveReactions from "./LiveReactions.jsx";
 import "./LivePlayer.css";
 
@@ -207,7 +207,7 @@ export default function LivePlayer() {
   const [currentRank, setCurrentRank] = useState(null);
   const [totalPlayersCount, setTotalPlayersCount] = useState(0);
 
-  // Kahoot Countdown state
+  // Hatify Live Countdown state
   const [isCountingDown, setIsCountingDown] = useState(false);
   const [countdownStartsAt, setCountdownStartsAt] = useState(null);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
@@ -1201,9 +1201,9 @@ export default function LivePlayer() {
 
   return (
     <div className="live-player-layout">
-      {/* ==================== KAHOOT COUNTDOWN OVERLAY ==================== */}
+      {/* ==================== HATIFY LIVE COUNTDOWN OVERLAY ==================== */}
       {isCountingDown && (
-        <KahootCountdown
+        <LiveCountdown
           quizTitle={quizTitle || "Hatify Quiz"}
           startsAt={countdownStartsAt}
           serverOffsetMs={serverOffsetMs}
@@ -1379,7 +1379,7 @@ export default function LivePlayer() {
             <p className="lobby-wait-text">
               Boshlovchi o'yinni boshlashini kuting...
             </p>
-            <div className="kahoot-avatar-picker-box">
+            <div className="hatify-avatar-picker-box">
               <div className="picker-header">
                 <span className="picker-title">🎭 Avataringizni tanlang</span>
                 <button
@@ -1392,7 +1392,7 @@ export default function LivePlayer() {
                 </button>
               </div>
 
-              <div className="kahoot-avatar-grid">
+              <div className="hatify-avatar-grid">
                 {QUIZ_AVATARS.map((av) => {
                   const isSelected = profilePic === av.src;
                   return (
@@ -1401,7 +1401,7 @@ export default function LivePlayer() {
                       type="button"
                       whileHover={{ scale: 1.1 }}
                       whileTap={{ scale: 0.95 }}
-                      className={`kahoot-avatar-item ${
+                      className={`hatify-avatar-item ${
                         isSelected ? "selected" : ""
                       }`}
                       onClick={() => handleSelectAvatar(av.src)}
@@ -1410,7 +1410,7 @@ export default function LivePlayer() {
                       <img
                         src={av.src}
                         alt={av.name}
-                        className="kahoot-avatar-img"
+                        className="hatify-avatar-img"
                       />
                       {isSelected && (
                         <div className="avatar-check-badge">

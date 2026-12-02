@@ -109,7 +109,7 @@ async function fetchOpenverseImages(cleanQuery, limit = 6) {
 
   const res = await fetch(endpoint, {
     headers: {
-      "User-Agent": "HatifyApp/1.0 (+https://hatify.uz)",
+      "User-Agent": "HatifyApp/1.0 (+https://hatify-uz.web.app)",
       Accept: "application/json",
     },
     signal: AbortSignal.timeout(5500),
@@ -148,7 +148,7 @@ async function fetchWikipediaImages(cleanQuery, limit = 6) {
 
   const res = await fetch(endpoint, {
     headers: {
-      "User-Agent": "HatifyApp/1.0 (+https://hatify.uz)",
+      "User-Agent": "HatifyApp/1.0 (+https://hatify-uz.web.app)",
       Accept: "application/json",
     },
     signal: AbortSignal.timeout(5500),
@@ -245,7 +245,7 @@ export async function fetchProxiedImage(rawUrl) {
       method: "GET",
       redirect: "manual",
       headers: {
-        "User-Agent": "HatifyApp/1.0 (+https://hatify.uz)",
+        "User-Agent": "HatifyApp/1.0 (+https://hatify-uz.web.app)",
         Accept: "image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8",
       },
       signal: AbortSignal.timeout(8000),

@@ -16,7 +16,6 @@ import quizRoutes from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import slideRoutes from "./routes/slideRoutes.js";
 import { initSocketIO } from "./socket/gameSocket.js";
-import { initOctagonSocket } from "./socket/octagonSocket.js";
 import { initPresenceSocket } from "./services/analyticsService.js";
 import env, { assertValidEnv } from "./config/env.js";
 
@@ -108,11 +107,9 @@ app.use(visitorTracker);
 
 // Marshrutlar
 app.use("/api/auth", authRoutes);
-app.use("/api/users", authRoutes);
 app.use("/api/quiz", quizRoutes);
 app.use("/api/slides", slideRoutes);
 app.use("/api/ratings", ratingRoutes);
-app.use("/api/rating", ratingRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
@@ -153,7 +150,6 @@ app.use((req, res, next) => {
 // Socket.IO ishga tushirish
 initPresenceSocket(io);
 initSocketIO(io);
-initOctagonSocket(io);
 
 await connectDB();
 
