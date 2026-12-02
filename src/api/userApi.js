@@ -39,13 +39,3 @@ export async function getUserProfileById(idOrUsername) {
     method: "GET",
   });
 }
-
-/**
- * Kitob o'qish progressini serverga saqlash
- */
-export async function saveReadingProgress(data) {
-  return await apiClient("/api/auth/reading-progress", {
-    method: "POST",
-    body: JSON.stringify(data),
-  });
-}

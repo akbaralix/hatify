@@ -301,10 +301,6 @@
   color: #fff;
 }
 
-.card-library .home-card-icon {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-}
-
 .card-games .home-card-icon {
   background: linear-gradient(135deg, #7258f2, rgb(81, 52, 228));
 }

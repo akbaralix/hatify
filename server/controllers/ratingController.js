@@ -23,12 +23,11 @@ export const getLeaderboard = async (req, res) => {
       // Barcha ro'yxatdan o'tgan foydalanuvchilarni olish
       users = await User.find(
         {},
-        "firstName lastName username telegramUsername profilePic xp solvedQuizzes readingBook finishedBooks studyPlace course createdAt",
+        "firstName lastName username telegramUsername profilePic xp solvedQuizzes studyPlace course createdAt",
       )
         .sort({
           xp: -1,
           solvedQuizzes: -1,
-          "readingBook.currentPage": -1,
           createdAt: 1,
         })
         .lean();
@@ -38,9 +37,6 @@ export const getLeaderboard = async (req, res) => {
         if ((b.solvedQuizzes || 0) !== (a.solvedQuizzes || 0)) {
           return (b.solvedQuizzes || 0) - (a.solvedQuizzes || 0);
         }
-        const pageA = a.readingBook?.currentPage || 0;
-        const pageB = b.readingBook?.currentPage || 0;
-        if (pageB !== pageA) return pageB - pageA;
         return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
       });
     }
@@ -61,10 +57,6 @@ export const getLeaderboard = async (req, res) => {
         xp: u.xp || 0,
         level: calculateLevel(u.xp || 0),
         solvedQuizzes: u.solvedQuizzes || 0,
-        readingBook: u.readingBook?.currentPage || 0,
-        finishedBooksCount: Array.isArray(u.finishedBooks)
-          ? u.finishedBooks.length
-          : 0,
         studyPlace: u.studyPlace || "",
         course: u.course || "",
         rank: index + 1,

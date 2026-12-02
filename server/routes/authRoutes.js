@@ -8,7 +8,6 @@ import {
   updateProfile,
   checkUsernameAvailability,
   getUserProfileById,
-  updateReadingProgress,
 } from "../controllers/authController.js";
 import { authMiddleware, optionalAuthMiddleware } from "../middleware/authMiddleware.js";
 
@@ -25,6 +24,5 @@ router.get("/user/:idOrUsername", optionalAuthMiddleware, getUserProfileById);
 // Himoyalangan yo'llar (JWT orqali)
 router.get("/me", authMiddleware, getMe);
 router.put("/profile", authMiddleware, updateProfile);
-router.post("/reading-progress", authMiddleware, updateReadingProgress);
 
 export default router;

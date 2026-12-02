@@ -10,7 +10,7 @@ import {
 } from "react-icons/go";
 import {
   IoMedalOutline,
-  IoBookOutline,
+  IoGameControllerOutline,
   IoRibbonOutline,
 } from "react-icons/io5";
 import { FaCrown } from "react-icons/fa";
@@ -95,15 +95,11 @@ function Reytinglar() {
       };
     });
 
-    const getReadingVal = (userItem) =>
-      typeof userItem.readingBook === "number"
-        ? userItem.readingBook
-        : userItem.readingBook?.currentPage || 0;
-
     // XP bo'yicha eng kattasi yuqorida
     users.sort(
       (a, b) =>
-        b.calculatedXp - a.calculatedXp || getReadingVal(b) - getReadingVal(a),
+        b.calculatedXp - a.calculatedXp ||
+        (b.solvedQuizzes || 0) - (a.solvedQuizzes || 0),
     );
 
     // Ranklarni belgilash
@@ -342,10 +338,7 @@ function Reytinglar() {
             ) : (
               displayedRows.map((user) => {
                 const isMe = user.isCurrentUser;
-                const readPages =
-                  typeof user.readingBook === "number"
-                    ? user.readingBook
-                    : user.readingBook?.currentPage || 0;
+                const solvedCount = user.solvedQuizzes || 0;
 
                 return (
                   <div
@@ -385,8 +378,8 @@ function Reytinglar() {
 
                     <div className="col-stats hide-mobile">
                       <div className="activity-badges">
-                        <span className="act-pill" title="O'qilgan sahifalar">
-                          <IoBookOutline aria-hidden="true" /> {readPages} bet
+                        <span className="act-pill" title="Yechilgan quizlar">
+                          <IoGameControllerOutline aria-hidden="true" /> {solvedCount} ta quiz
                         </span>
                       </div>
                     </div>

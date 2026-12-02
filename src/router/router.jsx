@@ -4,7 +4,6 @@ import Login from "../pages/login/login.jsx";
 import Home from "../pages/home/home.jsx";
 import Profil from "../pages/profil/profil.jsx";
 import Reytinglar from "../pages/reytinglar/reytinglar.jsx";
-import Kutubxona from "../pages/kutubxona/kutubxona.jsx";
 import QuizBuilder from "../pages/quiz/QuizBuilder.jsx";
 import LiveHost from "../pages/quiz/LiveHost.jsx";
 import LivePlayer from "../pages/quiz/LivePlayer.jsx";
@@ -36,12 +35,6 @@ function Router() {
 
       {/* Bosh sahifa */}
       <Route path="/" element={<Home />} />
-
-      {/* Kutubxona sahifasi */}
-      <Route
-        path="/kutubxona"
-        element={token ? <Kutubxona /> : <Navigate to="/login" replace />}
-      />
 
       {/* Reytinglar sahifasi */}
       <Route

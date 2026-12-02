@@ -74,25 +74,6 @@ const userSchema = new mongoose.Schema(
       default: Date.now,
       index: true,
     },
-    readingBook: {
-      bookId: { type: String, default: "" },
-      title: { type: String, default: "" },
-      author: { type: String, default: "" },
-      img: { type: String, default: "" },
-      pages: { type: Number, default: 0 },
-      currentPage: { type: Number, default: 1 },
-      updatedAt: { type: Date, default: Date.now },
-    },
-    finishedBooks: [
-      {
-        bookId: { type: String, default: "" },
-        title: { type: String, default: "" },
-        author: { type: String, default: "" },
-        img: { type: String, default: "" },
-        pages: { type: Number, default: 0 },
-        finishedAt: { type: Date, default: Date.now },
-      },
-    ],
     isPro: {
       type: Boolean,
       default: false,

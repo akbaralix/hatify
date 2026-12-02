@@ -432,7 +432,6 @@ export const calculateUserRank = async (user) => {
   try {
     const curXp = user.xp || 0;
     const curSolved = user.solvedQuizzes || 0;
-    const curPage = user.readingBook?.currentPage || 0;
 
     const higherCount = await User.countDocuments({
       $or: [
@@ -444,12 +443,6 @@ export const calculateUserRank = async (user) => {
         {
           xp: curXp,
           solvedQuizzes: curSolved,
-          "readingBook.currentPage": { $gt: curPage },
-        },
-        {
-          xp: curXp,
-          solvedQuizzes: curSolved,
-          "readingBook.currentPage": curPage,
           createdAt: { $lt: user.createdAt },
         },
       ],
@@ -776,90 +769,6 @@ export const getUserProfileById = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Foydalanuvchi ma'lumotlarini olishda xatolik yuz berdi.",
-    });
-  }
-};
-
-// 7. Kitob o'qish sahifasi / progressini yangilash
-export const updateReadingProgress = async (req, res) => {
-  try {
-    const user = req.user;
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: "Avtorizatsiyadan o'tilmagan.",
-      });
-    }
-
-    const { bookId, title, author, img, pages, currentPage } = req.body;
-    if (!bookId || typeof bookId !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "Kitob ma'lumoti to'liq emas.",
-      });
-    }
-
-    const totalPages = Math.max(Number(pages) || 100, 1);
-    const curPage = Math.min(Math.max(Number(currentPage) || 1, 1), totalPages);
-
-    user.readingBook = {
-      bookId: bookId.trim().slice(0, 120),
-      title:
-        typeof title === "string" && title.trim()
-          ? title.trim().slice(0, 200)
-          : user.readingBook?.title || "Kitob",
-      author:
-        typeof author === "string"
-          ? author.trim().slice(0, 120)
-          : user.readingBook?.author || "",
-      img:
-        typeof img === "string"
-          ? sanitizeMediaUrl(img, user.readingBook?.img || "")
-          : user.readingBook?.img || "",
-      pages: totalPages,
-      currentPage: curPage,
-      updatedAt: new Date(),
-    };
-
-    // Agar oxirgi betga yetsa yoki tugatilgan bo'lsa
-    if (curPage >= totalPages) {
-      if (!Array.isArray(user.finishedBooks)) {
-        user.finishedBooks = [];
-      }
-      const alreadyFinished = user.finishedBooks.some(
-        (b) => b.bookId === user.readingBook.bookId,
-      );
-      if (!alreadyFinished) {
-        user.finishedBooks.push({
-          bookId: user.readingBook.bookId,
-          title: user.readingBook.title,
-          author: user.readingBook.author,
-          img: user.readingBook.img,
-          pages: totalPages,
-          finishedAt: new Date(),
-        });
-        user.xp = (user.xp || 0) + 50; // Kitob tugatgani uchun +50 XP!
-      }
-    }
-
-    if (isDbConnected() && typeof user.save === "function") {
-      await user.save();
-    } else {
-      saveMemoryUser(user);
-    }
-
-    return res.json({
-      success: true,
-      message: "Kitob mutolaasi saqlandi",
-      readingBook: user.readingBook,
-      finishedBooks: user.finishedBooks,
-      xp: user.xp,
-    });
-  } catch (error) {
-    console.error("updateReadingProgress xatosi:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Kitob progressini yangilashda xatolik yuz berdi.",
     });
   }
 };
