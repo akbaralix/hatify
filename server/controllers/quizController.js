@@ -315,7 +315,7 @@ export async function generateAiQuiz(req, res) {
 
     let formatRules = "";
     if (safeFormat === "true_false") {
-      formatRules = `BARCHA ${safeCount} ta savol Kahoot uslubidagi "To'g'ri / Noto'g'ri" (True/False) formatida bo'lsin:
+      formatRules = `BARCHA ${safeCount} ta savol Hatify uslubidagi "To'g'ri / Noto'g'ri" (True/False) formatida bo'lsin:
 - "type": "true_false"
 - "text": aniq fakt yoki fikr bayoni (masalan, "Yer Quyosh atrofida 365 kunda bir marta aylanadi" yoki chalg'ituvchi noto'g'ri bayon).
 - "options": aniq ["To'g'ri", "Noto'g'ri"]

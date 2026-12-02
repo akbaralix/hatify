@@ -46,6 +46,8 @@ function readPersistedToken() {
     if (!window.localStorage?.getItem(AUTH_TOKEN_KEY)) {
       window.localStorage?.setItem(AUTH_TOKEN_KEY, clean);
     }
+    window.localStorage?.removeItem("token");
+    window.sessionStorage?.removeItem("token");
     return clean;
   } catch {
     return null;
@@ -113,20 +115,8 @@ export function setAuthSession(token, user) {
   writePersistedToken(clean);
   try {
     if (typeof window !== "undefined" && user) {
-      const userStr = JSON.stringify(user);
-      const profileStr = JSON.stringify({
-        name: `${user.firstName || ""} ${user.lastName || ""}`.trim(),
-        username: user.username || user.telegramUsername || "user",
-        profilePic: user.profilePic || "",
-        bio: user.bio || "",
-        studyPlace: user.studyPlace,
-        course: user.course,
-        xp: user.xp || 0,
-        solvedQuizzes: user.solvedQuizzes || 0,
-      });
-
-      window.localStorage?.setItem("hatify_user", userStr);
-      window.localStorage?.setItem("hatify_user_profile", profileStr);
+      window.localStorage?.setItem("hatify_user", JSON.stringify(user));
+      window.localStorage?.removeItem("hatify_user_profile");
       window.dispatchEvent(new Event("storage"));
     }
   } catch {
@@ -164,6 +154,8 @@ export function getStoredAuthUser(fallback = null) {
     const rawProfile = window.localStorage?.getItem("hatify_user_profile");
     const parsedProfile = parseStoredJson(rawProfile);
     if (parsedProfile && typeof parsedProfile === "object") {
+      window.localStorage?.setItem("hatify_user", rawProfile);
+      window.localStorage?.removeItem("hatify_user_profile");
       return parsedProfile;
     }
   } catch {
@@ -183,19 +175,7 @@ export function updateStoredAuthUserFields(updater) {
         window.localStorage?.setItem("hatify_user", JSON.stringify(nextUser));
       }
     }
-
-    const rawProf = window.localStorage?.getItem("hatify_user_profile");
-    if (rawProf) {
-      const parsedProf = parseStoredJson(rawProf);
-      const nextProf = updater(parsedProf || {});
-      if (nextProf) {
-        window.localStorage?.setItem(
-          "hatify_user_profile",
-          JSON.stringify(nextProf),
-        );
-      }
-    }
-
+    window.localStorage?.removeItem("hatify_user_profile");
     window.dispatchEvent(new Event("storage"));
   } catch {
     // Ignore storage update errors

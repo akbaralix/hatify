@@ -15,7 +15,6 @@ import {
   listMemorySessions,
   listMemoryUsers,
 } from "../db/memoryStore.js";
-import { getOctagonStats } from "../socket/octagonSocket.js";
 import { JWT_SECRET } from "../config/env.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
 
@@ -152,10 +151,7 @@ export function getPageLabel(path = "/") {
   if (p.startsWith("/profil") || p.startsWith("/@")) return "Profil";
   if (p.startsWith("/quiz/host")) return "Live Quiz (Host)";
   if (p.startsWith("/quiz/builder")) return "Quiz yaratish";
-  if (p.startsWith("/live") || p.startsWith("/quiz/live"))
-    return "Live Quiz o'yini";
-  if (p.startsWith("/oktagon/battle")) return "Oktagon 1v1 jang";
-  if (p.startsWith("/oktagon")) return "Oktagon 1v1";
+  if (p.startsWith("/live")) return "Live Quiz o'yini";
   if (p.startsWith("/oyinlar/baraban")) return "Baraban o'yini";
   if (p.startsWith("/oyinlar")) return "O'yinlar";
   if (p.startsWith("/slayd")) return "Slayd studiyasi";
@@ -567,7 +563,6 @@ export function getOnlineStats() {
   const socketCount = liveEntries.length;
   const totalOnline = uniquePeople.size;
   const guestOnline = Math.max(0, totalOnline - loggedInOnline);
-  const octagon = getOctagonStats();
 
   return {
     socketCount,
@@ -580,7 +575,6 @@ export function getOnlineStats() {
     devices,
     pageBreakdown,
     activeUsers: activeUsers.slice(0, 12),
-    octagon,
   };
 }
 
@@ -815,8 +809,6 @@ export async function getUserStats() {
 
 // Quizlar statistikasi
 export async function getQuizStats() {
-  const octagon = getOctagonStats();
-
   if (!isDbConnected()) {
     const allQuizzes = listMemoryQuizzes();
     const allSessions = listMemorySessions();
@@ -837,7 +829,6 @@ export async function getQuizStats() {
         : 0,
       totalSessions: allSessions.length,
       activeSessions,
-      octagon,
       topQuizzes: [...allQuizzes]
         .sort((a, b) => (b.playCount || 0) - (a.playCount || 0))
         .slice(0, 5),
@@ -890,7 +881,6 @@ export async function getQuizStats() {
     avgQuestions: Math.round(playCountData[0]?.avgQuestions || 0),
     totalSessions,
     activeSessions,
-    octagon,
     topQuizzes,
     recentQuizzes,
   };

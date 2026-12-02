@@ -5,8 +5,8 @@ import { parseEnvConfig, assertValidEnv } from "./env.js";
 const VALID_ENV = {
   NODE_ENV: "production",
   PORT: "8080",
-  APP_URL: "https://hatify.uz/",
-  CORS_ORIGINS: "https://admin.hatify.uz/, https://play.hatify.uz",
+  APP_URL: "https://hatify-uz.web.app/",
+  CORS_ORIGINS: "https://hatify-uz.web.app/, http://localhost:3000",
   DB_URL: "mongodb+srv://user:pass@cluster.example.net/hatify",
   JWT_SECRET: "super-secret-jwt-key-12345",
   GEMINI_API_KEY: "gemini-key-xyz",
@@ -22,11 +22,10 @@ test("parseEnvConfig normalizes canonical env vars and strips @ and trailing sla
   assert.equal(config.nodeEnv, "production");
   assert.equal(config.isProduction, true);
   assert.equal(config.port, 8080);
-  assert.equal(config.appUrl, "https://hatify.uz");
+  assert.equal(config.appUrl, "https://hatify-uz.web.app");
   assert.deepEqual(config.corsOrigins, [
-    "https://admin.hatify.uz",
-    "https://play.hatify.uz",
-    "https://hatify.uz",
+    "https://hatify-uz.web.app",
+    "http://localhost:3000",
   ]);
   assert.equal(config.telegram.botUsername, "hatifybot");
   assert.deepEqual(config.telegram.adminIds, ["111222", "333444"]);
@@ -37,7 +36,7 @@ test("parseEnvConfig rejects invalid PORT, APP_URL, DB_URL, CORS_ORIGINS, and NO
   const { formatErrors } = parseEnvConfig({
     NODE_ENV: "staging",
     PORT: "99999",
-    APP_URL: "ftp://hatify.uz",
+    APP_URL: "ftp://hatify-uz.web.app",
     CORS_ORIGINS: "not-a-url",
     DB_URL: "postgres://localhost/db",
   });

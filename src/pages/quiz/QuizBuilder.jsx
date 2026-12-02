@@ -155,7 +155,7 @@ export default function QuizBuilder() {
     );
 
     if (aiFormat === "true_false") {
-      return `Siz ta'lim bo'yicha ekspert AI siz. Menga '${topic}' mavzusida ${count} ta Kahoot uslubidagi "To'g'ri / Noto'g'ri" (True/False) savollarini ushbu JSON formatda tuzib bering:
+      return `Siz ta'lim bo'yicha ekspert AI siz. Menga '${topic}' mavzusida ${count} ta Hatify uslubidagi "To'g'ri / Noto'g'ri" (True/False) savollarini ushbu JSON formatda tuzib bering:
 [
   {
     "type": "true_false",
@@ -912,7 +912,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             />
           </div>
 
-          {/* Options Grid (Kahoot-Style Quiz or True/False) */}
+          {/* Options Grid (Hatify-Style Quiz or True/False) */}
           {isCurrentTrueFalse ? (
             <div className="options-editor-grid true-false-editor-grid">
               {[0, 1].map((optIdx) => {

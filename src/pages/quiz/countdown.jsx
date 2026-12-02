@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { sfx } from "../../utils/soundEffects.js";
 import "./countdown.css";
 
-export default function KahootCountdown({
+export default function LiveCountdown({
   onComplete,
   quizTitle = "Hatify Quiz",
   startsAt = null,
@@ -110,7 +110,7 @@ export default function KahootCountdown({
   };
 
   return (
-    <div className="kahoot-countdown-overlay">
+    <div className="live-countdown-overlay">
       <div className="countdown-center-content">
         <motion.div
           className="countdown-badge-label"

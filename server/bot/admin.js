@@ -147,8 +147,7 @@ export async function renderOverviewMessage() {
 
   text += `🎮 <b>O'YINLAR VA VIKTORINALAR</b>\n`;
   text += `├ 📝 <b>Jami viktorinalar:</b> <code>${formatNum(data.quizzes.totalQuizzes)}</code> ta (🔓 ${formatNum(data.quizzes.publicQuizzes)} ommaviy)\n`;
-  text += `├ 🎯 <b>Faol Live Quiz xonalari:</b> <code>${formatNum(data.quizzes.activeSessions)}</code> ta (<code>${formatNum(data.quizzes.totalPlays)}</code> marta o'ynalgan)\n`;
-  text += `└ ⚔️ <b>Oktagon 1v1 janglar:</b> <code>${formatNum(data.online.octagon?.activeBattles)}</code> ta faol (<code>${formatNum(data.online.octagon?.waitingInQueue)}</code> navbatda)\n\n`;
+  text += `└ 🎯 <b>Faol Live Quiz xonalari:</b> <code>${formatNum(data.quizzes.activeSessions)}</code> ta (<code>${formatNum(data.quizzes.totalPlays)}</code> marta o'ynalgan)\n\n`;
 
   text += `🔐 <b>OTP KIRISHLAR</b>\n`;
   text += `├ ✅ <b>Tasdiqlangan:</b> <code>${formatNum(data.otp.verifiedOtps)}</code> / <code>${formatNum(data.otp.totalOtps)}</code> (<code>${data.otp.conversionRate}%</code>)\n`;
@@ -231,10 +230,6 @@ export async function renderQuizzesMessage() {
   text += `├ 🎮 <b>Jami o'ynalgan:</b> <code>${formatNum(quizzes.totalPlays)}</code> marta\n`;
   text += `├ 🎲 <b>Jami sessiyalar:</b> <code>${formatNum(quizzes.totalSessions)}</code> ta\n`;
   text += `└ 🔴 <b>Hozir faol Live Quiz xonalari:</b> <code>${formatNum(quizzes.activeSessions)}</code> ta\n\n`;
-
-  text += `⚔️ <b>Oktagon 1v1 (Real vaqtda)</b>\n`;
-  text += `├ 🔥 <b>Faol janglar:</b> <code>${formatNum(quizzes.octagon?.activeBattles)}</code> ta\n`;
-  text += `└ ⏳ <b>Raqib kutayotganlar:</b> <code>${formatNum(quizzes.octagon?.waitingInQueue)}</code> kishi\n\n`;
 
   text += `🔥 <b>ENG KO'P O'YNALGAN TOP 5 VIKTORINA</b>\n`;
   if (quizzes.topQuizzes && quizzes.topQuizzes.length > 0) {

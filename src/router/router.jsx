@@ -10,8 +10,6 @@ import LivePlayer from "../pages/quiz/LivePlayer.jsx";
 import Oyinlar from "../pages/oyinlar/oyinlar.jsx";
 import BarabanCreate from "../pages/oyinlar/baraban/BarabanCreate.jsx";
 import BarabanPlay from "../pages/oyinlar/baraban/BarabanPlay.jsx";
-import OctagonHome from "../pages/oktagon/OctagonHome.jsx";
-import OctagonBattle from "../pages/oktagon/OctagonBattle.jsx";
 import SlaydYaratish from "../pages/slayd/slaydyaratish.jsx";
 
 import { getAuthToken, subscribeAuthToken } from "../utils/authSession.js";
@@ -52,10 +50,6 @@ function Router() {
         element={token ? <Profil /> : <Navigate to="/login" replace />}
       />
 
-      {/* Yaratish yo'nalishi endi o'yinlar sahifasiga yo'naltiriladi */}
-      <Route path="/yaratish" element={<Navigate to="/oyinlar" replace />} />
-      <Route path="/create" element={<Navigate to="/oyinlar" replace />} />
-
       <Route
         path="/oyinlar"
         element={token ? <Oyinlar /> : <Navigate to="/login" replace />}
@@ -64,10 +58,6 @@ function Router() {
       <Route
         path="/slayd"
         element={token ? <SlaydYaratish /> : <Navigate to="/login" replace />}
-      />
-      <Route
-        path="/yaratish/oyinlar"
-        element={<Navigate to="/oyinlar" replace />}
       />
 
       <Route
@@ -85,16 +75,6 @@ function Router() {
         element={token ? <BarabanPlay /> : <Navigate to="/login" replace />}
       />
 
-      {/* Oktagon routes */}
-      <Route
-        path="/oktagon"
-        element={token ? <OctagonHome /> : <Navigate to="/login" replace />}
-      />
-      <Route
-        path="/oktagon/battle"
-        element={token ? <OctagonBattle /> : <Navigate to="/login" replace />}
-      />
-
       <Route
         path="/quiz/builder"
         element={token ? <QuizBuilder /> : <Navigate to="/login" replace />}
@@ -109,8 +89,6 @@ function Router() {
       />
       <Route path="/live" element={<LivePlayer />} />
       <Route path="/live/:pin" element={<LivePlayer />} />
-      <Route path="/quiz/live" element={<LivePlayer />} />
-      <Route path="/quiz/live/:pin" element={<LivePlayer />} />
 
       {/* /username orqali foydalanuvchi profiliga o'tish */}
       <Route

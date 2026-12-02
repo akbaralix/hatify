@@ -1,4 +1,4 @@
-.kahoot-countdown-overlay {
+.live-countdown-overlay {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -90,7 +90,7 @@
   will-change: transform;
 }
 
-/* Kahoot 4-rangli dinamik fonlari */
+/* Hatify Live 4-rangli dinamik fonlari */
 .rotating-countdown-box.count-color-3 {
   background: linear-gradient(135deg, #e21b3c, #b91c1c);
   box-shadow:
