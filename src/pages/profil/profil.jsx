@@ -1,11 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import {
-  FaEdit,
-  FaSignOutAlt,
-  FaAward,
-  FaFire,
-} from "react-icons/fa";
+import { FaEdit, FaSignOutAlt, FaAward, FaFire } from "react-icons/fa";
 import {
   IoExtensionPuzzleOutline,
   IoBookmarkOutline,
@@ -774,7 +769,6 @@ function Profil() {
             >
               <IoExtensionPuzzleOutline />
               <span>O'yinlar</span>
-              <span className="tab-count-badge">{createdGamesCount}</span>
             </button>
 
             <button
@@ -976,9 +970,7 @@ function Profil() {
                 <Disc3 size={18} strokeWidth={2.2} />
               </span>
               <div>
-                <h3 className="profile-section-title">
-                  Aylanuvchi Baraban o'yinlari
-                </h3>
+                <h3 className="profile-section-title">Baraban</h3>
               </div>
             </div>
             <button
