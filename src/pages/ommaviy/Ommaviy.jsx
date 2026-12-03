@@ -3,8 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import {
-  BadgeCheck,
-  BookOpen,
+  Calendar,
   CircleCheck,
   Eye,
   Globe,
@@ -15,7 +14,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   User,
   Users,
   X,
@@ -24,17 +22,6 @@ import {
 import { createGameSession, getPublicQuizGames } from "../../api/quizApi.js";
 import { getAuthToken } from "../../utils/authSession.js";
 import "./ommaviy.css";
-
-const DEFAULT_CATEGORIES = [
-  "Barchasi",
-  "Matematika",
-  "Tarix",
-  "Ingliz tili",
-  "IT",
-  "Biologiya",
-  "Mantiq",
-  "Umumiy",
-];
 
 const MODE_OPTIONS = [
   { id: "all", label: "Barchasi" },
@@ -55,7 +42,6 @@ function Ommaviy() {
   const navigate = useNavigate();
   const [searchText, setSearchText] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("Barchasi");
   const [selectedMode, setSelectedMode] = useState("all");
   const [startingQuizId, setStartingQuizId] = useState(null);
 
@@ -67,32 +53,21 @@ function Ommaviy() {
   }, [searchText]);
 
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["publicQuizzes", selectedCategory, selectedMode, debouncedSearch],
+    queryKey: ["publicQuizzes", selectedMode, debouncedSearch],
     queryFn: () =>
       getPublicQuizGames({
-        category: selectedCategory,
         mode: selectedMode,
         q: debouncedSearch,
       }),
     staleTime: 1000 * 60 * 2,
   });
 
-  const officialGames = data?.officialGames || [];
-  const communityGames = data?.communityGames || [];
-  const categories =
-    Array.isArray(data?.categories) && data.categories.length > 0
-      ? data.categories
-      : DEFAULT_CATEGORIES;
-
-  const hasActiveFilter =
-    selectedCategory !== "Barchasi" ||
-    selectedMode !== "all" ||
-    Boolean(debouncedSearch);
+  const publicGames = data?.games || data?.communityGames || [];
+  const hasActiveFilter = selectedMode !== "all" || Boolean(debouncedSearch);
 
   const resetFilters = () => {
     setSearchText("");
     setDebouncedSearch("");
-    setSelectedCategory("Barchasi");
     setSelectedMode("all");
   };
 
@@ -124,7 +99,7 @@ function Ommaviy() {
     navigate("/quiz/builder");
   };
 
-  const renderQuizCard = (quiz, isOfficialSection) => {
+  const renderQuizCard = (quiz) => {
     const isTf = quiz.gameMode === "true_false";
     const isMixed = quiz.gameMode === "mixed";
     const modeClass = isTf ? "mode-tf" : isMixed ? "mode-mixed" : "mode-live";
@@ -138,8 +113,7 @@ function Ommaviy() {
     const authorName = quiz.author?.name || "Hatify a'zosi";
     const authorUsername = (quiz.author?.username || "").replace(/^@/, "");
     const authorAvatar = formatSafeAvatar(quiz.author?.profilePic);
-    const hasAuthorProfileLink =
-      !isOfficialSection && authorUsername && authorUsername !== "user";
+    const hasAuthorProfileLink = authorUsername && authorUsername !== "user";
 
     return (
       <article key={quiz._id} className={`ommaviy-quiz-card ${modeClass}`}>
@@ -173,16 +147,22 @@ function Ommaviy() {
         </div>
 
         <div className="ommaviy-quiz-meta">
-          <span className="ommaviy-meta-item">
-            <BookOpen size={14} strokeWidth={2} aria-hidden="true" />
-            <span>{quiz.category || "Umumiy"}</span>
-          </span>
+          {quiz.createdAt && (
+            <span className="ommaviy-meta-item">
+              <Calendar size={14} strokeWidth={2} aria-hidden="true" />
+              <span>
+                {new Date(quiz.createdAt).toLocaleDateString("uz-UZ")}
+              </span>
+            </span>
+          )}
 
           {Number(quiz.questionCount) > 0 && (
             <>
-              <span className="ommaviy-meta-sep" aria-hidden="true">
-                ·
-              </span>
+              {quiz.createdAt && (
+                <span className="ommaviy-meta-sep" aria-hidden="true">
+                  ·
+                </span>
+              )}
               <span className="ommaviy-meta-item">
                 <ListChecks size={14} strokeWidth={2} aria-hidden="true" />
                 <span>{quiz.questionCount} ta savol</span>
@@ -194,12 +174,7 @@ function Ommaviy() {
             ·
           </span>
 
-          {isOfficialSection ? (
-            <span className="ommaviy-meta-item official-author">
-              <BadgeCheck size={14} strokeWidth={2.2} aria-hidden="true" />
-              <span>Hatify Tanlovi</span>
-            </span>
-          ) : hasAuthorProfileLink ? (
+          {hasAuthorProfileLink ? (
             <Link
               to={`/@${authorUsername}`}
               className="ommaviy-author-link"
@@ -263,8 +238,8 @@ function Ommaviy() {
             <div>
               <h1 className="ommaviy-page-title">Ommaviy viktorinalar</h1>
               <p className="ommaviy-page-subtitle">
-                Hatify jamoasi va foydalanuvchilar yaratgan tayyor jonli
-                viktorinalarni bir klikda boshlang
+                Foydalanuvchilar yaratgan ochiq viktorinalarni toping va bir
+                klikda jonli o'yinni boshlang
               </p>
             </div>
           </div>
@@ -290,7 +265,7 @@ function Ommaviy() {
             <input
               type="text"
               className="ommaviy-search-input"
-              placeholder="Mavzu yoki viktorina nomini qidiring..."
+              placeholder="Viktorina nomini qidiring..."
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               aria-label="Viktorina qidirish"
@@ -323,23 +298,6 @@ function Ommaviy() {
               </button>
             ))}
           </div>
-        </div>
-
-        <div
-          className="ommaviy-categories-bar"
-          role="group"
-          aria-label="Fan va mavzular"
-        >
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`ommaviy-cat-btn ${selectedCategory === cat ? "active" : ""}`}
-              onClick={() => setSelectedCategory(cat)}
-            >
-              {cat}
-            </button>
-          ))}
         </div>
       </header>
 
@@ -375,100 +333,64 @@ function Ommaviy() {
           </button>
         </div>
       ) : (
-        <>
-          {/* 1. HATIFY TANLOVI */}
-          <section className="ommaviy-section">
-            <div className="ommaviy-section-header">
-              <div className="ommaviy-section-heading">
-                <span className="ommaviy-section-icon" aria-hidden="true">
-                  <Sparkles size={18} strokeWidth={2.2} />
-                </span>
-                <h2 className="ommaviy-section-title">Hatify Tanlovi</h2>
-              </div>
-              <span className="ommaviy-section-count">
-                {officialGames.length} ta
+        <section className="ommaviy-section">
+          <div className="ommaviy-section-header">
+            <div className="ommaviy-section-heading">
+              <span
+                className="ommaviy-section-icon community"
+                aria-hidden="true"
+              >
+                <Users size={18} strokeWidth={2.2} />
               </span>
+              <h2 className="ommaviy-section-title">
+                Barcha ommaviy viktorinalar
+              </h2>
             </div>
+            <span className="ommaviy-section-count">
+              {publicGames.length} ta
+            </span>
+          </div>
 
-            {officialGames.length > 0 ? (
-              <div className="ommaviy-quizzes-grid">
-                {officialGames.map((quiz) => renderQuizCard(quiz, true))}
-              </div>
-            ) : (
-              <div className="ommaviy-state-card">
-                <h3>Bu filtr bo'yicha rasmiy viktorina topilmadi</h3>
-                <p>Boshqa fan yoki qidiruv so'zini tanlab ko'ring.</p>
-                {hasActiveFilter && (
-                  <button
-                    type="button"
-                    className="ommaviy-state-btn"
-                    onClick={resetFilters}
-                  >
-                    Filtrlarni tozalash
-                  </button>
-                )}
-              </div>
-            )}
-          </section>
-
-          {/* 2. JAMOA VIKTORINALARI */}
-          <section className="ommaviy-section">
-            <div className="ommaviy-section-header">
-              <div className="ommaviy-section-heading">
-                <span
-                  className="ommaviy-section-icon community"
-                  aria-hidden="true"
+          {publicGames.length > 0 ? (
+            <div className="ommaviy-quizzes-grid">
+              {publicGames.map(renderQuizCard)}
+            </div>
+          ) : (
+            <div className="ommaviy-state-card">
+              <span className="ommaviy-state-icon" aria-hidden="true">
+                <Users size={22} />
+              </span>
+              <h3>
+                {hasActiveFilter
+                  ? "Qidiruv bo'yicha viktorinalar topilmadi"
+                  : "Hozircha ommaviy viktorinalar yo'q"}
+              </h3>
+              <p>
+                {hasActiveFilter
+                  ? "Filtrlarni tozalab barcha mavjud viktorinalarni ko'rishingiz mumkin."
+                  : "O'z viktorinangizni tuzing va profildagi menyu orqali ommaviy qilib boshqalar bilan ulashing."}
+              </p>
+              {hasActiveFilter ? (
+                <button
+                  type="button"
+                  className="ommaviy-state-btn"
+                  onClick={resetFilters}
                 >
-                  <Users size={18} strokeWidth={2.2} />
-                </span>
-                <h2 className="ommaviy-section-title">Jamoa viktorinalari</h2>
-              </div>
-              <span className="ommaviy-section-count">
-                {communityGames.length} ta
-              </span>
+                  Filtrlarni tozalash
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="ommaviy-state-btn primary"
+                  onClick={handleCreateQuiz}
+                >
+                  <Plus size={15} aria-hidden="true" />
+                  <span>Birinchi bo'lib ulashing</span>
+                </button>
+              )}
             </div>
-
-            {communityGames.length > 0 ? (
-              <div className="ommaviy-quizzes-grid">
-                {communityGames.map((quiz) => renderQuizCard(quiz, false))}
-              </div>
-            ) : (
-              <div className="ommaviy-state-card">
-                <span className="ommaviy-state-icon" aria-hidden="true">
-                  <Users size={22} />
-                </span>
-                <h3>
-                  {hasActiveFilter
-                    ? "Qidiruv bo'yicha jamoa viktorinalari topilmadi"
-                    : "Hozircha ommaviy jamoa viktorinalari yo'q"}
-                </h3>
-                <p>
-                  {hasActiveFilter
-                    ? "Filtrlarni tozalab barcha mavjud viktorinalarni ko'rishingiz mumkin."
-                    : "O'z viktorinangizni tuzing va profildagi menyu orqali ommaviy qilib boshqalar bilan ulashing."}
-                </p>
-                {hasActiveFilter ? (
-                  <button
-                    type="button"
-                    className="ommaviy-state-btn"
-                    onClick={resetFilters}
-                  >
-                    Filtrlarni tozalash
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="ommaviy-state-btn primary"
-                    onClick={handleCreateQuiz}
-                  >
-                    <Plus size={15} aria-hidden="true" />
-                    <span>Birinchi bo'lib ulashing</span>
-                  </button>
-                )}
-              </div>
-            )}
-          </section>
-        </>
+          )}
+        </section>
       )}
     </div>
   );

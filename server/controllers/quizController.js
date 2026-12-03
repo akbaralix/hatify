@@ -22,14 +22,6 @@ import { clearSessionTimers, endGameByHost } from "../socket/gameSocket.js";
 import { createGeminiClient } from "../utils/geminiClient.js";
 import { hasActivePro } from "../db/User/User.js";
 import { searchTopicImages } from "../services/slideImageService.js";
-import {
-  QUIZ_CATEGORIES,
-  ensureAllOfficialQuizzesInDb,
-  ensureOfficialQuizInDb,
-  incrementOfficialMemoryPlayCount,
-  isOfficialQuizId,
-  listOfficialQuizSummaries,
-} from "../data/officialQuizzes.js";
 
 function isValidDbId(id) {
   return typeof id === "string" && mongoose.Types.ObjectId.isValid(id);
@@ -50,17 +42,8 @@ function escapeRegex(value = "") {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function normalizeQuizCategory(raw) {
-  if (typeof raw !== "string") return "Umumiy";
-  const clean = raw.trim();
-  const matched = QUIZ_CATEGORIES.find(
-    (c) => c.toLowerCase() === clean.toLowerCase(),
-  );
-  return matched || "Umumiy";
-}
-
 function normalizeAndValidateQuizPayload(body = {}) {
-  const { title, description, questions, category, isPublic } = body;
+  const { title, description, questions, isPublic } = body;
 
   if (
     typeof title !== "string" ||
@@ -177,7 +160,6 @@ function normalizeAndValidateQuizPayload(body = {}) {
     title: title.trim().slice(0, 100),
     description:
       typeof description === "string" ? description.trim().slice(0, 500) : "",
-    category: normalizeQuizCategory(category),
     gameMode,
     questionCount: normalizedQuestions.length,
     questions: normalizedQuestions,
@@ -310,11 +292,6 @@ export async function toggleQuizVisibility(req, res) {
     if (dbOnline && !isValidDbId(req.params.id)) {
       return res.status(404).json({ error: "Viktorina topilmadi" });
     }
-    if (isOfficialQuizId(req.params.id)) {
-      return res
-        .status(403)
-        .json({ error: "Rasmiy viktorinalarni o'zgartirib bo'lmaydi" });
-    }
 
     const requestedPublic =
       typeof req.body?.isPublic === "boolean" ? req.body.isPublic : undefined;
@@ -356,15 +333,9 @@ export async function toggleQuizVisibility(req, res) {
   }
 }
 
-// Ommaviy viktorinalar (Hatify tanlovi + Jamoa viktorinalari)
+// Ommaviy viktorinalar (foydalanuvchilar yaratgan ochiq viktorinalar)
 export async function getPublicQuizGames(req, res) {
   try {
-    const rawCategory =
-      typeof req.query?.category === "string" ? req.query.category.trim() : "";
-    const category =
-      rawCategory && rawCategory.toLowerCase() !== "barchasi"
-        ? normalizeQuizCategory(rawCategory)
-        : "";
     const rawSearch =
       typeof req.query?.q === "string" ? req.query.q.trim().slice(0, 80) : "";
     const rawMode =
@@ -374,48 +345,26 @@ export async function getPublicQuizGames(req, res) {
       : "";
 
     if (isDbConnected()) {
-      await ensureAllOfficialQuizzesInDb(QuizGame);
-
-      const sharedFilter = { isPublic: true };
-      if (category) {
-        sharedFilter.category = category;
-      }
+      const filter = { isPublic: true, isOfficial: { $ne: true } };
       if (modeFilter) {
-        sharedFilter.gameMode = modeFilter;
+        filter.gameMode = modeFilter;
       }
       if (rawSearch) {
         const searchRegex = new RegExp(escapeRegex(rawSearch), "i");
-        sharedFilter.$or = [{ title: searchRegex }, { description: searchRegex }];
+        filter.$or = [{ title: searchRegex }, { description: searchRegex }];
       }
 
-      const [officialDocs, communityDocs] = await Promise.all([
-        QuizGame.find({ ...sharedFilter, isOfficial: true })
-          .select("-questions")
-          .sort({ playCount: -1, createdAt: 1 })
-          .lean(),
-        QuizGame.find({ ...sharedFilter, isOfficial: { $ne: true } })
-          .select("-questions")
-          .populate(
-            "host",
-            "firstName lastName username telegramUsername profilePic",
-          )
-          .sort({ playCount: -1, createdAt: -1 })
-          .limit(60)
-          .lean(),
-      ]);
+      const docs = await QuizGame.find(filter)
+        .select("-questions")
+        .populate(
+          "host",
+          "firstName lastName username telegramUsername profilePic",
+        )
+        .sort({ playCount: -1, createdAt: -1 })
+        .limit(80)
+        .lean();
 
-      const officialGames = officialDocs.map((doc) => ({
-        ...doc,
-        category: doc.category || "Umumiy",
-        isOfficial: true,
-        isPublic: true,
-        author: {
-          name: "Hatify",
-          username: "hatify",
-        },
-      }));
-
-      const communityGames = communityDocs.map((doc) => {
+      const games = docs.map((doc) => {
         const hostObj =
           doc.host && typeof doc.host === "object" ? doc.host : null;
         const fullName = hostObj
@@ -429,8 +378,6 @@ export async function getPublicQuizGames(req, res) {
         return {
           ...doc,
           host: hostObj?._id || doc.host,
-          category: doc.category || "Umumiy",
-          isOfficial: false,
           isPublic: true,
           author: {
             _id: hostObj?._id || null,
@@ -441,15 +388,10 @@ export async function getPublicQuizGames(req, res) {
         };
       });
 
-      return res.json({
-        officialGames,
-        communityGames,
-        categories: ["Barchasi", ...QUIZ_CATEGORIES],
-      });
+      return res.json({ games });
     }
 
     const matchesQuery = (item) => {
-      if (category && (item.category || "Umumiy") !== category) return false;
       if (modeFilter && item.gameMode !== modeFilter) return false;
       if (rawSearch) {
         const needle = rawSearch.toLowerCase();
@@ -460,14 +402,9 @@ export async function getPublicQuizGames(req, res) {
       return true;
     };
 
-    const officialGames = listOfficialQuizSummaries().filter(matchesQuery);
-    const communityGames = listPublicMemoryQuizzes().filter(matchesQuery);
+    const games = listPublicMemoryQuizzes().filter(matchesQuery);
 
-    return res.json({
-      officialGames,
-      communityGames,
-      categories: ["Barchasi", ...QUIZ_CATEGORIES],
-    });
+    return res.json({ games });
   } catch (err) {
     console.error("getPublicQuizGames error:", err);
     res.status(500).json({ error: "Server xatosi" });
@@ -956,30 +893,24 @@ export async function createGameSession(req, res) {
     if (dbOnline && !isValidDbId(req.params.quizId)) {
       return res.status(404).json({ error: "Viktorina topilmadi" });
     }
-    let quiz = null;
-    if (dbOnline) {
-      if (isOfficialQuizId(req.params.quizId)) {
-        await ensureOfficialQuizInDb(QuizGame, req.params.quizId);
-      }
-      quiz = await QuizGame.findOne({
-        _id: req.params.quizId,
-        $or: [
-          { host: req.user._id },
-          { isPublic: true },
-          { isOfficial: true },
-        ],
-      });
-    } else {
-      const memQuiz = findMemoryQuizById(req.params.quizId);
-      if (
-        memQuiz &&
-        (String(memQuiz.host) === String(req.user._id) ||
-          memQuiz.isPublic === true ||
-          memQuiz.isOfficial === true)
-      ) {
-        quiz = memQuiz;
-      }
-    }
+    const quiz = dbOnline
+      ? await QuizGame.findOne({
+          _id: req.params.quizId,
+          $or: [{ host: req.user._id }, { isPublic: true }],
+          isOfficial: { $ne: true },
+        })
+      : (() => {
+          const memQuiz = findMemoryQuizById(req.params.quizId);
+          if (
+            memQuiz &&
+            !memQuiz.isOfficial &&
+            (String(memQuiz.host) === String(req.user._id) ||
+              memQuiz.isPublic === true)
+          ) {
+            return memQuiz;
+          }
+          return null;
+        })();
     if (!quiz) return res.status(404).json({ error: "Viktorina topilmadi" });
 
     if (dbOnline) {
@@ -1060,11 +991,7 @@ export async function createGameSession(req, res) {
       host: req.user._id,
       pin,
     });
-    if (isOfficialQuizId(quiz._id)) {
-      incrementOfficialMemoryPlayCount(quiz._id);
-    } else {
-      quiz.playCount = (quiz.playCount || 0) + 1;
-    }
+    quiz.playCount = (quiz.playCount || 0) + 1;
 
     return res.status(201).json({
       success: true,
