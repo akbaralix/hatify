@@ -1,0 +1,701 @@
+/* ==========================================================================
+   Ommaviy Viktorinalar Sahifasi (Telegram Light Mode + Profil Card Style)
+   ========================================================================== */
+
+.ommaviy-page {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 24px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ---------------- HEADER & FILTERS CARD ---------------- */
+.ommaviy-hero-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  padding: 22px 24px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ommaviy-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.ommaviy-title-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ommaviy-header-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ommaviy-page-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.ommaviy-page-subtitle {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.ommaviy-create-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: 12px;
+  border: none;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast);
+}
+
+.ommaviy-create-btn:hover {
+  background: var(--primary-hover);
+}
+
+.ommaviy-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ommaviy-search-box {
+  position: relative;
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+}
+
+.ommaviy-search-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.ommaviy-search-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 38px 10px 40px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-family: inherit;
+  transition:
+    border-color var(--transition-fast),
+    background-color var(--transition-fast);
+}
+
+.ommaviy-search-input::placeholder {
+  color: var(--text-muted);
+}
+
+.ommaviy-search-input:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--bg-card);
+}
+
+.ommaviy-search-clear {
+  position: absolute;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ommaviy-search-clear:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.ommaviy-mode-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+}
+
+.ommaviy-mode-btn {
+  min-height: 32px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.ommaviy-mode-btn:hover {
+  color: var(--text-primary);
+}
+
+.ommaviy-mode-btn.active {
+  background: var(--bg-card);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs);
+}
+
+.ommaviy-categories-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.ommaviy-categories-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.ommaviy-cat-btn {
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.ommaviy-cat-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--primary-border);
+  color: var(--text-primary);
+}
+
+.ommaviy-cat-btn.active {
+  background: var(--primary-light);
+  border-color: var(--primary-border);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* ---------------- SECTIONS ---------------- */
+.ommaviy-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ommaviy-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ommaviy-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ommaviy-section-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  flex-shrink: 0;
+}
+
+.ommaviy-section-icon.community {
+  background: var(--color-success-bg);
+  color: var(--color-success-dark);
+  border-color: var(--color-success-border);
+}
+
+.ommaviy-section-title {
+  margin: 0;
+  font-size: 17.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.ommaviy-section-count {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------- GRID & QUIZ CARD (EXACT PROFIL QUIZ STYLE) ---------------- */
+.ommaviy-quizzes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+
+.ommaviy-quiz-card {
+  background: var(--bg-card);
+  border-radius: 18px;
+  border: 1px solid var(--border-color);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--shadow-card);
+  transition:
+    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.18s ease;
+}
+
+.ommaviy-quiz-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-md);
+}
+
+.ommaviy-quiz-card.mode-tf:hover {
+  border-color: var(--color-success-border);
+}
+
+.ommaviy-quiz-card.mode-mixed:hover {
+  border-color: #bae6fd;
+}
+
+.ommaviy-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.ommaviy-card-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ommaviy-mode-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+}
+
+.ommaviy-mode-icon-box.mode-tf {
+  background: var(--color-success-bg);
+  color: var(--color-success-dark);
+  border-color: var(--color-success-border);
+}
+
+.ommaviy-mode-icon-box.mode-mixed {
+  background: #eff6ff;
+  color: #0284c7;
+  border-color: #bae6fd;
+}
+
+.ommaviy-mode-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ommaviy-mode-label.mode-tf {
+  color: var(--color-success-dark);
+}
+
+.ommaviy-mode-label.mode-mixed {
+  color: #0369a1;
+}
+
+.ommaviy-play-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ommaviy-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ommaviy-quiz-title {
+  margin: 0;
+  font-weight: 500;
+  font-size: 16.5px;
+  line-height: 1.35;
+  color: var(--text-primary);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ommaviy-quiz-desc {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.48;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ommaviy-quiz-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ommaviy-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ommaviy-meta-item svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.ommaviy-meta-item.official-author {
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.ommaviy-meta-item.official-author svg {
+  color: var(--primary);
+}
+
+.ommaviy-author-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color var(--transition-fast);
+}
+
+.ommaviy-author-link:hover {
+  color: var(--primary);
+}
+
+.ommaviy-author-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.ommaviy-meta-sep {
+  color: var(--border-hover);
+}
+
+.ommaviy-quiz-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.ommaviy-host-btn {
+  flex: 1;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--primary);
+  color: #ffffff;
+  border: none;
+  padding: 9px 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.ommaviy-host-btn:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.ommaviy-host-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.ommaviy-btn-spin {
+  animation: spin 0.8s linear infinite;
+}
+
+/* ---------------- EMPTY, LOADING & ERROR STATES ---------------- */
+.ommaviy-state-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  padding: 36px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--shadow-card);
+}
+
+.ommaviy-state-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.ommaviy-state-card h3 {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.ommaviy-state-card p {
+  margin: 0;
+  max-width: 420px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.ommaviy-state-btn {
+  margin-top: 6px;
+  min-height: 40px;
+  padding: 9px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.ommaviy-state-btn:hover {
+  background: var(--primary-light);
+  border-color: var(--primary-border);
+  color: var(--primary);
+}
+
+.ommaviy-state-btn.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.ommaviy-state-btn.primary:hover {
+  background: var(--primary-hover);
+  color: #ffffff;
+}
+
+.ommaviy-skeleton-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  padding: 20px;
+  height: 218px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ommaviy-skel-line {
+  height: 14px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eff1f7 25%, #e5e8f2 50%, #eff1f7 75%);
+  background-size: 200% 100%;
+  animation: ommaviyShimmer 1.4s infinite linear;
+}
+
+.ommaviy-skel-line.w-40 {
+  width: 40%;
+  height: 18px;
+}
+
+.ommaviy-skel-line.w-85 {
+  width: 85%;
+  height: 20px;
+}
+
+.ommaviy-skel-line.w-65 {
+  width: 65%;
+}
+
+.ommaviy-skel-line.btn {
+  width: 100%;
+  height: 40px;
+  border-radius: 12px;
+}
+
+@keyframes ommaviyShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.ommaviy-create-btn:focus-visible,
+.ommaviy-cat-btn:focus-visible,
+.ommaviy-mode-btn:focus-visible,
+.ommaviy-host-btn:focus-visible,
+.ommaviy-state-btn:focus-visible,
+.ommaviy-author-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ommaviy-quiz-card {
+    transition: none;
+  }
+  .ommaviy-btn-spin,
+  .ommaviy-skel-line {
+    animation: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .ommaviy-page {
+    padding: 14px 12px 96px;
+    gap: 18px;
+  }
+
+  .ommaviy-hero-card {
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  .ommaviy-page-title {
+    font-size: 19px;
+  }
+
+  .ommaviy-create-btn {
+    width: 100%;
+  }
+
+  .ommaviy-mode-filter {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .ommaviy-mode-btn {
+    flex: 1;
+    text-align: center;
+  }
+}

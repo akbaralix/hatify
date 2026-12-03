@@ -1,7 +1,7 @@
 import { VscLayoutSidebarLeftOff, VscLayoutSidebarLeft } from "react-icons/vsc";
 import { NavLink } from "react-router-dom";
 import { GoHome, GoTrophy, GoPerson } from "react-icons/go";
-import { IoGameControllerOutline } from "react-icons/io5";
+import { IoGameControllerOutline, IoGlobeOutline } from "react-icons/io5";
 import logo from "../../assets/hatify-logo.png";
 import { getStoredAuthUser } from "../../utils/authSession.js";
 import "./navbar.css";
@@ -9,6 +9,7 @@ import "./navbar.css";
 function Navbar({ isCollapsed, onToggle }) {
   const navbarItems = [
     { name: "Bosh sahifa", icon: <GoHome />, path: "/" },
+    { name: "Ommaviy", icon: <IoGlobeOutline />, path: "/ommaviy" },
     { name: "O'yinlar", icon: <IoGameControllerOutline />, path: "/oyinlar" },
     { name: "Reytinglar", icon: <GoTrophy />, path: "/reytinglar" },
     { name: "Profil", icon: <GoPerson />, path: "/profil" },

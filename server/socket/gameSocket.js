@@ -144,11 +144,11 @@ function isUserSessionCreator(session, userId) {
   if (!session || !userId) return false;
   const uid = String(userId);
   const sessionHost = (session?.host?._id || session?.host)?.toString();
+  if (sessionHost) {
+    return sessionHost === uid;
+  }
   const quizHost = (session?.quiz?.host?._id || session?.quiz?.host)?.toString();
-  return (
-    (Boolean(sessionHost) && sessionHost === uid) ||
-    (Boolean(quizHost) && quizHost === uid)
-  );
+  return Boolean(quizHost) && quizHost === uid;
 }
 
 function isAuthorizedHost(session, socket) {

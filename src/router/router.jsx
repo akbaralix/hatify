@@ -11,6 +11,7 @@ import Oyinlar from "../pages/oyinlar/oyinlar.jsx";
 import BarabanCreate from "../pages/oyinlar/baraban/BarabanCreate.jsx";
 import BarabanPlay from "../pages/oyinlar/baraban/BarabanPlay.jsx";
 import SlaydYaratish from "../pages/slayd/slaydyaratish.jsx";
+import Ommaviy from "../pages/ommaviy/Ommaviy.jsx";
 
 import { getAuthToken, subscribeAuthToken } from "../utils/authSession.js";
 
@@ -33,6 +34,9 @@ function Router() {
 
       {/* Bosh sahifa */}
       <Route path="/" element={<Home />} />
+
+      {/* Ommaviy viktorinalar sahifasi */}
+      <Route path="/ommaviy" element={<Ommaviy />} />
 
       {/* Reytinglar sahifasi */}
       <Route

@@ -103,6 +103,16 @@ const OPTION_COLORS = [
   },
 ];
 
+const QUIZ_CATEGORY_OPTIONS = [
+  "Umumiy",
+  "Matematika",
+  "Tarix",
+  "Ingliz tili",
+  "IT",
+  "Biologiya",
+  "Mantiq",
+];
+
 export default function QuizBuilder() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -115,6 +125,8 @@ export default function QuizBuilder() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("Umumiy");
+  const [isPublic, setIsPublic] = useState(true);
   const [questions, setQuestions] = useState(() =>
     Array.from({ length: initialModeParam === "true_false" ? 5 : 8 }, () =>
       DEFAULT_QUESTION(initialModeParam),
@@ -433,6 +445,8 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
           if (res?.quiz) {
             setTitle(res.quiz.title || "");
             setDescription(res.quiz.description || "");
+            setCategory(res.quiz.category || "Umumiy");
+            setIsPublic(res.quiz.isPublic !== false);
             if (res.quiz.questions?.length > 0) {
               setQuestions(
                 res.quiz.questions.map((q) => {
@@ -662,6 +676,8 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
       const payload = {
         title: title.trim(),
         description: description.trim(),
+        category,
+        isPublic,
         questions: questions.map((q) => {
           if (q.type === "true_false") {
             const opt0 =
@@ -761,6 +777,19 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
         </div>
 
         <div className="builder-header-right">
+          <select
+            className="builder-category-select"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            aria-label="Viktorina fani"
+          >
+            {QUIZ_CATEGORY_OPTIONS.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+
           <span className="question-count-badge">
             {questions.length} / {MAX_QUESTIONS} ta savol
           </span>
