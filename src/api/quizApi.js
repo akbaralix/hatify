@@ -21,8 +21,22 @@ export async function generateAiSlides(data) {
 }
 
 export async function getMyQuizGames() {
-
   return apiClient("/api/quiz/my");
+}
+
+export async function getPublicQuizGames(params = {}) {
+  const searchParams = new URLSearchParams();
+  if (params.category && params.category !== "Barchasi") {
+    searchParams.set("category", params.category);
+  }
+  if (params.q && params.q.trim()) {
+    searchParams.set("q", params.q.trim());
+  }
+  if (params.mode && params.mode !== "all") {
+    searchParams.set("mode", params.mode);
+  }
+  const qs = searchParams.toString();
+  return apiClient(`/api/quiz/public${qs ? `?${qs}` : ""}`);
 }
 
 export async function getQuizGameById(id) {
@@ -31,6 +45,13 @@ export async function getQuizGameById(id) {
 
 export async function updateQuizGame(id, data) {
   return apiClient(`/api/quiz/${id}`, { method: "PUT", body: JSON.stringify(data) });
+}
+
+export async function toggleQuizVisibility(id, isPublic) {
+  return apiClient(`/api/quiz/${id}/visibility`, {
+    method: "PATCH",
+    body: JSON.stringify({ isPublic }),
+  });
 }
 
 export async function deleteQuizGame(id) {

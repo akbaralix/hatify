@@ -32,6 +32,13 @@ const quizGameSchema = new mongoose.Schema(
         message: "Savollar soni 5 dan 25 tagacha bo'lishi kerak",
       },
     },
+    category: {
+      type: String,
+      default: "Umumiy",
+      trim: true,
+      maxlength: 50,
+    },
+    isOfficial: { type: Boolean, default: false },
     isPublic: { type: Boolean, default: true },
     playCount: { type: Number, default: 0 },
   },

@@ -147,6 +147,7 @@ function sanitizePath(raw) {
 export function getPageLabel(path = "/") {
   const p = String(path || "/").toLowerCase();
   if (p === "/" || p === "") return "Asosiy sahifa";
+  if (p.startsWith("/ommaviy")) return "Ommaviy viktorinalar";
   if (p.startsWith("/reytinglar")) return "Reytinglar";
   if (p.startsWith("/profil") || p.startsWith("/@")) return "Profil";
   if (p.startsWith("/quiz/host")) return "Live Quiz (Host)";

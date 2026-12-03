@@ -3,8 +3,10 @@ import { authMiddleware } from "../middleware/authMiddleware.js";
 import {
   createQuizGame,
   getMyQuizGames,
+  getPublicQuizGames,
   getQuizGameById,
   updateQuizGame,
+  toggleQuizVisibility,
   deleteQuizGame,
   generateAiQuiz,
   generateAiSlides,
@@ -20,13 +22,16 @@ const router = express.Router();
 router.post("/ai/generate", authMiddleware, generateAiQuiz);
 router.post("/ai/slides", authMiddleware, generateAiSlides);
 
+// Ommaviy viktorinalar (/:id dan oldin bo'lishi shart)
+router.get("/public", getPublicQuizGames);
+
 // Viktorina CRUD (himoyalangan)
 router.post("/", authMiddleware, createQuizGame);
-
 
 router.get("/my", authMiddleware, getMyQuizGames);
 router.get("/:id", authMiddleware, getQuizGameById);
 router.put("/:id", authMiddleware, updateQuizGame);
+router.patch("/:id/visibility", authMiddleware, toggleQuizVisibility);
 router.delete("/:id", authMiddleware, deleteQuizGame);
 
 // Sessiya

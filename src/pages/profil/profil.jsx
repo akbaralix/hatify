@@ -18,9 +18,12 @@ import {
   Disc3,
   Eye,
   Gamepad2,
+  Globe,
   Layers,
   ListChecks,
   Loader2,
+  Lock,
+  MoreVertical,
   Pencil,
   Play,
   Plus,
@@ -45,6 +48,7 @@ import {
   getMyQuizGames,
   createGameSession,
   deleteQuizGame,
+  toggleQuizVisibility,
 } from "../../api/quizApi.js";
 import {
   getAuthToken,
@@ -214,7 +218,46 @@ function Profil() {
 
   const myQuizzes = isMe ? myQuizzesResponse?.games || [] : [];
   const [startingQuizId, setStartingQuizId] = useState(null);
+  const [openQuizMenuId, setOpenQuizMenuId] = useState(null);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState(null); // { type: 'quiz' | 'baraban', id, title }
+
+  useEffect(() => {
+    if (!openQuizMenuId) return;
+    const handlePointerDown = (e) => {
+      if (!e.target.closest(".quiz-card-more-wrap")) {
+        setOpenQuizMenuId(null);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpenQuizMenuId(null);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openQuizMenuId]);
+
+  const toggleVisibilityMutation = useMutation({
+    mutationFn: ({ quizId, nextPublic }) =>
+      toggleQuizVisibility(quizId, nextPublic),
+    onSuccess: (res) => {
+      const isNowPublic = res?.quiz?.isPublic !== false;
+      queryClient.invalidateQueries({ queryKey: ["myQuizGames"] });
+      queryClient.invalidateQueries({ queryKey: ["publicQuizzes"] });
+      toast.success(
+        isNowPublic
+          ? "Viktorina ommaviy qilindi!"
+          : "Viktorina shaxsiy qilindi!",
+      );
+    },
+    onError: (err) => {
+      toast.error(err.message || "Holatni o'zgartirishda xatolik yuz berdi");
+    },
+  });
 
   // LocalStorage dan Baraban o'yinlarini yuklash
   const [barabanGames, setBarabanGames] = useState(() => {
@@ -293,6 +336,7 @@ function Profil() {
       try {
         await deleteQuizGame(id);
         refetchQuizzes();
+        queryClient.invalidateQueries({ queryKey: ["publicQuizzes"] });
         toast.success("Viktorina muvaffaqiyatli o'chirildi!");
       } catch (err) {
         toast.error(err.message || "O'chirishda xatolik");
@@ -828,10 +872,13 @@ function Profil() {
                     ? "Hatify Live · Aralash"
                     : "Hatify Live";
 
+                const isQuizPublic = quiz.isPublic !== false;
+                const isMenuOpen = openQuizMenuId === quiz._id;
+
                 return (
                   <div
                     key={quiz._id}
-                    className={`profile-quiz-card ${modeClass}`}
+                    className={`profile-quiz-card ${modeClass}${isMenuOpen ? " menu-open" : ""}`}
                   >
                     <div className="quiz-card-top">
                       <div className="quiz-card-identity">
@@ -845,13 +892,95 @@ function Profil() {
                           {modeLabel}
                         </span>
                       </div>
-                      <span
-                        className="quiz-play-count"
-                        title={`${quiz.playCount || 0} marta o'ynalgan`}
-                      >
-                        <Eye size={14} strokeWidth={2} aria-hidden="true" />
-                        <span>{quiz.playCount || 0} marta</span>
-                      </span>
+
+                      <div className="quiz-card-top-right">
+                        <span
+                          className="quiz-play-count"
+                          title={`${quiz.playCount || 0} marta o'ynalgan`}
+                        >
+                          <Eye size={14} strokeWidth={2} aria-hidden="true" />
+                          <span>{quiz.playCount || 0} marta</span>
+                        </span>
+
+                        <div className="quiz-card-more-wrap">
+                          <button
+                            type="button"
+                            className={`quiz-more-btn${isMenuOpen ? " active" : ""}`}
+                            onClick={() =>
+                              setOpenQuizMenuId(isMenuOpen ? null : quiz._id)
+                            }
+                            aria-label={`${quiz.title} amallari`}
+                            aria-expanded={isMenuOpen}
+                            aria-haspopup="menu"
+                          >
+                            <MoreVertical
+                              size={17}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                          </button>
+
+                          {isMenuOpen && (
+                            <div className="quiz-card-dropdown" role="menu">
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="quiz-dropdown-item"
+                                onClick={() => {
+                                  setOpenQuizMenuId(null);
+                                  navigate(`/quiz/builder/${quiz._id}`);
+                                }}
+                              >
+                                <Pencil size={15} aria-hidden="true" />
+                                <span>Viktorinani tahrirlash</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="quiz-dropdown-item"
+                                disabled={toggleVisibilityMutation.isPending}
+                                onClick={() => {
+                                  setOpenQuizMenuId(null);
+                                  toggleVisibilityMutation.mutate({
+                                    quizId: quiz._id,
+                                    nextPublic: !isQuizPublic,
+                                  });
+                                }}
+                              >
+                                {isQuizPublic ? (
+                                  <Lock size={15} aria-hidden="true" />
+                                ) : (
+                                  <Globe size={15} aria-hidden="true" />
+                                )}
+                                <span>
+                                  {isQuizPublic
+                                    ? "Ommaviy emas qilish"
+                                    : "Ommaviy qilish"}
+                                </span>
+                              </button>
+
+                              <div
+                                className="quiz-dropdown-divider"
+                                role="separator"
+                              />
+
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="quiz-dropdown-item danger"
+                                onClick={() => {
+                                  setOpenQuizMenuId(null);
+                                  handleDeleteQuiz(quiz._id, quiz.title);
+                                }}
+                              >
+                                <Trash2 size={15} aria-hidden="true" />
+                                <span>O'chirish</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
                     <div className="quiz-card-body">
@@ -887,6 +1016,21 @@ function Profil() {
                           </span>
                         </>
                       )}
+                      <span className="quiz-meta-sep" aria-hidden="true">
+                        ·
+                      </span>
+                      <span
+                        className={`quiz-meta-item ${isQuizPublic ? "is-public" : "is-private"}`}
+                      >
+                        {isQuizPublic ? (
+                          <Globe size={14} strokeWidth={2} aria-hidden="true" />
+                        ) : (
+                          <Lock size={14} strokeWidth={2} aria-hidden="true" />
+                        )}
+                        <span>
+                          {isQuizPublic ? "Ommaviy" : "Ommaviy emas"}
+                        </span>
+                      </span>
                     </div>
 
                     <div className="profile-quiz-actions">
@@ -915,24 +1059,6 @@ function Profil() {
                             <span>Boshlash</span>
                           </>
                         )}
-                      </button>
-                      <button
-                        type="button"
-                        className="quiz-edit-btn"
-                        onClick={() => navigate(`/quiz/builder/${quiz._id}`)}
-                        title="Tahrirlash"
-                        aria-label={`${quiz.title} viktorinasini tahrirlash`}
-                      >
-                        <Pencil size={15} strokeWidth={2} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="quiz-delete-btn"
-                        onClick={() => handleDeleteQuiz(quiz._id, quiz.title)}
-                        title="O'chirish"
-                        aria-label={`${quiz.title} viktorinasini o'chirish`}
-                      >
-                        <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
