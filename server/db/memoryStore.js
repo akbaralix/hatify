@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import { findOfficialQuizById } from "../data/officialQuizzes.js";
 
 // In-memory fallback store used only when MongoDB is disconnected (readyState !== 1)
 const otpSessions = new Map();
@@ -211,7 +210,6 @@ export function createMemoryQuiz({
   host,
   title,
   description = "",
-  category = "Umumiy",
   gameMode,
   questionCount,
   questions,
@@ -238,7 +236,6 @@ export function createMemoryQuiz({
     host: String(host),
     title,
     description,
-    category: category || "Umumiy",
     gameMode: derivedMode,
     questionCount: questionCount ?? mappedQuestions.length,
     questions: mappedQuestions,
@@ -259,7 +256,6 @@ export function findMemoryQuizzesByHost(hostId) {
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .map(({ questions: _q, ...rest }) => ({
       ...rest,
-      category: rest.category || "Umumiy",
       isPublic: rest.isPublic !== false,
       gameMode: rest.gameMode || "quiz",
       questionCount: rest.questionCount ?? (_q ? _q.length : 0),
@@ -273,7 +269,7 @@ export function findMemoryQuizByIdAndHost(id, hostId) {
 }
 
 export function findMemoryQuizById(id) {
-  return quizzes.get(String(id)) || findOfficialQuizById(id) || null;
+  return quizzes.get(String(id)) || null;
 }
 
 export function updateMemoryQuizByIdAndHost(id, hostId, updates) {
@@ -281,7 +277,6 @@ export function updateMemoryQuizByIdAndHost(id, hostId, updates) {
   if (!q) return null;
   if (updates.title !== undefined) q.title = updates.title;
   if (updates.description !== undefined) q.description = updates.description;
-  if (updates.category !== undefined) q.category = updates.category;
   if (updates.isPublic !== undefined) q.isPublic = Boolean(updates.isPublic);
   if (updates.questions !== undefined) {
     q.questions = updates.questions;
@@ -322,7 +317,6 @@ export function listPublicMemoryQuizzes() {
       ).replace(/^@/, "");
       return {
         ...rest,
-        category: rest.category || "Umumiy",
         isPublic: true,
         isOfficial: false,
         gameMode: rest.gameMode || "quiz",

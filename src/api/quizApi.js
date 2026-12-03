@@ -26,9 +26,6 @@ export async function getMyQuizGames() {
 
 export async function getPublicQuizGames(params = {}) {
   const searchParams = new URLSearchParams();
-  if (params.category && params.category !== "Barchasi") {
-    searchParams.set("category", params.category);
-  }
   if (params.q && params.q.trim()) {
     searchParams.set("q", params.q.trim());
   }

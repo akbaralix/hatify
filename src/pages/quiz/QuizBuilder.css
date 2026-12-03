@@ -91,24 +91,6 @@
   flex-wrap: wrap;
 }
 
-.builder-category-select {
-  background: var(--bg-subtle);
-  color: var(--text-primary);
-  border: 1.5px solid var(--border-color);
-  padding: 8px 12px;
-  border-radius: 12px;
-  font-size: var(--font-sm);
-  font-weight: 500;
-  font-family: inherit;
-  cursor: pointer;
-  outline: none;
-  transition: border-color var(--transition-fast);
-}
-
-.builder-category-select:focus {
-  border-color: var(--primary);
-}
-
 .question-count-badge {
   background: var(--primary-light);
   color: var(--primary);

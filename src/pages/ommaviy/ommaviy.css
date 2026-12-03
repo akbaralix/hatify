@@ -192,50 +192,6 @@
   box-shadow: var(--shadow-xs);
 }
 
-.ommaviy-categories-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-  scrollbar-width: none;
-}
-
-.ommaviy-categories-bar::-webkit-scrollbar {
-  display: none;
-}
-
-.ommaviy-cat-btn {
-  min-height: 36px;
-  padding: 7px 14px;
-  border-radius: 10px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition:
-    background-color var(--transition-fast),
-    border-color var(--transition-fast),
-    color var(--transition-fast);
-}
-
-.ommaviy-cat-btn:hover {
-  background: var(--bg-hover);
-  border-color: var(--primary-border);
-  color: var(--text-primary);
-}
-
-.ommaviy-cat-btn.active {
-  background: var(--primary-light);
-  border-color: var(--primary-border);
-  color: var(--primary);
-  font-weight: 600;
-}
-
 /* ---------------- SECTIONS ---------------- */
 .ommaviy-section {
   display: flex;
@@ -444,15 +400,6 @@
   flex-shrink: 0;
 }
 
-.ommaviy-meta-item.official-author {
-  color: var(--primary-text);
-  font-weight: 600;
-}
-
-.ommaviy-meta-item.official-author svg {
-  color: var(--primary);
-}
-
 .ommaviy-author-link {
   display: inline-flex;
   align-items: center;
@@ -651,7 +598,6 @@
 }
 
 .ommaviy-create-btn:focus-visible,
-.ommaviy-cat-btn:focus-visible,
 .ommaviy-mode-btn:focus-visible,
 .ommaviy-host-btn:focus-visible,
 .ommaviy-state-btn:focus-visible,
