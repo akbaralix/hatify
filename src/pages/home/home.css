@@ -220,7 +220,7 @@
 .toolbar-for-business-text h2 {
   margin: 0 0 6px 0;
   font-size: 15.5px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
   line-height: 1.35;
 }
@@ -316,7 +316,7 @@
 
 .home-card-info h3 {
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
   margin: 0 0 4px;
 }
