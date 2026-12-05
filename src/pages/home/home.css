@@ -143,10 +143,6 @@
   font-size: var(--font-base);
   font-variant-numeric: tabular-nums;
   color: var(--primary-text);
-  background-color: var(--primary-light);
-  border: 1px solid var(--primary-border);
-  border-radius: var(--radius-pill);
-  padding: 6px 14px;
   white-space: nowrap;
 }
 
@@ -168,7 +164,7 @@
 .toolbar-section-title {
   margin: 0 0 16px 0;
   font-size: 17px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
   line-height: 1.3;
 }

@@ -61,7 +61,9 @@
 }
 .host-nav-logo {
   height: 40px;
-  margin-right: 150px;
+  left: 50%;
+  transform: translateX(-50%);
+  position: absolute;
 }
 .host-nav-logo img {
   width: 100%;

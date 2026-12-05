@@ -1089,7 +1089,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
 
       <div className="ai-builder-btn">
         <button type="button" onClick={() => setAiQuizOpen(true)}>
-          <IoSparkles /> AI Yordamchi
+          <IoSparkles />
         </button>
       </div>
 

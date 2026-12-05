@@ -92,13 +92,9 @@
 }
 
 .question-count-badge {
-  background: var(--primary-light);
   color: var(--primary);
-  padding: 8px 16px;
-  border-radius: var(--radius-pill);
   font-size: var(--font-sm);
   font-weight: 600;
-  border: 1px solid var(--primary-border);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -360,26 +356,19 @@
 
 .ai-builder-btn button {
   background: var(--primary-light);
-  border: 1px solid var(--primary-border);
   color: var(--primary);
   height: 46px;
-  padding: 0 20px;
-  border-radius: 14px;
-  font-size: var(--font-base);
+  width: 46px;
+  border-radius: var(--radius-pill);
+  font-size: 18px;
   font-weight: 600;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
   cursor: pointer;
-  font-family: inherit;
   box-shadow: var(--shadow-md);
   transition: all var(--transition-fast);
-}
-
-.ai-builder-btn button:hover {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--text-white);
 }
 
 /* AI Modal Card */
