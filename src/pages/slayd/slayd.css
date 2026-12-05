@@ -21,29 +21,16 @@
 
 .create-back-btn {
   background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-color, #e4e5ef);
   width: 40px;
   height: 40px;
-  border-radius: 10px;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   font-size: 19px;
-  color: var(--text-secondary, #475569);
-  transition:
-    background-color 0.18s ease,
-    color 0.18s ease,
-    border-color 0.18s ease,
-    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: var(--shadow-xs);
-}
 
-.create-back-btn:hover {
-  background: var(--bg-hover, #f2f0fd);
-  color: var(--primary, #5134e4);
-  border-color: var(--primary-border, #d0c7fa);
-  transform: translateX(-2px);
+  box-shadow: var(--shadow-xs);
 }
 
 .create-back-btn:focus-visible,

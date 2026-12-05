@@ -1,0 +1,29 @@
+Bosh Full-Stack muhandis va Katta UI/UX dizayner rolida ishla. Men senga loyiham kod bazasini beraman. Sening vazifang — loyihani to'liq tekshirib chiqish (audit), kodni kelajakda qo'llab-quvvatlash oson va tez ishlaydigan holatga keltirish (refaktor), barcha xatoliklarni tuzatish hamda vizual stillar va foydalanuvchi tajribasini (UI/UX) sezilarli darajada yaxshilash.
+
+
+Bosqichma-bosqich bajarish rejasi:
+
+1-bosqich: Kod bazasini chuqur tahlil qilish va xatoliklarni tuzatish
+1. Xatoliklarni topish va tuzatish: Ishlash vaqtidagi xatolar (runtime errors), xotira sizib chiqishi (memory leaks), ushlanmagan va'dalar (unhandled promise rejections), poyga holatlari (race conditions), buzilgan holat yangilanishlari (state updates) yoki chekka holatlardagi (edge-case) qotishlarni tekshir.
+2. Xavfsizlik va unumdorlik: Xavfsizlik zaifliklarini (ochiq qolgan kalitlar, validatsiya yo'qligi, XSS/in'yeksiya xavflari) va sekinlashuv sabablarini (ortiqcha qayta renderlar, og'ir fayllar, sekin sikllar) aniqlab tuzat.
+3. Arxitektura va toza kod: DRY (takrorlanmaslik) va SOLID tamoyillariga amal qil. Haddan tashqari kattlashib ketgan komponent va funksiyalarni kichik, qayta ishlatiladigan va bitta aniq vazifani bajaradigan modullarga bo'l.
+
+ 2-bosqich: Ortiqcha narsalarni olib tashlash va zarur jihatlarni qo'shish
+1. Ortiqcha qismlarni olib tashlash: Ishlatilmayotgan importlar, o'lik kodlar (dead code), keraksiz kutubxonalar, izohga olingan eski kod bloklari va haddan tashqari murakkablashtirilgan ortiqcha mantiqlarni xavfsiz tarzda o'chir.
+2. Yetishmayotgan muhim jihatlarni qo'shish: Loyihada yetishmayotgan tayyor mahsulot (production) darajasidagi elementlarni qo'sh — masalan: yuklanish skeletlari (loading skeletons), bo'sh holat ekranlari (empty states), xato chegaralari (error boundaries), forma validatsiyalari, bildirishnomalar (toast) va qulaylik/mavjudlik (ARIA teglari, klaviatura orqali boshqaruv).
+
+ 3-bosqich: UI/UX va stillarni tubdan yaxshilash
+1. Vizual ierarxiya va izchillik: Barcha sahifalarda bo'shliqlar (spacing, padding), burchak radiuslari, soyalar va tipografiyani bir xillashtir. Vizual tartibsizlik va qiyshaygan/notekis elementlarni bartaraf et.
+2. Zamonaviy ko'rinish va moslashuvchanlik: Stillarni uyg'un, toza va zamonaviy darajaga ko'tar. Mobil, planshet va kompyuter ekranlarida (responsive) mukammal ishlashini ta'minla.
+3. Mikro-interaksiyalar: Unumdorlikka zarar yetkazmaydigan, foydalanish qulayligini oshiradigan mayda va silliq hover holatlari, fokus ramkalari hamda o'tish animatsiyalarini (transitions) qo'sh.
+
+Natija formati va qoidalari:
+1. Avval qisqacha xulosa (Audit hisoboti): Kod yozishdan oldin quyidagi bo'limlar bo'yicha tartiblangan hisobot ber:
+   - Tuzatilgan kritik xatoliklar
+   - Olib tashlangan ortiqcha narsalar va takrorlanishlar
+   - Qo'shilgan yangi foydali jihatlar
+   - UI/UX va stillardagi yaxshilanishlar
+2. Tayyor va ishlaydigan kod: To'liq, nusxalab olib darhol ishlatish mumkin bo'lgan kod ber — fayl umuman o'zgarmagan holatlardan tashqari `// ... qolgan kod` kabi chala qoldirmasdan yoz.
+3. Asosiy mantiqni saqlash: Refaktoring jarayonida mavjud biznes-mantiq yoki API kelishuvlarini buzma. Agar biror o'zgarish sabab eski strukturani o'zgartirish shart bo'lsa, buni alohida aniq ko'rsat.
+
+Men yuborgan fayllarni tahlil qilishdan boshla. Faqat juda muhim ma'lumot yetishmasa aniqlashtiruvchi savol ber; qolgan holatlarda darhol tahlil va tuzatishga kirish.

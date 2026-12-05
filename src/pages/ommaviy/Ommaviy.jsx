@@ -160,7 +160,7 @@ function Ommaviy() {
             <>
               {quiz.createdAt && (
                 <span className="ommaviy-meta-sep" aria-hidden="true">
-                  ·
+                  ●
                 </span>
               )}
               <span className="ommaviy-meta-item">
@@ -171,7 +171,7 @@ function Ommaviy() {
           )}
 
           <span className="ommaviy-meta-sep" aria-hidden="true">
-            ·
+            ●
           </span>
 
           {hasAuthorProfileLink ? (
@@ -342,9 +342,7 @@ function Ommaviy() {
               >
                 <Users size={18} strokeWidth={2.2} />
               </span>
-              <h2 className="ommaviy-section-title">
-                Barcha ommaviy viktorinalar
-              </h2>
+              <h2 className="ommaviy-section-title">Ommaviy viktorinalar</h2>
             </div>
             <span className="ommaviy-section-count">
               {publicGames.length} ta
