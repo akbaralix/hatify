@@ -15,3 +15,15 @@ export function getSocketUrl() {
   }
   return "";
 }
+
+/**
+ * Server tomonidan beriladigan nisbiy "/api/..." manzillarni (masalan, slayd rasm proksisi)
+ * frontend boshqa domenda joylashganda ham to'g'ri ishlashi uchun to'liq URL ga aylantiradi.
+ */
+export function resolveApiUrl(url) {
+  if (typeof url !== "string" || !url) return url;
+  if (frontendEnv.apiUrl && url.startsWith("/api/")) {
+    return `${frontendEnv.apiUrl}${url}`;
+  }
+  return url;
+}

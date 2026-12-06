@@ -744,10 +744,11 @@ export default function LiveHost() {
       return;
     }
 
+    // To'liq ekran ixtiyoriy: iOS Safari kabi qo'llab-quvvatlamaydigan brauzerlarda jim o'tkazib yuboriladi
     try {
-      await document.documentElement.requestFullscreen();
-    } catch (error) {
-      console.log("Fullscreen ochilmadi:", error);
+      await document.documentElement.requestFullscreen?.();
+    } catch {
+      // foydalanuvchi rad etgan yoki brauzer qo'llamaydi
     }
 
     setIsStarting(true);

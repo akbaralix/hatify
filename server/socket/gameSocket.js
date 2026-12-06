@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import GameSession from "../db/Quiz/GameSession.js";
 import User from "../db/User/User.js";
 import jwt from "jsonwebtoken";
@@ -11,6 +12,7 @@ import {
 import { JWT_SECRET } from "../config/env.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
+import { clampInt as clampNumber } from "../utils/validators.js";
 
 const COUNTDOWN_MS = 3500;
 const LOBBY_DISCONNECT_GRACE_MS = 45000;
@@ -128,10 +130,106 @@ function withSessionLock(sessionId, fn) {
   return next;
 }
 
-function clampNumber(val, min, max, fallback) {
-  const num = Number(val);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.min(max, Math.max(min, Math.round(num)));
+/** Bo'sh qolgan timer "bucket"ini o'chiradi (xotira sizib chiqishining oldini olish). */
+function pruneTimerBucket(sessionId) {
+  const key = String(sessionId || "");
+  const bucket = sessionTimers.get(key);
+  if (
+    bucket &&
+    !bucket.startTimer &&
+    !bucket.questionTimer &&
+    bucket.disconnectTimers.size === 0
+  ) {
+    sessionTimers.delete(key);
+  }
+}
+
+/** Savol tugash vaqtini (ms) hisoblaydi — barcha joyda bir xil formula. */
+function getQuestionEndsAtMs(session, question, now = Date.now()) {
+  if (session?.questionEndsAt) {
+    return new Date(session.questionEndsAt).getTime();
+  }
+  const startedAtMs = session?.questionStartedAt
+    ? new Date(session.questionStartedAt).getTime()
+    : now;
+  return startedAtMs + clampNumber(question?.timeLimit, 5, 120, 20) * 1000;
+}
+
+function hasAnsweredQuestion(player, questionIndex) {
+  return (player?.answers || []).some((a) => a.questionIndex === questionIndex);
+}
+
+/** Joriy savol bo'yicha javob berganlar statistikasi. */
+function getAnswerProgress(players = [], questionIndex) {
+  const answered = players.filter((p) => hasAnsweredQuestion(p, questionIndex));
+  const connected = players.filter((p) => p.connected !== false);
+  return {
+    answeredCount: answered.length,
+    connectedCount: connected.length,
+    allConnectedAnswered:
+      connected.length > 0 &&
+      connected.every((p) => hasAnsweredQuestion(p, questionIndex)),
+  };
+}
+
+function getPlayerRank(players = [], playerId) {
+  const sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
+  return sorted.findIndex((p) => p._id?.toString() === String(playerId)) + 1;
+}
+
+/**
+ * Socket haqiqatan ham shu sessiyaga o'yinchi sifatida qo'shilganini tekshiradi.
+ * playerId mijozdan emas, faqat server tomonidan socketga biriktirilganidan olinadi —
+ * bu boshqa o'yinchi nomidan javob yuborish (impersonation) ni oldini oladi.
+ */
+function getJoinedPlayer(socket, requestedSessionId) {
+  if (socket.role !== "player" || !socket.sessionId || !socket.playerId) {
+    return null;
+  }
+  if (requestedSessionId && String(requestedSessionId) !== socket.sessionId) {
+    return null;
+  }
+  return { sId: socket.sessionId, pId: socket.playerId };
+}
+
+function generatePlayerToken() {
+  return `pt_${crypto.randomBytes(18).toString("base64url")}`;
+}
+
+/**
+ * Server qayta ishga tushgandan so'ng xotiradagi taymerlar yo'qoladi va o'yin
+ * "qotib" qoladi. Host qayta ulanganda yetishmayotgan taymerlarni tiklaydi.
+ */
+function ensureRoundTimers(io, session, sessionId) {
+  const bucket = getTimerBucket(sessionId);
+  const now = Date.now();
+
+  if (session.status === "active" && !bucket.startTimer) {
+    const startsAt = session.countdownEndsAt
+      ? new Date(session.countdownEndsAt).getTime()
+      : now;
+    bucket.startTimer = setTimeout(() => {
+      bucket.startTimer = null;
+      withSessionLock(sessionId, () =>
+        sendNextQuestionLocked(io, sessionId, 0),
+      ).catch((err) => console.error("recovered startTimer error:", err));
+    }, Math.max(200, startsAt - now));
+  } else if (
+    session.status === "question" &&
+    session.currentQuestion >= 0 &&
+    !bucket.questionTimer
+  ) {
+    const qIdx = session.currentQuestion;
+    const endsAtMs = getQuestionEndsAtMs(session, session.quiz.questions[qIdx], now);
+    bucket.questionTimer = setTimeout(() => {
+      bucket.questionTimer = null;
+      withSessionLock(sessionId, () =>
+        showAnswerLocked(io, sessionId, qIdx),
+      ).catch((err) => console.error("recovered questionTimer error:", err));
+    }, Math.max(0, endsAtMs - now) + QUESTION_TIMER_BUFFER_MS);
+  } else {
+    pruneTimerBucket(sessionId);
+  }
 }
 
 function getCreatorId(session) {
@@ -340,19 +438,14 @@ export function initSocketIO(io) {
           // Agar savol vaqti tugagan bo'lsa, darhol javob bosqichiga o'tkazamiz
           if (session.status === "question" && session.currentQuestion >= 0) {
             const currentQ = session.quiz.questions[session.currentQuestion];
-            const endsAtMs = session.questionEndsAt
-              ? new Date(session.questionEndsAt).getTime()
-              : (session.questionStartedAt
-                  ? new Date(session.questionStartedAt).getTime()
-                  : Date.now()) +
-                (currentQ?.timeLimit || 20) * 1000;
-
-            if (Date.now() >= endsAtMs) {
+            if (Date.now() >= getQuestionEndsAtMs(session, currentQ)) {
               clearRoundTimers(sessionId);
               await showAnswerLocked(io, sessionId, session.currentQuestion);
               session = await loadSessionWithQuiz(sessionId);
             }
           }
+
+          ensureRoundTimers(io, session, sessionId);
 
           const now = Date.now();
           const creatorId = getCreatorId(session);
@@ -397,18 +490,15 @@ export function initSocketIO(io) {
               ? new Date(session.questionStartedAt).getTime()
               : now;
             const timeLimit = clampNumber(currentQ?.timeLimit, 5, 120, 20);
-            const endsAtMs = session.questionEndsAt
-              ? new Date(session.questionEndsAt).getTime()
-              : startedAtMs + timeLimit * 1000;
+            const endsAtMs = getQuestionEndsAtMs(session, currentQ, now);
             const timeLeft = Math.max(
               0,
               Math.ceil((endsAtMs - now) / 1000),
             );
-            const answeredCount = (session.players || []).filter((p) =>
-              (p.answers || []).some(
-                (a) => a.questionIndex === session.currentQuestion,
-              ),
-            ).length;
+            const { answeredCount } = getAnswerProgress(
+              session.players,
+              session.currentQuestion,
+            );
 
             baseData.currentQuestion = {
               questionIndex: session.currentQuestion,
@@ -552,13 +642,7 @@ export function initSocketIO(io) {
               ) {
                 const currentQ =
                   session.quiz.questions[session.currentQuestion];
-                const endsAtMs = session.questionEndsAt
-                  ? new Date(session.questionEndsAt).getTime()
-                  : (session.questionStartedAt
-                      ? new Date(session.questionStartedAt).getTime()
-                      : Date.now()) +
-                    (currentQ?.timeLimit || 20) * 1000;
-                if (Date.now() >= endsAtMs) {
+                if (Date.now() >= getQuestionEndsAtMs(session, currentQ)) {
                   clearRoundTimers(sessionId);
                   await showAnswerLocked(
                     io,
@@ -571,6 +655,8 @@ export function initSocketIO(io) {
                   );
                 }
               }
+
+              ensureRoundTimers(io, session, sessionId);
 
               const now = Date.now();
               const myAnswer =
@@ -614,9 +700,7 @@ export function initSocketIO(io) {
                   ? new Date(session.questionStartedAt).getTime()
                   : now;
                 const timeLimit = clampNumber(currentQ?.timeLimit, 5, 120, 20);
-                const endsAtMs = session.questionEndsAt
-                  ? new Date(session.questionEndsAt).getTime()
-                  : startedAtMs + timeLimit * 1000;
+                const endsAtMs = getQuestionEndsAtMs(session, currentQ, now);
                 const timeLeft = Math.max(
                   0,
                   Math.ceil((endsAtMs - now) / 1000),
@@ -721,7 +805,7 @@ export function initSocketIO(io) {
               });
             }
 
-            const generatedPlayerToken = `pt_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+            const generatedPlayerToken = generatePlayerToken();
             const newPlayer = {
               _id: session._isMemory ? generateMemoryId() : undefined,
               socketId: socket.id,
@@ -784,10 +868,10 @@ export function initSocketIO(io) {
     // ===================== AVATARNI YANGILASH =====================
     socket.on(
       "player:update-avatar",
-      async ({ sessionId, playerId, profilePic } = {}) => {
-        const sId = sessionId || socket.sessionId;
-        const pId = socket.playerId || playerId;
-        if (!sId || !pId || typeof profilePic !== "string") return;
+      async ({ sessionId, profilePic } = {}) => {
+        const joined = getJoinedPlayer(socket, sessionId);
+        if (!joined || typeof profilePic !== "string") return;
+        const { sId, pId } = joined;
 
         try {
           await withSessionLock(sId, async () => {
@@ -798,9 +882,6 @@ export function initSocketIO(io) {
               (p) => p._id?.toString() === String(pId),
             );
             if (!player) return;
-            if (socket.playerId && String(socket.playerId) !== String(pId)) {
-              return;
-            }
 
             const safePic = sanitizeMediaUrl(profilePic, null);
             if (safePic === null) return;
@@ -820,11 +901,11 @@ export function initSocketIO(io) {
     );
 
     // ===================== ISMNI YANGILASH =====================
-    socket.on("player:update-name", async ({ sessionId, playerId, name } = {}) => {
-      const sId = sessionId || socket.sessionId;
-      const pId = socket.playerId || playerId;
+    socket.on("player:update-name", async ({ sessionId, name } = {}) => {
+      const joined = getJoinedPlayer(socket, sessionId);
       const newName = typeof name === "string" ? name.trim().slice(0, 30) : "";
-      if (!sId || !pId || !newName) return;
+      if (!joined || !newName) return;
+      const { sId, pId } = joined;
 
       try {
         await withSessionLock(sId, async () => {
@@ -835,9 +916,6 @@ export function initSocketIO(io) {
             (p) => p._id?.toString() === String(pId),
           );
           if (!player) return;
-          if (socket.playerId && String(socket.playerId) !== String(pId)) {
-            return;
-          }
 
           player.name = newName;
           await persistSession(session);
@@ -854,10 +932,12 @@ export function initSocketIO(io) {
     });
 
     // ===================== REAKSIYA YUBORISH =====================
-    socket.on("send_reaction", ({ emoji, sessionId, user, name } = {}) => {
+    socket.on("send_reaction", ({ emoji, sessionId } = {}) => {
       try {
-        const sId = String(sessionId || socket.sessionId || "").trim();
-        if (!sId || typeof emoji !== "string" || !emoji.trim()) return;
+        // Faqat sessiyaga qo'shilgan (host yoki o'yinchi) socketlar reaksiya yubora oladi
+        const sId = socket.sessionId || "";
+        if (!sId || (sessionId && String(sessionId) !== sId)) return;
+        if (typeof emoji !== "string" || !emoji.trim()) return;
         if (emoji.length > 16) return;
         if (sessionReactionsDisabled.has(sId)) return;
 
@@ -869,10 +949,9 @@ export function initSocketIO(io) {
         if (socket._reactionTimestamps.length >= 4) return;
         socket._reactionTimestamps.push(now);
 
+        // Ism mijozdan emas, server biriktirgan qiymatdan olinadi (soxtalashtirishning oldini olish)
         const senderName =
           socket.playerName ||
-          name ||
-          user?.name ||
           (socket.role === "host" ? "Boshlovchi" : "O'yinchi");
 
         const reactionData = {
@@ -962,10 +1041,15 @@ export function initSocketIO(io) {
     // ===================== JAVOB YUBORISH (O'YINCHI) =====================
     socket.on(
       "player:answer",
-      async ({ sessionId, playerId, questionIndex, chosenIndex } = {}) => {
-        const sId = sessionId || socket.sessionId;
-        const pId = socket.playerId || playerId;
-        if (!sId || !pId) return;
+      async ({ sessionId, questionIndex, chosenIndex } = {}) => {
+        const joined = getJoinedPlayer(socket, sessionId);
+        if (!joined) {
+          return socket.emit("player:answer:error", {
+            questionIndex,
+            msg: "Avval o'yinga qo'shiling",
+          });
+        }
+        const { sId, pId } = joined;
 
         try {
           await withSessionLock(sId, async () => {
@@ -1016,18 +1100,11 @@ export function initSocketIO(io) {
               (a) => a.questionIndex === questionIndex,
             );
             if (existingAns) {
-              const sortedPlayers = [...session.players].sort(
-                (a, b) => (b.score || 0) - (a.score || 0),
-              );
-              const currentRank =
-                sortedPlayers.findIndex(
-                  (p) => p._id?.toString() === String(pId),
-                ) + 1;
               return socket.emit("player:answer:ok", {
                 questionIndex,
                 isCorrect: existingAns.isCorrect,
                 pointsEarned: existingAns.pointsEarned,
-                rank: currentRank,
+                rank: getPlayerRank(session.players, pId),
                 totalPlayers: session.players.length,
                 score: player.score || 0,
               });
@@ -1077,42 +1154,23 @@ export function initSocketIO(io) {
             player.score = (player.score || 0) + pointsEarned;
             await persistSession(session);
 
-            const sortedPlayers = [...session.players].sort(
-              (a, b) => (b.score || 0) - (a.score || 0),
-            );
-            const currentRank =
-              sortedPlayers.findIndex(
-                (p) => p._id?.toString() === String(pId),
-              ) + 1;
-
             socket.emit("player:answer:ok", {
               questionIndex,
               isCorrect,
               pointsEarned,
-              rank: currentRank,
+              rank: getPlayerRank(session.players, pId),
               totalPlayers: session.players.length,
               score: player.score,
             });
 
-            const answeredCount = session.players.filter((p) =>
-              (p.answers || []).some((a) => a.questionIndex === questionIndex),
-            ).length;
-            const connectedPlayers = session.players.filter(
-              (p) => p.connected !== false,
-            );
-            const allConnectedAnswered =
-              connectedPlayers.length > 0 &&
-              connectedPlayers.every((p) =>
-                (p.answers || []).some(
-                  (a) => a.questionIndex === questionIndex,
-                ),
-              );
+            const { answeredCount, connectedCount, allConnectedAnswered } =
+              getAnswerProgress(session.players, questionIndex);
 
             io.to(`session:${sId}`).emit("answer:progress", {
               questionIndex,
               answered: answeredCount,
               total: session.players.length,
-              connectedTotal: connectedPlayers.length,
+              connectedTotal: connectedCount,
             });
 
             if (
@@ -1287,6 +1345,7 @@ export function initSocketIO(io) {
 
       const timer = setTimeout(() => {
         bucket.disconnectTimers.delete(pId);
+        pruneTimerBucket(sId);
         withSessionLock(sId, async () => {
           const session = await loadSessionWithQuiz(sId);
           if (!session || session.status === "ended") return;
@@ -1318,23 +1377,14 @@ export function initSocketIO(io) {
               session.currentQuestion >= 0
             ) {
               const qIdx = session.currentQuestion;
-              const answeredCount = session.players.filter((p) =>
-                (p.answers || []).some((a) => a.questionIndex === qIdx),
-              ).length;
-              const connectedPlayers = session.players.filter(
-                (p) => p.connected !== false,
-              );
-              const allConnectedAnswered =
-                connectedPlayers.length > 0 &&
-                connectedPlayers.every((p) =>
-                  (p.answers || []).some((a) => a.questionIndex === qIdx),
-                );
+              const { answeredCount, connectedCount, allConnectedAnswered } =
+                getAnswerProgress(session.players, qIdx);
 
               io.to(`session:${sId}`).emit("answer:progress", {
                 questionIndex: qIdx,
                 answered: answeredCount,
                 total: session.players.length,
-                connectedTotal: connectedPlayers.length,
+                connectedTotal: connectedCount,
               });
 
               if (allConnectedAnswered) {
@@ -1541,7 +1591,7 @@ async function endGameLocked(io, sessionId) {
   const MAX_XP_PER_GAME = 200;
   const PARTICIPATION_XP = 10;
   const RANK_BONUS = { 1: 20, 2: 10 };
-  const SCORE_XP_PERCENT = 0.1; // Ball ning 10% i
+  const SCORE_XP_PERCENT = 0.03; // Ball ning 3% i
 
   // Anti-farm: sessiya ID bo'yicha takroriy XP olishdan himoya
   const sessionIdStr = String(sessionId);

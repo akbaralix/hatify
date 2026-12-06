@@ -19,8 +19,9 @@
 
 /* Header */
 .live-host-nav {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  /* chap (sarlavha) | markaz (logo) | o'ng (tugmalar) — hech qachon ustma-ust tushmaydi */
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   padding: 12px 24px;
   background: rgba(15, 16, 32, 0.88);
@@ -61,16 +62,20 @@
 }
 .host-nav-logo {
   height: 40px;
-  left: 50%;
-  transform: translateX(-50%);
-  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  flex-shrink: 0;
 }
 .host-nav-logo img {
-  width: 100%;
+  display: block;
   height: 100%;
+  width: auto;
+  object-fit: contain;
 }
 
 .host-nav-meta {
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -169,93 +174,164 @@
 }
 
 .lobby-hero-card {
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border-color);
-  border-radius: 20px;
-  padding: clamp(20px, 4vw, 36px);
+  align-self: center;
+  width: fit-content;
+  max-width: 100%;
+  background: #ffffff;
+  color: #333333;
+  border-radius: 10px;
+  padding: 0;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  flex-wrap: wrap;
-  box-shadow: var(--shadow-lg);
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+  animation: lobbyHeroIn 0.35s ease-out both;
 }
 
+@keyframes lobbyHeroIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Chap: "qo'shiling" + URL | O'ng: PIN */
 .lobby-instructions {
-  flex: 1;
-  min-width: 240px;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: 1fr 1fr;
+  min-width: 0;
 }
 
 .lobby-instructions h2 {
-  font-size: clamp(22px, 5vw, 30px);
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+  margin: 0;
+  padding: 18px 28px 2px;
+  font-size: clamp(15px, 1.8vw, 18px);
   font-weight: 700;
-  margin: 0 0 8px 0;
-  color: var(--text-primary);
+  line-height: 1.2;
+  color: #333333;
 }
 
 .lobby-url {
-  font-size: clamp(14px, 3.5vw, 17px);
-  color: var(--text-muted);
-  margin: 0 0 16px 0;
+  grid-column: 1;
+  grid-row: 2;
+  align-self: start;
+  margin: 0;
+  padding: 2px 28px 18px;
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
+  font-size: clamp(14px, 1.6vw, 16px);
+  font-weight: 700;
+  color: #333333;
 }
 
 .lobby-url strong {
-  color: var(--primary);
+  font-size: clamp(18px, 2.4vw, 24px);
+  font-weight: 900;
+  color: #333333;
+  word-break: break-all;
 }
+
 .live-copy-btn {
-  font-size: 18px;
-  color: var(--text-primary);
-  background: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  font-size: 15px;
+  color: #333333;
+  background: #f2f2f2;
+  border: none;
+  border-radius: 4px;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
 }
+
+.live-copy-btn:hover {
+  background: #e2e2e2;
+}
+
+.live-copy-btn:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
 .lobby-pin-box {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0;
+  padding: 12px 32px 14px;
+  border-left: 3px solid #ececec;
 }
 
 .pin-label {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  letter-spacing: 1px;
-  color: var(--text-muted);
-  text-transform: uppercase;
+  font-size: clamp(14px, 1.8vw, 20px);
+  font-weight: 700;
+  letter-spacing: 0;
+  color: #333333;
 }
 
 .pin-digits {
   cursor: pointer;
-  font-size: clamp(38px, 9vw, 64px);
-  font-weight: 800;
   width: fit-content;
-  color: var(--primary);
-  letter-spacing: clamp(3px, 1vw, 6px);
-  line-height: 1.1;
+  font-size: clamp(48px, 8vw, 84px);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #333333;
   font-variant-numeric: tabular-nums;
+  transition: opacity 0.15s ease;
+}
+
+.pin-digits:hover {
+  opacity: 0.8;
 }
 
 .lobby-qr-box {
-  padding: 14px;
-  border-radius: var(--radius-2xl);
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   flex-shrink: 0;
+  padding: 12px 16px;
+  background: #ffffff;
+  border-left: 3px solid #ececec;
 }
 
 .lobby-qr-img {
-  width: clamp(120px, 25vw, 160px);
-  height: clamp(120px, 25vw, 160px);
-  border-radius: var(--radius-sm);
+  display: block;
+  width: clamp(110px, 14vw, 140px);
+  height: clamp(110px, 14vw, 140px);
+  border-radius: 4px;
 }
 
 .qr-caption {
-  font-size: var(--font-xs);
-  font-weight: 500;
-  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  color: #6e6e6e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-hero-card {
+    animation: none;
+  }
 }
 
 /* Joined Players Section */
@@ -705,16 +781,17 @@
   font-size: clamp(13px, 3vw, 15px);
 }
 
-/* Podium Container */
+/* Podium Container — yarim shaffof 3D bloklar, oq raqamlar */
 .podium-container {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: clamp(8px, 2vw, 18px);
+  gap: 0;
   width: 100%;
-  max-width: 540px;
-  height: clamp(240px, 40vh, 320px);
+  max-width: 560px;
+  min-height: clamp(260px, 42vh, 340px);
   margin-top: 10px;
+  padding-top: 16px;
 }
 
 .podium-pillar {
@@ -730,28 +807,32 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 8px;
-  gap: 3px;
+  gap: 6px;
   width: 100%;
+  margin-bottom: 22px; /* blokning tepa yuzasi uchun joy */
+  padding: 0 4px;
+  box-sizing: border-box;
 }
 
+/* Andozada toj yo'q */
 .crown-icon {
-  font-size: clamp(22px, 5vw, 28px);
-  color: var(--color-warning);
-  margin-bottom: -4px;
-  animation: bounce 1.5s infinite;
+  display: none;
 }
 
 .pillar-avatar {
-  width: clamp(40px, 10vw, 82px);
-  height: clamp(40px, 10vw, 82px);
+  width: clamp(48px, 10vw, 76px);
+  height: clamp(48px, 10vw, 76px);
   border-radius: var(--radius-full);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: clamp(18px, 4.5vw, 24px);
+  font-size: clamp(20px, 4.5vw, 30px);
   color: var(--text-white);
   overflow: hidden;
+  background: rgba(255, 255, 255, 0.22);
+  border: 3px solid #ffffff;
+  box-shadow: 0 8px 20px rgba(20, 10, 70, 0.3);
+  box-sizing: border-box;
 }
 
 .pillar-avatar-img {
@@ -761,68 +842,115 @@
   border-radius: var(--radius-full);
 }
 
-.pillar-avatar.gold {
-  background: linear-gradient(135deg, #fbbf24, #d97706);
-  border: 2.5px solid #fef08a;
-}
-
-.pillar-avatar.silver {
-  background: linear-gradient(135deg, #cbd5e1, #64748b);
-  border: 2.5px solid var(--border-color);
-}
-
-.pillar-avatar.bronze {
-  background: linear-gradient(135deg, #d97706, #78350f);
-  border: 2.5px solid #fed7aa;
+.podium-pillar.pillar-1 .pillar-avatar {
+  width: clamp(56px, 12vw, 88px);
+  height: clamp(56px, 12vw, 88px);
 }
 
 .pillar-player-name {
-  font-size: clamp(13px, 3.8vw, 20px);
-  font-weight: 600;
+  font-size: clamp(13px, 3.4vw, 18px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--text-white);
   text-align: center;
   width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-shadow: 0 2px 6px rgba(20, 10, 70, 0.35);
 }
 
 .pillar-score {
-  font-size: clamp(10px, 2.5vw, 15px);
-  color: var(--text-white);
-  font-weight: 500;
-}
-
-.pillar-block {
-  width: 100%;
-  border-radius: 12px 12px 3px 3px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 4px 14px;
+  font-size: clamp(11px, 2.6vw, 14px);
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  color: var(--primary);
+  background: #ffffff;
+  border-radius: var(--radius-pill);
+  box-shadow: 0 4px 12px rgba(20, 10, 70, 0.25);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Blok — old yuzasi */
+.pillar-block {
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: clamp(14px, 3vh, 26px);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+/* Blok — tepa yuzasi (3D) */
+.pillar-block::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: clamp(12px, 2.2vw, 18px);
+  background: rgba(255, 255, 255, 0.42);
+  clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
 }
 
 .pillar-block.block-1 {
-  height: clamp(130px, 22vh, 170px);
-  background: linear-gradient(180deg, #eab308 0%, #ca8a04 100%);
-  border-top: 3px solid #fef08a;
+  z-index: 1;
+  height: clamp(140px, 24vh, 180px);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.18) 100%
+  );
+}
+
+.pillar-block.block-1::before {
+  background: rgba(255, 255, 255, 0.55);
 }
 
 .pillar-block.block-2 {
-  height: clamp(90px, 16vh, 120px);
-  background: linear-gradient(180deg, #94a3b8 0%, #64748b 100%);
-  border-top: 3px solid var(--border-color);
+  height: clamp(100px, 17vh, 130px);
 }
 
 .pillar-block.block-3 {
-  height: clamp(65px, 11vh, 85px);
-  background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
-  border-top: 3px solid #fed7aa;
+  height: clamp(76px, 13vh, 100px);
 }
 
+/* Chap blokning tepa yuzasi o'ngga, o'ng blokniki chapga qiyalanadi */
+.pillar-block.block-2::before {
+  clip-path: polygon(12% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.pillar-block.block-3::before {
+  clip-path: polygon(0 0, 88% 0, 100% 100%, 0 100%);
+}
+
+/* O'rin raqami */
 .rank-num {
-  font-size: clamp(28px, 6vw, 38px);
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.95);
+  position: relative;
+  z-index: 1;
+  font-size: clamp(40px, 9vw, 72px);
+  font-weight: 800;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 4px 14px rgba(20, 10, 70, 0.3);
+  font-variant-numeric: tabular-nums;
+}
+
+.block-1 .rank-num {
+  font-size: clamp(48px, 11vw, 88px);
 }
 
 /* Full rankings list */
@@ -967,6 +1095,9 @@
 /* Mobile Media Queries */
 @media (max-width: 768px) {
   .live-host-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     padding: 10px 14px;
     flex-wrap: wrap;
     gap: 10px;
@@ -974,7 +1105,11 @@
   .host-nav-brand {
     display: none;
   }
+  .host-nav-logo {
+    height: 30px;
+  }
   .host-nav-meta {
+    margin-left: auto;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
@@ -995,13 +1130,29 @@
     width: auto;
   }
   .lobby-hero-card {
+    width: 100%;
     flex-direction: column;
     text-align: center;
-    gap: 16px;
-    padding: 20px 16px;
   }
   .lobby-instructions {
-    min-width: 100%;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+  }
+  .lobby-instructions h2 {
+    padding: 16px 16px 2px;
+    text-align: center;
+  }
+  .lobby-pin-box {
+    grid-column: 1;
+    grid-row: 3;
+    align-items: center;
+    border-left: none;
+    border-top: 3px solid #ececec;
+    padding: 12px 16px 16px;
+  }
+  .lobby-qr-box {
+    border-left: none;
+    border-top: 3px solid #ececec;
   }
   .host-options-grid {
     grid-template-columns: 1fr;
@@ -1015,7 +1166,25 @@
     padding: 14px 16px;
   }
   .lobby-url {
-    flex-direction: column;
+    justify-content: center;
+    padding: 2px 16px 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .live-host-nav {
+    justify-content: center;
+    gap: 8px;
+  }
+  .host-nav-logo {
+    width: 100%;
+    justify-content: center;
+    height: 28px;
+  }
+  .host-nav-meta {
+    width: 100%;
+    margin-left: 0;
+    justify-content: center;
   }
 }
 

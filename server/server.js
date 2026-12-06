@@ -1,16 +1,15 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
+import { createServer } from "node:http";
 import express from "express";
 import cors from "cors";
-import { createServer } from "node:http";
+import mongoose from "mongoose";
 import { Server } from "socket.io";
 import { connectDB } from "./db/db.js";
-import startBot from "./bot/bot.js";
+import startBot, { getBot } from "./bot/bot.js";
 import visitorTracker from "./middleware/visitorTracker.js";
+import securityHeaders from "./middleware/securityHeaders.js";
+import { apiNotFound, errorHandler } from "./middleware/errorHandler.js";
 import authRoutes from "./routes/authRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
@@ -18,6 +17,8 @@ import slideRoutes from "./routes/slideRoutes.js";
 import { initSocketIO } from "./socket/gameSocket.js";
 import { initPresenceSocket } from "./services/analyticsService.js";
 import env, { assertValidEnv } from "./config/env.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let envCheck;
 try {
@@ -35,10 +36,18 @@ if (envCheck.missingErrors.length > 0) {
 
 const app = express();
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
 const httpServer = createServer(app);
 
 const allowedOrigins = env.corsOrigins;
+const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1"]);
 
+/**
+ * Origin ruxsatini yagona joyda tekshiradi (HTTP va Socket.IO uchun umumiy).
+ * - .env dagi APP_URL / CORS_ORIGINS
+ * - so'rov kelgan hostning o'zi (frontend shu server orqali berilganda)
+ * - localhost faqat production bo'lmagan muhitda
+ */
 function isOriginAllowed(origin, req) {
   if (!origin) return true;
   if (allowedOrigins.includes(origin)) return true;
@@ -50,13 +59,8 @@ function isOriginAllowed(origin, req) {
       req?.headers?.host ||
       "";
     const expectedHost = rawHost.split(",")[0].trim();
-    if (expectedHost && parsedOrigin.host === expectedHost) {
-      return true;
-    }
-    if (
-      parsedOrigin.hostname === "localhost" ||
-      parsedOrigin.hostname === "127.0.0.1"
-    ) {
+    if (expectedHost && parsedOrigin.host === expectedHost) return true;
+    if (!env.isProduction && LOCAL_HOSTNAMES.has(parsedOrigin.hostname)) {
       return true;
     }
   } catch {
@@ -65,36 +69,23 @@ function isOriginAllowed(origin, req) {
   return false;
 }
 
-// Socket.IO
+// Socket.IO — origin `allowRequest` da tekshiriladi, CORS faqat ruxsat etilganini aks ettiradi
 const io = new Server(httpServer, {
   allowRequest: (req, callback) => {
     callback(null, isOriginAllowed(req.headers.origin, req));
   },
   cors: {
-    origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      try {
-        const u = new URL(origin);
-        if (u.hostname === "localhost" || u.hostname === "127.0.0.1") {
-          return callback(null, true);
-        }
-      } catch {
-        return callback(new Error("CORS origin rejected"));
-      }
-      return callback(null, false);
-    },
+    origin: true,
     methods: ["GET", "POST"],
     credentials: true,
   },
 });
 
+app.use(securityHeaders);
 app.use(
   cors((req, callback) => {
-    const origin = req.headers.origin;
     callback(null, {
-      origin: isOriginAllowed(origin, req),
+      origin: isOriginAllowed(req.headers.origin, req),
       credentials: true,
       methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
       allowedHeaders: ["Content-Type", "Authorization"],
@@ -111,51 +102,68 @@ app.use("/api/quiz", quizRoutes);
 app.use("/api/slides", slideRoutes);
 app.use("/api/ratings", ratingRoutes);
 
-// Health check
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ok", message: "Hatify server is running 🚀" });
+  res.json({
+    status: "ok",
+    db: mongoose.connection.readyState === 1 ? "connected" : "offline",
+    uptime: Math.round(process.uptime()),
+  });
 });
 
-// Database offline error fallback middleware
-app.use((err, req, res, next) => {
-  if (
-    err.name === "MongooseError" ||
-    err.name === "MongoNetworkError" ||
-    err.message?.includes("buffering timed out") ||
-    err.message?.includes("Client must be connected")
-  ) {
-    console.warn("[AI Studio] Database offline — returning mock empty response");
-    if (req.method === "GET") {
-      return res.json(req.path.endsWith("s") || req.path.endsWith("s/") ? [] : {});
-    }
-    return res.status(503).json({ error: "Service temporarily unavailable (database offline)" });
-  }
-  next(err);
-});
+// Noma'lum API yo'llari SPA index.html ga tushib qolmasligi uchun JSON 404
+app.use("/api", apiNotFound);
 
-// Built frontend static files & SPA fallback
+// Build qilingan frontend va SPA fallback
 const distDir = path.resolve(__dirname, "../dist");
-app.use(express.static(distDir));
+app.use(express.static(distDir, { maxAge: "1h", index: false }));
 app.use((req, res, next) => {
-  if (
-    req.method === "GET" &&
-    !req.path.startsWith("/api") &&
-    !req.path.startsWith("/socket.io")
-  ) {
-    return res.sendFile(path.join(distDir, "index.html"));
+  if (req.method === "GET" && !req.path.startsWith("/socket.io")) {
+    return res.sendFile(path.join(distDir, "index.html"), (err) => {
+      if (err) next();
+    });
   }
-  next();
+  return next();
 });
 
-// Socket.IO ishga tushirish
+// Markazlashgan xato ishlovchi (oxirida bo'lishi shart)
+app.use(errorHandler);
+
 initPresenceSocket(io);
 initSocketIO(io);
 
 await connectDB();
 
-const PORT = env.port;
-
-httpServer.listen(PORT, "0.0.0.0", () => {
-  console.log(`🚀 Server http://0.0.0.0:${PORT} da ishlayapti`);
+httpServer.listen(env.port, "0.0.0.0", () => {
+  console.log(`🚀 Server http://0.0.0.0:${env.port} da ishlayapti`);
   startBot(io);
+});
+
+// Graceful shutdown: yangi ulanishlarni to'xtatib, resurslarni tartibli yopish
+let shuttingDown = false;
+async function shutdown(signal) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`\n${signal} qabul qilindi — server to'xtatilmoqda...`);
+
+  const forceExit = setTimeout(() => process.exit(1), 10000);
+  forceExit.unref();
+
+  try {
+    getBot()?.stop?.(signal);
+  } catch {
+    // bot ishga tushmagan bo'lishi mumkin
+  }
+  io.close(); // Socket.IO bilan birga asosiy HTTP serverni ham yopadi
+  try {
+    await mongoose.connection.close();
+  } catch {
+    // ulanish allaqachon yopilgan
+  }
+  process.exit(0);
+}
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("unhandledRejection", (reason) => {
+  console.error("Ushlanmagan Promise rad etilishi:", reason);
 });

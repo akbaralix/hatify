@@ -824,12 +824,8 @@
 /* ==================== XP REWARD CARD ==================== */
 .player-xp-reward-card {
   width: 100%;
-  background: linear-gradient(
-    135deg,
-    rgba(245, 158, 11, 0.08) 0%,
-    rgba(234, 88, 12, 0.05) 100%
-  );
-  border: 1px solid rgba(245, 158, 11, 0.28);
+  background: #ffffff;
+  border: 1px solid var(--border-color);
   border-radius: 16px;
   padding: 14px 16px;
   box-sizing: border-box;
@@ -837,12 +833,14 @@
   flex-direction: column;
   gap: 12px;
   text-align: left;
+  box-shadow: var(--shadow-sm);
   transition: all var(--transition-fast);
 }
 
 .player-xp-reward-card.is-duplicate {
   background: rgba(100, 116, 139, 0.06);
   border-color: rgba(100, 116, 139, 0.2);
+  box-shadow: none;
 }
 
 .xp-reward-badge-header {
@@ -855,13 +853,13 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  background: var(--primary);
   color: #ffffff;
   padding: 6px 14px;
   border-radius: var(--radius-full);
   font-weight: 700;
   font-size: 15px;
-  box-shadow: 0 4px 10px rgba(245, 158, 11, 0.35);
+  box-shadow: 0 4px 12px rgba(81, 52, 228, 0.3);
   flex-shrink: 0;
 }
 
@@ -872,7 +870,7 @@
 
 .xp-lightning-icon {
   font-size: 14px;
-  color: #fef08a;
+  color: #ffffff;
 }
 
 .xp-bubble-amount {
@@ -897,10 +895,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--primary-light);
   border-radius: 12px;
   padding: 10px 12px;
-  border: 1px solid rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(81, 52, 228, 0.12);
   font-size: 12px;
 }
 
@@ -918,17 +916,17 @@
 
 .xp-breakdown-value {
   font-weight: 700;
-  color: #b45309;
+  color: var(--primary);
   font-variant-numeric: tabular-nums;
 }
 
 .xp-breakdown-row.rank-bonus-row {
-  padding-top: 4px;
-  border-top: 1px dashed rgba(245, 158, 11, 0.25);
+  padding-top: 6px;
+  border-top: 1px dashed rgba(81, 52, 228, 0.22);
 }
 
 .xp-breakdown-row.rank-bonus-row .bonus-val {
-  color: #d97706;
+  color: var(--primary-hover);
 }
 
 .xp-duplicate-notice {

@@ -1,4 +1,3 @@
-import mongoose from "mongoose";
 import SlideDeck, {
   VALID_IMAGE_KEYS,
   VALID_SLIDE_LAYOUTS,
@@ -17,10 +16,7 @@ import {
   isSafeStoredSlideImageUrl,
   searchTopicImages,
 } from "../services/slideImageService.js";
-
-function isValidDbId(id) {
-  return typeof id === "string" && mongoose.Types.ObjectId.isValid(id);
-}
+import { isValidObjectId as isValidDbId } from "../utils/validators.js";
 
 function cleanStr(val, maxLen = 400) {
   if (typeof val !== "string") {
@@ -320,7 +316,8 @@ export async function proxySlideImageHandler(req, res) {
       "Content-Length": String(buffer.length),
       "Cache-Control": "public, max-age=86400",
       "X-Content-Type-Options": "nosniff",
-      "Cross-Origin-Resource-Policy": "same-origin",
+      // Frontend boshqa domenda (masalan, Firebase Hosting) bo'lganda ham <img> yuklanishi uchun
+      "Cross-Origin-Resource-Policy": "cross-origin",
     });
     return res.send(buffer);
   } catch (err) {

@@ -427,10 +427,13 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
 
   // Tahrirlash rejimida yuklash
   useEffect(() => {
+    // Tez-tez id almashganda eski so'rov javobi yangi viktorinani bosib ketmasligi uchun
+    let cancelled = false;
     if (isEditing) {
       setIsLoading(true);
       getQuizGameById(id)
         .then((res) => {
+          if (cancelled) return;
           if (res?.quiz) {
             setTitle(res.quiz.title || "");
             setDescription(res.quiz.description || "");
@@ -469,10 +472,15 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
           }
         })
         .catch(() => {
-          setErrorMsg("Viktorinani yuklashda xatolik yuz berdi");
+          if (!cancelled) setErrorMsg("Viktorinani yuklashda xatolik yuz berdi");
         })
-        .finally(() => setIsLoading(false));
+        .finally(() => {
+          if (!cancelled) setIsLoading(false);
+        });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [id, isEditing]);
 
   const currentQ = questions[currentIndex] || DEFAULT_QUESTION();

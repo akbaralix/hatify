@@ -73,7 +73,7 @@ import "./LivePlayer.css";
 
 export const XP_CONFIG = {
   PARTICIPATION_XP: 10,
-  SCORE_XP_PERCENT: 0.1,
+  SCORE_XP_PERCENT: 0.03,
   RANK_BONUS: { 1: 20, 2: 10 },
   MAX_XP_PER_GAME: 200,
 };
@@ -901,7 +901,7 @@ export default function LivePlayer() {
         }
       });
     },
-    [syncServerClock, clearQuestionTimer, startSyncedTimer],
+    [syncServerClock, clearQuestionTimer, startSyncedTimer, getLoggedInUser],
   );
 
   // Bosqich 1: O'yin kodini tekshirish
@@ -1599,10 +1599,9 @@ export default function LivePlayer() {
               </div>
               {myRank ? (
                 <>
-                  <span className="rank-title">Sizning o'rningiz:</span>
                   <span className="rank-highlight">
                     {myRank === 1
-                      ? "🥇 1-o'rin (G'olib!)"
+                      ? "🥇 1-o'rin"
                       : myRank === 2
                         ? "🥈 2-o'rin"
                         : myRank === 3
@@ -1660,7 +1659,7 @@ export default function LivePlayer() {
                     </div>
                     <div className="xp-breakdown-row">
                       <span className="xp-breakdown-name">
-                        🎯 Ballning 10% ulushi ({totalScore} balldan):
+                        🎯 Ballning 3% ulushi:
                       </span>
                       <span className="xp-breakdown-value">
                         +{xpReward.scoreXp} XP
