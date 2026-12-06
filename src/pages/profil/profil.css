@@ -17,7 +17,7 @@
 /* ---------------- PROFILE CARD HEADER ---------------- */
 .profile-card {
   background: var(--bg-card);
-  border-radius: 18px;
+  border-radius: 24px;
   border: 1px solid var(--border-color);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   overflow: hidden;
@@ -56,7 +56,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(15, 14, 30, 0.46);
   backdrop-filter: blur(10px);
@@ -71,7 +71,7 @@
 }
 
 .profile-cover-edit-btn:hover {
-  background: rgba(81, 52, 228, 0.85);
+  background: rgba(var(--primary-rgb), 0.85);
   border-color: rgba(255, 255, 255, 0.45);
 }
 
@@ -140,7 +140,7 @@
 
 .profile-fullname {
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
   margin: 0;
   letter-spacing: -0.02em;
@@ -160,7 +160,7 @@
   background: var(--primary-light);
   color: var(--primary-text);
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-size: 12px;
   font-weight: 600;
   width: fit-content;
@@ -180,7 +180,7 @@
   align-items: center;
   gap: 5px;
   padding: 4px 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   font-size: 12px;
   font-weight: 600;
   width: fit-content;
@@ -237,6 +237,7 @@
   background: var(--primary);
   color: #ffffff;
   border-color: var(--primary);
+  border-radius: var(--radius-pill);
 }
 
 .btn-primary:hover {
@@ -299,13 +300,13 @@
 
 .profile-stat-card:hover {
   border-color: var(--primary-border);
-  box-shadow: 0 4px 12px rgba(81, 52, 228, 0.06);
+  box-shadow: 0 4px 12px rgba(var(--primary-rgb), 0.06);
 }
 
 .stat-icon-box {
   width: 40px;
   height: 40px;
-  border-radius: 11px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -330,7 +331,7 @@
   font-size: 16.5px;
   color: var(--text-primary);
   margin: 1px 0 0 0;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -345,7 +346,7 @@
   display: flex;
   gap: 4px;
   padding: 4px;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid var(--border-color);
   width: 100%;
   background: var(--bg-card);
@@ -361,7 +362,7 @@
   border: none;
   background: transparent;
   padding: 9px 16px;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--text-muted);
@@ -443,7 +444,7 @@
   font-weight: 600;
   cursor: pointer;
   padding: 8px 14px;
-  border-radius: 11px;
+  border-radius: 8px;
   white-space: nowrap;
   flex-shrink: 0;
   transition:
@@ -456,7 +457,7 @@
 .profile-empty-tab {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 20px;
+  border-radius: 24px;
   padding: 40px 24px;
   text-align: center;
   box-shadow: var(--shadow-card);
@@ -502,7 +503,7 @@
 /* ---------------- EDIT PROFILE MODAL ---------------- */
 .edit-modal {
   background: #ffffff;
-  border-radius: 20px;
+  border-radius: 24px;
   width: 100%;
   max-width: 480px;
   height: 90vh;
@@ -547,7 +548,7 @@
   border: none;
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -576,14 +577,14 @@
 
 .form-field label {
   font-size: 13px;
-  color: #475569;
+  color: var(--text-secondary);
 }
 
 .form-field input,
 .form-field textarea {
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1.5px solid #e2e8f0;
+  border: 1.5px solid var(--border-color);
   font-size: 14px;
   font-family: inherit;
   outline: none;
@@ -595,7 +596,7 @@
 .form-field input:focus,
 .form-field textarea:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(81, 52, 228, 0.12);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.12);
 }
 
 /* Username input with @ prefix and real-time validation indicator */
@@ -611,7 +612,7 @@
   left: 14px;
   font-size: 15px;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--text-light);
   pointer-events: none;
   z-index: 2;
 }
@@ -636,7 +637,7 @@
   right: 14px;
   width: 18px;
   height: 18px;
-  border: 2px solid #e2e8f0;
+  border: 2px solid var(--border-color);
   border-top-color: var(--primary);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
@@ -660,7 +661,7 @@
 }
 
 .username-status-hint.hint-loading {
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 .modal-actions {
@@ -672,7 +673,7 @@
 
 .cancel-btn {
   padding: 10px 18px;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #e3e8ed;
   font-size: 13px;
   color: #1f1f1f;
@@ -684,7 +685,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px;
-  border-radius: 8px;
+  border-radius: var(--radius-pill);
   border: none;
   background: var(--button-bg);
   color: #ffffff;
@@ -703,7 +704,7 @@
 
 .profil-set-img {
   position: relative;
-  background-color: #f1f5f9;
+  background-color: var(--bg-subtle);
   border-radius: 50%;
   height: 96px;
   width: 96px;
@@ -741,7 +742,7 @@
   align-items: center;
   justify-content: center;
   font-size: 16px;
-  box-shadow: 0 2px 8px rgba(81, 52, 228, 0.3);
+  box-shadow: 0 2px 8px rgba(var(--primary-rgb), 0.3);
   cursor: pointer;
   transition: all 0.2s ease;
 }
@@ -754,7 +755,7 @@
   color: var(--primary-text);
   border: 1px solid var(--primary-border);
   padding: 6px 14px;
-  border-radius: 20px;
+  border-radius: 24px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -793,7 +794,7 @@
 
 .cover-picker-option.selected {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(81, 52, 228, 0.16);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.16);
 }
 
 .cover-picker-label {
@@ -908,7 +909,7 @@
 .profile-img-btn.active-profile img,
 .profile-img-btn.selected-profile img {
   border-color: var(--primary);
-  box-shadow: 0 10px 25px rgba(81, 52, 228, 0.3);
+  box-shadow: 0 10px 25px rgba(var(--primary-rgb), 0.3);
 }
 
 /* ---------------- QUIZZES SECTION ---------------- */
@@ -927,7 +928,7 @@
 .profile-quiz-card {
   position: relative;
   background: var(--bg-card);
-  border-radius: 18px;
+  border-radius: 24px;
   border: 1px solid var(--border-color);
   padding: 20px;
   display: flex;
@@ -975,7 +976,7 @@
 .quiz-mode-icon-box {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1059,7 +1060,7 @@
 .quiz-more-btn {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-muted);
@@ -1092,7 +1093,7 @@
   min-width: 214px;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 6px;
   box-shadow: var(--shadow-lg);
   display: flex;
@@ -1109,7 +1110,7 @@
   gap: 10px;
   padding: 9px 11px;
   border: none;
-  border-radius: 10px;
+  border-radius: 8px;
   background: transparent;
   color: var(--text-primary);
   font-size: 13px;
@@ -1251,7 +1252,7 @@
   color: #ffffff;
   border: none;
   padding: 9px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
@@ -1322,7 +1323,7 @@
   color: #ffffff;
   border: none;
   padding: 10px 20px;
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -1358,7 +1359,7 @@
   }
 
   .profile-card {
-    border-radius: 18px;
+    border-radius: 24px;
   }
 
   .profile-cover-banner {
@@ -1472,7 +1473,7 @@
     width: 32px;
     height: 32px;
     font-size: 15px;
-    border-radius: 9px;
+    border-radius: 8px;
   }
 
   .stat-text-box {
@@ -1533,7 +1534,7 @@
     padding: 16px 20px;
     padding-top: max(16px, env(safe-area-inset-top, 16px));
     background: #ffffff;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid var(--bg-subtle);
     flex-shrink: 0;
   }
 
@@ -1574,15 +1575,15 @@
   .form-field label {
     font-size: 13px;
     font-weight: 500;
-    color: #475569;
+    color: var(--text-secondary);
   }
 
   .form-field input,
   .form-field textarea {
     padding: 14px 16px;
     font-size: 15px;
-    border-radius: 14px;
-    background: #f8fafc;
+    border-radius: 12px;
+    background: var(--bg-subtle);
   }
 
   .modal-actions {
@@ -1599,12 +1600,12 @@
     justify-content: center;
     padding: 14px 16px;
     font-size: 15px;
-    border-radius: 14px;
+    border-radius: var(--radius-pill);
     font-weight: 600;
   }
 
   .save-btn {
-    box-shadow: 0 4px 14px rgba(81, 52, 228, 0.3);
+    box-shadow: 0 4px 14px rgba(var(--primary-rgb), 0.3);
   }
   .create-new-inline-btn span {
     display: none;
@@ -1615,7 +1616,7 @@
 .confirm-delete-modal {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 20px;
+  border-radius: 24px;
   width: 100%;
   max-width: 400px;
   padding: 24px;
@@ -1629,7 +1630,7 @@
 .confirm-delete-modal h3 {
   margin: 0;
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
 }
 

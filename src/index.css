@@ -1,109 +1,142 @@
 /* Shriftlar index.html da <link> orqali yuklanadi (CSS @import render'ni bloklaydi). */
 
 :root {
+  /*
+   * Dizayn tizimi: monday.com uslubidan ilhomlangan (loyiha ildizidagi DESIGN.md).
+   * Asosiy qoidalar: yagona elektr-indigo rang faqat asosiy amallar uchun,
+   * barcha asosiy tugmalar "pill" shaklida, oq kanvas + hairline chegaralar,
+   * Poppins sarlavhalar manfiy harf oralig'i bilan, holat ranglari faqat kontent ichida.
+   */
+
   /* glass shadow */
   --glass-shadow:
     inset 1.8px 3px 0px -2px #ffffff0f, inset 2px 2px 0px -2px #ffffff17,
     inset -2px -2px 2px -2px #ffffff17, inset -1.8px -3px 0px -2px #ffffff0f;
 
-  --primary: rgb(81, 52, 228);
-  --primary-hover: #4328cc;
-  --primary-active: #371eb3;
-  --primary-light: #e2defb;
-  --primary-soft: #e7e3fd;
-  --primary-border: #d0c7fa;
-  --primary-text: #462ac9;
-  --tg-cyan: #7258f2;
-  --tg-deep: #151426;
+  /* --- Brand: Electric Indigo --- */
+  --primary: #6161ff;
+  --primary-rgb: 97, 97, 255;
+  --primary-hover: #5555df;
+  --primary-active: #4b4bc9;
+  --primary-deep: #595ad4;
+  --primary-light: #dbdbff; /* pastel-lavender */
+  --primary-soft: #edf1fc; /* chip-mist */
+  --primary-border: #c9c9ff;
+  --primary-text: #5034ff; /* link */
+  --tg-cyan: #6161ff;
+  --tg-deep: #323338;
   --tg-bubble-in: #ffffff;
   --tg-bubble-out: #effdde;
+
+  /* --- Status palette (faqat kontent/illyustratsiya ichida, chrome'da emas) --- */
+  --status-working: #fdab3d;
+  --status-stuck: #ff7575;
+  --status-live: #ffcc00;
+  --status-marketing: #9d50dd;
+  --status-accent-purple: #9450fd;
+  --status-done: #2a5c4e;
+
+  /* --- Pastel cushions --- */
+  --pastel-lavender: #dbdbff;
+  --pastel-mist: #f0f3ff;
+  --pastel-sky: #92c2f4;
+  --pastel-cyan: #3ac9ff;
+  --pastel-pink: #fcd0f8;
 
   /* Button Tokens */
   --button-bg: var(--primary);
   --button-hover: var(--primary-hover);
   --button-text-color: #ffffff;
-  --button-padding: 11px 20px;
-  --button-border-radius: 14px;
-  --button-font-size: var(--font-md);
+  --button-padding: 9px 20px;
+  --button-border-radius: 40px; /* rounded.pill */
+  --button-font-size: var(--font-lg);
 
   /* --- Neutral & Surface Backgrounds --- */
-  --bg-main: #f4f4f6;
-  --bg-card: #ffffff;
-  --bg-subtle: #f8f8fc;
-  --bg-muted: #efeff5;
-  --bg-hover: #f2f0fd;
-  --bg-active: #e6e2fc;
+  --bg-main: #ffffff; /* canvas */
+  --bg-card: #ffffff; /* surface */
+  --bg-subtle: #f0f3ff; /* canvas-soft */
+  --bg-muted: #edf1fc; /* chip-mist */
+  --bg-hover: #f0f3ff;
+  --bg-active: #dbdbff;
+  --bg-ink: #323338; /* surface-ink */
 
   /* --- Text & Content Colors --- */
-  --text-primary: #111827;
-  --text-secondary: #475569;
-  --text-muted: #707579;
-  --text-light: #9ca3af;
+  --text-primary: #323338; /* ink */
+  --text-secondary: #535768; /* body */
+  --text-muted: #6b6f80; /* mute (AA kontrast uchun biroz to'qroq) */
+  --text-light: #9a9caa;
   --text-white: #ffffff;
 
   /* --- Typography Scale --- */
   --font-family-base: "Poppins";
-  --font-xs: 0.75rem; /* 12px */
-  --font-sm: 0.8125rem; /* 13px */
-  --font-base: 0.875rem; /* 14px */
+  --font-xs: 0.75rem; /* 12px micro */
+  --font-sm: 0.8125rem; /* 13px caption */
+  --font-base: 0.875rem; /* 14px body-sm */
   --font-md: 0.9375rem; /* 15px */
-  --font-lg: 1rem; /* 16px */
-  --font-xl: 1.125rem; /* 18px */
-  --font-2xl: 1.25rem; /* 20px */
-  --font-3xl: 1.5rem; /* 24px */
-  --font-4xl: 1.875rem; /* 30px */
+  --font-lg: 1rem; /* 16px body-md */
+  --font-xl: 1.125rem; /* 18px body-lg */
+  --font-2xl: 1.25rem; /* 20px subhead */
+  --font-3xl: 1.5rem; /* 24px heading-sm */
+  --font-4xl: 2rem; /* 32px heading-md */
+  --font-5xl: 2.25rem; /* 36px heading-lg */
+  --font-display: 3rem; /* 48px display-md */
+
+  /* Manfiy harf oralig'i — tizimning imzosi */
+  --tracking-display: -0.02em;
+  --tracking-heading: -0.02em;
+  --tracking-body: -0.01em;
 
   /* --- Borders & Dividers --- */
-  --border-color: #e4e5ef;
-  --border-subtle: #eeeff6;
-  --border-hover: #cfd1e3;
+  --border-color: #dddfeb; /* hairline */
+  --border-subtle: #e8eaf3;
+  --border-hover: #cacbcd; /* hairline-soft */
   --border-focus: var(--primary);
 
   /* --- Border Radii --- */
-  --radius-xs: 6px;
-  --radius-sm: 10px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-xl: 24px; /* feature-card, modal */
   --radius-2xl: 24px;
-  --radius-pill: 9999px;
+  --radius-pill: 40px;
   --radius-full: 9999px;
 
   /* --- Status Colors --- */
-  /* Success (Green) */
-  --color-success: #22c55e;
-  --color-success-dark: #16a34a;
-  --color-success-bg: #ecfdf5;
-  --color-success-border: #bbf7d0;
+  /* Success (Done Green) — oq matn bilan AA kontrast uchun to'qroq tonlar */
+  --color-success: #00854d;
+  --color-success-dark: #2a5c4e;
+  --color-success-bg: #e6f7ef;
+  --color-success-border: #b3e6cf;
 
-  /* Danger / Error (Red) */
-  --color-danger: #e53935;
-  --color-danger-dark: #c62828;
-  --color-danger-bg: #fef2f2;
-  --color-danger-border: #fecaca;
+  /* Danger / Error (Stuck Pink oilasi) */
+  --color-danger: #d83a52;
+  --color-danger-dark: #b8283f;
+  --color-danger-bg: #fff0f0;
+  --color-danger-border: #ffc9c9;
 
-  /* Warning (Amber / Gold) */
-  --color-warning: #f59e0b;
-  --color-warning-dark: #d97706;
-  --color-warning-bg: #fffbeb;
-  --color-warning-border: #fde68a;
+  /* Warning (Working Orange oilasi) */
+  --color-warning: #a35f00;
+  --color-warning-dark: #9a5b00;
+  --color-warning-bg: #fff6e8;
+  --color-warning-border: #fedcab;
 
-  /* Info (Harmonized Indigo) */
-  --color-info: rgb(81, 52, 228);
-  --color-info-dark: #4328cc;
-  --color-info-bg: #f3f1fe;
-  --color-info-border: #d0c7fa;
+  /* Info (Electric Indigo) */
+  --color-info: #6161ff;
+  --color-info-dark: #5555df;
+  --color-info-bg: #f0f3ff;
+  --color-info-border: #c9c9ff;
 
-  /* --- Box Shadows (subtle Telegram elevation) --- */
-  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
-  --shadow-lg: 0 10px 24px rgba(15, 23, 42, 0.08);
-  --shadow-xl: 0 20px 36px rgba(15, 23, 42, 0.12);
-  --shadow-card:
-    0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+  /* --- Elevation (DESIGN.md: hairline → soft drop → diffuse blue-tinted) --- */
+  --shadow-xs: 0 1px 2px rgba(50, 51, 56, 0.04);
+  --shadow-sm: 0 1px 4px rgba(50, 51, 56, 0.06);
+  --shadow-md: 0 4px 30px rgba(0, 0, 0, 0.08);
+  --shadow-lg: 0 4px 30px rgba(0, 0, 0, 0.1);
+  --shadow-xl: 0 12px 48px rgba(0, 0, 0, 0.14);
+  --shadow-card: 0 2px 48px rgba(205, 208, 223, 0.4);
+  --shadow-elevated: 0 2px 48px rgba(205, 208, 223, 0.4);
 
-  /* --- Spacing Scale (4px grid) --- */
+  /* --- Spacing Scale (8px rhythm) --- */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -115,7 +148,7 @@
   --space-12: 48px;
 
   /* --- Focus ring --- */
-  --focus-ring: 0 0 0 3px rgba(81, 52, 228, 0.28);
+  --focus-ring: 0 0 0 3px rgba(97, 97, 255, 0.28);
 
   /* --- Transitions --- */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -149,6 +182,7 @@ body {
   background-color: var(--bg-main);
   color: var(--text-primary);
   font-family: var(--font-family-base), sans-serif;
+  letter-spacing: var(--tracking-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -297,11 +331,12 @@ img {
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 42px;
+  min-height: 40px;
   padding: var(--button-padding);
   border-radius: var(--button-border-radius);
   font-size: var(--button-font-size);
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: var(--tracking-body);
   text-decoration: none;
   transition:
     background-color var(--transition-fast),
@@ -323,22 +358,77 @@ img {
 .ui-btn--primary {
   background: var(--button-bg);
   color: var(--button-text-color);
-  box-shadow: 0 4px 14px rgba(81, 52, 228, 0.22);
 }
 
 .ui-btn--primary:hover:not(:disabled) {
   background: var(--button-hover);
 }
 
+.ui-btn--primary:active:not(:disabled) {
+  background: var(--primary-active);
+}
+
+/* button-outline: shaffof fon, indigo matn va chegara */
+.ui-btn--outline {
+  background: transparent;
+  color: var(--primary);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-full);
+}
+
+.ui-btn--outline:hover:not(:disabled) {
+  background: var(--bg-subtle);
+}
+
+/* button-chip-white: ikkilamchi amallar */
 .ui-btn--ghost {
   background: var(--bg-card);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-base);
 }
 
 .ui-btn--ghost:hover:not(:disabled) {
   border-color: var(--border-hover);
   background: var(--bg-subtle);
+}
+
+/* feature-card / feature-card-elevated / feature-card-pastel / feature-card-ink */
+.ui-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+}
+
+.ui-card--elevated {
+  border-color: transparent;
+  box-shadow: var(--shadow-elevated);
+}
+
+.ui-card--pastel {
+  background: var(--pastel-mist);
+  border-color: transparent;
+}
+
+.ui-card--ink {
+  background: var(--bg-ink);
+  border-color: transparent;
+  color: var(--text-white);
+  padding: var(--space-8);
+}
+
+/* badge-outline */
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-hover);
+  border-radius: 6px;
+  color: var(--text-secondary);
+  font-size: var(--font-base);
 }
 
 /* Yuklanish skeletlari */
@@ -412,7 +502,7 @@ img {
 
 /* Toast bildirishnomalarini dizayn tizimiga moslash */
 .Toastify__toast {
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   font-family: var(--font-family-base), sans-serif;
   font-size: var(--font-base);
   box-shadow: var(--shadow-lg);

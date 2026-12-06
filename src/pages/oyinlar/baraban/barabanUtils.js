@@ -1,10 +1,10 @@
 export const WHEEL_COLORS = [
-  "#5134E4", // Hatify Indigo
+  "#6161FF", // Electric Indigo
   "#0EA5E9", // Sky Blue
   "#10B981", // Emerald
-  "#F59E0B", // Amber
-  "#EF4444", // Crimson
-  "#8B5CF6", // Violet
+  "#FDAB3D", // Working Orange
+  "#E2445C", // Stuck Red
+  "#9D50DD", // Marketing Purple
   "#EC4899", // Rose
   "#14B8A6", // Teal
   "#F97316", // Coral Orange

@@ -63,13 +63,13 @@ const DEFAULT_QUESTION = (qType = "quiz") =>
 
 const TRUE_FALSE_COLORS = [
   {
-    bg: "rgb(38, 137, 12)",
+    bg: "rgb(0, 133, 77)",
     text: "#ffffff",
     shape: <FaCheck />,
     name: "To'g'ri",
   },
   {
-    bg: "rgb(226, 27, 60)",
+    bg: "rgb(226, 68, 92)",
     text: "#ffffff",
     shape: <FaTimes />,
     name: "Noto'g'ri",
@@ -78,25 +78,25 @@ const TRUE_FALSE_COLORS = [
 
 const OPTION_COLORS = [
   {
-    bg: "rgb(226, 27, 60)",
+    bg: "rgb(226, 68, 92)",
     text: "#ffffff",
     shape: <FaCaretUp />,
     name: "Qizil",
   },
   {
-    bg: "rgb(19, 104, 206)",
+    bg: "rgb(0, 115, 234)",
     text: "#ffffff",
     shape: <FaDiamond />,
     name: "Ko'k",
   },
   {
-    bg: "rgb(216, 158, 0)",
+    bg: "rgb(199, 116, 0)",
     text: "#ffffff",
     shape: <FaCircle />,
     name: "Sariq",
   },
   {
-    bg: "rgb(38, 137, 12)",
+    bg: "rgb(0, 133, 77)",
     text: "#ffffff",
     shape: <FaSquare />,
     name: "Yashil",

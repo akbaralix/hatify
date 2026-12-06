@@ -30,7 +30,7 @@
 
 .empty-state__title {
   font-size: var(--font-xl);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
 }
 

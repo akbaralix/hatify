@@ -42,9 +42,9 @@
 .quiz-name-tag {
   background: rgba(255, 255, 255, 0.15);
   backdrop-filter: blur(8px);
-  color: #f1f5f9;
+  color: var(--bg-subtle);
   padding: 6px 18px;
-  border-radius: 9999px;
+  border-radius: var(--radius-full);
   font-size: clamp(13px, 3vw, 16px);
   font-weight: 600;
   letter-spacing: 0.5px;
@@ -54,7 +54,7 @@
 .get-ready-title {
   color: #ffffff;
   font-size: clamp(24px, 5vw, 42px);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 2px;
   margin: 0;
   text-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
@@ -94,29 +94,29 @@
 .rotating-countdown-box.count-color-3 {
   background: linear-gradient(135deg, #e21b3c, #b91c1c);
   box-shadow:
-    0 10px 30px rgba(226, 27, 60, 0.55),
-    0 0 20px rgba(226, 27, 60, 0.35);
+    0 10px 30px rgba(226, 68, 92, 0.55),
+    0 0 20px rgba(226, 68, 92, 0.35);
 }
 
 .rotating-countdown-box.count-color-2 {
   background: linear-gradient(135deg, #1368ce, #1d4ed8);
   box-shadow:
-    0 10px 30px rgba(19, 104, 206, 0.55),
-    0 0 20px rgba(19, 104, 206, 0.35);
+    0 10px 30px rgba(0, 115, 234, 0.55),
+    0 0 20px rgba(0, 115, 234, 0.35);
 }
 
 .rotating-countdown-box.count-color-1 {
   background: linear-gradient(135deg, #d89e00, #b45309);
   box-shadow:
-    0 10px 30px rgba(216, 158, 0, 0.55),
-    0 0 20px rgba(216, 158, 0, 0.35);
+    0 10px 30px rgba(199, 116, 0, 0.55),
+    0 0 20px rgba(199, 116, 0, 0.35);
 }
 
 .rotating-countdown-box.count-color-0 {
   background: linear-gradient(135deg, #26890c, #15803d);
   box-shadow:
-    0 10px 30px rgba(38, 137, 12, 0.6),
-    0 0 25px rgba(38, 137, 12, 0.4);
+    0 10px 30px rgba(0, 133, 77, 0.6),
+    0 0 25px rgba(0, 133, 77, 0.4);
 }
 
 /* Raqamni to'rtburchak ichiga markazlash */
@@ -134,7 +134,8 @@
 /* Markaziy Raqam */
 .countdown-digit {
   font-size: 72px;
-  font-weight: 900;
+  letter-spacing: var(--tracking-heading);
+  font-weight: 600;
   color: #ffffff;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -145,7 +146,7 @@
 
 .countdown-go-text {
   font-size: 24px;
-  font-weight: 900;
+  font-weight: 600;
   color: #ffffff;
   text-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
   letter-spacing: 1.5px;
@@ -154,7 +155,7 @@
 }
 
 .countdown-subtitle {
-  color: #cbd5e1;
+  color: var(--border-hover);
   font-size: clamp(14px, 3.5vw, 18px);
   margin-top: 10px;
   font-weight: 500;

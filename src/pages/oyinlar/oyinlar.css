@@ -22,7 +22,7 @@
 .games-section-title {
   margin: var(--space-2) 0 var(--space-6);
   font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.03em;
   color: var(--apple-text);
 }
@@ -125,7 +125,7 @@
   display: grid;
   place-items: center;
   font-size: 20px;
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--accent);
   background: var(--accent-soft);
 }
@@ -133,7 +133,7 @@
 .game-card__title {
   margin: 0;
   font-size: 1.3125rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.025em;
   color: var(--apple-text);

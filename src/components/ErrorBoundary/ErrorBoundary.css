@@ -27,12 +27,12 @@
   background: var(--color-danger-bg);
   color: var(--color-danger);
   font-size: var(--font-3xl);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .error-boundary__title {
   font-size: var(--font-2xl);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
   margin-bottom: var(--space-2);
 }
