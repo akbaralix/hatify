@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+import crypto from "node:crypto";
 import { Type } from "@google/genai";
 import QuizGame from "../db/Quiz/QuizGame.js";
 import GameSession from "../db/Quiz/GameSession.js";
@@ -22,24 +22,15 @@ import { clearSessionTimers, endGameByHost } from "../socket/gameSocket.js";
 import { createGeminiClient } from "../utils/geminiClient.js";
 import { hasActivePro } from "../db/User/User.js";
 import { searchTopicImages } from "../services/slideImageService.js";
+import {
+  clampInt,
+  escapeRegex,
+  isValidObjectId as isValidDbId,
+} from "../utils/validators.js";
 
-function isValidDbId(id) {
-  return typeof id === "string" && mongoose.Types.ObjectId.isValid(id);
-}
-
-// 6 raqamli noyob PIN yaratish
+// 6 raqamli noyob PIN yaratish (kriptografik tasodifiy — taxmin qilib bo'lmaydi)
 function generatePin() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-}
-
-function clampInt(val, min, max, fallback) {
-  const num = Number(val);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.min(max, Math.max(min, Math.round(num)));
-}
-
-function escapeRegex(value = "") {
-  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 function normalizeAndValidateQuizPayload(body = {}) {
@@ -979,11 +970,9 @@ export async function createGameSession(req, res) {
       clearSessionTimers(id);
     }
 
-    let pin;
-    let exists = true;
-    while (exists) {
+    let pin = generatePin();
+    for (let attempt = 0; attempt < 20 && findMemorySessionByPin(pin); attempt++) {
       pin = generatePin();
-      exists = findMemorySessionByPin(pin);
     }
 
     const session = createMemoryGameSession({
@@ -1018,7 +1007,10 @@ export async function joinByPin(req, res) {
       const session = await GameSession.findOne({
         pin: cleanPin,
         status: { $ne: "ended" },
-      }).populate("quiz", "title description questions");
+      })
+        .select("quiz status isLocked reactionsEnabled players._id")
+        .populate("quiz", "title questionCount questions._id")
+        .lean();
 
       if (!session) {
         return res
@@ -1033,8 +1025,9 @@ export async function joinByPin(req, res) {
         reactionsEnabled: session.reactionsEnabled !== false,
         quizTitle: session.quiz?.title || "",
         title: session.quiz?.title || "",
-        questionsCount: session.quiz?.questions?.length || 0,
-        playersCount: session.players.length,
+        questionsCount:
+          session.quiz?.questionCount || session.quiz?.questions?.length || 0,
+        playersCount: session.players?.length || 0,
       });
     }
 

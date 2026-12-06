@@ -7,6 +7,8 @@ const playerSchema = new mongoose.Schema({
   name: { type: String, required: true },
   profilePic: { type: String, default: "" },
   score: { type: Number, default: 0 },
+  // Ketma-ket to'g'ri javoblar seriyasi (avval sxemada yo'q edi va saqlanmay qolardi)
+  streak: { type: Number, default: 0 },
   connected: { type: Boolean, default: true },
   lastSeenAt: { type: Date, default: Date.now },
   answers: [
@@ -16,6 +18,7 @@ const playerSchema = new mongoose.Schema({
       isCorrect: Boolean,
       timeMs: Number, // javob vaqti ms da
       pointsEarned: Number,
+      streak: Number,
     },
   ],
   joinedAt: { type: Date, default: Date.now },

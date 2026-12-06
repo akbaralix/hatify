@@ -1,182 +1,112 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { io } from "socket.io-client";
-import Router from "./router/router.jsx";
-import Navbar from "./pages/navbar/navbar.jsx";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+import Router from "./router/router.jsx";
+import Navbar from "./pages/navbar/navbar.jsx";
 import { getMe } from "./api/authApi.js";
-import {
-  getAuthToken,
-  setAuthSession,
-  subscribeAuthToken,
-} from "./utils/authSession.js";
-import { getVisitorId } from "./utils/visitorId.js";
-import { getSocketUrl } from "./config/env.js";
+import { getAuthToken, setAuthSession } from "./utils/authSession.js";
+import { usePresenceSocket } from "./hooks/usePresenceSocket.js";
+import { useAuthToken } from "./hooks/useAuth.js";
 import "./App.css";
-const NO_NAVBAR_PAGES = ["/login"];
+
+// Navbar ko'rsatilmaydigan (to'liq ekranli) sahifalar
+const NO_NAVBAR_PREFIXES = ["/login", "/quiz/host", "/live", "/quiz/builder"];
+const SIDEBAR_STATE_KEY = "hatify_sidebar_collapsed";
+
+function readSidebarState() {
+  try {
+    return window.localStorage?.getItem(SIDEBAR_STATE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function App() {
-  const [isCollapsed, setIsCollapsed] = useState(false);
   const location = useLocation();
-  const pathnameRef = useRef(location.pathname);
-  const presenceSocketRef = useRef(null);
+  const [isCollapsed, setIsCollapsed] = useState(readSidebarState);
+
+  const queryClient = useQueryClient();
+  const token = useAuthToken();
+  const prevTokenRef = useRef(token);
+
+  usePresenceSocket(location.pathname);
+
+  // Logout bo'lganda oldingi foydalanuvchiga tegishli keshni tozalash
+  // (aks holda keyingi login qilgan foydalanuvchi eski profil ma'lumotlarini ko'rib qolishi mumkin)
+  useEffect(() => {
+    if (prevTokenRef.current && !token) {
+      for (const key of ["userProfile", "myQuizGames", "otherUserProfile"]) {
+        queryClient.removeQueries({ queryKey: [key] });
+      }
+    }
+    prevTokenRef.current = token;
+  }, [token, queryClient]);
+
+  // Sessiyani server bilan sinxronlash (cookie orqali tiklash ham shu yerda).
+  // "userProfile" kaliti profil sahifasi bilan umumiy — takroriy /me so'rovlari bo'lmaydi,
+  // oyna fokusga qaytganda (staleTime o'tgach) XP kabi ma'lumotlar avtomatik yangilanadi.
+  const { data: meResponse } = useQuery({
+    queryKey: ["userProfile"],
+    queryFn: getMe,
+    staleTime: 60 * 1000,
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
 
   useEffect(() => {
-    pathnameRef.current = location.pathname;
-    const sock = presenceSocketRef.current;
-    if (sock?.connected) {
-      sock.emit("presence:update", {
-        path: location.pathname,
-        visitorId: getVisitorId(),
-      });
-    }
+    if (!meResponse?.success || !meResponse?.user) return;
+    const resolvedToken = meResponse.token || getAuthToken();
+    if (resolvedToken) setAuthSession(resolvedToken, meResponse.user);
+  }, [meResponse]);
+
+  // Sahifa almashganda yuqoriga qaytish
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
   }, [location.pathname]);
 
-  useEffect(() => {
-    let active = true;
-    const currentToken = getAuthToken();
-
-    getMe()
-      .then((res) => {
-        if (!active || !res?.success || !res?.user) return;
-        const resolvedToken = res.token || currentToken;
-        if (resolvedToken) {
-          setAuthSession(resolvedToken, res.user);
-        }
-      })
-      .catch(() => {
-        // Ignore unauthenticated or transient errors on boot
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const socketUrl = getSocketUrl();
-    const visitorId = getVisitorId();
-
-    const socket = io(socketUrl, {
-      auth: (cb) =>
-        cb({
-          token: getAuthToken() || "",
-          visitorId,
-          path: pathnameRef.current || "/",
-          clientType: "presence",
-        }),
-      withCredentials: true,
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 2000,
-      reconnectionDelayMax: 10000,
-      timeout: 20000,
+  const toggleSidebar = () => {
+    setIsCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage?.setItem(SIDEBAR_STATE_KEY, next ? "1" : "0");
+      } catch {
+        // storage mavjud bo'lmasa holat faqat sessiya davomida saqlanadi
+      }
+      return next;
     });
+  };
 
-    presenceSocketRef.current = socket;
-
-    const syncPresence = (overrideToken) => {
-      if (!socket.connected) return;
-      socket.emit("presence:update", {
-        path: pathnameRef.current || "/",
-        visitorId,
-        token:
-          overrideToken !== undefined
-            ? overrideToken || ""
-            : getAuthToken() || "",
-      });
-    };
-
-    socket.on("connect", () => {
-      syncPresence();
-    });
-
-    const unsubscribeToken = subscribeAuthToken((nextToken) => {
-      if (socket.connected) {
-        syncPresence(nextToken || "");
-      } else {
-        socket.connect();
-      }
-    });
-
-    const heartbeatTimer = setInterval(() => {
-      if (socket.connected && document.visibilityState !== "hidden") {
-        socket.emit("presence:heartbeat", {
-          path: pathnameRef.current || "/",
-        });
-      }
-    }, 25000);
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        if (socket.connected) {
-          socket.emit("presence:heartbeat", {
-            path: pathnameRef.current || "/",
-          });
-        } else {
-          socket.connect();
-        }
-      }
-    };
-
-    const handlePageHide = (event) => {
-      if (!event.persisted && socket.connected) {
-        socket.disconnect();
-      }
-    };
-
-    const handlePageShow = (event) => {
-      if (event.persisted && !socket.connected) {
-        socket.connect();
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("pagehide", handlePageHide);
-    window.addEventListener("pageshow", handlePageShow);
-
-    return () => {
-      clearInterval(heartbeatTimer);
-      unsubscribeToken();
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("pagehide", handlePageHide);
-      window.removeEventListener("pageshow", handlePageShow);
-      presenceSocketRef.current = null;
-      socket.disconnect();
-    };
-  }, []);
-
-  const isQuizFullScreen =
-    location.pathname.startsWith("/quiz/host") ||
-    location.pathname.startsWith("/live") ||
-    location.pathname.startsWith("/quiz/builder");
-
-  const showNavbar =
-    !NO_NAVBAR_PAGES.includes(location.pathname) && !isQuizFullScreen;
+  const showNavbar = !NO_NAVBAR_PREFIXES.some((p) =>
+    location.pathname.startsWith(p),
+  );
 
   return (
     <div className="app-layout">
+      <a href="#main-content" className="skip-link">
+        Asosiy kontentga o'tish
+      </a>
       <ToastContainer
         position="top-right"
         autoClose={3000}
-        hideProgressBar={false}
         newestOnTop
         closeOnClick
-        rtl={false}
         pauseOnFocusLoss
         draggable
         pauseOnHover
         theme="colored"
+        limit={4}
         style={{ zIndex: 999999 }}
       />
       {showNavbar && (
-        <Navbar
-          isCollapsed={isCollapsed}
-          onToggle={() => setIsCollapsed((prev) => !prev)}
-        />
+        <Navbar isCollapsed={isCollapsed} onToggle={toggleSidebar} />
       )}
-      <main className={`app-content ${!showNavbar ? "no-navbar" : ""}`}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={`app-content ${!showNavbar ? "no-navbar" : ""}`}
+      >
         <Router />
       </main>
     </div>

@@ -16,7 +16,7 @@ export async function initTelegramSession() {
  * 2. Telegram sessiyasini tekshirish (Botda start bosilganmi yoki yo'q)
  */
 export async function checkTelegramSession(token) {
-  return await apiClient(`/api/auth/telegram/check/${token}`, {
+  return await apiClient(`/api/auth/telegram/check/${encodeURIComponent(token)}`, {
     method: "GET",
     cache: "no-store",
   });

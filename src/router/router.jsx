@@ -1,111 +1,92 @@
-import { useState, useEffect } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
-import Login from "../pages/login/login.jsx";
-import Home from "../pages/home/home.jsx";
-import Profil from "../pages/profil/profil.jsx";
-import Reytinglar from "../pages/reytinglar/reytinglar.jsx";
-import QuizBuilder from "../pages/quiz/QuizBuilder.jsx";
-import LiveHost from "../pages/quiz/LiveHost.jsx";
-import LivePlayer from "../pages/quiz/LivePlayer.jsx";
-import Oyinlar from "../pages/oyinlar/oyinlar.jsx";
-import BarabanCreate from "../pages/oyinlar/baraban/BarabanCreate.jsx";
-import BarabanPlay from "../pages/oyinlar/baraban/BarabanPlay.jsx";
-import SlaydYaratish from "../pages/slayd/slaydyaratish.jsx";
-import Ommaviy from "../pages/ommaviy/Ommaviy.jsx";
+import { lazy, Suspense } from "react";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import ProtectedRoute from "../components/ProtectedRoute/ProtectedRoute.jsx";
+import ErrorBoundary from "../components/ErrorBoundary/ErrorBoundary.jsx";
+import PageLoader from "../components/PageLoader/PageLoader.jsx";
+import { useAuthToken } from "../hooks/useAuth.js";
 
-import { getAuthToken, subscribeAuthToken } from "../utils/authSession.js";
+// Har bir sahifa alohida chunk sifatida yuklanadi — dastlabki JS hajmi keskin kamayadi
+const Login = lazy(() => import("../pages/login/login.jsx"));
+const Home = lazy(() => import("../pages/home/home.jsx"));
+const Profil = lazy(() => import("../pages/profil/profil.jsx"));
+const Reytinglar = lazy(() => import("../pages/reytinglar/reytinglar.jsx"));
+const QuizBuilder = lazy(() => import("../pages/quiz/QuizBuilder.jsx"));
+const LiveHost = lazy(() => import("../pages/quiz/LiveHost.jsx"));
+const LivePlayer = lazy(() => import("../pages/quiz/LivePlayer.jsx"));
+const Oyinlar = lazy(() => import("../pages/oyinlar/oyinlar.jsx"));
+const BarabanCreate = lazy(() =>
+  import("../pages/oyinlar/baraban/BarabanCreate.jsx"),
+);
+const BarabanPlay = lazy(() =>
+  import("../pages/oyinlar/baraban/BarabanPlay.jsx"),
+);
+const SlaydYaratish = lazy(() => import("../pages/slayd/slaydyaratish.jsx"));
+const Ommaviy = lazy(() => import("../pages/ommaviy/Ommaviy.jsx"));
+
+const FULLSCREEN_PREFIXES = ["/quiz/host", "/live", "/quiz/builder", "/login"];
+
+// Faqat avtorizatsiyadan o'tganlar uchun sahifalar (path → komponent)
+const PROTECTED_ROUTES = [
+  ["/reytinglar", Reytinglar],
+  ["/profil", Profil],
+  ["/profil/:username", Profil],
+  ["/oyinlar", Oyinlar],
+  ["/slayd", SlaydYaratish],
+  ["/oyinlar/baraban/create", BarabanCreate],
+  ["/oyinlar/baraban/play", BarabanPlay],
+  ["/oyinlar/baraban/play/:id", BarabanPlay],
+  ["/quiz/builder", QuizBuilder],
+  ["/quiz/builder/:id", QuizBuilder],
+  ["/quiz/host/:sessionId", LiveHost],
+  // /username yoki /@username orqali foydalanuvchi profiliga o'tish (oxirida bo'lishi shart)
+  ["/:username", Profil],
+];
+
+function LoginRoute() {
+  const token = useAuthToken();
+  const location = useLocation();
+  if (token) {
+    return <Navigate to={location.state?.from || "/"} replace />;
+  }
+  return <Login />;
+}
 
 function Router() {
-  const [token, setToken] = useState(() => getAuthToken());
-
-  useEffect(() => {
-    return subscribeAuthToken((nextToken) => {
-      setToken(nextToken);
-    });
-  }, []);
+  const token = useAuthToken();
+  const location = useLocation();
+  const isFullScreen = FULLSCREEN_PREFIXES.some((p) =>
+    location.pathname.startsWith(p),
+  );
 
   return (
-    <Routes>
-      {/* Login sahifasi */}
-      <Route
-        path="/login"
-        element={token ? <Navigate to="/" replace /> : <Login />}
-      />
+    <ErrorBoundary resetKey={location.pathname}>
+      <Suspense fallback={<PageLoader fullScreen={isFullScreen} />}>
+        <Routes>
+          <Route path="/login" element={<LoginRoute />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/ommaviy" element={<Ommaviy />} />
+          <Route path="/live" element={<LivePlayer />} />
+          <Route path="/live/:pin" element={<LivePlayer />} />
 
-      {/* Bosh sahifa */}
-      <Route path="/" element={<Home />} />
+          {PROTECTED_ROUTES.map(([path, Page]) => (
+            <Route
+              key={path}
+              path={path}
+              element={
+                <ProtectedRoute>
+                  <Page />
+                </ProtectedRoute>
+              }
+            />
+          ))}
 
-      {/* Ommaviy viktorinalar sahifasi */}
-      <Route path="/ommaviy" element={<Ommaviy />} />
-
-      {/* Reytinglar sahifasi */}
-      <Route
-        path="/reytinglar"
-        element={token ? <Reytinglar /> : <Navigate to="/login" replace />}
-      />
-
-      {/* Profil sahifasi */}
-      <Route
-        path="/profil"
-        element={token ? <Profil /> : <Navigate to="/login" replace />}
-      />
-      <Route
-        path="/profil/:username"
-        element={token ? <Profil /> : <Navigate to="/login" replace />}
-      />
-
-      <Route
-        path="/oyinlar"
-        element={token ? <Oyinlar /> : <Navigate to="/login" replace />}
-      />
-
-      <Route
-        path="/slayd"
-        element={token ? <SlaydYaratish /> : <Navigate to="/login" replace />}
-      />
-
-      <Route
-        path="/oyinlar/baraban/create"
-        element={token ? <BarabanCreate /> : <Navigate to="/login" replace />}
-      />
-
-      <Route
-        path="/oyinlar/baraban/play"
-        element={token ? <BarabanPlay /> : <Navigate to="/login" replace />}
-      />
-
-      <Route
-        path="/oyinlar/baraban/play/:id"
-        element={token ? <BarabanPlay /> : <Navigate to="/login" replace />}
-      />
-
-      <Route
-        path="/quiz/builder"
-        element={token ? <QuizBuilder /> : <Navigate to="/login" replace />}
-      />
-      <Route
-        path="/quiz/builder/:id"
-        element={token ? <QuizBuilder /> : <Navigate to="/login" replace />}
-      />
-      <Route
-        path="/quiz/host/:sessionId"
-        element={token ? <LiveHost /> : <Navigate to="/login" replace />}
-      />
-      <Route path="/live" element={<LivePlayer />} />
-      <Route path="/live/:pin" element={<LivePlayer />} />
-
-      {/* /username orqali foydalanuvchi profiliga o'tish */}
-      <Route
-        path="/:username"
-        element={token ? <Profil /> : <Navigate to="/login" replace />}
-      />
-
-      {/* 404 - Boshqa sahifalar */}
-      <Route
-        path="*"
-        element={<Navigate to={token ? "/" : "/login"} replace />}
-      />
-    </Routes>
+          <Route
+            path="*"
+            element={<Navigate to={token ? "/" : "/login"} replace />}
+          />
+        </Routes>
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 

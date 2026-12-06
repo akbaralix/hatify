@@ -6,6 +6,7 @@ import {
   useCallback,
 } from "react";
 import { useNavigate } from "react-router-dom";
+import { resolveApiUrl } from "../../config/env.js";
 import { toast } from "react-toastify";
 import {
   IoArrowBack,
@@ -462,8 +463,10 @@ function SlideVisualFrame({
     <>
       {activeSrc ? (
         <img
-          src={activeSrc}
+          src={resolveApiUrl(activeSrc)}
           alt={alt}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           className="gamma-styled-image"
           onError={handleImgError}
@@ -509,8 +512,10 @@ function SavedDeckPreviewThumb({ imageUrl, fallbackUrl, alt, borderColor }) {
   return (
     <div className="saved-preview-thumb" style={{ borderColor }}>
       <img
-        src={resolved}
+        src={resolveApiUrl(resolved)}
         alt={alt}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => {
           if (!useFallback && fallbackUrl && resolved !== fallbackUrl) {
@@ -526,7 +531,7 @@ async function imageUrlToDataUri(url) {
   if (!url) return null;
   if (url.startsWith("data:")) return url;
   try {
-    const res = await fetch(url);
+    const res = await fetch(resolveApiUrl(url));
     if (!res.ok) return null;
     const blob = await res.blob();
     return await new Promise((resolve) => {

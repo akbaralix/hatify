@@ -1,10 +1,21 @@
-import {
-  parseStoredJson,
-  removeStorageKeys,
-} from "./storageMigration.js";
+import { parseStoredJson, removeStorageKeys } from "./storageMigration.js";
 
 const AUTH_TOKEN_KEY = "hatify_auth_token";
-const listeners = new Set();
+const AUTH_USER_KEY = "hatify_user";
+const LEGACY_TOKEN_KEY = "token";
+const LEGACY_PROFILE_KEY = "hatify_user_profile";
+
+const tokenListeners = new Set();
+const userListeners = new Set();
+
+function getStorage(type = "localStorage") {
+  if (typeof window === "undefined") return null;
+  try {
+    return window[type] || null;
+  } catch {
+    return null;
+  }
+}
 
 function isTokenExpired(token) {
   if (!token || typeof token !== "string") return true;
@@ -12,42 +23,54 @@ function isTokenExpired(token) {
   if (parts.length !== 3) return false;
   try {
     const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    const padded = base64.padEnd(
+      base64.length + ((4 - (base64.length % 4)) % 4),
+      "=",
+    );
     const payload = JSON.parse(atob(padded));
-    if (typeof payload?.exp === "number" && payload.exp * 1000 <= Date.now()) {
-      return true;
-    }
+    return typeof payload?.exp === "number" && payload.exp * 1000 <= Date.now();
   } catch {
     return false;
   }
-  return false;
+}
+
+function clearPersistedTokens() {
+  const local = getStorage("localStorage");
+  const session = getStorage("sessionStorage");
+  for (const storage of [local, session]) {
+    try {
+      storage?.removeItem(AUTH_TOKEN_KEY);
+      storage?.removeItem(LEGACY_TOKEN_KEY);
+    } catch {
+      // Cheklangan kontekstlarda storage xatolarini e'tiborsiz qoldiramiz
+    }
+  }
 }
 
 function readPersistedToken() {
-  if (typeof window === "undefined") return null;
+  const local = getStorage("localStorage");
+  const session = getStorage("sessionStorage");
   try {
     const raw =
-      window.localStorage?.getItem(AUTH_TOKEN_KEY) ||
-      window.sessionStorage?.getItem(AUTH_TOKEN_KEY) ||
-      window.localStorage?.getItem("token") ||
-      window.sessionStorage?.getItem("token");
+      local?.getItem(AUTH_TOKEN_KEY) ||
+      session?.getItem(AUTH_TOKEN_KEY) ||
+      local?.getItem(LEGACY_TOKEN_KEY) ||
+      session?.getItem(LEGACY_TOKEN_KEY);
 
     const clean = typeof raw === "string" && raw.trim() ? raw.trim() : null;
     if (!clean) return null;
 
     if (isTokenExpired(clean)) {
-      window.localStorage?.removeItem(AUTH_TOKEN_KEY);
-      window.sessionStorage?.removeItem(AUTH_TOKEN_KEY);
-      window.localStorage?.removeItem("token");
-      window.sessionStorage?.removeItem("token");
+      clearPersistedTokens();
       return null;
     }
 
-    if (!window.localStorage?.getItem(AUTH_TOKEN_KEY)) {
-      window.localStorage?.setItem(AUTH_TOKEN_KEY, clean);
+    // Eski kalitlardan yangi kalitga ko'chirish
+    if (!local?.getItem(AUTH_TOKEN_KEY)) {
+      local?.setItem(AUTH_TOKEN_KEY, clean);
     }
-    window.localStorage?.removeItem("token");
-    window.sessionStorage?.removeItem("token");
+    local?.removeItem(LEGACY_TOKEN_KEY);
+    session?.removeItem(LEGACY_TOKEN_KEY);
     return clean;
   } catch {
     return null;
@@ -55,45 +78,82 @@ function readPersistedToken() {
 }
 
 function writePersistedToken(token) {
-  if (typeof window === "undefined") return;
+  if (!token) {
+    clearPersistedTokens();
+    return;
+  }
   try {
-    if (token) {
-      window.localStorage?.setItem(AUTH_TOKEN_KEY, token);
-      window.sessionStorage?.setItem(AUTH_TOKEN_KEY, token);
-    } else {
-      window.localStorage?.removeItem(AUTH_TOKEN_KEY);
-      window.sessionStorage?.removeItem(AUTH_TOKEN_KEY);
-      window.localStorage?.removeItem("token");
-      window.sessionStorage?.removeItem("token");
-    }
+    getStorage("localStorage")?.setItem(AUTH_TOKEN_KEY, token);
+    getStorage("sessionStorage")?.setItem(AUTH_TOKEN_KEY, token);
   } catch {
-    // Ignore storage access errors in restricted contexts
+    // Cheklangan kontekstlarda storage xatolarini e'tiborsiz qoldiramiz
   }
 }
 
 let inMemoryToken = readPersistedToken();
 
-function notifyListeners() {
+function notify(listeners, value) {
   for (const listener of listeners) {
     try {
-      listener(inMemoryToken);
+      listener(value);
     } catch {
-      // Ignore subscriber errors
+      // Obunachi xatolari boshqalarga ta'sir qilmasin
     }
   }
 }
 
+/* ----------------------------- Foydalanuvchi keshi ----------------------------- */
+
+// useSyncExternalStore barqaror snapshot talab qiladi: xom JSON o'zgarmasa, o'sha obyekt qaytariladi
+let cachedUserRaw;
+let cachedUser = null;
+
+function readUserSnapshot() {
+  const local = getStorage("localStorage");
+  let raw = null;
+  try {
+    raw = local?.getItem(AUTH_USER_KEY) ?? null;
+    if (raw === null) {
+      const legacy = local?.getItem(LEGACY_PROFILE_KEY);
+      if (legacy) {
+        local?.setItem(AUTH_USER_KEY, legacy);
+        local?.removeItem(LEGACY_PROFILE_KEY);
+        raw = legacy;
+      }
+    }
+  } catch {
+    raw = null;
+  }
+
+  if (raw !== cachedUserRaw) {
+    cachedUserRaw = raw;
+    const parsed = parseStoredJson(raw);
+    cachedUser = parsed && typeof parsed === "object" ? parsed : null;
+  }
+  return cachedUser;
+}
+
+function emitUserChange() {
+  notify(userListeners, readUserSnapshot());
+}
+
 if (typeof window !== "undefined") {
+  // Boshqa tablarda login/logout bo'lsa sinxronlash
   window.addEventListener("storage", (event) => {
     if (event.key === AUTH_TOKEN_KEY || event.key === null) {
       const next = readPersistedToken();
       if (next !== inMemoryToken) {
         inMemoryToken = next;
-        notifyListeners();
+        notify(tokenListeners, inMemoryToken);
       }
+    }
+    if (event.key === AUTH_USER_KEY || event.key === null) {
+      emitUserChange();
     }
   });
 }
+
+/* ---------------------------------- Ochiq API ---------------------------------- */
 
 export function getAuthToken() {
   if (!inMemoryToken) {
@@ -102,89 +162,69 @@ export function getAuthToken() {
   return inMemoryToken;
 }
 
-export function setAuthToken(token) {
-  const clean = typeof token === "string" && token.trim() ? token.trim() : null;
-  inMemoryToken = clean;
-  writePersistedToken(clean);
-  notifyListeners();
-}
-
 export function setAuthSession(token, user) {
   const clean = typeof token === "string" && token.trim() ? token.trim() : null;
   inMemoryToken = clean;
   writePersistedToken(clean);
-  try {
-    if (typeof window !== "undefined" && user) {
-      window.localStorage?.setItem("hatify_user", JSON.stringify(user));
-      window.localStorage?.removeItem("hatify_user_profile");
-      window.dispatchEvent(new Event("storage"));
+  if (user) {
+    try {
+      getStorage("localStorage")?.setItem(AUTH_USER_KEY, JSON.stringify(user));
+      getStorage("localStorage")?.removeItem(LEGACY_PROFILE_KEY);
+    } catch {
+      // Storage to'lgan yoki cheklangan bo'lishi mumkin
     }
-  } catch {
-    // Ignore storage errors
   }
-  notifyListeners();
+  notify(tokenListeners, inMemoryToken);
+  emitUserChange();
 }
 
 export function clearAuthSession() {
   inMemoryToken = null;
   writePersistedToken(null);
-  try {
-    if (typeof window !== "undefined") {
-      removeStorageKeys([
-        "hatify_user",
-        "hatify_user_profile",
-      ]);
-      window.dispatchEvent(new Event("storage"));
-    }
-  } catch {
-    // Ignore storage errors
-  }
-  notifyListeners();
+  removeStorageKeys([AUTH_USER_KEY, LEGACY_PROFILE_KEY]);
+  notify(tokenListeners, null);
+  emitUserChange();
 }
 
+/** Saqlangan foydalanuvchining nusxasi (keshni tasodifan o'zgartirib yubormaslik uchun). */
 export function getStoredAuthUser(fallback = null) {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const rawUser = window.localStorage?.getItem("hatify_user");
-    const parsedUser = parseStoredJson(rawUser);
-    if (parsedUser && typeof parsedUser === "object") {
-      return parsedUser;
-    }
-
-    const rawProfile = window.localStorage?.getItem("hatify_user_profile");
-    const parsedProfile = parseStoredJson(rawProfile);
-    if (parsedProfile && typeof parsedProfile === "object") {
-      window.localStorage?.setItem("hatify_user", rawProfile);
-      window.localStorage?.removeItem("hatify_user_profile");
-      return parsedProfile;
-    }
-  } catch {
-    // Ignore storage parse errors
-  }
-  return fallback;
+  const user = readUserSnapshot();
+  return user ? { ...user } : fallback;
 }
 
+/** React useSyncExternalStore uchun barqaror (keshlangan) snapshot. */
+export function getAuthUserSnapshot() {
+  return readUserSnapshot();
+}
+
+/**
+ * Saqlangan foydalanuvchi ma'lumotlarini qisman yangilaydi.
+ * `updater` joriy foydalanuvchini oladi va yangi obyekt qaytaradi.
+ */
 export function updateStoredAuthUserFields(updater) {
-  if (typeof window === "undefined" || typeof updater !== "function") return;
+  if (typeof updater !== "function") return;
   try {
-    const rawUser = window.localStorage?.getItem("hatify_user");
-    if (rawUser) {
-      const parsedUser = parseStoredJson(rawUser);
-      const nextUser = updater(parsedUser || {});
-      if (nextUser) {
-        window.localStorage?.setItem("hatify_user", JSON.stringify(nextUser));
-      }
+    const current = readUserSnapshot();
+    if (!current) return;
+    const nextUser = updater({ ...current });
+    if (nextUser) {
+      getStorage("localStorage")?.setItem(
+        AUTH_USER_KEY,
+        JSON.stringify(nextUser),
+      );
     }
-    window.localStorage?.removeItem("hatify_user_profile");
-    window.dispatchEvent(new Event("storage"));
   } catch {
-    // Ignore storage update errors
+    // Storage xatolarini e'tiborsiz qoldiramiz
   }
+  emitUserChange();
 }
 
 export function subscribeAuthToken(listener) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+  tokenListeners.add(listener);
+  return () => tokenListeners.delete(listener);
+}
+
+export function subscribeAuthUser(listener) {
+  userListeners.add(listener);
+  return () => userListeners.delete(listener);
 }

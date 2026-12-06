@@ -1,15 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { MdNotificationsNone } from "react-icons/md";
 import { GoTrophy } from "react-icons/go";
 import { IoGameControllerOutline, IoArrowForward } from "react-icons/io5";
-import { getUserProfile } from "../../api/userApi";
-import { shouldSuppressApiConsoleError } from "../../api/apiError.js";
-import {
-  getAuthToken,
-  getStoredAuthUser,
-  subscribeAuthToken,
-} from "../../utils/authSession.js";
+import { useAuthUser } from "../../hooks/useAuth.js";
 
 import hatifyLogo from "../../assets/hatify_black_logo.png";
 import liveJoin from "../../assets/rasmlar/live-join.svg";
@@ -20,21 +14,18 @@ import "./home.css";
 
 const TOOLBAR_ITEMS = [
   {
-    id: 1,
     href: "/quiz/builder",
     img: liveGame,
     title: "Viktorina yarating",
     description: "Qiziqarli viktorina va savol-javob o'yinlarini tuzing",
   },
   {
-    id: 2,
     href: "/live",
     img: liveJoin,
     title: "Jonli o'yinga qo'shiling",
     description: "Maxsus kod orqali jonli o'yinlarda ishtirok eting",
   },
   {
-    id: 3,
     href: "/slayd",
     img: slaydCreate,
     title: "Slaydlar yarating",
@@ -42,182 +33,156 @@ const TOOLBAR_ITEMS = [
   },
 ];
 
-function Home() {
+/** Bildirishnomalar popoveri: tashqariga bosish va Escape bilan yopiladi. */
+function NotificationMenu() {
   const navigate = useNavigate();
-  const notifRef = useRef(null);
-  const [showNotifications, setShowNotifications] = useState(false);
-
-  const getStoredUser = useCallback(() => {
-    return getStoredAuthUser({});
-  }, []);
-
-  const [xp, setXp] = useState(() => {
-    const u = getStoredAuthUser({});
-    return u?.xp ?? 0;
-  });
+  const menuRef = useRef(null);
+  const buttonRef = useRef(null);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (notifRef.current && !notifRef.current.contains(e.target)) {
-        setShowNotifications(false);
+    if (!open) return undefined;
+
+    const handlePointerDown = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const fetchRealXp = async () => {
-      if (!getAuthToken()) return;
-      try {
-        const data = await getUserProfile();
-        const realXp = data?.user?.xp ?? data?.xp;
-
-        if (isMounted) {
-          if (realXp !== undefined && realXp !== null) setXp(realXp);
-        }
-
-        const currentU = getStoredUser();
-        const updatedUserData = JSON.stringify({
-          ...currentU,
-          ...(data?.user || {}),
-          xp: realXp ?? currentU.xp,
-        });
-        localStorage.setItem("hatify_user", updatedUserData);
-      } catch (err) {
-        if (err?.status === 401) {
-          if (isMounted) setXp(0);
-          return;
-        }
-        if (!shouldSuppressApiConsoleError(err)) {
-          console.error("Foydalanuvchi ma'lumotlarini yuklashda xatolik:", err);
-        }
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        buttonRef.current?.focus();
       }
     };
 
-    fetchRealXp();
-
-    const handleStorageChange = () => {
-      if (isMounted) {
-        const u = getStoredUser();
-        setXp(u?.xp ?? 0);
-      }
-    };
-
-    const unsubscribeAuth = subscribeAuthToken((nextToken) => {
-      if (!nextToken && isMounted) {
-        setXp(0);
-      }
-    });
-
-    window.addEventListener("storage", handleStorageChange);
-    window.addEventListener("focus", fetchRealXp);
-
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      isMounted = false;
-      unsubscribeAuth();
-      window.removeEventListener("storage", handleStorageChange);
-      window.removeEventListener("focus", fetchRealXp);
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [getStoredUser]);
+  }, [open]);
+
+  return (
+    <div className="notification" ref={menuRef}>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label="Bildirishnomalar"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-controls="home-notifications"
+        onClick={() => setOpen((prev) => !prev)}
+      >
+        <MdNotificationsNone />
+      </button>
+      {open && (
+        <div
+          id="home-notifications"
+          className="notification-popover"
+          role="menu"
+          aria-label="Bildirishnomalar"
+        >
+          <div className="notif-popover-header">Bildirishnomalar</div>
+          <button
+            type="button"
+            role="menuitem"
+            className="notif-item-btn"
+            onClick={() => {
+              setOpen(false);
+              navigate("/reytinglar");
+            }}
+          >
+            <span className="notif-item-title">Peshqadamlar jadvali</span>
+            <span className="notif-item-sub">
+              Hozirgi reytingingizni tekshiring
+            </span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Home() {
+  // XP va boshqa ma'lumotlar App darajasida server bilan sinxronlanadi (useAuthUser orqali reaktiv)
+  const user = useAuthUser();
+
+  const xp = Number(user?.xp || 0);
 
   return (
     <div className="home-container">
       <header className="home-header">
-        <div className="home-brand-group">
-          <div className="home-logo">
-            <img src={hatifyLogo} alt="Hatify logotipi" />
-          </div>
-        </div>
+        <Link to="/" className="home-logo" aria-label="Hatify bosh sahifa">
+          <img src={hatifyLogo} alt="Hatify" />
+        </Link>
 
         <div className="header-action">
-          <div className="notification" ref={notifRef}>
-            <button
-              type="button"
-              aria-label="Bildirishnomalar"
-              aria-expanded={showNotifications}
-              onClick={() => setShowNotifications((prev) => !prev)}
-            >
-              <MdNotificationsNone />
-            </button>
-            {showNotifications && (
-              <div className="notification-popover">
-                <div className="notif-popover-header">
-                  <span>Bildirishnomalar</span>
-                </div>
-                <button
-                  type="button"
-                  className="notif-item-btn"
-                  onClick={() => {
-                    setShowNotifications(false);
-                    navigate("/reytinglar");
-                  }}
-                >
-                  <span className="notif-item-title">Peshqadamlar jadvali</span>
-                  <span className="notif-item-sub">
-                    Hozirgi reytingingizni tekshiring
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
-          <span className="header-divider" />
-          <div className="user-pointes" title="To'plangan XP">
-            <GoTrophy />
-            <span>{Number(xp || 0).toLocaleString()} XP</span>
-          </div>
+          <NotificationMenu />
+          <span className="header-divider" aria-hidden="true" />
+          <Link
+            to="/reytinglar"
+            className="user-pointes"
+            title="To'plangan XP — reytingni ko'rish"
+          >
+            <GoTrophy aria-hidden="true" />
+            <span>{xp.toLocaleString("uz-UZ")} XP</span>
+          </Link>
         </div>
       </header>
 
-      <div className="toolbar-for-business">
-        <h2 className="toolbar-section-title">Yaratish va boshlash</h2>
+      {/* Sahifa sarlavhasi faqat ekran o'quvchilar uchun (vizual ko'rinmaydi) */}
+      <h1 className="sr-only">Hatify — bosh sahifa</h1>
+
+      <section className="toolbar-for-business" aria-labelledby="toolbar-title">
+        <h2 id="toolbar-title" className="toolbar-section-title">
+          Yaratish va boshlash
+        </h2>
         <div className="tolbar-div">
           {TOOLBAR_ITEMS.map((item) => (
             <Link
               to={item.href}
               className="toolbar-for-business-item"
-              key={item.id}
+              key={item.href}
             >
               <div className="toolbar-for-business-img">
-                <img src={item.img} alt={item.title} />
+                <img src={item.img} alt="" loading="lazy" />
               </div>
               <div className="toolbar-for-business-text">
-                <h2>{item.title}</h2>
+                <h3>{item.title}</h3>
                 <p>{item.description}</p>
               </div>
-              <div className="toolbar-btn">
+              <div className="toolbar-btn" aria-hidden="true">
                 <IoArrowForward />
               </div>
             </Link>
           ))}
         </div>
-      </div>
+      </section>
 
-      <div className="home-sections-grid">
+      <nav className="home-sections-grid" aria-label="Tezkor bo'limlar">
         <Link to="/oyinlar" className="home-nav-card card-games">
-          <div className="home-card-icon">
+          <div className="home-card-icon" aria-hidden="true">
             <IoGameControllerOutline />
           </div>
           <div className="home-card-info">
             <h3>Intellektual O'yinlar</h3>
             <p>Aylanuvchi Baraban, To'g'ri/Noto'g'ri va Hatify Quiz o'yinlari.</p>
           </div>
+          <IoArrowForward className="home-card-arrow" aria-hidden="true" />
         </Link>
 
         <Link to="/reytinglar" className="home-nav-card card-ratings">
-          <div className="home-card-icon">
+          <div className="home-card-icon" aria-hidden="true">
             <GoTrophy />
           </div>
           <div className="home-card-info">
             <h3>Peshqadamlar Jadvali</h3>
-            <p>
-              Eng yuqori ball to'plagan bilimdonlar reytingi bilan tanishing.
-            </p>
+            <p>Eng yuqori ball to'plagan bilimdonlar reytingi bilan tanishing.</p>
           </div>
+          <IoArrowForward className="home-card-arrow" aria-hidden="true" />
         </Link>
-      </div>
+      </nav>
     </div>
   );
 }

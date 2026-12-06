@@ -62,11 +62,7 @@ export async function createGameSession(quizId) {
 }
 
 export async function joinByPin(pin) {
-  return apiClient(`/api/quiz/join/${pin}`);
-}
-
-export async function getSessionResults(sessionId) {
-  return apiClient(`/api/quiz/session/${sessionId}/results`);
+  return apiClient(`/api/quiz/join/${encodeURIComponent(pin)}`);
 }
 
 export async function endGameSession(sessionId) {

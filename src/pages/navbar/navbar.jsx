@@ -3,85 +3,108 @@ import { NavLink } from "react-router-dom";
 import { GoHome, GoTrophy, GoPerson } from "react-icons/go";
 import { IoGameControllerOutline, IoGlobeOutline } from "react-icons/io5";
 import logo from "../../assets/hatify-logo.png";
-import { getStoredAuthUser } from "../../utils/authSession.js";
+import { useAuthUser } from "../../hooks/useAuth.js";
 import "./navbar.css";
 
-function Navbar({ isCollapsed, onToggle }) {
-  const navbarItems = [
-    { name: "Bosh sahifa", icon: <GoHome />, path: "/" },
-    { name: "Ommaviy", icon: <IoGlobeOutline />, path: "/ommaviy" },
-    { name: "O'yinlar", icon: <IoGameControllerOutline />, path: "/oyinlar" },
-    { name: "Reytinglar", icon: <GoTrophy />, path: "/reytinglar" },
-    { name: "Profil", icon: <GoPerson />, path: "/profil" },
-  ];
+const NAV_ITEMS = [
+  { name: "Bosh sahifa", short: "Bosh", Icon: GoHome, path: "/" },
+  { name: "Ommaviy", short: "Ommaviy", Icon: IoGlobeOutline, path: "/ommaviy" },
+  { name: "O'yinlar", short: "O'yinlar", Icon: IoGameControllerOutline, path: "/oyinlar" },
+  { name: "Reytinglar", short: "Reyting", Icon: GoTrophy, path: "/reytinglar" },
+  { name: "Profil", short: "Profil", Icon: GoPerson, path: "/profil" },
+];
 
-  const getUserData = () => {
-    const u = getStoredAuthUser(null);
-    if (u) {
-      return {
-        profilePic: u.profilePic || logo,
-        name: u.firstName || (u.name ? u.name.split(" ")[0] : "Profil"),
-      };
-    }
-    return { profilePic: logo, name: "Profil" };
+function getDisplayUser(user) {
+  if (!user) return { profilePic: logo, name: "Profil" };
+  return {
+    profilePic: user.profilePic || logo,
+    name: user.firstName || (user.name ? user.name.split(" ")[0] : "Profil"),
   };
+}
 
-  const userData = getUserData();
+function handleAvatarError(e) {
+  e.currentTarget.onerror = null;
+  e.currentTarget.src = logo;
+}
+
+function Navbar({ isCollapsed, onToggle }) {
+  const user = getDisplayUser(useAuthUser());
 
   return (
     <>
-      <aside className={`navbar ${isCollapsed ? "navbar--collapsed" : ""}`}>
+      <aside
+        className={`navbar ${isCollapsed ? "navbar--collapsed" : ""}`}
+        aria-label="Asosiy menyu"
+      >
         <div className="navbar-header">
-          <div className="navbar-logo">
-            <img src={logo} alt="Hatify" draggable="false" />
-          </div>
+          <NavLink to="/" className="navbar-logo" aria-label="Hatify bosh sahifa">
+            <img src={logo} alt="" draggable="false" />
+          </NavLink>
           <button
             type="button"
             className="navbar-sidebar-btn"
             onClick={onToggle}
-            aria-label={isCollapsed ? "Menyuni ochish" : "Menyuni yopish"}
+            aria-label={isCollapsed ? "Menyuni kengaytirish" : "Menyuni yig'ish"}
+            aria-expanded={!isCollapsed}
+            title={isCollapsed ? "Menyuni kengaytirish" : "Menyuni yig'ish"}
           >
-            {isCollapsed ? (
-              <VscLayoutSidebarLeft />
-            ) : (
-              <VscLayoutSidebarLeftOff />
-            )}
+            {isCollapsed ? <VscLayoutSidebarLeft /> : <VscLayoutSidebarLeftOff />}
           </button>
         </div>
 
         <nav className="navbar-item">
-          {navbarItems.map((item) => (
-            <NavLink key={item.path} to={item.path} className="navbar-link">
-              <span className="navbar-icon">{item.icon}</span>
-              {!isCollapsed && <span className="navbar-text">{item.name}</span>}
+          {NAV_ITEMS.map(({ path, name, Icon }) => (
+            <NavLink
+              key={path}
+              to={path}
+              end={path === "/"}
+              className="navbar-link"
+              title={isCollapsed ? name : undefined}
+              aria-label={isCollapsed ? name : undefined}
+            >
+              <span className="navbar-icon" aria-hidden="true">
+                <Icon />
+              </span>
+              {!isCollapsed && <span className="navbar-text">{name}</span>}
             </NavLink>
           ))}
         </nav>
 
         <div className="navbar-user-profil">
-          <NavLink to="/profil" className="navbar-user">
+          <NavLink
+            to="/profil"
+            className="navbar-user"
+            title={isCollapsed ? user.name : undefined}
+          >
             <div className="navbar-user-img">
               <img
-                src={userData.profilePic}
-                alt={userData.name}
+                src={user.profilePic}
+                alt=""
                 draggable="false"
+                onError={handleAvatarError}
               />
             </div>
-            {!isCollapsed && <span>{userData.name}</span>}
+            {!isCollapsed && <span className="navbar-user-name">{user.name}</span>}
           </NavLink>
         </div>
       </aside>
 
-      <nav className="mobil-nav">
+      <nav className="mobil-nav" aria-label="Pastki menyu">
         <div className="mobil-nav-menyu">
-          {navbarItems.map((item) => (
+          {NAV_ITEMS.map(({ path, name, short, Icon }) => (
             <NavLink
-              key={item.path}
-              to={item.path}
+              key={path}
+              to={path}
+              end={path === "/"}
               className="mobil-nav-link"
-              aria-label={item.name}
+              aria-label={name}
             >
-              <span className="mobil-nav-icon">{item.icon}</span>
+              <span className="mobil-nav-icon" aria-hidden="true">
+                <Icon />
+              </span>
+              <span className="mobil-nav-label" aria-hidden="true">
+                {short}
+              </span>
             </NavLink>
           ))}
         </div>

@@ -1,5 +1,6 @@
 import express from "express";
 import { authMiddleware } from "../middleware/authMiddleware.js";
+import { createRateLimiter, userOrIpKey } from "../middleware/rateLimit.js";
 import {
   createSlideDeck,
   deleteSlideDeck,
@@ -12,12 +13,19 @@ import {
 
 const router = express.Router();
 
+const imageProxyLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 240 });
+const imageSearchLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 40,
+  keyFn: userOrIpKey,
+});
+
 // Brauzer <img> va PPTX eksport uchun ruxsat etilgan ochiq manba rasmlari proksisi
-router.get("/images/proxy", proxySlideImageHandler);
+router.get("/images/proxy", imageProxyLimiter, proxySlideImageHandler);
 
 router.use(authMiddleware);
 
-router.get("/images/search", searchSlideImagesHandler);
+router.get("/images/search", imageSearchLimiter, searchSlideImagesHandler);
 router.get("/", getMySlideDecks);
 router.post("/", createSlideDeck);
 router.get("/:id", getSlideDeckById);

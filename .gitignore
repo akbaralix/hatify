@@ -7,22 +7,28 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
+# Dependencies & build
 node_modules
 dist
 dist-ssr
 *.local
 
+# Firebase deploy cache
+.firebase/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
-.env
-.env.example
-.env.local
-.env.*.local
 .DS_Store
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
+
+# Environment (maxfiy) — .env.example esa repoda saqlanadi
+.env
+.env.local
+.env.*.local
+!.env.example

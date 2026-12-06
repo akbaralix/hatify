@@ -201,10 +201,12 @@ function Profil() {
   // Faol foydalanuvchi ob'ekti
   const u = isMe ? myProfileResponse?.user : otherProfileResponse?.user;
 
-  // TanStack Query orqali barcha foydalanuvchilar reytingini olish (real rank uchun)
+  // Server profil bilan birga aniq `rank` qaytaradi; reyting ro'yxati faqat zaxira sifatida
+  // (rank kelmagan holatda) so'raladi — ortiqcha og'ir so'rovning oldini oladi
   const { data: ratingsResponse } = useQuery({
-    queryKey: ["ratings", "all"],
-    queryFn: () => getRatings({ timeframe: "all" }),
+    queryKey: ["ratings"],
+    queryFn: () => getRatings(),
+    enabled: Boolean(u) && !(typeof u?.rank === "number" && u.rank > 0),
     staleTime: 1000 * 60 * 2,
   });
 
