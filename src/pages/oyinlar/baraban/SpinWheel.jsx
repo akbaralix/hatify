@@ -142,7 +142,7 @@ const SpinWheel = forwardRef(function SpinWheel(
       ctx.stroke();
 
       ctx.fillStyle = "#64748B";
-      ctx.font = '600 14px "Plus Jakarta Sans", Poppins, sans-serif';
+      ctx.font = '600 14px Poppins, sans-serif';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.fillText("Ismlar qo‘shing", cx, cy + 56);
@@ -200,7 +200,7 @@ const SpinWheel = forwardRef(function SpinWheel(
 
       const fontSize =
         count > 24 ? 10.5 : count > 16 ? 12 : count > 10 ? 13.5 : 15;
-      ctx.font = `600 ${fontSize}px "Plus Jakarta Sans", Poppins, sans-serif`;
+      ctx.font = `600 ${fontSize}px Poppins, sans-serif`;
 
       const rawText =
         typeof items[i] === "object" ? items[i].name : String(items[i]);
@@ -264,8 +264,8 @@ const SpinWheel = forwardRef(function SpinWheel(
     ctx.stroke();
 
     const hubGrad = ctx.createLinearGradient(cx - 28, cy - 28, cx + 28, cy + 28);
-    hubGrad.addColorStop(0, "#6347F5");
-    hubGrad.addColorStop(1, "#4328CC");
+    hubGrad.addColorStop(0, "#6161FF");
+    hubGrad.addColorStop(1, "#5555DF");
     ctx.beginPath();
     ctx.arc(cx, cy, 28, 0, 2 * Math.PI);
     ctx.fillStyle = hubGrad;
@@ -273,7 +273,7 @@ const SpinWheel = forwardRef(function SpinWheel(
 
     // Center hub text
     ctx.fillStyle = "#FFFFFF";
-    ctx.font = '700 9.5px "Plus Jakarta Sans", Poppins, sans-serif';
+    ctx.font = '700 9.5px Poppins, sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(count >= 2 && !disabled ? "AYLANTIR" : "HATIFY", cx, cy + 0.5);

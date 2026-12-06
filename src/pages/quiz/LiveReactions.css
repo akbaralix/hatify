@@ -33,11 +33,11 @@
 .floating-reaction-name {
   margin-top: 4px;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #ffffff;
   background: rgba(18, 18, 28, 0.85);
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   white-space: nowrap;
   letter-spacing: 0.3px;
   max-width: 110px;
@@ -89,7 +89,7 @@
   height: 50px;
   border-radius: 50%;
   border: none;
-  background: linear-gradient(135deg, #6f56f2 0%, rgb(81, 52, 228) 100%);
+  background: linear-gradient(135deg, #6f56f2 0%, var(--primary) 100%);
   color: #ffffff;
   font-size: 1.55rem;
   display: flex;
@@ -162,7 +162,7 @@
 .reaction-close-btn {
   background: none;
   border: none;
-  color: #e2e8f0;
+  color: var(--border-color);
 
   display: flex;
   align-items: center;

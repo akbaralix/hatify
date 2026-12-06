@@ -94,15 +94,15 @@ export function calculateQuizXp(score = 0, rank = null) {
 }
 
 const OPTION_COLORS = [
-  { bg: "rgb(226, 27, 60)", text: "#ffffff", shape: <FaCaretUp /> },
-  { bg: "rgb(19, 104, 206)", text: "#ffffff", shape: <FaDiamond /> },
-  { bg: "rgb(216, 158, 0)", text: "#ffffff", shape: <FaCircle /> },
-  { bg: "rgb(38, 137, 12)", text: "#ffffff", shape: <FaSquare /> },
+  { bg: "rgb(226, 68, 92)", text: "#ffffff", shape: <FaCaretUp /> },
+  { bg: "rgb(0, 115, 234)", text: "#ffffff", shape: <FaDiamond /> },
+  { bg: "rgb(199, 116, 0)", text: "#ffffff", shape: <FaCircle /> },
+  { bg: "rgb(0, 133, 77)", text: "#ffffff", shape: <FaSquare /> },
 ];
 
 const TRUE_FALSE_COLORS = [
-  { bg: "rgb(38, 137, 12)", text: "#ffffff", shape: <FaCheck /> },
-  { bg: "rgb(226, 27, 60)", text: "#ffffff", shape: <FaTimes /> },
+  { bg: "rgb(0, 133, 77)", text: "#ffffff", shape: <FaCheck /> },
+  { bg: "rgb(226, 68, 92)", text: "#ffffff", shape: <FaTimes /> },
 ];
 
 const LIVE_PLAYER_STORAGE_KEY = "hatify_live_player";
@@ -1796,9 +1796,9 @@ export default function LivePlayer() {
                           <span className="review-q-title">{q.text}</span>
                           <span className="review-status-icon">
                             {isMyCorrect ? (
-                              <FaCheckCircle style={{ color: "#10b981" }} />
+                              <FaCheckCircle style={{ color: "var(--color-success)" }} />
                             ) : (
-                              <FaTimesCircle style={{ color: "#ef4444" }} />
+                              <FaTimesCircle style={{ color: "var(--color-danger)" }} />
                             )}
                           </span>
                         </div>

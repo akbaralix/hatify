@@ -32,3 +32,6 @@ dist-ssr
 .env.local
 .env.*.local
 !.env.example
+
+# Uchinchi tomon dizayn tahlili (getdesign.md litsenziyasi) — faqat lokal ma'lumotnoma
+DESIGN.md

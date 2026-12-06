@@ -69,7 +69,7 @@
   font-weight: 500;
   border: 1.5px solid var(--border-color);
   padding: 10px 16px;
-  border-radius: 14px;
+  border-radius: 12px;
   outline: none;
   background: var(--bg-subtle);
   color: var(--text-primary);
@@ -107,7 +107,7 @@
   color: var(--text-white);
   border: 1.5px solid var(--primary);
   padding: 10px 22px;
-  border-radius: 14px;
+  border-radius: var(--radius-pill);
   font-size: var(--font-base);
   font-weight: 600;
   cursor: pointer;
@@ -207,7 +207,7 @@
   padding: 10px 12px;
   background: var(--bg-subtle);
   border: 1px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: 12px;
   cursor: pointer;
   transition: all var(--transition-fast);
 }
@@ -273,10 +273,10 @@
   justify-content: center;
   padding: 1px 6px;
   border-radius: 6px;
-  background: rgba(38, 137, 12, 0.14);
+  background: rgba(0, 133, 77, 0.14);
   color: #166534;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .q-card-actions {
@@ -326,7 +326,7 @@
   padding: 10px 10px;
   font-size: 12px;
   font-weight: 600;
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   color: var(--text-white);
   cursor: pointer;
   font-family: inherit;
@@ -335,14 +335,14 @@
 }
 
 .sidebar-add-btn.tf-add {
-  background: rgba(38, 137, 12, 0.12);
-  border-color: rgba(38, 137, 12, 0.35);
+  background: rgba(0, 133, 77, 0.12);
+  border-color: rgba(0, 133, 77, 0.35);
   color: #166534;
 }
 
 .sidebar-add-btn.tf-add:hover:not(:disabled) {
-  background: rgb(38, 137, 12);
-  border-color: rgb(38, 137, 12);
+  background: rgb(0, 133, 77);
+  border-color: rgb(0, 133, 77);
   color: #ffffff;
 }
 
@@ -375,7 +375,7 @@
 .aiQuiz-container {
   background-color: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: 20px;
+  border-radius: 24px;
   max-width: 640px;
   max-height: 90vh;
   width: 100%;
@@ -440,7 +440,7 @@
   display: flex;
   background: var(--bg-subtle);
   border: 1px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 4px;
   gap: 4px;
 }
@@ -457,7 +457,7 @@
   color: var(--text-secondary);
   background: transparent;
   border: none;
-  border-radius: 10px;
+  border-radius: 8px;
   cursor: pointer;
   transition: all var(--transition-fast);
   font-family: inherit;
@@ -606,7 +606,7 @@
   padding: 14px 18px;
   background: var(--primary-light);
   border: 1px solid var(--primary-border);
-  border-radius: 14px;
+  border-radius: 12px;
   color: var(--primary);
   font-size: var(--font-sm);
   font-weight: 500;
@@ -651,7 +651,7 @@
 .prompt-pre {
   background: var(--bg-card);
   border: 1.5px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 12px 14px;
   font-size: var(--font-xs);
   line-height: 1.45;
@@ -672,7 +672,7 @@
   background: var(--primary);
   color: var(--text-white);
   border: 1.5px solid var(--primary);
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   padding: 8px 18px;
   font-size: var(--font-sm);
   font-weight: 600;
@@ -695,7 +695,7 @@
   width: 100%;
   padding: 12px 16px;
   border: 1.5px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: 12px;
   font-size: var(--font-sm);
   font-family: monospace;
   color: var(--text-primary);
@@ -742,7 +742,7 @@
   background: var(--primary);
   color: var(--text-white);
   border: 1.5px solid var(--primary);
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   padding: 10px 22px;
   font-size: var(--font-sm);
   font-weight: 600;
@@ -814,7 +814,7 @@
 /* Question Input Card */
 .question-input-card {
   background: var(--bg-card);
-  border-radius: 18px;
+  border-radius: 24px;
   border: 1px solid var(--border-color);
   padding: 20px 22px;
   display: flex;
@@ -853,7 +853,7 @@
   border: none;
   background: transparent;
   padding: 6px 12px;
-  border-radius: 9px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
@@ -873,13 +873,13 @@
 }
 
 .q-type-btn.tf.active {
-  background: rgb(38, 137, 12);
+  background: rgb(0, 133, 77);
 }
 
 .question-textarea {
   width: 100%;
   border: 1.5px solid var(--border-color);
-  border-radius: 14px;
+  border-radius: 12px;
   padding: 14px 18px;
   font-size: var(--font-base);
   font-family: inherit;
@@ -913,7 +913,7 @@
 .option-edit-card {
   background: var(--bg-card);
   box-shadow: rgba(0, 0, 0, 0.14) 0px -0.25rem 0px 0px inset;
-  border-radius: 14px;
+  border-radius: 12px;
   min-height: 5rem;
   border: 1.5px solid var(--border-color);
   padding: 10px 14px;
@@ -940,7 +940,7 @@
 
 .tf-edit-input {
   font-size: 1.05rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .option-shape-badge {
@@ -996,7 +996,7 @@
 /* Question Explanation Card */
 .question-explanation-card {
   background: var(--bg-card);
-  border-radius: 18px;
+  border-radius: 24px;
   border: 1px solid var(--border-color);
   padding: 16px 20px;
   display: flex;
@@ -1046,7 +1046,7 @@
 
 .nav-step-btn {
   padding: 10px 20px;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-secondary);
@@ -1069,6 +1069,7 @@
   background: var(--primary);
   border-color: var(--primary);
   color: var(--text-white);
+  border-radius: var(--radius-pill);
 }
 
 .nav-step-btn.primary:hover {
@@ -1270,7 +1271,7 @@
     justify-content: center;
     padding: 9px 14px;
     font-size: 12.5px;
-    border-radius: var(--radius-2xl);
+    border-radius: var(--radius-pill);
   }
 
   .ai-step-desc {
@@ -1299,7 +1300,7 @@
     justify-content: center;
     padding: 11px 14px;
     font-size: 13px;
-    border-radius: var(--radius-2xl);
+    border-radius: var(--radius-pill);
     text-align: center;
   }
 }

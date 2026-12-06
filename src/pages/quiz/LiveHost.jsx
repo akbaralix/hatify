@@ -69,25 +69,25 @@ const QUIZ_BACKGROUNDS = [
 
 const OPTION_COLORS = [
   {
-    bg: "rgb(226, 27, 60)",
+    bg: "rgb(226, 68, 92)",
     text: "#ffffff",
     shape: <FaCaretUp />,
     name: "Qizil",
   },
   {
-    bg: "rgb(19, 104, 206)",
+    bg: "rgb(0, 115, 234)",
     text: "#ffffff",
     shape: <FaDiamond />,
     name: "Ko'k",
   },
   {
-    bg: "rgb(216, 158, 0)",
+    bg: "rgb(199, 116, 0)",
     text: "#ffffff",
     shape: <FaCircle />,
     name: "Sariq",
   },
   {
-    bg: "rgb(38, 137, 12)",
+    bg: "rgb(0, 133, 77)",
     text: "#ffffff",
     shape: <FaSquare />,
     name: "Yashil",
@@ -96,13 +96,13 @@ const OPTION_COLORS = [
 
 const TRUE_FALSE_COLORS = [
   {
-    bg: "rgb(38, 137, 12)",
+    bg: "rgb(0, 133, 77)",
     text: "#ffffff",
     shape: <FaCheck />,
     name: "To'g'ri",
   },
   {
-    bg: "rgb(226, 27, 60)",
+    bg: "rgb(226, 68, 92)",
     text: "#ffffff",
     shape: <FaTimes />,
     name: "Noto'g'ri",
@@ -360,7 +360,7 @@ export default function LiveHost() {
       confettiRafRef.current = null;
     }
     const end = Date.now() + 3.5 * 1000;
-    const colors = ["#bb0000", "#ffffff", "#2563eb", "#eab308", "#10b981"];
+    const colors = ["#6161ff", "#ffffff", "#fdab3d", "#ff7575", "#00c875"];
 
     (function frame() {
       if (!isMountedRef.current) return;
