@@ -334,9 +334,21 @@ export async function getPublicQuizGames(req, res) {
     const modeFilter = ["quiz", "true_false", "mixed"].includes(rawMode)
       ? rawMode
       : "";
+    // Muayyan foydalanuvchining ommaviy viktorinalari (profil sahifasi uchun)
+    const rawHost =
+      typeof req.query?.host === "string" ? req.query.host.trim() : "";
+    if (rawHost && !/^[a-zA-Z0-9_-]{1,64}$/.test(rawHost)) {
+      return res.status(400).json({ error: "Noto'g'ri foydalanuvchi ID" });
+    }
 
     if (isDbConnected()) {
+      if (rawHost && !isValidDbId(rawHost)) {
+        return res.json({ games: [] });
+      }
       const filter = { isPublic: true, isOfficial: { $ne: true } };
+      if (rawHost) {
+        filter.host = rawHost;
+      }
       if (modeFilter) {
         filter.gameMode = modeFilter;
       }
@@ -383,6 +395,7 @@ export async function getPublicQuizGames(req, res) {
     }
 
     const matchesQuery = (item) => {
+      if (rawHost && String(item.host) !== rawHost) return false;
       if (modeFilter && item.gameMode !== modeFilter) return false;
       if (rawSearch) {
         const needle = rawSearch.toLowerCase();

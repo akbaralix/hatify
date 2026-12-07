@@ -18,6 +18,7 @@ import { env, JWT_SECRET } from "../config/env.js";
 import { getBotUsername } from "../bot/bot.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
+import { ensureUsername, RESERVED_USERNAMES } from "../utils/username.js";
 
 function sanitizePublicUser(user, rank) {
   const obj = user.toObject ? user.toObject() : { ...user };
@@ -225,6 +226,8 @@ export const checkTelegramSession = async (req, res) => {
         session.isClaimed = true;
       }
 
+      await ensureUsername(user);
+
       const jwtToken = generateJwtToken(user);
       const rank = await calculateUserRank(user);
       const userObj = sanitizeSelfUser(user, rank);
@@ -354,6 +357,11 @@ export const registerTelegramUser = async (req, res) => {
       });
     }
 
+    const cleanTelegramUsername =
+      typeof session.telegramUsername === "string"
+        ? session.telegramUsername.replace(/^@/, "").trim().slice(0, 64)
+        : "";
+
     let user;
     if (dbOnline) {
       const existingUser = await User.findOne({ telegramId: cleanTelegramId });
@@ -366,6 +374,7 @@ export const registerTelegramUser = async (req, res) => {
 
       user = new User({
         telegramId: cleanTelegramId,
+        telegramUsername: cleanTelegramUsername,
         firstName: cleanFirstName,
         lastName: cleanLastName,
         profilePic: cleanProfilePic,
@@ -394,6 +403,7 @@ export const registerTelegramUser = async (req, res) => {
       }
       user = saveMemoryUser({
         telegramId: cleanTelegramId,
+        telegramUsername: cleanTelegramUsername,
         firstName: cleanFirstName,
         lastName: cleanLastName,
         profilePic: cleanProfilePic,
@@ -401,6 +411,8 @@ export const registerTelegramUser = async (req, res) => {
         course: cleanCourse,
       });
     }
+
+    await ensureUsername(user);
 
     const jwtToken = generateJwtToken(user);
     const rank = await calculateUserRank(user);
@@ -556,6 +568,12 @@ export const updateProfile = async (req, res) => {
               "Username faqat lotin harflari, raqamlar va pastki chiziq (_) dan iborat bo'lishi kerak.",
           });
         }
+        if (RESERVED_USERNAMES.has(cleanUsername)) {
+          return res.status(400).json({
+            success: false,
+            message: "Bu username band!",
+          });
+        }
 
         // Boshqa foydalanuvchida bor-yo'qligini tekshirish
         const existingUser = dbOnline
@@ -647,6 +665,14 @@ export const checkUsernameAvailability = async (req, res) => {
         available: false,
         message:
           "Username faqat lotin harflari, raqamlar va pastki chiziq (_) dan iborat bo'lishi kerak.",
+      });
+    }
+
+    if (RESERVED_USERNAMES.has(cleanUsername)) {
+      return res.json({
+        success: true,
+        available: false,
+        message: "Bu band",
       });
     }
 
@@ -756,9 +782,17 @@ export const getUserProfileById = async (req, res) => {
 
     const rank = await calculateUserRank(user);
     const userObj = sanitizePublicUser(user, rank);
+    // Boshqalarga faqat ommaviy o'yinlar soni ko'rsatiladi
+    const isOwner = req.user && String(req.user._id) === String(user._id);
     userObj.createdGamesCount = isDbConnected()
-      ? await QuizGame.countDocuments({ host: user._id })
-      : findMemoryQuizzesByHost(user._id).length;
+      ? await QuizGame.countDocuments({
+          host: user._id,
+          isOfficial: { $ne: true },
+          ...(isOwner ? {} : { isPublic: true }),
+        })
+      : findMemoryQuizzesByHost(user._id).filter(
+          (q) => isOwner || q.isPublic !== false,
+        ).length;
 
     return res.json({
       success: true,

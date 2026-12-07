@@ -3,8 +3,9 @@
    ========================================================================== */
 
 .quiz-builder-layout {
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background-color: var(--bg-subtle);
   display: flex;
   flex-direction: column;
@@ -139,8 +140,7 @@
 .builder-body {
   display: flex;
   flex: 1;
-  height: calc(100vh - 68px);
-  height: calc(100dvh - 68px);
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -154,6 +154,9 @@
   padding: 16px;
   gap: 12px;
   box-sizing: border-box;
+  flex-shrink: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .sidebar-header {
@@ -193,7 +196,9 @@
 
 .sidebar-questions-list {
   flex: 1;
+  min-height: 0;
   overflow-y: auto !important;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -768,6 +773,7 @@
 .builder-main-content {
   flex: 1;
   overflow-y: auto;
+  scrollbar-width: none;
   padding: clamp(16px, 3vw, 28px);
   display: flex;
   flex-direction: column;
@@ -1113,6 +1119,12 @@
     min-width: 100%;
     order: 2;
     justify-content: space-between;
+  }
+
+  .quiz-builder-layout {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
   }
 
   .builder-body {

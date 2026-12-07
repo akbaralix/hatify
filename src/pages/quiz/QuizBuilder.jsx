@@ -11,9 +11,6 @@ import {
   FaSave,
   FaCopy,
   FaInfoCircle,
-  FaCaretUp,
-  FaCircle,
-  FaSquare,
   FaSpinner,
   FaEdit,
 } from "react-icons/fa";
@@ -25,7 +22,7 @@ import {
   IoFlash,
 } from "react-icons/io5";
 
-import { FaDiamond } from "react-icons/fa6";
+import { OPTION_COLORS, TRUE_FALSE_COLORS } from "./optionColors.jsx";
 import { toast } from "react-toastify";
 import ModalOverlay from "../../components/ModalOverlay";
 import {
@@ -60,48 +57,6 @@ const DEFAULT_QUESTION = (qType = "quiz") =>
         points: 100,
         explanation: "",
       };
-
-const TRUE_FALSE_COLORS = [
-  {
-    bg: "rgb(0, 133, 77)",
-    text: "#ffffff",
-    shape: <FaCheck />,
-    name: "To'g'ri",
-  },
-  {
-    bg: "rgb(226, 68, 92)",
-    text: "#ffffff",
-    shape: <FaTimes />,
-    name: "Noto'g'ri",
-  },
-];
-
-const OPTION_COLORS = [
-  {
-    bg: "rgb(226, 68, 92)",
-    text: "#ffffff",
-    shape: <FaCaretUp />,
-    name: "Qizil",
-  },
-  {
-    bg: "rgb(0, 115, 234)",
-    text: "#ffffff",
-    shape: <FaDiamond />,
-    name: "Ko'k",
-  },
-  {
-    bg: "rgb(199, 116, 0)",
-    text: "#ffffff",
-    shape: <FaCircle />,
-    name: "Sariq",
-  },
-  {
-    bg: "rgb(0, 133, 77)",
-    text: "#ffffff",
-    shape: <FaSquare />,
-    name: "Yashil",
-  },
-];
 
 export default function QuizBuilder() {
   const navigate = useNavigate();

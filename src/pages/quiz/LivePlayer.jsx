@@ -11,9 +11,6 @@ import {
   FaClock,
   FaBookOpen,
   FaListOl,
-  FaCaretUp,
-  FaCircle,
-  FaSquare,
   FaDice,
   FaCheck,
   FaPen,
@@ -22,7 +19,7 @@ import {
   FaShieldAlt,
 } from "react-icons/fa";
 
-import { FaDiamond } from "react-icons/fa6";
+import { OPTION_COLORS, TRUE_FALSE_COLORS } from "./optionColors.jsx";
 import {
   getAuthToken,
   getStoredAuthUser,
@@ -92,18 +89,6 @@ export function calculateQuizXp(score = 0, rank = null) {
     total,
   };
 }
-
-const OPTION_COLORS = [
-  { bg: "rgb(226, 68, 92)", text: "#ffffff", shape: <FaCaretUp /> },
-  { bg: "rgb(0, 115, 234)", text: "#ffffff", shape: <FaDiamond /> },
-  { bg: "rgb(199, 116, 0)", text: "#ffffff", shape: <FaCircle /> },
-  { bg: "rgb(0, 133, 77)", text: "#ffffff", shape: <FaSquare /> },
-];
-
-const TRUE_FALSE_COLORS = [
-  { bg: "rgb(0, 133, 77)", text: "#ffffff", shape: <FaCheck /> },
-  { bg: "rgb(226, 68, 92)", text: "#ffffff", shape: <FaTimes /> },
-];
 
 const LIVE_PLAYER_STORAGE_KEY = "hatify_live_player";
 

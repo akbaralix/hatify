@@ -6,6 +6,7 @@ import cors from "cors";
 import mongoose from "mongoose";
 import { Server } from "socket.io";
 import { connectDB } from "./db/db.js";
+import { backfillMissingUsernames } from "./utils/username.js";
 import startBot, { getBot } from "./bot/bot.js";
 import visitorTracker from "./middleware/visitorTracker.js";
 import securityHeaders from "./middleware/securityHeaders.js";
@@ -132,6 +133,8 @@ initPresenceSocket(io);
 initSocketIO(io);
 
 await connectDB();
+// Eski foydalanuvchilarga username biriktirish (fonda, serverni bloklamaydi)
+backfillMissingUsernames();
 
 httpServer.listen(env.port, "0.0.0.0", () => {
   console.log(`🚀 Server http://0.0.0.0:${env.port} da ishlayapti`);

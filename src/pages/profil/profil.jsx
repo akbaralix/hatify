@@ -34,6 +34,7 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import ModalOverlay from "../../components/ModalOverlay";
+import PageLoader from "../../components/PageLoader/PageLoader.jsx";
 import "./profil.css";
 
 import {
@@ -49,6 +50,7 @@ import {
   createGameSession,
   deleteQuizGame,
   toggleQuizVisibility,
+  getPublicQuizGames,
 } from "../../api/quizApi.js";
 import {
   getAuthToken,
@@ -191,11 +193,18 @@ function Profil() {
   });
 
   // 2. TanStack Query: Boshqa foydalanuvchi profilini olish (agar !isMe bo'lsa)
-  const { data: otherProfileResponse } = useQuery({
+  const {
+    data: otherProfileResponse,
+    isLoading: isOtherProfileLoading,
+    error: otherProfileError,
+    refetch: refetchOtherProfile,
+  } = useQuery({
     queryKey: ["otherUserProfile", cleanUsername],
     queryFn: () => getUserProfileById(cleanUsername),
     enabled: !isMe && Boolean(cleanUsername),
     staleTime: 1000 * 60 * 2,
+    // Foydalanuvchi topilmasa (404) qayta urinish befoyda
+    retry: (failureCount, err) => err?.status !== 404 && failureCount < 2,
   });
 
   // Faol foydalanuvchi ob'ekti
@@ -219,6 +228,24 @@ function Profil() {
   });
 
   const myQuizzes = isMe ? myQuizzesResponse?.games || [] : [];
+
+  // Boshqa foydalanuvchining faqat OMMAVIY viktorinalari (shaxsiylari server tomonidan chiqarilmaydi)
+  const otherUserId = !isMe && u?._id ? String(u._id) : "";
+  const { data: otherQuizzesResponse, isLoading: isOtherQuizzesLoading } =
+    useQuery({
+      queryKey: ["userPublicQuizzes", otherUserId],
+      queryFn: () => getPublicQuizGames({ host: otherUserId }),
+      enabled: Boolean(otherUserId),
+      staleTime: 1000 * 60 * 2,
+    });
+  // Ikkinchi himoya: faqat shu profil egasining ommaviy viktorinalari qoladi
+  const otherPublicQuizzes = (otherQuizzesResponse?.games || []).filter(
+    (q) => {
+      if (q.isPublic === false) return false;
+      const ownerId = q.author?._id ?? q.host?._id ?? q.host;
+      return ownerId != null && String(ownerId) === otherUserId;
+    },
+  );
   const [startingQuizId, setStartingQuizId] = useState(null);
   const [openQuizMenuId, setOpenQuizMenuId] = useState(null);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState(null); // { type: 'quiz' | 'baraban', id, title }
@@ -394,25 +421,18 @@ function Profil() {
   }, [isPhotoModalOpen, editProfilePic]);
 
   // Foydalanuvchi to'liq ismi (Faqat shu ochilgan foydalanuvchiniki!)
+  // Ism o'rniga hech qachon username ko'rsatilmaydi — username alohida (@handle) chiqadi
   const fullName = useMemo(() => {
-    if (!isMe) {
-      if (u && (u.firstName || u.lastName)) {
-        return `${u.firstName || ""} ${u.lastName || ""}`.trim();
-      }
-      if (u?.telegramUsername) {
-        return `@${u.telegramUsername}`;
-      }
-      return cleanUsername ? `@${cleanUsername}` : "Foydalanuvchi";
-    }
-
-    // Faqat o'zimizning profilimiz bo'lsa
     if (u && (u.firstName || u.lastName)) {
       return `${u.firstName || ""} ${u.lastName || ""}`.trim();
     }
-    const stored = getStoredAuthUser(null);
-    if (stored?.name) return stored.name;
-    return u?.telegramUsername || "Foydalanuvchi";
-  }, [u, isMe, cleanUsername]);
+    if (isMe) {
+      const stored = getStoredAuthUser(null);
+      const storedName = `${stored?.firstName || ""} ${stored?.lastName || ""}`.trim();
+      if (storedName) return storedName;
+    }
+    return "Foydalanuvchi";
+  }, [u, isMe]);
 
   // Reytingdagi aniq o'rni
   const computedRank = useMemo(() => {
@@ -461,11 +481,11 @@ function Profil() {
 
   const profileData = {
     name: fullName,
+    // Faqat serverdan kelgan haqiqiy username (URL dagi matn ishlatilmaydi)
     username:
       u?.username ||
       u?.telegramUsername ||
-      (cleanUsername.length === 24 ? "us" : cleanUsername) ||
-      "user",
+      (isMe ? currentLoggedUser?.username || "" : ""),
     profilePic: formatAvatarUrl(u?.profilePic),
     coverImage: resolveCoverBanner(u?.coverImage).id,
     coverSrc: resolveCoverBanner(u?.coverImage).src,
@@ -656,6 +676,62 @@ function Profil() {
     },
   ];
 
+  // Boshqa foydalanuvchi profili: yuklanmaguncha yoki topilmasa soxta ma'lumot ko'rsatmaymiz
+  if (!isMe && !u) {
+    if (isOtherProfileLoading) {
+      return <PageLoader />;
+    }
+
+    const notFound = !otherProfileError || otherProfileError.status === 404;
+    return (
+      <div className="profile-page">
+        <div className="profile-not-found" role="alert">
+          <div className="profile-not-found-emoji" aria-hidden="true">
+            {notFound ? "🔍" : "⚠️"}
+          </div>
+          <h1 className="profile-not-found-title">
+            {notFound ? "Foydalanuvchi topilmadi" : "Profilni yuklab bo'lmadi"}
+          </h1>
+          <p className="profile-not-found-text">
+            {notFound ? (
+              <>
+                <strong>@{cleanUsername}</strong> nomli foydalanuvchi mavjud
+                emas yoki username o'zgartirilgan.
+              </>
+            ) : (
+              "Server bilan bog'lanishda xatolik yuz berdi. Birozdan so'ng qayta urinib ko'ring."
+            )}
+          </p>
+          <div className="profile-not-found-actions">
+            {!notFound && (
+              <button
+                type="button"
+                className="profile-not-found-btn primary"
+                onClick={() => refetchOtherProfile()}
+              >
+                Qayta urinish
+              </button>
+            )}
+            <button
+              type="button"
+              className={`profile-not-found-btn ${notFound ? "primary" : ""}`}
+              onClick={() => navigate("/reytinglar")}
+            >
+              Reytinglarga o'tish
+            </button>
+            <button
+              type="button"
+              className="profile-not-found-btn"
+              onClick={() => navigate("/")}
+            >
+              Bosh sahifa
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="profile-page">
       {/* Profile Header Card */}
@@ -704,7 +780,11 @@ function Profil() {
             <div className="profile-user-headline">
               <div className="profile-name-group">
                 <h1 className="profile-fullname">{profileData.name}</h1>
-                <span className="profile-handle">@{profileData.username}</span>
+                {profileData.username && (
+                  <span className="profile-handle">
+                    @{profileData.username}
+                  </span>
+                )}
 
                 {/* DARAJA VA MAKTAB/INSTITUT NISHONLARI */}
                 <div className="profile-badges-row">
@@ -826,6 +906,149 @@ function Profil() {
               <span>Saqlanganlar</span>
             </button>
           </div>
+        </div>
+      )}
+
+      {/* BOSHQA FOYDALANUVCHI: faqat ommaviy viktorinalar */}
+      {!isMe && (
+        <div className="profile-quizzes-section">
+          <div className="profile-posts-header">
+            <div className="profile-section-heading">
+              <span
+                className="profile-section-icon-box quiz-section-icon"
+                aria-hidden="true"
+              >
+                <Gamepad2 size={18} strokeWidth={2.2} />
+              </span>
+              <div>
+                <h3 className="profile-section-title">Ommaviy viktorinalar</h3>
+              </div>
+            </div>
+          </div>
+
+          {isOtherQuizzesLoading ? (
+            <div className="profile-quizzes-grid" aria-busy="true">
+              {[0, 1].map((i) => (
+                <div
+                  key={i}
+                  className="profile-quiz-card skeleton"
+                  style={{ minHeight: 150 }}
+                />
+              ))}
+            </div>
+          ) : otherPublicQuizzes.length > 0 ? (
+            <div className="profile-quizzes-grid">
+              {otherPublicQuizzes.map((quiz) => {
+                const isTf = quiz.gameMode === "true_false";
+                const isMixed = quiz.gameMode === "mixed";
+                const modeClass = isTf
+                  ? "mode-tf"
+                  : isMixed
+                    ? "mode-mixed"
+                    : "mode-live";
+                const ModeIcon = isTf ? CircleCheck : isMixed ? Layers : Zap;
+                const modeLabel = isTf
+                  ? "True / False"
+                  : isMixed
+                    ? "Hatify Live · Aralash"
+                    : "Hatify Live";
+
+                return (
+                  <div
+                    key={quiz._id}
+                    className={`profile-quiz-card ${modeClass}`}
+                  >
+                    <div className="quiz-card-top">
+                      <div className="quiz-card-identity">
+                        <span
+                          className={`quiz-mode-icon-box ${modeClass}`}
+                          aria-hidden="true"
+                        >
+                          <ModeIcon size={17} strokeWidth={2.2} />
+                        </span>
+                        <span className={`quiz-mode-label ${modeClass}`}>
+                          {modeLabel}
+                        </span>
+                      </div>
+                      <div className="quiz-card-top-right">
+                        <span
+                          className="quiz-play-count"
+                          title={`${quiz.playCount || 0} marta o'ynalgan`}
+                        >
+                          <Eye size={14} strokeWidth={2} aria-hidden="true" />
+                          <span>{quiz.playCount || 0} marta</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="quiz-card-body">
+                      <h4 className="profile-quiz-title">{quiz.title}</h4>
+                      {quiz.description && (
+                        <p className="profile-quiz-desc">{quiz.description}</p>
+                      )}
+                    </div>
+
+                    <div className="profile-quiz-meta">
+                      <span className="quiz-meta-item">
+                        <Calendar size={14} strokeWidth={2} aria-hidden="true" />
+                        <span>
+                          {new Date(quiz.createdAt).toLocaleDateString("uz-UZ")}
+                        </span>
+                      </span>
+                      {Number(quiz.questionCount) > 0 && (
+                        <>
+                          <span className="quiz-meta-sep" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="quiz-meta-item">
+                            <ListChecks
+                              size={14}
+                              strokeWidth={2}
+                              aria-hidden="true"
+                            />
+                            <span>{quiz.questionCount} ta savol</span>
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="profile-quiz-actions">
+                      <button
+                        type="button"
+                        className="quiz-host-btn"
+                        onClick={() => handleStartLiveQuiz(quiz._id)}
+                        disabled={startingQuizId === quiz._id}
+                      >
+                        {startingQuizId === quiz._id ? (
+                          <>
+                            <Loader2
+                              size={15}
+                              className="quiz-btn-spin"
+                              aria-hidden="true"
+                            />
+                            <span>Ochilmoqda...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play size={15} strokeWidth={2.2} aria-hidden="true" />
+                            <span>Boshlash</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="profile-empty-tab quiz-empty-card">
+              <div className="empty-tab-icon-box" aria-hidden="true">
+                <ClipboardList size={28} strokeWidth={1.8} />
+              </div>
+              <h4>Ommaviy viktorinalar yo'q</h4>
+              <p>Bu foydalanuvchi hali ommaviy viktorina joylamagan.</p>
+            </div>
+          )}
         </div>
       )}
 

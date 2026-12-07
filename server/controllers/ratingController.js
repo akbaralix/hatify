@@ -34,10 +34,7 @@ function compareUsers(a, b) {
 function toRatingEntry(u, rank) {
   const name =
     `${u.firstName || ""} ${u.lastName || ""}`.trim() || "Foydalanuvchi";
-  const username =
-    u.username ||
-    u.telegramUsername ||
-    (u._id ? `user_${u._id.toString().slice(-4)}` : "foydalanuvchi");
+  const username = u.username || u.telegramUsername || "";
 
   return {
     id: u._id.toString(),

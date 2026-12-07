@@ -34,7 +34,7 @@ function handleAvatarError(e) {
 /** Profil manzili: haqiqiy username bo'lsa @username, aks holda ID orqali. */
 function getProfilePath(user) {
   const handle = (user?.username || "").replace(/^@/, "").trim();
-  if (handle && handle !== "user" && !handle.startsWith("user_")) {
+  if (handle) {
     return `/@${handle}`;
   }
   const uid = user?.id || user?._id;
@@ -80,7 +80,9 @@ function PodiumItem({ user, rank, clickableProps }) {
           <div className={`podium-rank-badge ${tone}`}>{rank}</div>
         </div>
         <h3 className="podium-user-name">{user.name}</h3>
-        <span className="podium-user-handle">@{user.username}</span>
+        {user.username && (
+          <span className="podium-user-handle">@{user.username}</span>
+        )}
         {user.level && <span className="podium-user-level">{user.level}</span>}
         <div className={`podium-xp-pill ${tone}-pill`}>
           <Icon aria-hidden="true" />
@@ -122,8 +124,9 @@ function LeaderboardRow({ user, isMe, clickableProps, className = "" }) {
             {isMe && <span className="you-pill">Siz</span>}
           </div>
           <span className="user-subhandle">
-            @{user.username}
-            {user.level ? ` · ${user.level}` : ""}
+            {user.username ? `@${user.username}` : ""}
+            {user.username && user.level ? " · " : ""}
+            {user.level || ""}
           </span>
         </div>
       </div>
