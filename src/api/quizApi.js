@@ -32,6 +32,9 @@ export async function getPublicQuizGames(params = {}) {
   if (params.mode && params.mode !== "all") {
     searchParams.set("mode", params.mode);
   }
+  if (params.host) {
+    searchParams.set("host", String(params.host));
+  }
   const qs = searchParams.toString();
   return apiClient(`/api/quiz/public${qs ? `?${qs}` : ""}`);
 }

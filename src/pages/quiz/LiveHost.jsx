@@ -15,9 +15,6 @@ import {
   FaArrowLeft,
   FaVolumeUp,
   FaVolumeMute,
-  FaCaretUp,
-  FaCircle,
-  FaSquare,
   FaCopy,
   FaBars,
   FaTimes,
@@ -31,7 +28,7 @@ import {
   FaPowerOff,
   FaLink,
 } from "react-icons/fa";
-import { FaDiamond } from "react-icons/fa6";
+import { OPTION_COLORS, TRUE_FALSE_COLORS } from "./optionColors.jsx";
 import { toast } from "react-toastify";
 import { sfx } from "../../utils/soundEffects.js";
 import { getAuthToken, getStoredAuthUser } from "../../utils/authSession.js";
@@ -67,48 +64,6 @@ const QUIZ_BACKGROUNDS = [
   { id: "science", label: "Fizika & Kimyo", src: quizBgScience },
 ];
 
-const OPTION_COLORS = [
-  {
-    bg: "rgb(226, 68, 92)",
-    text: "#ffffff",
-    shape: <FaCaretUp />,
-    name: "Qizil",
-  },
-  {
-    bg: "rgb(0, 115, 234)",
-    text: "#ffffff",
-    shape: <FaDiamond />,
-    name: "Ko'k",
-  },
-  {
-    bg: "rgb(199, 116, 0)",
-    text: "#ffffff",
-    shape: <FaCircle />,
-    name: "Sariq",
-  },
-  {
-    bg: "rgb(0, 133, 77)",
-    text: "#ffffff",
-    shape: <FaSquare />,
-    name: "Yashil",
-  },
-];
-
-const TRUE_FALSE_COLORS = [
-  {
-    bg: "rgb(0, 133, 77)",
-    text: "#ffffff",
-    shape: <FaCheck />,
-    name: "To'g'ri",
-  },
-  {
-    bg: "rgb(226, 68, 92)",
-    text: "#ffffff",
-    shape: <FaTimes />,
-    name: "Noto'g'ri",
-  },
-];
-
 export default function LiveHost() {
   const { sessionId } = useParams();
   const navigate = useNavigate();
@@ -121,6 +76,7 @@ export default function LiveHost() {
   const [creatorId, setCreatorId] = useState(null);
   const [players, setPlayers] = useState([]);
   const [qrDataUrl, setQrDataUrl] = useState("");
+  const [isQrZoomed, setIsQrZoomed] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [waitAudioIndex, setWaitAudioIndex] = useState(0);
 
@@ -507,7 +463,7 @@ export default function LiveHost() {
 
       if (data.pin) {
         const joinUrl = `${window.location.origin}/live/${data.pin}`;
-        QRCode.toDataURL(joinUrl, { width: 220, margin: 1 })
+        QRCode.toDataURL(joinUrl, { width: 900, margin: 1 })
           .then((url) => setQrDataUrl(url))
           .catch(console.error);
       }
@@ -952,6 +908,7 @@ export default function LiveHost() {
       setIsFullscreen(Boolean(document.fullscreenElement));
     };
     const onKeyDown = (e) => {
+      if (e.key === "Escape") setIsQrZoomed(false);
       if (e.key === "Escape" && isMenuOpen) {
         setIsMenuOpen(false);
         setConfirmEndStep(false);
@@ -1189,12 +1146,57 @@ export default function LiveHost() {
             </div>
 
             {qrDataUrl && (
-              <div className="lobby-qr-box">
+              <button
+                type="button"
+                className="lobby-qr-box"
+                onClick={() => setIsQrZoomed(true)}
+                title="Kattalashtirish"
+                aria-label="QR kodni kattalashtirish"
+              >
                 <img src={qrDataUrl} alt="QR kod" className="lobby-qr-img" />
                 <span className="qr-caption">Kamera orqali skanerlang</span>
-              </div>
+              </button>
             )}
           </div>
+
+          <AnimatePresence>
+            {isQrZoomed && qrDataUrl && (
+              <motion.div
+                className="qr-zoom-overlay"
+                role="dialog"
+                aria-modal="true"
+                aria-label="QR kod"
+                onClick={() => setIsQrZoomed(false)}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+              >
+                <motion.div
+                  className="qr-zoom-card"
+                  onClick={(e) => e.stopPropagation()}
+                  initial={{ scale: 0.85, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.9, opacity: 0 }}
+                  transition={{ type: "spring", stiffness: 320, damping: 26 }}
+                >
+                  <button
+                    type="button"
+                    className="qr-zoom-close"
+                    onClick={() => setIsQrZoomed(false)}
+                    aria-label="Yopish"
+                  >
+                    <FaTimes />
+                  </button>
+                  <img src={qrDataUrl} alt="QR kod" className="qr-zoom-img" />
+                  <span className="qr-zoom-caption">
+                    Kamera orqali skanerlang
+                  </span>
+                  {pin && <span className="qr-zoom-pin">PIN: {pin}</span>}
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <div className="lobby-players-section">
             <div className="lobby-players-grid">

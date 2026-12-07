@@ -216,7 +216,7 @@
 .ommaviy-section-icon {
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: 10px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -226,7 +226,7 @@
 }
 
 .ommaviy-section-icon.community {
-  background: var(--color-success-dark);
+  background: var(--color-success);
   color: var(--bg-card);
 }
 

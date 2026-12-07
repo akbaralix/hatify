@@ -35,9 +35,9 @@
 }
 
 .login-logo-img {
-  width: 130px;
-  height: 130px;
-  margin: 0 auto 16px auto;
+  height: auto;
+  width: 150px;
+  margin: 0 auto 10px auto;
 }
 
 .login-logo-img img {

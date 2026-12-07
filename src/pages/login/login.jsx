@@ -10,7 +10,7 @@ import {
   checkTelegramSession,
   registerTelegramUser,
 } from "../../api/authApi.js";
-import logo from "../../assets/hatify-logo.png";
+import logo from "../../assets/hatify_black_logo.png";
 import telegramImg from "../../assets/telegram.png";
 import "./login.css";
 import ModalOverlay from "../../components/ModalOverlay/ModalOverlay.jsx";
@@ -134,9 +134,7 @@ function Login() {
         setStepTelegram(true);
         startPolling(res.token);
       } else {
-        toast.error(
-          res?.message || "Telegram sessiyasini boshlab bo'lmadi.",
-        );
+        toast.error(res?.message || "Telegram sessiyasini boshlab bo'lmadi.");
       }
     } catch (err) {
       toast.error(
