@@ -11,32 +11,56 @@ import {
   findMemoryQuizzesByHost,
   findMemoryUserByIdentifier,
   findMemoryUserByTelegramId,
-  findMemoryUsernameConflict,
   saveMemoryUser,
 } from "../db/memoryStore.js";
 import { env, JWT_SECRET } from "../config/env.js";
 import { getBotUsername } from "../bot/bot.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
-import { ensureUsername, RESERVED_USERNAMES } from "../utils/username.js";
+import {
+  ensureUsername,
+  findUsernameConflict,
+  getUsernameFormatError,
+  normalizeUsernameInput,
+  RESERVED_USERNAMES,
+} from "../utils/username.js";
+import { calculateLevel } from "../utils/levels.js";
+import { AUTH_COOKIE_NAME, DAY_MS, MINUTE_MS, STUDY_PLACES } from "../config/constants.js";
 
-function sanitizePublicUser(user, rank) {
+const JWT_TTL = "30d";
+const AUTH_COOKIE_MAX_AGE_MS = 30 * DAY_MS;
+const LOGIN_SESSION_TTL_MS = 10 * MINUTE_MS;
+const ALREADY_REGISTERED_MSG = "Bu Telegram hisob allaqachon ro'yxatdan o'tgan.";
+const LOGIN_LINK_USED_RESPONSE = Object.freeze({
+  success: false,
+  verified: false,
+  expired: true,
+  message: "Login havolasi allaqachon ishlatilgan.",
+});
+
+/** Mijozga yuborishdan oldin ichki (maxfiy) maydonlarsiz oddiy obyekt nusxasi. */
+function toPlainUser(user) {
   const obj = user.toObject ? user.toObject() : { ...user };
-  delete obj.telegramId;
   delete obj.recentQuizSessions;
   delete obj.__v;
+  return obj;
+}
+
+function sanitizePublicUser(user, rank) {
+  const obj = toPlainUser(user);
+  delete obj.telegramId;
   obj.isPro = hasActivePro(obj);
+  obj.level = calculateLevel(obj.xp || 0);
   if (rank !== undefined) obj.rank = rank;
   return obj;
 }
 
 function sanitizeSelfUser(user, rank) {
-  const obj = user.toObject ? user.toObject() : { ...user };
-  delete obj.recentQuizSessions;
-  delete obj.__v;
+  const obj = toPlainUser(user);
   const activePro = hasActivePro(obj);
   obj.isPro = activePro;
   obj.proUntil = activePro ? obj.proUntil || null : null;
+  obj.level = calculateLevel(obj.xp || 0);
   if (rank !== undefined) obj.rank = rank;
   return obj;
 }
@@ -55,11 +79,9 @@ const generateJwtToken = (user) => {
       telegramId: user.telegramId,
     },
     JWT_SECRET,
-    { expiresIn: "30d" },
+    { expiresIn: JWT_TTL },
   );
 };
-
-const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 function isSecureRequest(req) {
   return (
@@ -69,26 +91,39 @@ function isSecureRequest(req) {
   );
 }
 
-function setAuthCookie(req, res, token) {
-  if (!token) return;
+function getAuthCookieOptions(req) {
   const isHttps = isSecureRequest(req);
-  res.cookie("hatify_token", token, {
+  return {
     httpOnly: true,
     sameSite: isHttps ? "none" : "lax",
     secure: isHttps,
     path: "/",
-    maxAge: THIRTY_DAYS_MS,
+  };
+}
+
+function setAuthCookie(req, res, token) {
+  if (!token) return;
+  res.cookie(AUTH_COOKIE_NAME, token, {
+    ...getAuthCookieOptions(req),
+    maxAge: AUTH_COOKIE_MAX_AGE_MS,
   });
 }
 
 function clearAuthCookie(req, res) {
-  const isHttps = isSecureRequest(req);
-  res.clearCookie("hatify_token", {
-    httpOnly: true,
-    sameSite: isHttps ? "none" : "lax",
-    secure: isHttps,
-    path: "/",
-  });
+  res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions(req));
+}
+
+function sendAlreadyRegistered(res) {
+  return res.status(409).json({ success: false, message: ALREADY_REGISTERED_MSG });
+}
+
+/** Login muvaffaqiyatli yakunlanganda: username, JWT, rank va cookie ni tayyorlaydi. */
+async function issueLoginForUser(req, res, user) {
+  await ensureUsername(user);
+  const token = generateJwtToken(user);
+  const rank = await calculateUserRank(user);
+  setAuthCookie(req, res, token);
+  return { token, user: sanitizeSelfUser(user, rank) };
 }
 
 // 1. Telegram login sessiyasini boshlash
@@ -96,7 +131,7 @@ export const initTelegramSession = async (req, res) => {
   try {
     res.set("Cache-Control", "no-store");
     const rawToken = crypto.randomBytes(20).toString("hex");
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 daqiqa
+    const expiresAt = new Date(Date.now() + LOGIN_SESSION_TTL_MS);
 
     if (isDbConnected()) {
       const session = new OTP({
@@ -191,12 +226,7 @@ export const checkTelegramSession = async (req, res) => {
     }
 
     if (session.isClaimed) {
-      return res.json({
-        success: false,
-        verified: false,
-        expired: true,
-        message: "Login havolasi allaqachon ishlatilgan.",
-      });
+      return res.json(LOGIN_LINK_USED_RESPONSE);
     }
 
     const cleanTelegramId = String(session.telegramId);
@@ -215,31 +245,18 @@ export const checkTelegramSession = async (req, res) => {
           { returnDocument: "after" },
         );
         if (!claimed) {
-          return res.json({
-            success: false,
-            verified: false,
-            expired: true,
-            message: "Login havolasi allaqachon ishlatilgan.",
-          });
+          return res.json(LOGIN_LINK_USED_RESPONSE);
         }
       } else {
         session.isClaimed = true;
       }
 
-      await ensureUsername(user);
-
-      const jwtToken = generateJwtToken(user);
-      const rank = await calculateUserRank(user);
-      const userObj = sanitizeSelfUser(user, rank);
-
-      setAuthCookie(req, res, jwtToken);
-
+      const login = await issueLoginForUser(req, res, user);
       return res.json({
         success: true,
         verified: true,
         isNewUser: false,
-        token: jwtToken,
-        user: userObj,
+        ...login,
       });
     }
 
@@ -295,8 +312,7 @@ export const registerTelegramUser = async (req, res) => {
       });
     }
 
-    const allowedPlaces = new Set(["institut", "maktab", "ustoz"]);
-    if (!allowedPlaces.has(studyPlace)) {
+    if (!STUDY_PLACES.includes(studyPlace)) {
       return res.status(400).json({
         success: false,
         message: "Noto'g'ri ta'lim maskani tanlandi.",
@@ -366,10 +382,7 @@ export const registerTelegramUser = async (req, res) => {
     if (dbOnline) {
       const existingUser = await User.findOne({ telegramId: cleanTelegramId });
       if (existingUser) {
-        return res.status(409).json({
-          success: false,
-          message: "Bu Telegram hisob allaqachon ro'yxatdan o'tgan.",
-        });
+        return sendAlreadyRegistered(res);
       }
 
       user = new User({
@@ -386,20 +399,14 @@ export const registerTelegramUser = async (req, res) => {
         await user.save();
       } catch (saveErr) {
         if (saveErr?.code === 11000) {
-          return res.status(409).json({
-            success: false,
-            message: "Bu Telegram hisob allaqachon ro'yxatdan o'tgan.",
-          });
+          return sendAlreadyRegistered(res);
         }
         throw saveErr;
       }
     } else {
       const existing = findMemoryUserByTelegramId(cleanTelegramId);
       if (existing) {
-        return res.status(409).json({
-          success: false,
-          message: "Bu Telegram hisob allaqachon ro'yxatdan o'tgan.",
-        });
+        return sendAlreadyRegistered(res);
       }
       user = saveMemoryUser({
         telegramId: cleanTelegramId,
@@ -412,19 +419,11 @@ export const registerTelegramUser = async (req, res) => {
       });
     }
 
-    await ensureUsername(user);
-
-    const jwtToken = generateJwtToken(user);
-    const rank = await calculateUserRank(user);
-    const userObj = sanitizeSelfUser(user, rank);
-
-    setAuthCookie(req, res, jwtToken);
-
+    const login = await issueLoginForUser(req, res, user);
     return res.status(201).json({
       success: true,
       message: "Muvaffaqiyatli ro'yxatdan o'tdingiz!",
-      token: jwtToken,
-      user: userObj,
+      ...login,
     });
   } catch (error) {
     console.error("Register telegram user xatosi:", error);
@@ -552,46 +551,16 @@ export const updateProfile = async (req, res) => {
           message: "Username noto'g'ri formatda.",
         });
       }
-      const cleanUsername = username.replace(/^@/, "").trim().toLowerCase();
+      const cleanUsername = normalizeUsernameInput(username);
       if (cleanUsername) {
-        if (cleanUsername.length < 3) {
-          return res.status(400).json({
-            success: false,
-            message: "Username kamida 3 ta belgidan iborat bo'lishi kerak.",
-          });
+        const formatError = getUsernameFormatError(cleanUsername);
+        if (formatError) {
+          return res.status(400).json({ success: false, message: formatError });
         }
-        const validRegex = /^[a-z0-9_]{3,30}$/;
-        if (!validRegex.test(cleanUsername)) {
-          return res.status(400).json({
-            success: false,
-            message:
-              "Username faqat lotin harflari, raqamlar va pastki chiziq (_) dan iborat bo'lishi kerak.",
-          });
-        }
-        if (RESERVED_USERNAMES.has(cleanUsername)) {
-          return res.status(400).json({
-            success: false,
-            message: "Bu username band!",
-          });
-        }
-
-        // Boshqa foydalanuvchida bor-yo'qligini tekshirish
-        const existingUser = dbOnline
-          ? await User.findOne({
-              _id: { $ne: user._id },
-              $or: [
-                { username: cleanUsername },
-                {
-                  telegramUsername: new RegExp(
-                    `^${escapeRegex(cleanUsername)}$`,
-                    "i",
-                  ),
-                },
-              ],
-            })
-          : findMemoryUsernameConflict(cleanUsername, user._id);
-
-        if (existingUser) {
+        if (
+          RESERVED_USERNAMES.has(cleanUsername) ||
+          (await findUsernameConflict(cleanUsername, user._id))
+        ) {
           return res.status(400).json({
             success: false,
             message: "Bu username band!",
@@ -604,10 +573,7 @@ export const updateProfile = async (req, res) => {
     }
 
     if (typeof bio === "string") user.bio = bio.trim().slice(0, 300);
-    if (
-      typeof studyPlace === "string" &&
-      ["institut", "maktab", "ustoz"].includes(studyPlace)
-    ) {
+    if (typeof studyPlace === "string" && STUDY_PLACES.includes(studyPlace)) {
       user.studyPlace = studyPlace;
     }
     if (typeof course === "string" && course.trim()) {
@@ -648,23 +614,13 @@ export const checkUsernameAvailability = async (req, res) => {
         message: "Username noto'g'ri formatda.",
       });
     }
-    const cleanUsername = rawUsername.replace(/^@/, "").trim().toLowerCase();
-
-    if (!cleanUsername || cleanUsername.length < 3) {
+    const cleanUsername = normalizeUsernameInput(rawUsername);
+    const formatError = getUsernameFormatError(cleanUsername);
+    if (formatError) {
       return res.status(400).json({
         success: false,
         available: false,
-        message: "Username kamida 3 ta belgidan iborat bo'lishi kerak.",
-      });
-    }
-
-    const validRegex = /^[a-z0-9_]{3,30}$/;
-    if (!validRegex.test(cleanUsername)) {
-      return res.status(400).json({
-        success: false,
-        available: false,
-        message:
-          "Username faqat lotin harflari, raqamlar va pastki chiziq (_) dan iborat bo'lishi kerak.",
+        message: formatError,
       });
     }
 
@@ -692,29 +648,7 @@ export const checkUsernameAvailability = async (req, res) => {
       });
     }
 
-    let existingUser = null;
-    if (isDbConnected()) {
-      const query = {
-        $or: [
-          { username: cleanUsername },
-          {
-            telegramUsername: new RegExp(
-              `^${escapeRegex(cleanUsername)}$`,
-              "i",
-            ),
-          },
-        ],
-      };
-
-      if (req.user?._id) {
-        query._id = { $ne: req.user._id };
-      }
-
-      existingUser = await User.findOne(query);
-    } else {
-      existingUser = findMemoryUsernameConflict(cleanUsername, req.user?._id);
-    }
-
+    const existingUser = await findUsernameConflict(cleanUsername, req.user?._id);
     if (existingUser) {
       return res.json({
         success: true,

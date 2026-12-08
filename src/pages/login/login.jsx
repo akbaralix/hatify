@@ -17,14 +17,53 @@ import telegramImg from "../../assets/telegram.png";
 import "./login.css";
 import ModalOverlay from "../../components/ModalOverlay/ModalOverlay.jsx";
 import { getAuthToken, setAuthSession } from "../../utils/authSession.js";
+import { DEFAULT_AVATAR_IMAGES } from "../../utils/defaultAvatars.js";
+import { findCenteredChildIndex } from "../../utils/carousel.js";
 
-const images = Object.values(
-  import.meta.glob("../../assets/user/*.{png,jpg,jpeg,webp}", {
-    eager: true,
-    import: "default",
-  }),
-);
 
+const POLL_FIRST_DELAY_MS = 1500;
+const POLL_INTERVAL_MS = 1800;
+const POLL_RETRY_DELAY_MS = 2500;
+/** Botga o'tish havolasi bosilgach, foydalanuvchi qaytishini kutmasdan tekshirish. */
+const POLL_AFTER_BOT_OPEN_MS = 1200;
+const REDIRECT_DELAY_MS = 600;
+const NAME_MIN_LENGTH = 2;
+const NAME_MAX_LENGTH = 30;
+
+const STUDY_OPTIONS = [
+  {
+    value: "institut",
+    emoji: "🎓",
+    title: "Institut / Universitet",
+    description: "Oliy ta'lim talabalari uchun",
+  },
+  {
+    value: "maktab",
+    emoji: "🏫",
+    title: "O'quvchi",
+    description: "Umumta'lim maktabi o'quvchilari uchun",
+  },
+  {
+    value: "ustoz",
+    emoji: "👩‍💼",
+    title: "Ustoz",
+    description: "O'qituvchi va murabbiylar uchun",
+  },
+];
+
+// Ustozlar uchun kurs/sinf so'ralmaydi
+const COURSE_OPTIONS = {
+  institut: {
+    title: "Nechinchi kursda o‘qiysiz?",
+    courses: ["1-kurs", "2-kurs", "3-kurs", "4-kurs", "5-kurs", "6-kurs"],
+  },
+  maktab: {
+    title: "Nechinchi sinfda o‘qiysiz?",
+    courses: ["9-sinf", "10-sinf", "11-sinf"],
+  },
+};
+
+/** Telegram'dagi "chiroyli" matematik shriftli harflarni oddiy lotin harflariga qaytaradi. */
 const normalizeTelegramText = (text) => {
   if (!text) return "";
   return text
@@ -67,8 +106,8 @@ function Login() {
   const [userData, setUserData] = useState({
     firstName: "",
     lastName: "",
-    profilePic: images[0] || "", // Agar rasmlar bo'lsa, birinchisini default qilib qo'yish xavfsizroq
-    studyPlace: "", // "institut" | "maktab"
+    profilePic: DEFAULT_AVATAR_IMAGES[0] || "", // Agar rasmlar bo'lsa, birinchisini default qilib qo'yish xavfsizroq
+    studyPlace: "", // "institut" | "maktab" | "ustoz"
     course: "", // "1-kurs", "9-sinf" va h.k.
   });
 
@@ -155,7 +194,7 @@ function Login() {
     activeTokenRef.current = currentToken;
     setIsWaitingTg(true);
 
-    const scheduleNext = (delayMs = 1800) => {
+    const scheduleNext = (delayMs = POLL_INTERVAL_MS) => {
       if (activeTokenRef.current !== currentToken) return;
       if (pollingRef.current) {
         clearTimeout(pollingRef.current);
@@ -176,7 +215,7 @@ function Login() {
       }
 
       inFlightRef.current = true;
-      let nextDelay = 1800;
+      let nextDelay = POLL_INTERVAL_MS;
       let shouldContinue = true;
 
       try {
@@ -207,7 +246,7 @@ function Login() {
             );
             navTimerRef.current = setTimeout(() => {
               navigate("/");
-            }, 600);
+            }, REDIRECT_DELAY_MS);
           } else if (res.isNewUser && res.telegramData) {
             // 2. Foydalanuvchi yangi -> Bosqichlarga (step) o'tadi
             setTelegramInfo({
@@ -223,7 +262,7 @@ function Login() {
               profilePic:
                 res.telegramData.profilePic ||
                 prev.profilePic ||
-                images[0] ||
+                DEFAULT_AVATAR_IMAGES[0] ||
                 "",
             }));
             setStepTelegram(false);
@@ -246,7 +285,7 @@ function Login() {
           );
           return;
         }
-        nextDelay = 2500;
+        nextDelay = POLL_RETRY_DELAY_MS;
       } finally {
         inFlightRef.current = false;
         if (shouldContinue && activeTokenRef.current === currentToken) {
@@ -256,7 +295,7 @@ function Login() {
     };
 
     pollNowRef.current = runCheck;
-    scheduleNext(1500);
+    scheduleNext(POLL_FIRST_DELAY_MS);
   };
 
   // Step 1: Ism va Familiyani tasdiqlash
@@ -271,13 +310,13 @@ function Login() {
       return;
     }
 
-    if (firstName.length > 30 || lastName.length > 30) {
-      toast.warning("Ism yoki familiya 30 ta belgidan oshmasligi kerak.");
+    if (firstName.length > NAME_MAX_LENGTH || lastName.length > NAME_MAX_LENGTH) {
+      toast.warning(`Ism yoki familiya ${NAME_MAX_LENGTH} ta belgidan oshmasligi kerak.`);
       return;
     }
 
-    if (firstName.length < 2 || lastName.length < 2) {
-      toast.warning("Ism va familiya 2 ta belgidan kam bo'lmasligi kerak.");
+    if (firstName.length < NAME_MIN_LENGTH || lastName.length < NAME_MIN_LENGTH) {
+      toast.warning(`Ism va familiya ${NAME_MIN_LENGTH} ta belgidan kam bo'lmasligi kerak.`);
       return;
     }
 
@@ -333,7 +372,7 @@ function Login() {
         toast.success("Ro'yxatdan o'tish muvaffaqiyatli yakunlandi! 🎉");
         navTimerRef.current = setTimeout(() => {
           navigate("/");
-        }, 600);
+        }, REDIRECT_DELAY_MS);
       }
     } catch (err) {
       toast.error(err.message || "Ro'yxatdan o'tishda xatolik yuz berdi.");
@@ -345,28 +384,7 @@ function Login() {
   // Scroll qilinganda qoq markazdagi rasmni aniqlash
   const handleScroll = () => {
     if (!containerRef.current) return;
-    const container = containerRef.current;
-
-    // Konteynerning o'rtasini topamiz
-    const containerCenter = container.scrollLeft + container.offsetWidth / 2;
-
-    const buttons = container.querySelectorAll(".profile-img-btn");
-    let closestIndex = 0;
-    let minDistance = Infinity;
-
-    buttons.forEach((btn, index) => {
-      // Har bir tugmaning markaziy nuqtasi
-      const btnCenter = btn.offsetLeft + btn.offsetWidth / 2;
-      const distance = Math.abs(containerCenter - btnCenter);
-
-      // Qaysi biri konteyner markaziga yaqinroq ekanini topamiz
-      if (distance < minDistance) {
-        minDistance = distance;
-        closestIndex = index;
-      }
-    });
-
-    setActiveIndex(closestIndex);
+    setActiveIndex(findCenteredChildIndex(containerRef.current, ".profile-img-btn"));
   };
 
   // Modal ochilganda birinchi marta o'rtadagi elementni aniqlab olish
@@ -443,7 +461,7 @@ function Login() {
               }
               setTimeout(() => {
                 pollNowRef.current?.();
-              }, 1200);
+              }, POLL_AFTER_BOT_OPEN_MS);
             }}
           >
             <FaTelegram />
@@ -542,62 +560,27 @@ function Login() {
             O'zingizga mos darslik va viktorinalarni saralash uchun kerak.
           </p>
 
-          <div
-            onClick={() =>
-              setUserData({
-                ...userData,
-                studyPlace: "institut",
-                course: "",
-              })
-            }
-            className={`study-option ${
-              userData.studyPlace === "institut" ? "active-study" : ""
-            }`}
-          >
-            <span className="study-emoji">🎓</span>
-            <div className="study-info">
-              <h4>Institut / Universitet</h4>
-              <p>Oliy ta'lim talabalari uchun</p>
+          {STUDY_OPTIONS.map((option) => (
+            <div
+              key={option.value}
+              onClick={() =>
+                setUserData({
+                  ...userData,
+                  studyPlace: option.value,
+                  course: "",
+                })
+              }
+              className={`study-option ${
+                userData.studyPlace === option.value ? "active-study" : ""
+              }`}
+            >
+              <span className="study-emoji">{option.emoji}</span>
+              <div className="study-info">
+                <h4>{option.title}</h4>
+                <p>{option.description}</p>
+              </div>
             </div>
-          </div>
-
-          <div
-            onClick={() =>
-              setUserData({
-                ...userData,
-                studyPlace: "maktab",
-                course: "",
-              })
-            }
-            className={`study-option ${
-              userData.studyPlace === "maktab" ? "active-study" : ""
-            }`}
-          >
-            <span className="study-emoji">🏫</span>
-            <div className="study-info">
-              <h4>O'quvchi</h4>
-              <p>Umumta'lim maktabi o'quvchilari uchun</p>
-            </div>
-          </div>
-
-          <div
-            onClick={() =>
-              setUserData({
-                ...userData,
-                studyPlace: "ustoz",
-                course: "",
-              })
-            }
-            className={`study-option ${
-              userData.studyPlace === "ustoz" ? "active-study" : ""
-            }`}
-          >
-            <span className="study-emoji">👩‍💼</span>
-            <div className="study-info">
-              <h4>Ustoz</h4>
-              <p>O'qituvchi va murabbiylar uchun</p>
-            </div>
-          </div>
+          ))}
 
           <button
             type="button"
@@ -624,33 +607,10 @@ function Login() {
         <div className="study-curses">
           <div className="step-badge">3 / 3 - Bosqich</div>
 
-          {/* INSTITUT KURSLARI */}
-          {userData.studyPlace === "institut" && (
+          {COURSE_OPTIONS[userData.studyPlace] && (
             <div className="study-curses-grid">
-              <h3>Nechinchi kursda o‘qiysiz?</h3>
-              {["1-kurs", "2-kurs", "3-kurs", "4-kurs", "5-kurs", "6-kurs"].map(
-                (c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    className={userData.course === c ? "active-course" : ""}
-                    onClick={() => {
-                      setUserData({ ...userData, course: c });
-                      handleCompleteRegistration(c);
-                    }}
-                  >
-                    {c}
-                  </button>
-                ),
-              )}
-            </div>
-          )}
-
-          {/* MAKTAB SINFLARI */}
-          {userData.studyPlace === "maktab" && (
-            <div className="study-curses-grid">
-              <h3>Nechinchi sinfda o‘qiysiz?</h3>
-              {["9-sinf", "10-sinf", "11-sinf"].map((c) => (
+              <h3>{COURSE_OPTIONS[userData.studyPlace].title}</h3>
+              {COURSE_OPTIONS[userData.studyPlace].courses.map((c) => (
                 <button
                   key={c}
                   type="button"
@@ -698,7 +658,7 @@ function Login() {
               ref={containerRef}
               onScroll={handleScroll}
             >
-              {images.map((image, index) => {
+              {DEFAULT_AVATAR_IMAGES.map((image, index) => {
                 const isActive = index === activeIndex;
                 return (
                   <button

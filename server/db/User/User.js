@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { STUDY_PLACES } from "../../config/constants.js";
 
 const userSchema = new mongoose.Schema(
   {
@@ -42,7 +43,7 @@ const userSchema = new mongoose.Schema(
     },
     studyPlace: {
       type: String,
-      enum: ["institut", "maktab", "ustoz"],
+      enum: STUDY_PLACES,
       required: true,
     },
     course: {

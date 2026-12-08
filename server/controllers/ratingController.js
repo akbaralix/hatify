@@ -3,25 +3,14 @@ import { isDbConnected } from "../db/db.js";
 import { listMemoryUsers } from "../db/memoryStore.js";
 import { calculateUserRank } from "./authController.js";
 import { clampInt } from "../utils/validators.js";
+import { getFullName } from "../utils/userFormat.js";
+import { calculateLevel } from "../utils/levels.js";
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 200;
 
 const LEADERBOARD_FIELDS =
   "firstName lastName username telegramUsername profilePic xp solvedQuizzes studyPlace course createdAt";
-
-// Darajani hisoblash yordamchi funksiyasi
-const LEVELS = [
-  [15000, "Grandmaster 🏆"],
-  [10000, "Akademik 🎓"],
-  [6000, "Master 🌟"],
-  [3000, "Bilimdon ⚡"],
-  [1000, "Izlanuvchi 🔍"],
-  [300, "Harakatdagi 🚀"],
-];
-
-export const calculateLevel = (xp = 0) =>
-  LEVELS.find(([min]) => xp >= min)?.[1] || "Boshlovchi 🌱";
 
 function compareUsers(a, b) {
   if ((b.xp || 0) !== (a.xp || 0)) return (b.xp || 0) - (a.xp || 0);
@@ -32,8 +21,7 @@ function compareUsers(a, b) {
 }
 
 function toRatingEntry(u, rank) {
-  const name =
-    `${u.firstName || ""} ${u.lastName || ""}`.trim() || "Foydalanuvchi";
+  const name = getFullName(u) || "Foydalanuvchi";
   const username = u.username || u.telegramUsername || "";
 
   return {

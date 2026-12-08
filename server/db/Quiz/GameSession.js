@@ -49,6 +49,8 @@ const gameSessionSchema = new mongoose.Schema(
     players: [playerSchema],
     reactionsEnabled: { type: Boolean, default: true },
     isLocked: { type: Boolean, default: false },
+    // Kahoot uslubi: o'yinchi ekranida savol/variant matnlari yashirilib, faqat shakllar qoladi
+    hideTextOnPlayers: { type: Boolean, default: false },
     backgroundTheme: { type: String, default: "default" },
     startedAt: { type: Date, default: null },
     endedAt: { type: Date, default: null },

@@ -14,7 +14,6 @@ import {
   getAdminKeyboard,
   getAdminReplyKeyboard,
 } from "./admin.js";
-import { setSocketIO } from "../services/analyticsService.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
 import { env } from "../config/env.js";
 
@@ -33,15 +32,24 @@ export function getBotUsername() {
   return env.telegram.botUsername;
 }
 
-export async function ensureBotUsername() {
-  return env.telegram.botUsername;
+/** /start dan keyingi parametr (saytdagi login sessiya tokeni). */
+function extractStartParam(ctx) {
+  if (typeof ctx.match === "string" && ctx.match.trim()) {
+    return ctx.match.trim();
+  }
+  const parts = ctx.message?.text?.split(" ") || [];
+  return parts.length > 1 ? parts.slice(1).join(" ").trim() : null;
 }
 
-export default function startBot(io = null) {
-  if (io) {
-    setSocketIO(io);
-  }
+function findUserByTelegramId(telegramId, dbOnline) {
+  return dbOnline
+    ? User.findOne({ telegramId })
+    : findMemoryUserByTelegramId(telegramId);
+}
 
+const MAX_LAUNCH_RETRIES = 12;
+
+export default function startBot() {
   const token = env.telegram.botToken;
 
   if (!token) {
@@ -54,11 +62,10 @@ export default function startBot(io = null) {
   }
 
   try {
-    const adminChatId = getAdminChatId();
     bot = new Telegraf(token);
 
     // Admin boshqaruv panelini ulash
-    handleRegisterAdmin(bot, adminChatId);
+    handleRegisterAdmin(bot);
 
     // /start komandasi
     bot.command("start", async (ctx) => {
@@ -71,13 +78,7 @@ export default function startBot(io = null) {
         ctx.from?.last_name || ctx.message?.from?.last_name || "";
       const username = ctx.from?.username || ctx.message?.from?.username || "";
 
-      let tokenParam = typeof ctx.match === "string" ? ctx.match.trim() : null;
-      if (!tokenParam && ctx.message?.text) {
-        const parts = ctx.message.text.split(" ");
-        if (parts.length > 1) {
-          tokenParam = parts.slice(1).join(" ").trim();
-        }
-      }
+      const tokenParam = extractStartParam(ctx);
 
       try {
         const dbOnline = isDbConnected();
@@ -85,7 +86,7 @@ export default function startBot(io = null) {
         // Tokensiz /start bosilgan holat
         if (!tokenParam) {
           // Agar foydalanuvchi Admin bo'lsa, pastki admin tugmalari va Inline Panelni ko'rsatish
-          if (isUserAdmin(telegramId, getAdminChatId())) {
+          if (isUserAdmin(telegramId)) {
             await ctx.reply(
               `👑 <b>Assalomu alaykum, Hurmatli Admin!</b> 👋\n\n` +
                 `Hatify platformasi boshqaruv tizimiga xush kelibsiz. Barcha admin bo'limlari quyidagi tugmalarda joylashgan.`,
@@ -102,9 +103,7 @@ export default function startBot(io = null) {
             return;
           }
 
-          const existingUser = dbOnline
-            ? await User.findOne({ telegramId })
-            : findMemoryUserByTelegramId(telegramId);
+          const existingUser = await findUserByTelegramId(telegramId, dbOnline);
           if (existingUser) {
             const { appUrl } = env;
             const replyExtra = appUrl
@@ -183,9 +182,7 @@ export default function startBot(io = null) {
           Object.assign(session, verifiedUpdate);
         }
 
-        const existingUser = dbOnline
-          ? await User.findOne({ telegramId })
-          : findMemoryUserByTelegramId(telegramId);
+        const existingUser = await findUserByTelegramId(telegramId, dbOnline);
 
         let replyText = `✅ <b>Telegram hisobingiz muvaffaqiyatli tasdiqlandi!</b>\n\n`;
         replyText += `Salom, <b>${escapeHtml(firstName)}</b> 👋\n\n`;
@@ -204,7 +201,7 @@ export default function startBot(io = null) {
           try {
             await bot.telegram.sendMessage(
               targetAdminChatId,
-              `✅ Telegram bot orqali tasdiqlandi: <a href="tg://user?id=${telegramId}">${escapeHtml(firstName)}</a> (@${username || "—"})`,
+              `✅ Telegram bot orqali tasdiqlandi: <a href="tg://user?id=${telegramId}">${escapeHtml(firstName)}</a> (@${escapeHtml(username) || "—"})`,
               { parse_mode: "HTML" }
             );
           } catch {
@@ -226,8 +223,6 @@ export default function startBot(io = null) {
       ])
       .catch(() => {});
 
-    ensureBotUsername().catch(() => {});
-
     const launchBotWithRetry = async (attempt = 0) => {
       if (!bot) return;
       try {
@@ -243,7 +238,7 @@ export default function startBot(io = null) {
           `⚠️ Telegram bot polling xatosi (urinish ${attempt + 1}):`,
           msg
         );
-        if (isConflict && attempt < 12) {
+        if (isConflict && attempt < MAX_LAUNCH_RETRIES) {
           const delayMs = Math.min(2000 + attempt * 2000, 10000);
           clearTimeout(launchRetryTimer);
           launchRetryTimer = setTimeout(() => {

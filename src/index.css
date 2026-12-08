@@ -23,9 +23,9 @@
   --primary-hover: #5555df;
   --primary-active: #4b4bc9;
   --primary-deep: #595ad4;
-  --primary-light: #dbdbff; /* pastel-lavender */
+  --primary-light: #f8f8f8; /* pastel-lavender */
   --primary-soft: #edf1fc; /* chip-mist */
-  --primary-border: #c9c9ff;
+  --primary-border: #dbdbdc;
   --primary-text: #5034ff; /* link */
   --tg-cyan: #6161ff;
   --tg-deep: #323338;
@@ -192,9 +192,9 @@
   --primary-hover: #9584e6;
   --primary-active: #7663d4;
   --primary-deep: #766ac8; /* chiquvchi xabar pufakchasi */
-  --primary-light: #60569e;
-  --primary-soft: #8d77da; /* faol tab foni */
-  --primary-border: #4b4370;
+  --primary-light: #333;
+  --primary-soft: #333; /* faol tab foni */
+  --primary-border: #393939;
   --primary-text: #a395f0; /* havola / aksentli matn (AA kontrast) */
   --tg-cyan: #a395f0;
   --tg-bubble-in: #212121;

@@ -4,6 +4,7 @@ import ProtectedRoute from "../components/ProtectedRoute/ProtectedRoute.jsx";
 import ErrorBoundary from "../components/ErrorBoundary/ErrorBoundary.jsx";
 import PageLoader from "../components/PageLoader/PageLoader.jsx";
 import { useAuthToken } from "../hooks/useAuth.js";
+import { isFullscreenRoute } from "./routeConfig.js";
 
 // Har bir sahifa alohida chunk sifatida yuklanadi — dastlabki JS hajmi keskin kamayadi
 const Login = lazy(() => import("../pages/login/login.jsx"));
@@ -22,8 +23,6 @@ const BarabanPlay = lazy(() =>
 );
 const SlaydYaratish = lazy(() => import("../pages/slayd/slaydyaratish.jsx"));
 const Ommaviy = lazy(() => import("../pages/ommaviy/Ommaviy.jsx"));
-
-const FULLSCREEN_PREFIXES = ["/quiz/host", "/live", "/quiz/builder", "/login"];
 
 // Faqat avtorizatsiyadan o'tganlar uchun sahifalar (path → komponent)
 const PROTECTED_ROUTES = [
@@ -54,9 +53,7 @@ function LoginRoute() {
 function Router() {
   const token = useAuthToken();
   const location = useLocation();
-  const isFullScreen = FULLSCREEN_PREFIXES.some((p) =>
-    location.pathname.startsWith(p),
-  );
+  const isFullScreen = isFullscreenRoute(location.pathname);
 
   return (
     <ErrorBoundary resetKey={location.pathname}>

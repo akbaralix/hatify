@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import confetti from "canvas-confetti";
 import {
@@ -17,38 +17,49 @@ import {
 } from "react-icons/io5";
 import { toast } from "react-toastify";
 import SpinWheel from "./SpinWheel.jsx";
-import { WHEEL_COLORS } from "./barabanUtils.js";
+import {
+  ACTIVE_BARABAN_KEY,
+  DEFAULT_BARABAN_TITLE,
+  WHEEL_COLORS,
+  getBarabanStorageKey,
+  getOptionLetter,
+} from "./barabanUtils.js";
+import { formatOrdinal } from "../../../utils/format.js";
+import { prefersReducedMotion } from "../../../utils/motion.js";
 import { sfx } from "../../../utils/soundEffects.js";
 import { parseStoredJson } from "../../../utils/storageMigration.js";
 import "./BarabanPlay.css";
+
+const DEMO_GAME_ID = "demo";
+
+/** URL dagi o'yin, bo'lmasa oxirgi faol o'yin, u ham bo'lmasa bo'sh demo o'yin. */
+function loadInitialGame(id) {
+  let saved = null;
+  if (id) {
+    saved = localStorage.getItem(getBarabanStorageKey(id));
+  }
+  if (!saved) {
+    saved = localStorage.getItem(ACTIVE_BARABAN_KEY);
+  }
+
+  const parsed = parseStoredJson(saved, null);
+  if (parsed) return parsed;
+
+  return {
+    id: DEMO_GAME_ID,
+    title: DEFAULT_BARABAN_TITLE,
+    names: [],
+    removeWinner: true,
+    questions: [],
+  };
+}
 
 export default function BarabanPlay() {
   const { id } = useParams();
   const navigate = useNavigate();
   const wheelRef = useRef(null);
 
-  const getInitialGame = () => {
-    let saved = null;
-    if (id) {
-      saved = localStorage.getItem(`hatify_baraban_${id}`);
-    }
-    if (!saved) {
-      saved = localStorage.getItem("hatify_active_baraban");
-    }
-
-    const parsed = parseStoredJson(saved, null);
-    if (parsed) return parsed;
-
-    return {
-      id: "demo",
-      title: "Aylanuvchi Baraban",
-      names: [],
-      removeWinner: true,
-      questions: [],
-    };
-  };
-
-  const [game] = useState(() => getInitialGame());
+  const [game] = useState(() => loadInitialGame(id));
   const [activeNames, setActiveNames] = useState(() =>
     Array.isArray(game?.names) ? game.names : [],
   );
@@ -84,18 +95,16 @@ export default function BarabanPlay() {
 
     sfx.playFanfare();
 
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-
-    if (!prefersReducedMotion) {
+    if (!prefersReducedMotion()) {
       try {
         confetti({
           particleCount: 75,
           spread: 68,
           origin: { y: 0.58 },
         });
-      } catch {}
+      } catch {
+        // Konfetti — faqat bezak; xatosi o'yinga ta'sir qilmasin
+      }
     }
 
     if (game?.questions && game.questions.length > 0) {
@@ -234,6 +243,7 @@ export default function BarabanPlay() {
   ]);
 
   const roundNumber = selectedHistory.length + 1;
+  const editPath = `/oyinlar/baraban/create${game?.id && game.id !== DEMO_GAME_ID ? `?id=${game.id}` : ""}`;
 
   return (
     <div className="baraban-play-page">
@@ -251,7 +261,7 @@ export default function BarabanPlay() {
           </button>
           <div>
             <h1 className="play-title">
-              {game?.title || "Aylanuvchi Baraban"}
+              {game?.title || DEFAULT_BARABAN_TITLE}
             </h1>
             <p className="play-meta-line tabular-nums">
               <span>{activeNames.length} ta faol</span>
@@ -294,11 +304,7 @@ export default function BarabanPlay() {
           <button
             type="button"
             className="baraban-secondary-btn"
-            onClick={() =>
-              navigate(
-                `/oyinlar/baraban/create${game?.id && game.id !== "demo" ? `?id=${game.id}` : ""}`,
-              )
-            }
+            onClick={() => navigate(editPath)}
           >
             <IoSettingsOutline /> Tahrirlash
           </button>
@@ -342,11 +348,7 @@ export default function BarabanPlay() {
                   <button
                     type="button"
                     className="baraban-primary-btn"
-                    onClick={() =>
-                      navigate(
-                        `/oyinlar/baraban/create${game?.id && game.id !== "demo" ? `?id=${game.id}` : ""}`,
-                      )
-                    }
+                    onClick={() => navigate(editPath)}
                   >
                     <IoSettingsOutline /> Qatnashchi qo‘shish
                   </button>
@@ -434,7 +436,7 @@ export default function BarabanPlay() {
                 {selectedHistory.map((entry, idx) => (
                   <div key={idx} className="history-row">
                     <span className="history-order tabular-nums">
-                      {String(idx + 1).padStart(2, "0")}.
+                      {formatOrdinal(idx)}.
                     </span>
                     <span className="history-name">{entry.name}</span>
                     {entry.answerStatus === "correct" && (
@@ -523,7 +525,7 @@ export default function BarabanPlay() {
                           onClick={() => handleAnswerSelect(idx)}
                         >
                           <span className="opt-char">
-                            {String.fromCharCode(65 + idx)}
+                            {getOptionLetter(idx)}
                           </span>
                           <span className="opt-text">{opt}</span>
                           {answeredQuestion && isCorrect && (

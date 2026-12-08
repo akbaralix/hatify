@@ -23,13 +23,9 @@ export async function checkUsernameAvailability(username) {
 }
 
 /**
- * Profil ma'lumotlarini olish (O'zimniki)
+ * Profil ma'lumotlarini olish (O'zimniki) — /api/auth/me bilan bir xil so'rov
  */
-export async function getUserProfile() {
-  return await apiClient("/api/auth/me", {
-    method: "GET",
-  });
-}
+export { getMe as getUserProfile } from "./authApi.js";
 
 /**
  * Boshqa foydalanuvchi profilini olish (ID yoki username orqali)

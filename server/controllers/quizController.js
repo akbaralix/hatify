@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import { Type } from "@google/genai";
 import QuizGame from "../db/Quiz/QuizGame.js";
 import GameSession from "../db/Quiz/GameSession.js";
 import { isDbConnected } from "../db/db.js";
@@ -19,18 +18,39 @@ import {
   updateMemoryQuizByIdAndHost,
 } from "../db/memoryStore.js";
 import { clearSessionTimers, endGameByHost } from "../socket/gameSocket.js";
-import { createGeminiClient } from "../utils/geminiClient.js";
-import { hasActivePro } from "../db/User/User.js";
-import { searchTopicImages } from "../services/slideImageService.js";
+import { escapeRegex, isValidObjectId } from "../utils/validators.js";
 import {
-  clampInt,
-  escapeRegex,
-  isValidObjectId as isValidDbId,
-} from "../utils/validators.js";
+  clampQuestionPoints,
+  clampTimeLimitSec,
+  deriveGameMode,
+} from "../utils/quizRules.js";
+import { buildQuizAuthor } from "../utils/userFormat.js";
+import {
+  ACTIVE_SESSION_STATUSES,
+  QUIZ_GAME_MODES,
+} from "../config/constants.js";
+
+const QUIZ_NOT_FOUND = "Viktorina topilmadi";
+const SESSION_NOT_FOUND = "Sessiya topilmadi";
+const SERVER_ERROR = "Server xatosi";
+const PIN_NOT_FOUND = "Bunday PIN topilmadi yoki o'yin tugagan";
+const PUBLIC_QUIZZES_LIMIT = 80;
+const PIN_CREATE_ATTEMPTS = 6;
+const MEMORY_PIN_ATTEMPTS = 20;
 
 // 6 raqamli noyob PIN yaratish (kriptografik tasodifiy — taxmin qilib bo'lmaydi)
 function generatePin() {
   return String(crypto.randomInt(100000, 1000000));
+}
+
+/** Ikkala savol turi uchun umumiy maydonlar: vaqt, ball va izoh. */
+function normalizeQuestionMeta(q) {
+  return {
+    timeLimit: clampTimeLimitSec(q.timeLimit),
+    points: clampQuestionPoints(q.points),
+    explanation:
+      typeof q.explanation === "string" ? q.explanation.trim().slice(0, 500) : "",
+  };
 }
 
 function normalizeAndValidateQuizPayload(body = {}) {
@@ -78,12 +98,7 @@ function normalizeAndValidateQuizPayload(body = {}) {
         text: q.text.trim().slice(0, 500),
         options: [optTrue, optFalse],
         correctIndex: rawCorrect,
-        timeLimit: clampInt(q.timeLimit, 5, 120, 20),
-        points: clampInt(q.points, 50, 1000, 100),
-        explanation:
-          typeof q.explanation === "string"
-            ? q.explanation.trim().slice(0, 500)
-            : "",
+        ...normalizeQuestionMeta(q),
       });
       continue;
     }
@@ -126,32 +141,15 @@ function normalizeAndValidateQuizPayload(body = {}) {
       text: q.text.trim().slice(0, 500),
       options: nonEmptyEntries.map((entry) => entry.opt.slice(0, 200)),
       correctIndex: mappedCorrectIndex,
-      timeLimit: clampInt(q.timeLimit, 5, 120, 20),
-      points: clampInt(q.points, 50, 1000, 100),
-      explanation:
-        typeof q.explanation === "string"
-          ? q.explanation.trim().slice(0, 500)
-          : "",
+      ...normalizeQuestionMeta(q),
     });
   }
-
-  const allTrueFalse = normalizedQuestions.every(
-    (item) => item.type === "true_false",
-  );
-  const someTrueFalse = normalizedQuestions.some(
-    (item) => item.type === "true_false",
-  );
-  const gameMode = allTrueFalse
-    ? "true_false"
-    : someTrueFalse
-      ? "mixed"
-      : "quiz";
 
   const normalizedPayload = {
     title: title.trim().slice(0, 100),
     description:
       typeof description === "string" ? description.trim().slice(0, 500) : "",
-    gameMode,
+    gameMode: deriveGameMode(normalizedQuestions),
     questionCount: normalizedQuestions.length,
     questions: normalizedQuestions,
   };
@@ -187,7 +185,7 @@ export async function createQuizGame(req, res) {
     res.status(201).json({ success: true, quiz });
   } catch (err) {
     console.error("createQuizGame error:", err);
-    res.status(500).json({ error: "Server xatosi" });
+    res.status(500).json({ error: SERVER_ERROR });
   }
 }
 
@@ -202,7 +200,7 @@ export async function getMyQuizGames(req, res) {
     res.json({ games });
   } catch (err) {
     console.error("getMyQuizGames error:", err);
-    res.status(500).json({ error: "Server xatosi" });
+    res.status(500).json({ error: SERVER_ERROR });
   }
 }
 
@@ -210,8 +208,8 @@ export async function getMyQuizGames(req, res) {
 export async function getQuizGameById(req, res) {
   try {
     const dbOnline = isDbConnected();
-    if (dbOnline && !isValidDbId(req.params.id)) {
-      return res.status(404).json({ error: "Viktorina topilmadi" });
+    if (dbOnline && !isValidObjectId(req.params.id)) {
+      return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
     const quiz = dbOnline
       ? await QuizGame.findOne({
@@ -219,11 +217,11 @@ export async function getQuizGameById(req, res) {
           host: req.user._id,
         })
       : findMemoryQuizByIdAndHost(req.params.id, req.user._id);
-    if (!quiz) return res.status(404).json({ error: "Viktorina topilmadi" });
+    if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
     res.json({ quiz });
   } catch (err) {
     console.error("getQuizGameById error:", err);
-    res.status(500).json({ error: "Server xatosi" });
+    res.status(500).json({ error: SERVER_ERROR });
   }
 }
 
@@ -231,8 +229,8 @@ export async function getQuizGameById(req, res) {
 export async function updateQuizGame(req, res) {
   try {
     const dbOnline = isDbConnected();
-    if (dbOnline && !isValidDbId(req.params.id)) {
-      return res.status(404).json({ error: "Viktorina topilmadi" });
+    if (dbOnline && !isValidObjectId(req.params.id)) {
+      return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
     const { error, data } = normalizeAndValidateQuizPayload(req.body);
     if (error) {
@@ -246,11 +244,11 @@ export async function updateQuizGame(req, res) {
           { returnDocument: "after", runValidators: true },
         )
       : updateMemoryQuizByIdAndHost(req.params.id, req.user._id, data);
-    if (!quiz) return res.status(404).json({ error: "Viktorina topilmadi" });
+    if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
     res.json({ success: true, quiz });
   } catch (err) {
     console.error("updateQuizGame error:", err);
-    res.status(500).json({ error: "Server xatosi" });
+    res.status(500).json({ error: SERVER_ERROR });
   }
 }
 
@@ -258,8 +256,8 @@ export async function updateQuizGame(req, res) {
 export async function deleteQuizGame(req, res) {
   try {
     const dbOnline = isDbConnected();
-    if (dbOnline && !isValidDbId(req.params.id)) {
-      return res.status(404).json({ error: "Viktorina topilmadi" });
+    if (dbOnline && !isValidObjectId(req.params.id)) {
+      return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
     const quiz = dbOnline
       ? await QuizGame.findOneAndDelete({
@@ -268,11 +266,11 @@ export async function deleteQuizGame(req, res) {
           isOfficial: { $ne: true },
         })
       : deleteMemoryQuizByIdAndHost(req.params.id, req.user._id);
-    if (!quiz) return res.status(404).json({ error: "Viktorina topilmadi" });
+    if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
     res.json({ success: true });
   } catch (err) {
     console.error("deleteQuizGame error:", err);
-    res.status(500).json({ error: "Server xatosi" });
+    res.status(500).json({ error: SERVER_ERROR });
   }
 }
 
@@ -280,8 +278,8 @@ export async function deleteQuizGame(req, res) {
 export async function toggleQuizVisibility(req, res) {
   try {
     const dbOnline = isDbConnected();
-    if (dbOnline && !isValidDbId(req.params.id)) {
-      return res.status(404).json({ error: "Viktorina topilmadi" });
+    if (dbOnline && !isValidObjectId(req.params.id)) {
+      return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
 
     const requestedPublic =
@@ -294,7 +292,7 @@ export async function toggleQuizVisibility(req, res) {
         isOfficial: { $ne: true },
       }).select("_id isPublic");
       if (!existing) {
-        return res.status(404).json({ error: "Viktorina topilmadi" });
+        return res.status(404).json({ error: QUIZ_NOT_FOUND });
       }
       const nextPublic =
         requestedPublic !== undefined
@@ -314,13 +312,13 @@ export async function toggleQuizVisibility(req, res) {
       requestedPublic,
     );
     if (!updatedMem) {
-      return res.status(404).json({ error: "Viktorina topilmadi" });
+      return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
     const { questions: _q, ...safeQuiz } = updatedMem;
     return res.json({ success: true, quiz: safeQuiz });
   } catch (err) {
     console.error("toggleQuizVisibility error:", err);
-    res.status(500).json({ error: "Server xatosi" });
+    res.status(500).json({ error: SERVER_ERROR });
   }
 }
 
@@ -331,7 +329,7 @@ export async function getPublicQuizGames(req, res) {
       typeof req.query?.q === "string" ? req.query.q.trim().slice(0, 80) : "";
     const rawMode =
       typeof req.query?.mode === "string" ? req.query.mode.trim() : "";
-    const modeFilter = ["quiz", "true_false", "mixed"].includes(rawMode)
+    const modeFilter = QUIZ_GAME_MODES.includes(rawMode)
       ? rawMode
       : "";
     // Muayyan foydalanuvchining ommaviy viktorinalari (profil sahifasi uchun)
@@ -342,7 +340,7 @@ export async function getPublicQuizGames(req, res) {
     }
 
     if (isDbConnected()) {
-      if (rawHost && !isValidDbId(rawHost)) {
+      if (rawHost && !isValidObjectId(rawHost)) {
         return res.json({ games: [] });
       }
       const filter = { isPublic: true, isOfficial: { $ne: true } };
@@ -364,30 +362,17 @@ export async function getPublicQuizGames(req, res) {
           "firstName lastName username telegramUsername profilePic",
         )
         .sort({ playCount: -1, createdAt: -1 })
-        .limit(80)
+        .limit(PUBLIC_QUIZZES_LIMIT)
         .lean();
 
       const games = docs.map((doc) => {
         const hostObj =
           doc.host && typeof doc.host === "object" ? doc.host : null;
-        const fullName = hostObj
-          ? `${hostObj.firstName || ""} ${hostObj.lastName || ""}`.trim()
-          : "";
-        const username = (
-          hostObj?.username ||
-          hostObj?.telegramUsername ||
-          ""
-        ).replace(/^@/, "");
         return {
           ...doc,
           host: hostObj?._id || doc.host,
           isPublic: true,
-          author: {
-            _id: hostObj?._id || null,
-            name: fullName || (username ? `@${username}` : "Hatify a'zosi"),
-            username,
-            profilePic: hostObj?.profilePic || "",
-          },
+          author: buildQuizAuthor(hostObj),
         };
       });
 
@@ -411,601 +396,160 @@ export async function getPublicQuizGames(req, res) {
     return res.json({ games });
   } catch (err) {
     console.error("getPublicQuizGames error:", err);
-    res.status(500).json({ error: "Server xatosi" });
-  }
-}
-
-// ===================== AI QUIZ GENERATOR =====================
-
-export async function generateAiQuiz(req, res) {
-  try {
-    const ai = createGeminiClient();
-    if (!ai) {
-      return res.status(503).json({
-        error:
-          "Serverda Gemini API kaliti sozlanmagan. Iltimos, Secrets bo'limidan GEMINI_API_KEY ni tekshiring.",
-      });
-    }
-
-    const {
-      topic,
-      count = 8,
-      difficulty = "o'rtacha",
-      timeLimit = 20,
-      questionFormat = "quiz",
-    } = req.body || {};
-
-    const cleanTopic = typeof topic === "string" ? topic.trim() : "";
-    if (!cleanTopic) {
-      return res.status(400).json({ error: "Iltimos, mavzu nomini kiriting" });
-    }
-
-    const safeCount = clampInt(count, 5, 25, 8);
-    const safeTimeLimit = clampInt(timeLimit, 5, 120, 20);
-    const safeFormat = ["quiz", "true_false", "mixed"].includes(questionFormat)
-      ? questionFormat
-      : "quiz";
-
-    const difficultyText =
-      difficulty === "oson"
-        ? "oson darajadagi"
-        : difficulty === "qiyin"
-          ? "murakkab, chuqur fikrlash talab qiladigan"
-          : difficulty === "aralash"
-            ? "har xil qiyinlikdagi (osondan qiyingacha)"
-            : "o'rtacha darajadagi";
-
-    let formatRules = "";
-    if (safeFormat === "true_false") {
-      formatRules = `BARCHA ${safeCount} ta savol Hatify uslubidagi "To'g'ri / Noto'g'ri" (True/False) formatida bo'lsin:
-- "type": "true_false"
-- "text": aniq fakt yoki fikr bayoni (masalan, "Yer Quyosh atrofida 365 kunda bir marta aylanadi" yoki chalg'ituvchi noto'g'ri bayon).
-- "options": aniq ["To'g'ri", "Noto'g'ri"]
-- "correctIndex": 0 (agar bayon to'g'ri bo'lsa) yoki 1 (agar bayon noto'g'ri bo'lsa). To'g'ri (0) va Noto'g'ri (1) javoblari taxminan teng va tasodifiy aralashtirilgan bo'lsin.`;
-    } else if (safeFormat === "mixed") {
-      formatRules = `Savollar ARALASH formatda bo'lsin (taxminan yarmi "quiz", yarmi "true_false"):
-1) "quiz" turidagi savollar uchun: "type": "quiz", aniq 4 ta qisqa variantli "options", "correctIndex" 0..3 oralig'ida aralashtirilgan.
-2) "true_false" turidagi savollar uchun: "type": "true_false", "options": ["To'g'ri", "Noto'g'ri"], "correctIndex": 0 ("To'g'ri") yoki 1 ("Noto'g'ri"), aniq fakt/bayon matni bilan.`;
-    } else {
-      formatRules = `BARCHA ${safeCount} ta savol 4 variantli test formatida bo'lsin:
-- "type": "quiz"
-- "options": aniq 4 ta qisqa va mantiqiy variant (1 ta to'g'ri va 3 ta chalg'ituvchi)
-- "correctIndex": 0, 1, 2 yoki 3 (to'g'ri javob har safar turli o'rinda bo'lsin).`;
-    }
-
-    const prompt = `Siz professional ta'lim va viktorina tuzish ekspertisiz. '${cleanTopic.slice(0, 180)}' mavzusida (${difficultyText}) o'zbek tilida aniq ${safeCount} ta sifatli savol tuzing.
-
-${formatRules}
-
-Har bir savolda "explanation" maydonida nima uchun bu javob to'g'riligi o'zbek tilida 1-2 gap bilan qisqa tushuntirilsin.`;
-
-    const response = await generateContentWithRetry(ai, {
-      model: "gemini-4-hydrogen",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              type: {
-                type: Type.STRING,
-                description: "Savol turi: 'quiz' yoki 'true_false'",
-              },
-              text: {
-                type: Type.STRING,
-                description: "Savol yoki bayon matni",
-              },
-              options: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
-                description:
-                  "Variantlar ro'yxati (quiz uchun 4 ta, true_false uchun ['To\\'g\\'ri', 'Noto\\'g\\'ri'])",
-              },
-              correctIndex: {
-                type: Type.INTEGER,
-                description: "To'g'ri javob indeksi (0 dan boshlanadi)",
-              },
-              explanation: {
-                type: Type.STRING,
-                description: "To'g'ri javob izohi",
-              },
-            },
-            required: ["text", "options", "correctIndex"],
-          },
-        },
-      },
-    });
-
-    const rawText = (response.text || "[]").trim();
-    const cleanedJson = rawText
-      .replace(/^```json\s*/i, "")
-      .replace(/^```\s*/, "")
-      .replace(/```$/, "")
-      .trim();
-
-    let parsed = JSON.parse(cleanedJson);
-    if (!Array.isArray(parsed) && parsed && typeof parsed === "object") {
-      parsed =
-        parsed.questions || parsed.tests || parsed.savollar || parsed.data || [];
-    }
-
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return res.status(502).json({
-        error: "AI javobidan savollar ro'yxatini ajratib bo'lmadi",
-      });
-    }
-
-    const normalized = parsed.slice(0, 25).map((item) => {
-      const detectedTrueFalse =
-        safeFormat === "true_false" ||
-        (safeFormat === "mixed" &&
-          (item?.type === "true_false" ||
-            (Array.isArray(item?.options) && item.options.length === 2)));
-
-      if (detectedTrueFalse) {
-        let idx = Number(item?.correctIndex);
-        if (idx !== 0 && idx !== 1) idx = 0;
-        return {
-          type: "true_false",
-          text: String(item?.text || "").trim(),
-          options: ["To'g'ri", "Noto'g'ri"],
-          correctIndex: idx,
-          timeLimit: safeTimeLimit,
-          points: 100,
-          explanation: item?.explanation ? String(item.explanation).trim() : "",
-        };
-      }
-
-      const rawOpts = Array.isArray(item?.options)
-        ? item.options.map((o) => String(o ?? "").trim()).filter(Boolean)
-        : [];
-      while (rawOpts.length < 4) {
-        rawOpts.push(`Variant ${rawOpts.length + 1}`);
-      }
-      const finalOpts = rawOpts.slice(0, 4);
-      let idx = Number(item?.correctIndex);
-      if (!Number.isInteger(idx) || idx < 0 || idx >= finalOpts.length) {
-        idx = 0;
-      }
-
-      return {
-        type: "quiz",
-        text: String(item?.text || "").trim(),
-        options: finalOpts,
-        correctIndex: idx,
-        timeLimit: safeTimeLimit,
-        points: 100,
-        explanation: item?.explanation ? String(item.explanation).trim() : "",
-      };
-    });
-
-    res.json({ success: true, questions: normalized });
-  } catch (err) {
-    console.error("generateAiQuiz error:", err);
-    const { status, error } = formatGeminiError(
-      err,
-      "AI orqali savollarni yaratishda xatolik yuz berdi",
-    );
-    res.status(status).json({ error });
-  }
-}
-
-async function generateContentWithRetry(ai, params, maxAttempts = 2) {
-  let lastErr;
-  const isTransientError = (err) => {
-    const status = Number(err?.status) || 0;
-    const msg = String(err?.message || "");
-    return (
-      status === 503 ||
-      status === 502 ||
-      status === 504 ||
-      msg.includes("UNAVAILABLE") ||
-      msg.includes("high demand")
-    );
-  };
-  const isQuotaError = (err) => {
-    const status = Number(err?.status) || 0;
-    const msg = String(err?.message || "");
-    return status === 429 || msg.includes("RESOURCE_EXHAUSTED");
-  };
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await ai.models.generateContent(params);
-    } catch (err) {
-      lastErr = err;
-      if (!isTransientError(err) || attempt === maxAttempts) {
-        break;
-      }
-      await new Promise((r) => setTimeout(r, 400 * attempt));
-    }
-  }
-
-  if (
-    params.model === "gemini-4-hydrogen" &&
-    (isTransientError(lastErr) || isQuotaError(lastErr))
-  ) {
-    console.warn(
-      `gemini-4-hydrogen failed (${Number(lastErr?.status) || "transient"}); falling back to gemini-3.1-flash-lite`,
-    );
-    return await ai.models.generateContent({
-      ...params,
-      model: "gemini-3.1-flash-lite",
-    });
-  }
-
-  throw lastErr;
-}
-
-function formatGeminiError(err, fallbackMsg) {
-  const rawMsg = String(err?.message || "");
-  const status = Number(err?.status) || 500;
-  if (
-    rawMsg.includes("API_KEY_INVALID") ||
-    rawMsg.includes("API key not valid") ||
-    status === 403 ||
-    rawMsg.includes("PERMISSION_DENIED")
-  ) {
-    return {
-      status: status === 403 ? 403 : 400,
-      error:
-        "Gemini API kaliti noto'g'ri yoki ruxsati yo'q. Iltimos, Settings > Secrets bo'limidan to'g'ri GEMINI_API_KEY ni tekshiring.",
-    };
-  }
-  if (status === 429 || rawMsg.includes("RESOURCE_EXHAUSTED")) {
-    return {
-      status: 429,
-      error:
-        "Gemini API limiti tugagan. Birozdan keyin urinib ko'ring yoki Settings > Secrets orqali faol kalit tanlang.",
-    };
-  }
-  if (status === 503 || rawMsg.includes("UNAVAILABLE")) {
-    return {
-      status: 503,
-      error:
-        "AI xizmati hozirda yuklama ostida. Iltimos, bir necha soniyadan so'ng qayta urinib ko'ring.",
-    };
-  }
-  return {
-    status: status >= 400 && status < 600 ? status : 500,
-    error: fallbackMsg,
-  };
-}
-
-// ===================== AI SLIDES GENERATOR =====================
-
-export async function generateAiSlides(req, res) {
-  try {
-    const ai = createGeminiClient();
-    if (!ai) {
-      return res.status(503).json({
-        error:
-          "Serverda Gemini API kaliti sozlanmagan. Iltimos, Secrets bo'limidan GEMINI_API_KEY ni tekshiring.",
-      });
-    }
-
-    const { topic, count = 8 } = req.body || {};
-    const cleanTopic = typeof topic === "string" ? topic.trim().slice(0, 300) : "";
-    if (!cleanTopic) {
-      return res
-        .status(400)
-        .json({ error: "Iltimos, taqdimot mavzusini kiriting" });
-    }
-
-    const safeCount = clampInt(count, 5, 20, 8);
-    if (safeCount > 12 && !hasActivePro(req.user)) {
-      return res.status(403).json({
-        code: "PRO_REQUIRED",
-        error:
-          "15 va 20 ta slaydli taqdimotlar faqat Pro obuna foydalanuvchilari uchun mavjud.",
-      });
-    }
-
-    const prompt = `Sen dunyo darajasidagi professional Gamma.app taqdimot dizayneri va analitigisan.
-Mavzu: "${cleanTopic}"
-Jami slaydlar soni: ${safeCount} ta.
-
-QAT'IY QOIDA: Barcha sahifalar bir xil bo'lib qolishi mutlaqo MUMKIN EMAS! Har bir slayd quyidagi Gamma layoutlaridan biriga ega bo'lsin:
-1. "cover" - Asosiy muqova (sarlavha, jozibali taglavha, 2 ta kirish fikri).
-2. "cards" - 3 ta mustaqil tahliliy karta (har birida o'z sarlavhasi va batafsil tushuntirish matni).
-3. "stats" - 3 ta muhim raqam/statistika (value: masalan "85%", "$2.4M", "3.5x"; label: ko'rsatkich nomi; desc: izoh).
-4. "split" - Matn va yonidagi tasvir (chapda sarlavha, chuqur fikrlar bulletlari, o'ngda tasvir kalit so'zi).
-5. "process" - 3 bosqichli jarayon (01, 02, 03 qadamlar, har birining nomi va tavsifi).
-6. "comparison" - 2 tomonlama taqqoslash (masalan: "An'anaviy usul" vs "Zamonaviy innovatsion usul", har birida 2-3 ta band).
-7. "conclusion" - Yakuniy xulosa (katta ilhomlantiruvchi iqtibos, asosiy xulosalar bulletlari).
-Har bir "cover" va "split" slaydida internetdan aniq rasm topish uchun shu slayd mazmuniga mos 2-4 ta inglizcha so'zdan iborat "imageKeyword" maydoni majburiy bo'lsin (masalan: "solar system planets", "artificial intelligence robotics", "modern university classroom").
-
-Slaydlar ketma-ketligi:
-- 1-slayd doimo "cover"
-- 2-slayd "cards" yoki "stats"
-- 3-slayd "split"
-- 4-slayd "process" yoki "comparison"
-- Keyingi slaydlar navbatma-navbat: "stats", "cards", "split", "comparison"
-- Oxirgi slayd "conclusion"
-
-Javobni FAQAT toza JSON massiv ko'rinishida qaytar (markdown va boshqa matnsiz):
-[
-  {
-    "id": 1,
-    "layout": "cover",
-    "badge": "Kirish",
-    "title": "Mavzu nomi",
-    "subtitle": "Kengroq tushuntirish va taqdimot g'oyasi",
-    "bullets": ["Asosiy maqsad va yo'nalish", "Kutilayotgan natijalar"],
-    "imageKeyword": "technology futuristic innovation concept"
-  },
-  {
-    "id": 2,
-    "layout": "cards",
-    "badge": "Asosiy Ustunlar",
-    "title": "Soha Yo'nalishlari",
-    "subtitle": "Uchta asosiy strategik yo'nalish tahlili",
-    "cards": [
-      { "title": "1-yo'nalish", "desc": "Batafsil tushuntirish..." },
-      { "title": "2-yo'nalish", "desc": "Batafsil tushuntirish..." },
-      { "title": "3-yo'nalish", "desc": "Batafsil tushuntirish..." }
-    ]
-  },
-  {
-    "id": 3,
-    "layout": "stats",
-    "badge": "Raqamlar va Dalillar",
-    "title": "Asosiy Ko'rsatkichlar",
-    "subtitle": "Sohadagi eng muhim tahliliy ma'lumotlar",
-    "stats": [
-      { "value": "85%", "label": "Samaradorlik", "desc": "Jarayonlarni optimallashtirish hisobiga" },
-      { "value": "2.4x", "label": "O'sish sur'ati", "desc": "So'nggi 3 yillik dinamika bo'yicha" },
-      { "value": "100+", "label": "Amaliy yechimlar", "desc": "Global bozorda joriy qilingan loyihalar" }
-    ]
-  },
-  {
-    "id": 4,
-    "layout": "split",
-    "badge": "Tafsilotlar",
-    "title": "Chuqur Tahlil",
-    "subtitle": "Amaliy tajriba va asosiy omillar",
-    "bullets": [
-      "Birinchi muhim tahliliy fikr va asos",
-      "Ikkinchi amaliy jihat va uning ahamiyati",
-      "Uchinchi istiqbolli imkoniyat"
-    ],
-    "imageKeyword": "business analytics strategy planning modern"
-  },
-  {
-    "id": 5,
-    "layout": "process",
-    "badge": "Bosqichlar",
-    "title": "Amalga Oshirish Rejasi",
-    "subtitle": "Muvaffaqiyatga eltuvchi qadamlar",
-    "steps": [
-      { "step": "01", "title": "Tadqiqot", "desc": "Dastlabki tahlil va rejalashtirish" },
-      { "step": "02", "title": "Ishlab chiqish", "desc": "Asosiy yechimni tayyorlash va testlash" },
-      { "step": "03", "title": "Kengaytirish", "desc": "To'liq joriy etish va monitoring" }
-    ]
-  },
-  {
-    "id": 6,
-    "layout": "comparison",
-    "badge": "Taqqoslash",
-    "title": "Yondashuvlar Qiyosi",
-    "subtitle": "Klassik va zamonaviy usullar farqi",
-    "columns": [
-      { "title": "An'anaviy usul", "points": ["Vaqt talab etadi", "Cheklangan moslashuvchanlik", "Qo'lda boshqaruv"] },
-      { "title": "Zamonaviy innovatsion usul", "points": ["Tezkor natija", "Yuqori samaradorlik", "To'liq avtomatlashtirish"] }
-    ]
-  },
-  {
-    "id": 7,
-    "layout": "conclusion",
-    "badge": "Xulosa",
-    "title": "Kelajak Istiqbollari",
-    "subtitle": "Asosiy xulosalar va navbatdagi qadamlar",
-    "quote": "Innovatsiyalar va to'g'ri strategiya ertangi kun muvaffaqiyatining mustahkam poydevoridir.",
-    "bullets": [
-      "Doimiy rivojlanish va yangi bilimlarni o'zlashtirish",
-      "Texnologik yechimlarni amaliyotga dadil tatbiq etish"
-    ]
-  }
-]
-Matnlar chuqur, mazmunli, o'zbek tilida bexato va jozibali bo'lsin. Qisqartirib tashlama.`;
-
-    const response = await generateContentWithRetry(ai, {
-      model: "gemini-4-hydrogen",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-      },
-    });
-
-    let rawJsonText = (response?.text || "[]").trim();
-    if (rawJsonText.startsWith("```json")) {
-      rawJsonText = rawJsonText
-        .replace(/^```json\s*/, "")
-        .replace(/```\s*$/, "")
-        .trim();
-    } else if (rawJsonText.startsWith("```")) {
-      rawJsonText = rawJsonText
-        .replace(/^```\s*/, "")
-        .replace(/```\s*$/, "")
-        .trim();
-    }
-
-    const firstBracket = rawJsonText.indexOf("[");
-    const lastBracket = rawJsonText.lastIndexOf("]");
-    if (firstBracket !== -1 && lastBracket !== -1) {
-      rawJsonText = rawJsonText.substring(firstBracket, lastBracket + 1);
-    }
-
-    const parsed = JSON.parse(rawJsonText);
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return res.status(502).json({
-        error: "AI javobidan slaydlar ro'yxatini ajratib bo'lmadi",
-      });
-    }
-
-    const slides = parsed.slice(0, safeCount);
-    const visualSlides = slides.filter(
-      (s) => s && typeof s === "object" && (s.layout === "cover" || s.layout === "split"),
-    );
-
-    if (visualSlides.length > 0) {
-      const usedRemoteUrls = new Set();
-      const fallbackPromise = searchTopicImages(cleanTopic, 8).catch(() => []);
-      const slideImageResults = await Promise.all(
-        visualSlides.map((s) => {
-          const kw =
-            typeof s.imageKeyword === "string" && s.imageKeyword.trim()
-              ? s.imageKeyword.trim()
-              : cleanTopic;
-          return searchTopicImages(kw, 5).catch(() => []);
-        }),
-      );
-      const fallbackPool = await fallbackPromise;
-
-      visualSlides.forEach((s, idx) => {
-        const candidates = [...(slideImageResults[idx] || []), ...fallbackPool];
-        const picked =
-          candidates.find(
-            (img) => img?.proxyUrl && !usedRemoteUrls.has(img.remoteUrl),
-          ) || candidates[0];
-        if (picked?.proxyUrl) {
-          usedRemoteUrls.add(picked.remoteUrl);
-          s.imageUrl = picked.proxyUrl;
-        }
-      });
-    }
-
-    return res.json({ success: true, slides });
-  } catch (err) {
-    console.error("generateAiSlides error:", err);
-    const { status, error } = formatGeminiError(
-      err,
-      "Slayd yaratishda xatolik yuz berdi. Qaytadan urinib ko'ring.",
-    );
-    return res.status(status).json({ error });
+    res.status(500).json({ error: SERVER_ERROR });
   }
 }
 
 // ===================== GAME SESSION =====================
 
+/** Host o'zining yoki istalgan ommaviy (rasmiy bo'lmagan) viktorinani o'ynatishi mumkin. */
+async function findPlayableQuiz(quizId, userId, dbOnline) {
+  if (dbOnline) {
+    return QuizGame.findOne({
+      _id: quizId,
+      $or: [{ host: userId }, { isPublic: true }],
+      isOfficial: { $ne: true },
+    });
+  }
+  const memQuiz = findMemoryQuizById(quizId);
+  if (
+    memQuiz &&
+    !memQuiz.isOfficial &&
+    (String(memQuiz.host) === String(userId) || memQuiz.isPublic === true)
+  ) {
+    return memQuiz;
+  }
+  return null;
+}
+
+/**
+ * Hostning avvalgi faol sessiyalarini yakunlab, noyob PIN bilan yangi sessiya yaratadi.
+ * PIN band bo'lsa yoki parallel so'rov uni olib qo'ysa (E11000) — qayta urinadi.
+ */
+async function createDbGameSession(quiz, hostId) {
+  const activeSessions = await GameSession.find({
+    host: hostId,
+    status: { $in: ACTIVE_SESSION_STATUSES },
+  }).select("_id");
+
+  for (const s of activeSessions) {
+    clearSessionTimers(s._id.toString());
+  }
+
+  if (activeSessions.length > 0) {
+    await GameSession.updateMany(
+      {
+        _id: { $in: activeSessions.map((s) => s._id) },
+      },
+      { status: "ended", endedAt: new Date() },
+    );
+  }
+
+  for (let attempt = 0; attempt < PIN_CREATE_ATTEMPTS; attempt++) {
+    const pin = generatePin();
+    const exists = await GameSession.findOne({
+      pin,
+      status: { $ne: "ended" },
+    }).select("_id");
+    if (exists) continue;
+
+    try {
+      const session = await GameSession.create({
+        quiz: quiz._id,
+        host: hostId,
+        pin,
+        status: "waiting",
+      });
+      await QuizGame.findByIdAndUpdate(quiz._id, { $inc: { playCount: 1 } });
+      return session;
+    } catch (createErr) {
+      if (createErr?.code !== 11000) throw createErr;
+    }
+  }
+  return null;
+}
+
+function createMemoryGameSessionForHost(quiz, hostId) {
+  const endedIds = endMemorySessionsForHost(hostId);
+  for (const id of endedIds) {
+    clearSessionTimers(id);
+  }
+
+  let pin = generatePin();
+  for (
+    let attempt = 0;
+    attempt < MEMORY_PIN_ATTEMPTS && findMemorySessionByPin(pin);
+    attempt++
+  ) {
+    pin = generatePin();
+  }
+
+  const session = createMemoryGameSession({
+    quiz: quiz._id,
+    host: hostId,
+    pin,
+  });
+  quiz.playCount = (quiz.playCount || 0) + 1;
+  return session;
+}
+
 // Jonli o'yin sessiyasini yaratish
 export async function createGameSession(req, res) {
   try {
     const dbOnline = isDbConnected();
-    if (dbOnline && !isValidDbId(req.params.quizId)) {
-      return res.status(404).json({ error: "Viktorina topilmadi" });
+    if (dbOnline && !isValidObjectId(req.params.quizId)) {
+      return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
-    const quiz = dbOnline
-      ? await QuizGame.findOne({
-          _id: req.params.quizId,
-          $or: [{ host: req.user._id }, { isPublic: true }],
-          isOfficial: { $ne: true },
-        })
-      : (() => {
-          const memQuiz = findMemoryQuizById(req.params.quizId);
-          if (
-            memQuiz &&
-            !memQuiz.isOfficial &&
-            (String(memQuiz.host) === String(req.user._id) ||
-              memQuiz.isPublic === true)
-          ) {
-            return memQuiz;
-          }
-          return null;
-        })();
-    if (!quiz) return res.status(404).json({ error: "Viktorina topilmadi" });
+    const quiz = await findPlayableQuiz(req.params.quizId, req.user._id, dbOnline);
+    if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
 
-    if (dbOnline) {
-      // Avvalgi aktiv sessiyalarni topib, timerlarini va o'zlarini yakunlash
-      const activeSessions = await GameSession.find({
-        host: req.user._id,
-        status: { $in: ["waiting", "active", "question", "answer"] },
-      }).select("_id");
+    const session = dbOnline
+      ? await createDbGameSession(quiz, req.user._id)
+      : createMemoryGameSessionForHost(quiz, req.user._id);
 
-      for (const s of activeSessions) {
-        clearSessionTimers(s._id.toString());
-      }
-
-      if (activeSessions.length > 0) {
-        await GameSession.updateMany(
-          {
-            _id: { $in: activeSessions.map((s) => s._id) },
-          },
-          { status: "ended", endedAt: new Date() },
-        );
-      }
-
-      // Noyob PIN bilan sessiya yaratish (E11000 race-condition'dan himoyalangan)
-      let session = null;
-      let pin = "";
-      for (let attempt = 0; attempt < 6; attempt++) {
-        pin = generatePin();
-        const exists = await GameSession.findOne({
-          pin,
-          status: { $ne: "ended" },
-        }).select("_id");
-        if (exists) continue;
-
-        try {
-          session = await GameSession.create({
-            quiz: quiz._id,
-            host: req.user._id,
-            pin,
-            status: "waiting",
-          });
-          break;
-        } catch (createErr) {
-          if (createErr?.code !== 11000) throw createErr;
-        }
-      }
-
-      if (!session) {
-        return res
-          .status(500)
-          .json({ error: "Noyob o'yin kodi yaratib bo'lmadi, qayta urining" });
-      }
-
-      await QuizGame.findByIdAndUpdate(quiz._id, { $inc: { playCount: 1 } });
-
-      return res.status(201).json({
-        success: true,
-        sessionId: session._id,
-        pin,
-        quizTitle: quiz.title,
-        questionsCount: quiz.questions.length,
-      });
+    if (!session) {
+      return res
+        .status(500)
+        .json({ error: "Noyob o'yin kodi yaratib bo'lmadi, qayta urining" });
     }
-
-    const endedIds = endMemorySessionsForHost(req.user._id);
-    for (const id of endedIds) {
-      clearSessionTimers(id);
-    }
-
-    let pin = generatePin();
-    for (let attempt = 0; attempt < 20 && findMemorySessionByPin(pin); attempt++) {
-      pin = generatePin();
-    }
-
-    const session = createMemoryGameSession({
-      quiz: quiz._id,
-      host: req.user._id,
-      pin,
-    });
-    quiz.playCount = (quiz.playCount || 0) + 1;
 
     return res.status(201).json({
       success: true,
       sessionId: session._id,
-      pin,
+      pin: session.pin,
       quizTitle: quiz.title,
       questionsCount: quiz.questions.length,
     });
   } catch (err) {
     console.error("createGameSession error:", err);
-    res.status(500).json({ error: "Server xatosi" });
+    res.status(500).json({ error: SERVER_ERROR });
   }
+}
+
+/** PIN orqali qo'shilishdan oldin o'yinchiga ko'rsatiladigan sessiya ma'lumoti. */
+function toJoinInfo(session, quiz, questionsCount) {
+  return {
+    sessionId: session._id,
+    status: session.status,
+    isLocked: Boolean(session.isLocked),
+    reactionsEnabled: session.reactionsEnabled !== false,
+    quizTitle: quiz?.title || "",
+    title: quiz?.title || "",
+    questionsCount,
+    playersCount: session.players?.length || 0,
+  };
+}
+
+/** O'yinchilarni ball bo'yicha saralab, natijalar jadvalini tuzadi. */
+function buildResultsLeaderboard(players, getName) {
+  return [...players]
+    .sort((a, b) => b.score - a.score)
+    .map((p, i) => ({
+      rank: i + 1,
+      name: getName(p),
+      score: p.score,
+      answers: p.answers,
+    }));
 }
 
 // PIN orqali sessiyaga qo'shilish (REST - dastlabki tekshiruv)
@@ -1026,44 +570,29 @@ export async function joinByPin(req, res) {
         .lean();
 
       if (!session) {
-        return res
-          .status(404)
-          .json({ error: "Bunday PIN topilmadi yoki o'yin tugagan" });
+        return res.status(404).json({ error: PIN_NOT_FOUND });
       }
 
-      return res.json({
-        sessionId: session._id,
-        status: session.status,
-        isLocked: Boolean(session.isLocked),
-        reactionsEnabled: session.reactionsEnabled !== false,
-        quizTitle: session.quiz?.title || "",
-        title: session.quiz?.title || "",
-        questionsCount:
+      return res.json(
+        toJoinInfo(
+          session,
+          session.quiz,
           session.quiz?.questionCount || session.quiz?.questions?.length || 0,
-        playersCount: session.players?.length || 0,
-      });
+        ),
+      );
     }
 
     const memSession = findMemorySessionByPin(cleanPin);
     if (!memSession) {
-      return res
-        .status(404)
-        .json({ error: "Bunday PIN topilmadi yoki o'yin tugagan" });
+      return res.status(404).json({ error: PIN_NOT_FOUND });
     }
     const memQuiz = findMemoryQuizById(memSession.quiz);
-    return res.json({
-      sessionId: memSession._id,
-      status: memSession.status,
-      isLocked: Boolean(memSession.isLocked),
-      reactionsEnabled: memSession.reactionsEnabled !== false,
-      quizTitle: memQuiz?.title || "",
-      title: memQuiz?.title || "",
-      questionsCount: memQuiz?.questions?.length || 0,
-      playersCount: memSession.players.length,
-    });
+    return res.json(
+      toJoinInfo(memSession, memQuiz, memQuiz?.questions?.length || 0),
+    );
   } catch (err) {
     console.error("joinByPin error:", err);
-    res.status(500).json({ error: "Server xatosi" });
+    res.status(500).json({ error: SERVER_ERROR });
   }
 }
 
@@ -1071,57 +600,43 @@ export async function joinByPin(req, res) {
 export async function getSessionResults(req, res) {
   try {
     const dbOnline = isDbConnected();
-    if (dbOnline && !isValidDbId(req.params.sessionId)) {
-      return res.status(404).json({ error: "Sessiya topilmadi" });
+    if (dbOnline && !isValidObjectId(req.params.sessionId)) {
+      return res.status(404).json({ error: SESSION_NOT_FOUND });
     }
     if (dbOnline) {
       const session = await GameSession.findById(req.params.sessionId)
         .populate("quiz", "title")
         .populate("players.userId", "firstName lastName");
 
-      if (!session) return res.status(404).json({ error: "Sessiya topilmadi" });
+      if (!session) return res.status(404).json({ error: SESSION_NOT_FOUND });
 
-      const leaderboard = [...session.players]
-        .sort((a, b) => b.score - a.score)
-        .map((p, i) => ({
-          rank: i + 1,
-          name: p.name,
-          score: p.score,
-          answers: p.answers,
-        }));
+      const leaderboard = buildResultsLeaderboard(session.players, (p) => p.name);
 
       return res.json({ leaderboard, quizTitle: session.quiz?.title });
     }
 
     const memSession = findMemorySessionById(req.params.sessionId);
-    if (!memSession) return res.status(404).json({ error: "Sessiya topilmadi" });
+    if (!memSession) return res.status(404).json({ error: SESSION_NOT_FOUND });
     const memQuiz = findMemoryQuizById(memSession.quiz);
 
-    const leaderboard = [...memSession.players]
-      .sort((a, b) => b.score - a.score)
-      .map((p, i) => {
-        const u = p.userId ? findMemoryUserById(p.userId) : null;
-        return {
-          rank: i + 1,
-          name:
-            p.name || (u ? `${u.firstName} ${u.lastName}`.trim() : "O'yinchi"),
-          score: p.score,
-          answers: p.answers,
-        };
-      });
+    const leaderboard = buildResultsLeaderboard(memSession.players, (p) => {
+      if (p.name) return p.name;
+      const u = p.userId ? findMemoryUserById(p.userId) : null;
+      return u ? `${u.firstName} ${u.lastName}`.trim() : "O'yinchi";
+    });
 
     return res.json({ leaderboard, quizTitle: memQuiz?.title });
   } catch (err) {
     console.error("getSessionResults error:", err);
-    res.status(500).json({ error: "Server xatosi" });
+    res.status(500).json({ error: SERVER_ERROR });
   }
 }
 
 // Jonli o'yin sessiyasini yakunlash (REST zaxira usuli)
 export async function endGameSession(req, res) {
   try {
-    if (isDbConnected() && !isValidDbId(req.params.sessionId)) {
-      return res.status(404).json({ error: "Sessiya topilmadi" });
+    if (isDbConnected() && !isValidObjectId(req.params.sessionId)) {
+      return res.status(404).json({ error: SESSION_NOT_FOUND });
     }
     const result = await endGameByHost(req.params.sessionId, req.user?._id);
     if (!result.ok) {
@@ -1138,6 +653,6 @@ export async function endGameSession(req, res) {
     });
   } catch (err) {
     console.error("endGameSession error:", err);
-    res.status(500).json({ error: "Server xatosi" });
+    res.status(500).json({ error: SERVER_ERROR });
   }
 }

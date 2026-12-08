@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import { useMemo, useState, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   IoArrowBack,
@@ -17,11 +17,18 @@ import {
 import { toast } from "react-toastify";
 import SpinWheel from "./SpinWheel.jsx";
 import {
+  ACTIVE_BARABAN_KEY,
+  BARABAN_LIST_KEY,
   BARABAN_NAME_PRESETS,
+  DEFAULT_BARABAN_TITLE,
   WHEEL_COLORS,
   cleanBarabanQuestion,
+  getBarabanStorageKey,
+  getOptionLetter,
   parseBulkNames,
 } from "./barabanUtils.js";
+import { formatOrdinal } from "../../../utils/format.js";
+import { stripJsonCodeFence } from "../../../utils/jsonText.js";
 import { generateAiQuizQuestions } from "../../../api/quizApi.js";
 import { getAuthToken } from "../../../utils/authSession.js";
 import { parseStoredJson } from "../../../utils/storageMigration.js";
@@ -39,6 +46,36 @@ const EMPTY_QUESTION_DRAFT = {
   options: ["", "", "", ""],
   correctAnswer: 0,
 };
+const MAX_OPTIONS = 4;
+const MAX_AI_QUESTIONS = 20;
+
+function readSavedGame(gameId) {
+  if (!gameId) return null;
+  try {
+    return parseStoredJson(localStorage.getItem(getBarabanStorageKey(gameId)), null);
+  } catch {
+    return null;
+  }
+}
+
+/** O'yinni saqlab, "so'nggi o'yinlar" ro'yxatining boshiga qo'yadi. */
+function persistGame(gameData) {
+  const gameDataStr = JSON.stringify(gameData);
+  localStorage.setItem(getBarabanStorageKey(gameData.id), gameDataStr);
+  localStorage.setItem(ACTIVE_BARABAN_KEY, gameDataStr);
+
+  const parsedList = parseStoredJson(localStorage.getItem(BARABAN_LIST_KEY), []);
+  const existingList = Array.isArray(parsedList) ? parsedList : [];
+  const filtered = existingList.filter((g) => g.id !== gameData.id);
+  filtered.unshift({
+    id: gameData.id,
+    title: gameData.title,
+    namesCount: gameData.names.length,
+    questionsCount: gameData.questions.length,
+    updatedAt: gameData.updatedAt,
+  });
+  localStorage.setItem(BARABAN_LIST_KEY, JSON.stringify(filtered));
+}
 
 export default function BarabanCreate() {
   const navigate = useNavigate();
@@ -46,21 +83,12 @@ export default function BarabanCreate() {
   const editId = searchParams.get("id");
   const wheelRef = useRef(null);
 
-  const getExistingGame = () => {
-    if (!editId) return null;
-    try {
-      const saved = localStorage.getItem(`hatify_baraban_${editId}`);
-      return parseStoredJson(saved, null);
-    } catch {
-      return null;
-    }
-  };
-
-  const existingGame = getExistingGame();
+  // localStorage har renderda emas, faqat editId o'zgarganda o'qiladi
+  const existingGame = useMemo(() => readSavedGame(editId), [editId]);
 
   // Form State
   const [title, setTitle] = useState(
-    () => existingGame?.title || "Aylanuvchi Baraban",
+    () => existingGame?.title || DEFAULT_BARABAN_TITLE,
   );
   const [names, setNames] = useState(() =>
     Array.isArray(existingGame?.names) ? existingGame.names : [],
@@ -172,12 +200,10 @@ export default function BarabanCreate() {
   const openEditQuestionModal = (idx) => {
     const target = questions[idx];
     if (!target) return;
-    const paddedOptions = [
-      target.options?.[0] || "",
-      target.options?.[1] || "",
-      target.options?.[2] || "",
-      target.options?.[3] || "",
-    ];
+    const paddedOptions = Array.from(
+      { length: MAX_OPTIONS },
+      (_, i) => target.options?.[i] || "",
+    );
     setEditingQuestionIndex(idx);
     setNewQuestion({
       question: target.question || "",
@@ -226,7 +252,7 @@ export default function BarabanCreate() {
       return;
     }
 
-    const safeCount = Math.min(Math.max(Number(aiCount) || 5, 1), 20);
+    const safeCount = Math.min(Math.max(Number(aiCount) || 5, 1), MAX_AI_QUESTIONS);
     setIsGeneratingAi(true);
     setAiErrorMsg("");
 
@@ -307,14 +333,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
     }
 
     try {
-      let raw = aiJsonInput.trim();
-      raw = raw
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/, "")
-        .replace(/```$/, "")
-        .trim();
-
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(stripJsonCodeFence(aiJsonInput.trim()));
       if (!Array.isArray(parsed) || parsed.length === 0) {
         throw new Error("JSON ma'lumot testlar massivi bo'lishi kerak!");
       }
@@ -365,7 +384,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
     const gameId = editId || `baraban_${Date.now()}`;
     const gameData = {
       id: gameId,
-      title: title.trim() || "Aylanuvchi Baraban",
+      title: title.trim() || DEFAULT_BARABAN_TITLE,
       names,
       removeWinner,
       questions: sanitizedQuestions,
@@ -374,23 +393,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
     };
 
     try {
-      const gameDataStr = JSON.stringify(gameData);
-      localStorage.setItem(`hatify_baraban_${gameId}`, gameDataStr);
-      localStorage.setItem("hatify_active_baraban", gameDataStr);
-
-      const rawList = localStorage.getItem("hatify_baraban_list");
-      const parsedList = parseStoredJson(rawList, []);
-      const existingList = Array.isArray(parsedList) ? parsedList : [];
-      const filtered = existingList.filter((g) => g.id !== gameId);
-      filtered.unshift({
-        id: gameId,
-        title: gameData.title,
-        namesCount: names.length,
-        questionsCount: sanitizedQuestions.length,
-        updatedAt: gameData.updatedAt,
-      });
-      localStorage.setItem("hatify_baraban_list", JSON.stringify(filtered));
-
+      persistGame(gameData);
       toast.success("O‘yin saqlandi!");
       navigate(`/oyinlar/baraban/play/${gameId}`);
     } catch {
@@ -716,7 +719,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                   <div key={idx} className="question-item-row">
                     <div className="question-item-top">
                       <span className="q-index tabular-nums">
-                        {String(idx + 1).padStart(2, "0")}.
+                        {formatOrdinal(idx)}.
                       </span>
                       <h3 className="q-title-text">{q.question}</h3>
                       <div className="q-item-actions">
@@ -750,7 +753,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                             className={`q-option-box ${isCorrect ? "correct" : ""}`}
                           >
                             <span className="q-option-letter">
-                              {String.fromCharCode(65 + oIdx)}
+                              {getOptionLetter(oIdx)}
                             </span>
                             <span className="q-option-val">{opt}</span>
                             {isCorrect && (
@@ -827,15 +830,15 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                         onClick={() =>
                           setNewQuestion({ ...newQuestion, correctAnswer: oIdx })
                         }
-                        aria-label={`${String.fromCharCode(65 + oIdx)} variantni to‘g‘ri deb belgilash`}
+                        aria-label={`${getOptionLetter(oIdx)} variantni to‘g‘ri deb belgilash`}
                         title="To‘g‘ri javob qilish"
                       >
-                        {String.fromCharCode(65 + oIdx)}
+                        {getOptionLetter(oIdx)}
                       </button>
                       <input
                         type="text"
                         className="baraban-input flex-1"
-                        placeholder={`${String.fromCharCode(65 + oIdx)} variant${oIdx >= 2 ? " (ixtiyoriy)" : ""}`}
+                        placeholder={`${getOptionLetter(oIdx)} variant${oIdx >= 2 ? " (ixtiyoriy)" : ""}`}
                         value={opt}
                         onChange={(e) => {
                           const updated = [...newQuestion.options];

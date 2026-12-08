@@ -11,6 +11,17 @@ export const WHEEL_COLORS = [
   "#3B82F6", // Royal Blue
 ];
 
+export const DEFAULT_BARABAN_TITLE = "Aylanuvchi Baraban";
+
+// localStorage kalitlari (yaratish va o'ynash sahifalari uchun umumiy)
+export const ACTIVE_BARABAN_KEY = "hatify_active_baraban";
+export const BARABAN_LIST_KEY = "hatify_baraban_list";
+export const getBarabanStorageKey = (id) => `hatify_baraban_${id}`;
+
+/** Variant tartib raqamini harfga aylantiradi: 0 → "A", 1 → "B" ... */
+export const getOptionLetter = (index) => String.fromCharCode(65 + index);
+
+
 export const BARABAN_NAME_PRESETS = [
   {
     id: "groups",

@@ -39,18 +39,8 @@ const unlockBodyScroll = () => {
     document.body.style.removeProperty("width");
     document.body.style.removeProperty("padding-right");
 
-    // Kafolatli fallback tozalash (ba'zi brauzerlarda removeProperty inline stillarni darhol tozalab ulgurmasligi mumkin)
-    document.documentElement.style.overflow = "";
-    document.body.style.overflow = "";
-    document.body.style.position = "";
-    document.body.style.top = "";
-    document.body.style.width = "";
-    document.body.style.paddingRight = "";
-
     // Oldingi scroll pozitsiyasini tiklash
-    if (preservedScrollY !== undefined && preservedScrollY !== null) {
-      window.scrollTo(0, preservedScrollY);
-    }
+    window.scrollTo(0, preservedScrollY);
   }
 };
 
