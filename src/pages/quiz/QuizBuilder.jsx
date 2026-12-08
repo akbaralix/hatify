@@ -8,6 +8,7 @@ import {
   FaClock,
   FaAward,
   FaArrowLeft,
+  FaArrowRight,
   FaSave,
   FaCopy,
   FaInfoCircle,
@@ -711,6 +712,8 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             type="button"
             className="builder-back-btn"
             onClick={() => navigate(-1)}
+            aria-label="Orqaga"
+            title="Orqaga"
           >
             <FaArrowLeft />
           </button>
@@ -722,13 +725,14 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={100}
+              aria-label="Viktorina nomi"
             />
           </div>
         </div>
 
         <div className="builder-header-right">
           <span className="question-count-badge">
-            {questions.length} / {MAX_QUESTIONS} ta savol
+            <strong>{questions.length}</strong> / {MAX_QUESTIONS} savol
           </span>
 
           <button
@@ -774,14 +778,21 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
               >
                 <div className="q-card-number">{idx + 1}</div>
                 <div className="q-card-preview">
-                  <span className="q-preview-text">
-                    {q.text ? q.text : "(Savol matni kiritilmagan)"}
+                  <span
+                    className={`q-preview-text ${q.text ? "" : "is-empty"}`}
+                  >
+                    {q.text ? q.text : "Savol matni kiritilmagan"}
                   </span>
                   <span className="q-preview-meta">
                     {q.type === "true_false" && (
                       <span className="q-type-chip">T/F</span>
                     )}
-                    ⏱ {q.timeLimit}s • 🌟 {q.points}
+                    <span className="q-meta-item">
+                      <FaClock aria-hidden="true" /> {q.timeLimit}s
+                    </span>
+                    <span className="q-meta-item">
+                      <FaAward aria-hidden="true" /> {q.points}
+                    </span>
                   </span>
                 </div>
                 <div className="q-card-actions">
@@ -839,8 +850,11 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
           {/* Question Text Box */}
           <div className="question-input-card">
             <div className="question-card-top-row">
-              <label className="question-input-label">
-                <IoSparkles /> {currentIndex + 1}-savol matnini kiriting:
+              <label className="question-input-label" htmlFor="question-text">
+                <span className="question-number-pill">
+                  {currentIndex + 1}-savol
+                </span>
+                Savol matni
               </label>
 
               <div
@@ -866,6 +880,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             </div>
 
             <textarea
+              id="question-text"
               className="question-textarea"
               placeholder={
                 isCurrentTrueFalse
@@ -1023,7 +1038,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
               disabled={currentIndex === 0}
               onClick={() => setCurrentIndex((prev) => prev - 1)}
             >
-              ⬅ Oldingi savol
+              <FaArrowLeft aria-hidden="true" /> Oldingi
             </button>
             <span className="current-step-label">
               {currentIndex + 1} / {questions.length}
@@ -1034,7 +1049,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 className="nav-step-btn primary"
                 onClick={() => setCurrentIndex((prev) => prev + 1)}
               >
-                Keyingi savol ➡
+                Keyingi savol <FaArrowRight aria-hidden="true" />
               </button>
             ) : (
               <button
@@ -1051,8 +1066,14 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
       </div>
 
       <div className="ai-builder-btn">
-        <button type="button" onClick={() => setAiQuizOpen(true)}>
-          <IoSparkles />
+        <button
+          type="button"
+          onClick={() => setAiQuizOpen(true)}
+          aria-label="AI yordamida viktorina yaratish"
+          title="AI yordamida viktorina yaratish"
+        >
+          <IoSparkles aria-hidden="true" />
+          <span className="ai-builder-btn-label">AI bilan yaratish</span>
         </button>
       </div>
 

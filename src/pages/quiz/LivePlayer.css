@@ -38,7 +38,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--bg-subtle);
+  color: #f0f3ff;
   padding: 4px 14px 4px 6px;
   border-radius: var(--radius-pill);
   font-size: var(--font-sm);
@@ -146,7 +146,7 @@
   border-radius: 12px;
   border: 1.5px solid rgba(255, 255, 255, 0.25);
   background: #ffffffdd;
-  color: var(--text-primary);
+  color: #323338;
   font-size: var(--font-base);
   outline: none;
   box-sizing: border-box;

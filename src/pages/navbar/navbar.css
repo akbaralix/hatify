@@ -17,7 +17,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
-  scrollbar-color: rgba(112, 117, 121, 0.25) transparent;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
   padding: var(--space-4) var(--space-3);
   background-color: var(--bg-card);
   border-right: 1px solid var(--border-color);
@@ -163,9 +163,31 @@
   transform: scale(1.08);
 }
 
-/* --- Foydalanuvchi bloki --- */
-.navbar-user-profil {
+.navbar-theme {
   margin-top: auto;
+  padding: var(--space-3) var(--space-1) 0;
+  display: flex;
+  justify-content: center;
+}
+
+.navbar-theme-full {
+  width: 100%;
+}
+
+.navbar-theme-compact {
+  display: none;
+}
+
+.navbar--collapsed .navbar-theme-full {
+  display: none;
+}
+
+.navbar--collapsed .navbar-theme-compact {
+  display: inline-flex;
+}
+
+.navbar-user-profil {
+  margin-top: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--border-subtle);
 }
@@ -222,7 +244,7 @@
   width: min(94%, 420px);
   border-radius: var(--radius-2xl);
   border: 1px solid var(--border-color);
-  background-color: rgba(255, 255, 255, 0.92);
+  background-color: var(--surface-glass);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   box-shadow: 0 8px 28px rgba(15, 23, 42, 0.1);
@@ -315,6 +337,12 @@
   .navbar .navbar-user {
     justify-content: center;
     padding: var(--space-2);
+  }
+  .navbar .navbar-theme-full {
+    display: none;
+  }
+  .navbar .navbar-theme-compact {
+    display: inline-flex;
   }
 }
 

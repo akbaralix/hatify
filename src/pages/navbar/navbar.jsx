@@ -4,6 +4,7 @@ import { GoHome, GoTrophy, GoPerson } from "react-icons/go";
 import { IoGameControllerOutline, IoGlobeOutline } from "react-icons/io5";
 import logo from "../../assets/hatify-logo.png";
 import { useAuthUser } from "../../hooks/useAuth.js";
+import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
 import "./navbar.css";
 
 const NAV_ITEMS = [
@@ -69,6 +70,11 @@ function Navbar({ isCollapsed, onToggle }) {
             </NavLink>
           ))}
         </nav>
+
+        <div className="navbar-theme">
+          <ThemeToggle variant="segmented" className="navbar-theme-full" />
+          <ThemeToggle variant="icon" className="navbar-theme-compact" />
+        </div>
 
         <div className="navbar-user-profil">
           <NavLink

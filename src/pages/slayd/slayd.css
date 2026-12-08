@@ -1062,7 +1062,7 @@
 
 .theme-tab-btn:hover {
   color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.7);
+  background: var(--surface-glass-soft);
 }
 
 .theme-tab-btn.active {
@@ -2178,7 +2178,7 @@
   background: rgba(15, 23, 42, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(14px);
-  color: var(--bg-subtle);
+  color: #f0f3ff;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
@@ -2192,7 +2192,7 @@
   padding: 0 10px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.08);
-  color: var(--bg-subtle);
+  color: #f0f3ff;
   border: 1px solid rgba(255, 255, 255, 0.1);
   font-size: 13px;
   font-weight: 600;
@@ -2599,4 +2599,15 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ==================== DARK MODE ==================== */
+:root[data-theme="dark"] .count-tier-note.is-pro-locked,
+:root[data-theme="dark"] .pro-modal-kicker,
+:root[data-theme="dark"] .pro-modal-emblem {
+  color: #f0b057;
+}
+
+:root[data-theme="dark"] .board-container button.pro-locked-option:hover {
+  color: #f0b057;
 }

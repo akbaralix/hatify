@@ -5,7 +5,10 @@ import { GoTrophy } from "react-icons/go";
 import { IoGameControllerOutline, IoArrowForward } from "react-icons/io5";
 import { useAuthUser } from "../../hooks/useAuth.js";
 
-import hatifyLogo from "../../assets/hatify_black_logo.png";
+import hatifyLogoDark from "../../assets/hatify_black_logo.png";
+import hatifyLogoLight from "../../assets/hatify_white_logo.png";
+import { useTheme } from "../../theme/theme.js";
+import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
 import liveJoin from "../../assets/rasmlar/live-join.svg";
 import liveGame from "../../assets/rasmlar/livi-game.svg";
 import slaydCreate from "../../assets/rasmlar/slayd-create.svg";
@@ -105,6 +108,8 @@ function NotificationMenu() {
 }
 
 function Home() {
+  const { isDark } = useTheme();
+  const hatifyLogo = isDark ? hatifyLogoLight : hatifyLogoDark;
   // XP va boshqa ma'lumotlar App darajasida server bilan sinxronlanadi (useAuthUser orqali reaktiv)
   const user = useAuthUser();
 
@@ -118,6 +123,7 @@ function Home() {
         </Link>
 
         <div className="header-action">
+          <ThemeToggle variant="icon" className="home-theme-toggle" />
           <NotificationMenu />
           <span className="header-divider" aria-hidden="true" />
           <Link

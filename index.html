@@ -61,7 +61,29 @@
     <meta name="twitter:image" content="https://hatify-uz.web.app/Hatify-logo.png" />
 
     <!-- Sayt dizayni -->
-    <meta name="theme-color" content="#6161ff" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light dark" />
+
+    <!-- Mavzuni React yuklanishidan oldin o'rnatish (oq "miltillash" bo'lmasligi uchun).
+         Mantiq src/theme/theme.js bilan bir xil. -->
+    <script>
+      (function () {
+        var theme = "light";
+        try {
+          var saved = localStorage.getItem("hatify_theme");
+          if (saved === "dark" || saved === "light") theme = saved;
+          else if (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches)
+            theme = "dark";
+        } catch (e) {}
+        var root = document.documentElement;
+        root.setAttribute("data-theme", theme);
+        root.style.colorScheme = theme;
+        if (theme === "dark") {
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", "#212121");
+        }
+      })();
+    </script>
   </head>
 
   <body>

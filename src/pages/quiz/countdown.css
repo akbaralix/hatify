@@ -42,7 +42,7 @@
 .quiz-name-tag {
   background: rgba(255, 255, 255, 0.15);
   backdrop-filter: blur(8px);
-  color: var(--bg-subtle);
+  color: #f0f3ff;
   padding: 6px 18px;
   border-radius: var(--radius-full);
   font-size: clamp(13px, 3vw, 16px);
@@ -155,7 +155,7 @@
 }
 
 .countdown-subtitle {
-  color: var(--border-hover);
+  color: #cacbcd;
   font-size: clamp(14px, 3.5vw, 18px);
   margin-top: 10px;
   font-weight: 500;

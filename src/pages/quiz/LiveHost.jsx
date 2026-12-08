@@ -1030,7 +1030,7 @@ export default function LiveHost() {
   }
 
   return (
-    <div className="live-host-screen" style={screenBgStyle}>
+    <div className="live-host-screen theme-light" style={screenBgStyle}>
       <header className="live-host-nav">
         <div className="host-nav-brand">
           <span className="live-quiz-title">{quizTitle}</span>
