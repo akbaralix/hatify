@@ -49,10 +49,14 @@ export function slugifyUsername(raw = "") {
     .slice(0, 30);
 }
 
-async function isUsernameTaken(name, excludeId) {
-  if (RESERVED_USERNAMES.has(name)) return true;
+/**
+ * Username boshqa foydalanuvchida (sayt username yoki Telegram username sifatida) bandligini
+ * tekshiradi. Band bo'lsa truthy qiymat (topilgan yozuv), aks holda null qaytaradi.
+ * `excludeId` — foydalanuvchining o'zini hisobga olmaslik uchun.
+ */
+export async function findUsernameConflict(name, excludeId) {
   if (!isDbConnected()) {
-    return Boolean(findMemoryUsernameConflict(name, excludeId));
+    return findMemoryUsernameConflict(name, excludeId);
   }
   const query = {
     $or: [
@@ -61,7 +65,28 @@ async function isUsernameTaken(name, excludeId) {
     ],
   };
   if (excludeId) query._id = { $ne: excludeId };
-  return Boolean(await User.exists(query));
+  return User.findOne(query).select("_id").lean();
+}
+
+/** Foydalanuvchi kiritgan qiymatdan "@" ni olib, kichik harfli username ga keltiradi. */
+export function normalizeUsernameInput(raw) {
+  return raw.replace(/^@/, "").trim().toLowerCase();
+}
+
+/** Username formati noto'g'ri bo'lsa xato matnini, to'g'ri bo'lsa null qaytaradi. */
+export function getUsernameFormatError(cleanUsername) {
+  if (cleanUsername.length < 3) {
+    return "Username kamida 3 ta belgidan iborat bo'lishi kerak.";
+  }
+  if (!USERNAME_REGEX.test(cleanUsername)) {
+    return "Username faqat lotin harflari, raqamlar va pastki chiziq (_) dan iborat bo'lishi kerak.";
+  }
+  return null;
+}
+
+async function isUsernameTaken(name, excludeId) {
+  if (RESERVED_USERNAMES.has(name)) return true;
+  return Boolean(await findUsernameConflict(name, excludeId));
 }
 
 /**

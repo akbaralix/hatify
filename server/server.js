@@ -138,7 +138,7 @@ backfillMissingUsernames();
 
 httpServer.listen(env.port, "0.0.0.0", () => {
   console.log(`🚀 Server http://0.0.0.0:${env.port} da ishlayapti`);
-  startBot(io);
+  startBot();
 });
 
 // Graceful shutdown: yangi ulanishlarni to'xtatib, resurslarni tartibli yopish

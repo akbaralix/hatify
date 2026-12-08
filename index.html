@@ -3,7 +3,21 @@
   <head>
     <meta charset="UTF-8" />
 
-    <link rel="icon" type="image/png" href="/Hatify-logo.png" />
+    <!-- Favicon tizim mavzusiga moslashadi: yorug' tabda qora, qorong'i tabda oq logo.
+         media'ni qo'llamaydigan brauzerlar birinchi (qora) logoni ishlatadi. -->
+    <link rel="icon" type="image/png" href="/src/assets/logo-qora.png" />
+    <link
+      rel="icon"
+      type="image/png"
+      href="/src/assets/logo-qora.png"
+      media="(prefers-color-scheme: light)"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      href="/src/assets/logo-oq.png"
+      media="(prefers-color-scheme: dark)"
+    />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -44,7 +58,10 @@
       content="Jonli viktorinalarda qatnashing, do‘stlaringiz bilan bellashing va bilimingizni namoyish eting. Hatify bilan o‘rganish yanada qiziqarli!"
     />
 
-    <meta property="og:image" content="https://hatify-uz.web.app/Hatify-logo.png" />
+    <meta
+      property="og:image"
+      content="https://hatify-uz.web.app/Hatify-logo.png"
+    />
 
     <meta property="og:image:alt" content="Hatify ta’limiy o‘yin platformasi" />
 
@@ -58,7 +75,10 @@
       content="Jonli viktorinalar, bilimlar bellashuvi va qiziqarli ta’limiy o‘yinlar. Hatify bilan bilimingizni sinang!"
     />
 
-    <meta name="twitter:image" content="https://hatify-uz.web.app/Hatify-logo.png" />
+    <meta
+      name="twitter:image"
+      content="https://hatify-uz.web.app/Hatify-logo.png"
+    />
 
     <!-- Sayt dizayni -->
     <meta name="theme-color" content="#ffffff" />
@@ -72,7 +92,10 @@
         try {
           var saved = localStorage.getItem("hatify_theme");
           if (saved === "dark" || saved === "light") theme = saved;
-          else if (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches)
+          else if (
+            window.matchMedia &&
+            matchMedia("(prefers-color-scheme: dark)").matches
+          )
             theme = "dark";
         } catch (e) {}
         var root = document.documentElement;

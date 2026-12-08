@@ -9,13 +9,12 @@ import {
   updateQuizGame,
   toggleQuizVisibility,
   deleteQuizGame,
-  generateAiQuiz,
-  generateAiSlides,
   createGameSession,
   joinByPin,
   getSessionResults,
   endGameSession,
 } from "../controllers/quizController.js";
+import { generateAiQuiz, generateAiSlides } from "../controllers/aiController.js";
 
 const router = express.Router();
 

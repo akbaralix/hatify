@@ -1,7 +1,29 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { sfx } from "../../utils/soundEffects.js";
 import "./countdown.css";
+
+const DEFAULT_COUNTDOWN_MS = 3400;
+/** Server vaqti juda farq qilsa (soat noto'g'ri) — mahalliy standart countdown ishlatiladi. */
+const MAX_TRUSTED_REMAINING_MS = 5500;
+const MIN_REMAINING_MS = 250;
+const TICK_INTERVAL_MS = 60;
+
+/** Qolgan vaqtga qarab ekranda ko'rsatiladigan raqam (3 → 2 → 1 → 0 "BOSHLADIK"). */
+function getCountStep(remainingMs) {
+  if (remainingMs > 2400) return 3;
+  if (remainingMs > 1450) return 2;
+  if (remainingMs > 550) return 1;
+  return 0;
+}
+
+const POP_TRANSITION = { duration: 0.25, ease: "easeOut" };
+const BOX_ANIMATIONS = {
+  3: { scale: [0.8, 1.08, 1], rotate: [0, -6, 0], transition: POP_TRANSITION },
+  2: { scale: [0.8, 1.08, 1], rotate: [0, 6, 0], transition: POP_TRANSITION },
+  1: { scale: [0.8, 1.1, 1], rotate: [0, -5, 0], transition: POP_TRANSITION },
+  0: { scale: [0.85, 1.08, 1], transition: POP_TRANSITION },
+};
 
 export default function LiveCountdown({
   onComplete,
@@ -28,14 +50,14 @@ export default function LiveCountdown({
     lastSoundStepRef.current = null;
 
     const now = Date.now();
-    let targetEndAt = now + 3400;
+    let targetEndAt = now + DEFAULT_COUNTDOWN_MS;
     if (typeof startsAt === "number" && Number.isFinite(startsAt)) {
       const localEndsAt = startsAt - (Number(serverOffsetRef.current) || 0);
       const remaining = localEndsAt - now;
-      if (remaining > 250 && remaining <= 5500) {
+      if (remaining > MIN_REMAINING_MS && remaining <= MAX_TRUSTED_REMAINING_MS) {
         targetEndAt = localEndsAt;
-      } else if (remaining <= 250) {
-        targetEndAt = now + 250;
+      } else if (remaining <= MIN_REMAINING_MS) {
+        targetEndAt = now + MIN_REMAINING_MS;
       }
     }
 
@@ -50,13 +72,8 @@ export default function LiveCountdown({
         return true;
       }
 
-      let nextCount = 0;
-      if (remaining > 2400) nextCount = 3;
-      else if (remaining > 1450) nextCount = 2;
-      else if (remaining > 550) nextCount = 1;
-      else nextCount = 0;
-
-      setCount((prev) => (prev !== nextCount ? nextCount : prev));
+      // Qiymat o'zgarmasa React qayta render qilmaydi
+      setCount(getCountStep(remaining));
       return false;
     };
 
@@ -66,7 +83,7 @@ export default function LiveCountdown({
       if (updateStep()) {
         clearInterval(intervalId);
       }
-    }, 60);
+    }, TICK_INTERVAL_MS);
 
     return () => clearInterval(intervalId);
   }, [startsAt]);
@@ -80,34 +97,6 @@ export default function LiveCountdown({
       sfx.playStart();
     }
   }, [count]);
-
-  const getBoxAnimation = () => {
-    if (count === 3) {
-      return {
-        scale: [0.8, 1.08, 1],
-        rotate: [0, -6, 0],
-        transition: { duration: 0.25, ease: "easeOut" },
-      };
-    }
-    if (count === 2) {
-      return {
-        scale: [0.8, 1.08, 1],
-        rotate: [0, 6, 0],
-        transition: { duration: 0.25, ease: "easeOut" },
-      };
-    }
-    if (count === 1) {
-      return {
-        scale: [0.8, 1.1, 1],
-        rotate: [0, -5, 0],
-        transition: { duration: 0.25, ease: "easeOut" },
-      };
-    }
-    return {
-      scale: [0.85, 1.08, 1],
-      transition: { duration: 0.25, ease: "easeOut" },
-    };
-  };
 
   return (
     <div className="live-countdown-overlay">
@@ -127,7 +116,7 @@ export default function LiveCountdown({
         >
           <motion.div
             className={`rotating-countdown-box count-color-${count}`}
-            animate={getBoxAnimation()}
+            animate={BOX_ANIMATIONS[count] ?? BOX_ANIMATIONS[0]}
             key={`box-${count}`}
           />
 

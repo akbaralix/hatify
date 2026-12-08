@@ -17,17 +17,24 @@ function getStorage(type = "localStorage") {
   }
 }
 
+/**
+ * JWT ning payload qismini (imzoni tekshirmasdan) o'qiydi — faqat UI uchun.
+ * Format noto'g'ri bo'lsa xato tashlaydi.
+ */
+function decodeJwtPayload(token) {
+  const base64 = (token.split(".")[1] || "").replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64.padEnd(
+    base64.length + ((4 - (base64.length % 4)) % 4),
+    "=",
+  );
+  return JSON.parse(atob(padded));
+}
+
 function isTokenExpired(token) {
   if (!token || typeof token !== "string") return true;
-  const parts = token.split(".");
-  if (parts.length !== 3) return false;
+  if (token.split(".").length !== 3) return false;
   try {
-    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64.padEnd(
-      base64.length + ((4 - (base64.length % 4)) % 4),
-      "=",
-    );
-    const payload = JSON.parse(atob(padded));
+    const payload = decodeJwtPayload(token);
     return typeof payload?.exp === "number" && payload.exp * 1000 <= Date.now();
   } catch {
     return false;
@@ -217,6 +224,23 @@ export function updateStoredAuthUserFields(updater) {
     // Storage xatolarini e'tiborsiz qoldiramiz
   }
   emitUserChange();
+}
+
+/** Joriy foydalanuvchi ID si: avval tokendan, bo'lmasa saqlangan profildan. */
+export function getCurrentUserId() {
+  try {
+    const token = getAuthToken();
+    if (token && token.includes(".")) {
+      const payload = decodeJwtPayload(token);
+      const uid = payload?.userId || payload?.id || payload?._id;
+      if (uid) return String(uid);
+    }
+    const u = getStoredAuthUser(null);
+    if (u && (u._id || u.id)) return String(u._id || u.id);
+  } catch {
+    // Buzilgan token yoki storage — foydalanuvchi aniqlanmadi
+  }
+  return null;
 }
 
 export function subscribeAuthToken(listener) {

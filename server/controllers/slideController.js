@@ -16,14 +16,15 @@ import {
   isSafeStoredSlideImageUrl,
   searchTopicImages,
 } from "../services/slideImageService.js";
-import { isValidObjectId as isValidDbId } from "../utils/validators.js";
+import { isValidObjectId } from "../utils/validators.js";
 
+const DECK_NOT_FOUND = "Taqdimot topilmadi";
+const MAX_LISTED_DECKS = 50;
+const DEFAULT_THEME_ID = "hatify-purple";
+
+/** Istalgan qiymatni qirqilgan va uzunligi cheklangan qatorga aylantiradi (null/undefined → ""). */
 function cleanStr(val, maxLen = 400) {
-  if (typeof val !== "string") {
-    if (val === null || val === undefined) return "";
-    return String(val).trim().slice(0, maxLen);
-  }
-  return val.trim().slice(0, maxLen);
+  return String(val ?? "").trim().slice(0, maxLen);
 }
 
 function normalizeAndValidateSlideDeckPayload(body = {}) {
@@ -120,7 +121,7 @@ function normalizeAndValidateSlideDeckPayload(body = {}) {
   const rawThemeId = cleanStr(themeId, 40);
   const safeThemeId = VALID_SLIDE_THEMES.includes(rawThemeId)
     ? rawThemeId
-    : "hatify-purple";
+    : DEFAULT_THEME_ID;
 
   return {
     data: {
@@ -155,14 +156,14 @@ function toDeckSummary(doc) {
 
 export async function getMySlideDecks(req, res) {
   try {
-    const dbOnline = isDbConnected();
-    if (!dbOnline) {
-      return res.json({ decks: findMemorySlideDecksByOwner(req.user._id) });
+    if (!isDbConnected()) {
+      const decks = findMemorySlideDecksByOwner(req.user._id, MAX_LISTED_DECKS);
+      return res.json({ decks: decks.map(toDeckSummary) });
     }
 
     const docs = await SlideDeck.find({ owner: req.user._id })
       .sort({ updatedAt: -1 })
-      .limit(50)
+      .limit(MAX_LISTED_DECKS)
       .select("title themeId slideCount createdAt updatedAt slides")
       .slice("slides", 1)
       .lean();
@@ -177,8 +178,8 @@ export async function getMySlideDecks(req, res) {
 export async function getSlideDeckById(req, res) {
   try {
     const dbOnline = isDbConnected();
-    if (dbOnline && !isValidDbId(req.params.id)) {
-      return res.status(404).json({ error: "Taqdimot topilmadi" });
+    if (dbOnline && !isValidObjectId(req.params.id)) {
+      return res.status(404).json({ error: DECK_NOT_FOUND });
     }
 
     const deck = dbOnline
@@ -189,7 +190,7 @@ export async function getSlideDeckById(req, res) {
       : findMemorySlideDeckByIdAndOwner(req.params.id, req.user._id);
 
     if (!deck) {
-      return res.status(404).json({ error: "Taqdimot topilmadi" });
+      return res.status(404).json({ error: DECK_NOT_FOUND });
     }
 
     return res.json({ deck });
@@ -230,8 +231,8 @@ export async function createSlideDeck(req, res) {
 export async function updateSlideDeck(req, res) {
   try {
     const dbOnline = isDbConnected();
-    if (dbOnline && !isValidDbId(req.params.id)) {
-      return res.status(404).json({ error: "Taqdimot topilmadi" });
+    if (dbOnline && !isValidObjectId(req.params.id)) {
+      return res.status(404).json({ error: DECK_NOT_FOUND });
     }
 
     const { error, data } = normalizeAndValidateSlideDeckPayload(req.body);
@@ -248,7 +249,7 @@ export async function updateSlideDeck(req, res) {
       : updateMemorySlideDeckByIdAndOwner(req.params.id, req.user._id, data);
 
     if (!deck) {
-      return res.status(404).json({ error: "Taqdimot topilmadi" });
+      return res.status(404).json({ error: DECK_NOT_FOUND });
     }
 
     return res.json({
@@ -265,8 +266,8 @@ export async function updateSlideDeck(req, res) {
 export async function deleteSlideDeck(req, res) {
   try {
     const dbOnline = isDbConnected();
-    if (dbOnline && !isValidDbId(req.params.id)) {
-      return res.status(404).json({ error: "Taqdimot topilmadi" });
+    if (dbOnline && !isValidObjectId(req.params.id)) {
+      return res.status(404).json({ error: DECK_NOT_FOUND });
     }
 
     const deleted = dbOnline
@@ -277,7 +278,7 @@ export async function deleteSlideDeck(req, res) {
       : deleteMemorySlideDeckByIdAndOwner(req.params.id, req.user._id);
 
     if (!deleted) {
-      return res.status(404).json({ error: "Taqdimot topilmadi" });
+      return res.status(404).json({ error: DECK_NOT_FOUND });
     }
 
     return res.json({ success: true });

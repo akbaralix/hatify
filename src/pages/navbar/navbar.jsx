@@ -3,6 +3,9 @@ import { NavLink } from "react-router-dom";
 import { GoHome, GoTrophy, GoPerson } from "react-icons/go";
 import { IoGameControllerOutline, IoGlobeOutline } from "react-icons/io5";
 import logo from "../../assets/hatify-logo.png";
+import logoOnDark from "../../assets/logo-oq.png";
+import logoOnLight from "../../assets/logo-qora.png";
+import { useTheme } from "../../theme/theme.js";
 import { useAuthUser } from "../../hooks/useAuth.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
 import "./navbar.css";
@@ -30,6 +33,9 @@ function handleAvatarError(e) {
 
 function Navbar({ isCollapsed, onToggle }) {
   const user = getDisplayUser(useAuthUser());
+  // Qorong'i mavzuda oq, yorug' mavzuda qora logo ("Avtomatik" rejimda tizimga ergashadi)
+  const { isDark } = useTheme();
+  const headerLogo = isDark ? logoOnDark : logoOnLight;
 
   return (
     <>
@@ -39,7 +45,7 @@ function Navbar({ isCollapsed, onToggle }) {
       >
         <div className="navbar-header">
           <NavLink to="/" className="navbar-logo" aria-label="Hatify bosh sahifa">
-            <img src={logo} alt="" draggable="false" />
+            <img src={headerLogo} alt="" draggable="false" />
           </NavLink>
           <button
             type="button"

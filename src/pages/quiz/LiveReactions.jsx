@@ -1,4 +1,4 @@
-import React, { memo, useState, useEffect, useRef, useCallback } from "react";
+import { memo, useState, useEffect, useRef, useCallback } from "react";
 import { FaTimes, FaSmile } from "react-icons/fa";
 import "./LiveReactions.css";
 
@@ -7,6 +7,11 @@ const FLUSH_INTERVAL_MS = 130;
 const REACTION_DURATION_SEC = 2.3;
 const REACTION_DURATION_MS = REACTION_DURATION_SEC * 1000;
 const MAX_QUEUE_BUFFER = 32;
+const CLEANUP_INTERVAL_MS = 350;
+// Spamdan himoya: SPAM_WINDOW_MS ichida SPAM_CLICK_LIMIT ta bosish — COOLDOWN_SEC soniya kutish
+const SPAM_WINDOW_MS = 5000;
+const SPAM_CLICK_LIMIT = 3;
+const COOLDOWN_SEC = 10;
 
 function getMaxVisibleReactions() {
   if (typeof window !== "undefined" && window.innerWidth <= 640) {
@@ -146,23 +151,15 @@ export default function LiveReactions({
       }
     };
 
-    const handleSingleReaction = (data) => {
-      enqueueReactions([data]);
-    };
-
     const handleBatchReactions = (payload) => {
       const list = Array.isArray(payload) ? payload : payload?.reactions;
       enqueueReactions(list);
     };
 
     socket.on("receive_reactions_batch", handleBatchReactions);
-    socket.on("receive_reaction", handleSingleReaction);
-    socket.on("recive_reaction", handleSingleReaction);
 
     return () => {
       socket.off("receive_reactions_batch", handleBatchReactions);
-      socket.off("receive_reaction", handleSingleReaction);
-      socket.off("recive_reaction", handleSingleReaction);
       if (flushTimerRef.current) {
         clearTimeout(flushTimerRef.current);
         flushTimerRef.current = null;
@@ -181,7 +178,7 @@ export default function LiveReactions({
         const next = prev.filter((item) => item.expiresAt > now);
         return next.length === prev.length ? prev : next;
       });
-    }, 350);
+    }, CLEANUP_INTERVAL_MS);
     return () => clearInterval(cleanupTimer);
   }, [hasFloating]);
 
@@ -212,14 +209,14 @@ export default function LiveReactions({
 
     const now = Date.now();
     const recentClicks = clickTimestampsRef.current.filter(
-      (timestamp) => now - timestamp < 5000,
+      (timestamp) => now - timestamp < SPAM_WINDOW_MS,
     );
 
     recentClicks.push(now);
     clickTimestampsRef.current = recentClicks;
 
-    if (recentClicks.length >= 3) {
-      setCooldownTime(10);
+    if (recentClicks.length >= SPAM_CLICK_LIMIT) {
+      setCooldownTime(COOLDOWN_SEC);
       setIsOpen(false);
       clickTimestampsRef.current = [];
       return;
@@ -237,8 +234,6 @@ export default function LiveReactions({
     return null;
   }
 
-  const canShowControls = Boolean(showTrigger && enabled);
-
   return (
     <>
       {floatingList.length > 0 && (
@@ -249,7 +244,7 @@ export default function LiveReactions({
         </div>
       )}
 
-      {canShowControls && (
+      {showTrigger && (
         <div className="live-reaction-controls" ref={pickerRef}>
           {isOpen && (
             <div className="live-reaction-picker">

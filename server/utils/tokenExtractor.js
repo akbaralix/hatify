@@ -1,10 +1,12 @@
+import { AUTH_COOKIE_NAME } from "../config/constants.js";
+
 export function extractCookieTokenFromHeader(rawCookie) {
   if (!rawCookie || typeof rawCookie !== "string") return null;
   for (const part of rawCookie.split(";")) {
     const idx = part.indexOf("=");
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
-    if (key === "hatify_token") {
+    if (key === AUTH_COOKIE_NAME) {
       const value = part.slice(idx + 1).trim();
       try {
         return decodeURIComponent(value);

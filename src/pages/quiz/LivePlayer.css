@@ -1314,3 +1314,24 @@
     font-size: 20px;
   }
 }
+
+/* ===== Kahoot uslubi: matnsiz, faqat shakllar ===== */
+.player-q-text-card.is-text-hidden {
+  text-align: center;
+}
+
+.player-q-hidden-hint {
+  margin: 0;
+  font-size: clamp(15px, 4vw, 18px);
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.player-options-grid.icons-only .player-option-btn {
+  min-height: clamp(120px, 26vh, 200px);
+}
+
+.player-options-grid.icons-only .btn-shape-icon,
+.player-options-grid.icons-only .player-option-btn.true-false-btn .btn-shape-icon {
+  font-size: clamp(56px, 14vw, 96px);
+}

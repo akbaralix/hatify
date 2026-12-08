@@ -4,7 +4,6 @@ import {
   FaPlus,
   FaTrash,
   FaCheck,
-  FaTimes,
   FaClock,
   FaAward,
   FaArrowLeft,
@@ -33,31 +32,24 @@ import {
   updateQuizGame,
 } from "../../api/quizApi.js";
 
+import {
+  AI_FORMATS,
+  MAX_QUESTIONS,
+  MIN_QUESTIONS,
+  TIME_LIMIT_OPTIONS,
+  TRUE_FALSE_OPTIONS,
+  buildManualAiPrompt,
+  clampQuestionCount,
+  createDefaultQuestion,
+  normalizeLoadedQuestion,
+  parseAndValidateQuestions,
+  toQuestionPayload,
+  validateQuizForSave,
+} from "./quizBuilderUtils.js";
+
 import "./QuizBuilder.css";
 
-const MIN_QUESTIONS = 5;
-const MAX_QUESTIONS = 25;
-
-const DEFAULT_QUESTION = (qType = "quiz") =>
-  qType === "true_false"
-    ? {
-        type: "true_false",
-        text: "",
-        options: ["To'g'ri", "Noto'g'ri"],
-        correctIndex: 0,
-        timeLimit: 20,
-        points: 100,
-        explanation: "",
-      }
-    : {
-        type: "quiz",
-        text: "",
-        options: ["", "", "", ""],
-        correctIndex: 0,
-        timeLimit: 20,
-        points: 100,
-        explanation: "",
-      };
+const SAVE_REDIRECT_DELAY_MS = 1200;
 
 export default function QuizBuilder() {
   const navigate = useNavigate();
@@ -74,7 +66,7 @@ export default function QuizBuilder() {
   const [isPublic, setIsPublic] = useState(true);
   const [questions, setQuestions] = useState(() =>
     Array.from({ length: initialModeParam === "true_false" ? 5 : 8 }, () =>
-      DEFAULT_QUESTION(initialModeParam),
+      createDefaultQuestion(initialModeParam),
     ),
   );
   const [aiQuizOpen, setAiQuizOpen] = useState(false);
@@ -104,60 +96,8 @@ export default function QuizBuilder() {
     };
   }, []);
 
-  const getAiPrompt = () => {
-    const topic = aiTopic.trim() || "Umumiy bilimlar";
-    const count = Math.min(
-      Math.max(Number(aiCount) || 8, MIN_QUESTIONS),
-      MAX_QUESTIONS,
-    );
-
-    if (aiFormat === "true_false") {
-      return `Siz ta'lim bo'yicha ekspert AI siz. Menga '${topic}' mavzusida ${count} ta Hatify uslubidagi "To'g'ri / Noto'g'ri" (True/False) savollarini ushbu JSON formatda tuzib bering:
-[
-  {
-    "type": "true_false",
-    "text": "Fakt yoki bayon matni",
-    "options": ["To'g'ri", "Noto'g'ri"],
-    "correctIndex": 0,
-    "explanation": "Qisqa izoh"
-  }
-]
-Qoida: correctIndex faqat 0 ("To'g'ri") yoki 1 ("Noto'g'ri") bo'lsin va javoblar aralash bo'lsin. Javobda faqat valid JSON massivini qaytaring.`;
-    }
-
-    if (aiFormat === "mixed") {
-      return `Siz ta'lim bo'yicha ekspert AI siz. Menga '${topic}' mavzusida ${count} ta aralash (ham 4 variantli test, ham "To'g'ri / Noto'g'ri") savollarini ushbu JSON formatda tuzib bering:
-[
-  {
-    "type": "quiz",
-    "text": "Test savol matni",
-    "options": ["A variant", "B variant", "C variant", "D variant"],
-    "correctIndex": 0,
-    "explanation": "Qisqa izoh"
-  },
-  {
-    "type": "true_false",
-    "text": "To'g'ri yoki noto'g'ri bayon matni",
-    "options": ["To'g'ri", "Noto'g'ri"],
-    "correctIndex": 1,
-    "explanation": "Qisqa izoh"
-  }
-]
-Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
-    }
-
-    return `Siz ta'lim bo'yicha ekspert AI siz. Menga '${topic}' mavzusida ${count} ta test savolini aniq, variantlarni aralashtrib, qisqa variantli qilib ushbu JSON formatda tuzib bering:
-[
-  {
-    "type": "quiz",
-    "text": "Savol matni",
-    "options": ["A variant", "B variant", "C variant", "D variant"],
-    "correctIndex": 0,
-    "explanation": "To'g'ri javob izohi"
-  }
-]
-Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
-  };
+  const getAiPrompt = () =>
+    buildManualAiPrompt({ format: aiFormat, topic: aiTopic, count: aiCount });
 
   const handleCopyAiPrompt = async () => {
     const promptText = getAiPrompt();
@@ -167,137 +107,6 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
     } catch {
       toast.info("Promptdan nusxa oling!");
     }
-  };
-
-  // JSON matnini yoki obyektini tekshirib, toza savollar massiviga aylantirish
-  const parseAndValidateQuestions = (
-    rawInput,
-    { defaultFormat = aiFormat, defaultTimeLimit = aiTimeLimit } = {},
-  ) => {
-    let parsed = rawInput;
-
-    if (typeof rawInput === "string") {
-      let raw = rawInput.trim();
-      raw = raw
-        .replace(/^```json\s*/i, "")
-        .replace(/^```\s*/, "")
-        .replace(/```$/, "")
-        .trim();
-      parsed = JSON.parse(raw);
-    }
-
-    if (!Array.isArray(parsed) && parsed && typeof parsed === "object") {
-      if (Array.isArray(parsed.questions)) parsed = parsed.questions;
-      else if (Array.isArray(parsed.tests)) parsed = parsed.tests;
-      else if (Array.isArray(parsed.savollar)) parsed = parsed.savollar;
-      else if (Array.isArray(parsed.data)) parsed = parsed.data;
-    }
-
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      throw new Error("JSON ma'lumot testlar massivi bo'lishi kerak!");
-    }
-
-    const validated = parsed.slice(0, MAX_QUESTIONS).map((item, idx) => {
-      const questionText = item.text || item.question || item.savol;
-      if (!questionText || !String(questionText).trim()) {
-        throw new Error(`${idx + 1}-savol matni topilmadi.`);
-      }
-
-      const rawOpts =
-        item.options || item.choices || item.variants || item.variantlar;
-
-      const isTrueFalseItem =
-        item.type === "true_false" ||
-        defaultFormat === "true_false" ||
-        (Array.isArray(rawOpts) && rawOpts.length === 2) ||
-        typeof item.isTrue === "boolean" ||
-        typeof item.correct === "boolean";
-
-      if (isTrueFalseItem) {
-        let tfCorrect = 0;
-        if (typeof item.isTrue === "boolean") {
-          tfCorrect = item.isTrue ? 0 : 1;
-        } else if (typeof item.correct === "boolean") {
-          tfCorrect = item.correct ? 0 : 1;
-        } else if (item.correctIndex !== undefined) {
-          tfCorrect = Number(item.correctIndex) === 1 ? 1 : 0;
-        } else if (item.correctAnswer !== undefined) {
-          const val = String(item.correctAnswer).trim().toLowerCase();
-          tfCorrect =
-            val === "1" ||
-            val === "false" ||
-            val === "noto'g'ri" ||
-            val === "notogri" ||
-            val === "yo'q"
-              ? 1
-              : 0;
-        }
-
-        const opt0 =
-          Array.isArray(rawOpts) && rawOpts[0]
-            ? String(rawOpts[0]).trim()
-            : "To'g'ri";
-        const opt1 =
-          Array.isArray(rawOpts) && rawOpts[1]
-            ? String(rawOpts[1]).trim()
-            : "Noto'g'ri";
-
-        return {
-          type: "true_false",
-          text: String(questionText).trim(),
-          options: [opt0, opt1],
-          correctIndex: tfCorrect,
-          timeLimit: Number(item.timeLimit) || defaultTimeLimit || 20,
-          points: Number(item.points) || 100,
-          explanation: item.explanation ? String(item.explanation).trim() : "",
-        };
-      }
-
-      if (!Array.isArray(rawOpts) || rawOpts.length < 2) {
-        throw new Error(
-          `${idx + 1}-savolda kamida 2 ta javob varianti bo'lishi kerak.`,
-        );
-      }
-
-      const opts = rawOpts.map((o) => String(o).trim());
-      while (opts.length < 4) {
-        opts.push("");
-      }
-      const finalOptions = opts.slice(0, 4);
-
-      let correct = 0;
-      if (item.correctIndex !== undefined) correct = item.correctIndex;
-      else if (item.correct_index !== undefined) correct = item.correct_index;
-      else if (item.correctAnswer !== undefined) correct = item.correctAnswer;
-      else if (item.correct !== undefined) correct = item.correct;
-
-      if (typeof correct === "string") {
-        const letterMap = { a: 0, b: 1, c: 2, d: 3, A: 0, B: 1, C: 2, D: 3 };
-        if (letterMap[correct.trim()] !== undefined) {
-          correct = letterMap[correct.trim()];
-        } else {
-          correct = Number(correct);
-        }
-      } else {
-        correct = Number(correct);
-      }
-
-      if (isNaN(correct) || correct < 0 || correct >= 4) {
-        correct = 0;
-      }
-
-      return {
-        type: "quiz",
-        text: String(questionText).trim(),
-        options: finalOptions,
-        correctIndex: correct,
-        timeLimit: Number(item.timeLimit) || defaultTimeLimit || 20,
-        points: Number(item.points) || 100,
-        explanation: item.explanation ? String(item.explanation).trim() : "",
-      };
-    });
-
-    return validated;
   };
 
   const handleImportAiJson = () => {
@@ -335,10 +144,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
       return;
     }
 
-    const count = Math.min(
-      Math.max(Number(aiCount) || 8, MIN_QUESTIONS),
-      MAX_QUESTIONS,
-    );
+    const count = clampQuestionCount(aiCount);
 
     setIsGenerating(true);
 
@@ -395,35 +201,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             setDescription(res.quiz.description || "");
             setIsPublic(res.quiz.isPublic !== false);
             if (res.quiz.questions?.length > 0) {
-              setQuestions(
-                res.quiz.questions.map((q) => {
-                  const isTf = q.type === "true_false";
-                  if (isTf) {
-                    const opts = Array.isArray(q.options) ? q.options : [];
-                    return {
-                      ...DEFAULT_QUESTION("true_false"),
-                      ...q,
-                      type: "true_false",
-                      options: [
-                        String(opts[0] || "To'g'ri"),
-                        String(opts[1] || "Noto'g'ri"),
-                      ],
-                      correctIndex: Number(q.correctIndex) === 1 ? 1 : 0,
-                    };
-                  }
-                  const base = DEFAULT_QUESTION("quiz");
-                  const opts = Array.isArray(q.options)
-                    ? q.options.map((o) => String(o ?? ""))
-                    : [];
-                  while (opts.length < 4) opts.push("");
-                  return {
-                    ...base,
-                    ...q,
-                    type: "quiz",
-                    options: opts.slice(0, 4),
-                  };
-                }),
-              );
+              setQuestions(res.quiz.questions.map(normalizeLoadedQuestion));
             }
           }
         })
@@ -439,8 +217,19 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
     };
   }, [id, isEditing]);
 
-  const currentQ = questions[currentIndex] || DEFAULT_QUESTION();
+  const currentQ = questions[currentIndex] || createDefaultQuestion();
   const isCurrentTrueFalse = currentQ.type === "true_false";
+
+  /** Joriy (tahrirlanayotgan) savolning maydonlarini yangilaydi. */
+  const updateCurrentQuestion = (patch) => {
+    const updated = [...questions];
+    updated[currentIndex] = { ...updated[currentIndex], ...patch };
+    setQuestions(updated);
+  };
+
+  const showMaxQuestionsWarning = () => {
+    toast.warning(`Maksimal ${MAX_QUESTIONS} ta savol qo'shish mumkin!`);
+  };
 
   // Savol turini almashtirish ('quiz' <-> 'true_false')
   const handleQuestionTypeChange = (newType) => {
@@ -452,7 +241,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
       updated[currentIndex] = {
         ...curr,
         type: "true_false",
-        options: ["To'g'ri", "Noto'g'ri"],
+        options: [...TRUE_FALSE_OPTIONS],
         correctIndex: curr.correctIndex === 1 ? 1 : 0,
       };
     } else {
@@ -477,71 +266,40 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
     setQuestions(updated);
   };
 
-  // Savol matni o'zgarishi
-  const handleQuestionTextChange = (text) => {
-    const updated = [...questions];
-    updated[currentIndex] = { ...updated[currentIndex], text };
-    setQuestions(updated);
-  };
+  const handleQuestionTextChange = (text) => updateCurrentQuestion({ text });
 
-  // Variant matni o'zgarishi
   const handleOptionChange = (optIdx, val) => {
-    const updated = [...questions];
-    const newOptions = [...updated[currentIndex].options];
+    const newOptions = [...questions[currentIndex].options];
     newOptions[optIdx] = val;
-    updated[currentIndex] = { ...updated[currentIndex], options: newOptions };
-    setQuestions(updated);
+    updateCurrentQuestion({ options: newOptions });
   };
 
-  // To'g'ri javobni tanlash
-  const handleSetCorrect = (optIdx) => {
-    const updated = [...questions];
-    updated[currentIndex] = { ...updated[currentIndex], correctIndex: optIdx };
-    setQuestions(updated);
-  };
+  const handleSetCorrect = (optIdx) => updateCurrentQuestion({ correctIndex: optIdx });
 
-  // Tushuntirish
-  const handleExplanationChange = (explanation) => {
-    const updated = [...questions];
-    updated[currentIndex] = { ...updated[currentIndex], explanation };
-    setQuestions(updated);
-  };
+  const handleExplanationChange = (explanation) =>
+    updateCurrentQuestion({ explanation });
 
-  // Vaqt chegarasi
-  const handleTimeLimitChange = (timeLimit) => {
-    const updated = [...questions];
-    updated[currentIndex] = {
-      ...updated[currentIndex],
-      timeLimit: Number(timeLimit),
-    };
-    setQuestions(updated);
-  };
+  const handleTimeLimitChange = (timeLimit) =>
+    updateCurrentQuestion({ timeLimit: Number(timeLimit) });
 
-  // Ball
-  const handlePointsChange = (points) => {
-    const updated = [...questions];
-    updated[currentIndex] = {
-      ...updated[currentIndex],
-      points: Number(points),
-    };
-    setQuestions(updated);
-  };
+  const handlePointsChange = (points) =>
+    updateCurrentQuestion({ points: Number(points) });
 
   // Yangi savol qo'shish
   const handleAddQuestion = (qType) => {
     if (questions.length >= MAX_QUESTIONS) {
-      toast.warning(`Maksimal ${MAX_QUESTIONS} ta savol qo'shish mumkin!`);
+      showMaxQuestionsWarning();
       return;
     }
     const resolvedType = qType || currentQ?.type || initialModeParam || "quiz";
-    setQuestions([...questions, DEFAULT_QUESTION(resolvedType)]);
+    setQuestions([...questions, createDefaultQuestion(resolvedType)]);
     setCurrentIndex(questions.length);
   };
 
   // Savolni nusxalash
   const handleDuplicateQuestion = (idx) => {
     if (questions.length >= MAX_QUESTIONS) {
-      toast.warning(`Maksimal ${MAX_QUESTIONS} ta savol qo'shish mumkin!`);
+      showMaxQuestionsWarning();
       return;
     }
     const copy = JSON.parse(JSON.stringify(questions[idx]));
@@ -569,58 +327,14 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
     e.preventDefault();
     setErrorMsg("");
 
-    if (!title.trim()) {
-      toast.warning("Iltimos, o'yin sarlavhasini kiriting!");
-      setErrorMsg("Iltimos, o'yin sarlavhasini kiriting!");
+    const validationError = validateQuizForSave(title, questions);
+    if (validationError) {
+      toast.warning(validationError.message);
+      setErrorMsg(validationError.message);
+      if (validationError.index !== undefined) {
+        setCurrentIndex(validationError.index);
+      }
       return;
-    }
-
-    if (questions.length < MIN_QUESTIONS || questions.length > MAX_QUESTIONS) {
-      toast.warning(
-        `Savollar soni ${MIN_QUESTIONS} tadan ${MAX_QUESTIONS} tagacha bo'lishi kerak!`,
-      );
-      setErrorMsg(
-        `Savollar soni ${MIN_QUESTIONS} tadan ${MAX_QUESTIONS} tagacha bo'lishi kerak!`,
-      );
-      return;
-    }
-
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-      if (!q.text.trim()) {
-        toast.warning(`${i + 1}-savol matni bo'sh bo'lishi mumkin emas!`);
-        setErrorMsg(`${i + 1}-savol matni bo'sh bo'lishi mumkin emas!`);
-        setCurrentIndex(i);
-        return;
-      }
-
-      if (q.type === "true_false") {
-        if (q.correctIndex !== 0 && q.correctIndex !== 1) {
-          toast.warning(`${i + 1}-savolda To'g'ri yoki Noto'g'ri tanlanmagan!`);
-          setErrorMsg(`${i + 1}-savolda To'g'ri yoki Noto'g'ri tanlanmagan!`);
-          setCurrentIndex(i);
-          return;
-        }
-        continue;
-      }
-
-      const filledOptions = q.options.filter((o) => o.trim() !== "");
-      if (filledOptions.length < 2) {
-        toast.warning(
-          `${i + 1}-savolda kamida 2 ta to'ldirilgan variant bo'lishi kerak!`,
-        );
-        setErrorMsg(
-          `${i + 1}-savolda kamida 2 ta to'ldirilgan variant bo'lishi kerak!`,
-        );
-        setCurrentIndex(i);
-        return;
-      }
-      if (q.options[q.correctIndex]?.trim() === "") {
-        toast.warning(`${i + 1}-savolning to'g'ri javobi bo'sh qolgan!`);
-        setErrorMsg(`${i + 1}-savolning to'g'ri javobi bo'sh qolgan!`);
-        setCurrentIndex(i);
-        return;
-      }
     }
 
     setIsLoading(true);
@@ -629,54 +343,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
         title: title.trim(),
         description: description.trim(),
         isPublic,
-        questions: questions.map((q) => {
-          if (q.type === "true_false") {
-            const opt0 =
-              String(q.options?.[0] || "To'g'ri").trim() || "To'g'ri";
-            const opt1 =
-              String(q.options?.[1] || "Noto'g'ri").trim() || "Noto'g'ri";
-            return {
-              type: "true_false",
-              text: q.text.trim(),
-              options: [opt0, opt1],
-              correctIndex: Number(q.correctIndex) === 1 ? 1 : 0,
-              timeLimit: Number(q.timeLimit) || 20,
-              points: Number(q.points) || 100,
-              explanation: q.explanation ? String(q.explanation).trim() : "",
-            };
-          }
-
-          const indexedEntries = q.options
-            .map((o, idx) => ({
-              text: typeof o === "string" ? o.trim() : String(o ?? "").trim(),
-              idx,
-            }))
-            .filter((entry) => entry.text !== "");
-
-          const rawCorrect = Number(q.correctIndex);
-          let safeCorrect = indexedEntries.findIndex(
-            (entry) => entry.idx === rawCorrect,
-          );
-          if (
-            safeCorrect === -1 &&
-            !isNaN(rawCorrect) &&
-            rawCorrect >= 0 &&
-            rawCorrect < indexedEntries.length
-          ) {
-            safeCorrect = rawCorrect;
-          }
-          if (safeCorrect < 0) safeCorrect = 0;
-
-          return {
-            type: "quiz",
-            text: q.text.trim(),
-            options: indexedEntries.map((entry) => entry.text),
-            correctIndex: safeCorrect,
-            timeLimit: Number(q.timeLimit) || 20,
-            points: Number(q.points) || 100,
-            explanation: q.explanation ? String(q.explanation).trim() : "",
-          };
-        }),
+        questions: questions.map(toQuestionPayload),
       };
 
       if (isEditing) {
@@ -694,13 +361,18 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
       saveNavTimerRef.current = setTimeout(() => {
         saveNavTimerRef.current = null;
         navigate("/profil");
-      }, 1200);
+      }, SAVE_REDIRECT_DELAY_MS);
     } catch (err) {
       toast.error(err.message || "Saqlashda xatolik yuz berdi");
       setErrorMsg(err.message || "Saqlashda xatolik yuz berdi");
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const closeAiModal = () => {
+    // Generatsiya davomida modal yopilmaydi (natija yo'qolib qolmasligi uchun)
+    if (!isGenerating) setAiQuizOpen(false);
   };
 
   return (
@@ -995,10 +667,11 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 onChange={(e) => handleTimeLimitChange(e.target.value)}
                 className="meta-select"
               >
-                <option value={10}>10 soniya</option>
-                <option value={20}>20 soniya</option>
-                <option value={30}>30 soniya</option>
-                <option value={60}>60 soniya</option>
+                {TIME_LIMIT_OPTIONS.map((sec) => (
+                  <option key={sec} value={sec}>
+                    {sec} soniya
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -1079,9 +752,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
 
       <ModalOverlay
         isOpen={aiQuizOpen}
-        onClose={() => {
-          if (!isGenerating) setAiQuizOpen(false);
-        }}
+        onClose={closeAiModal}
       >
         <div className="aiQuiz-container" onClick={(e) => e.stopPropagation()}>
           <div className="aiQuiz-header">
@@ -1096,9 +767,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             <button
               type="button"
               className="aiQuiz-close-btn"
-              onClick={() => {
-                if (!isGenerating) setAiQuizOpen(false);
-              }}
+              onClick={closeAiModal}
               title="Yopish"
             >
               <IoClose />
@@ -1130,30 +799,17 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             <div className="ai-format-picker">
               <label>O'yin formati</label>
               <div className="ai-format-grid">
-                <button
-                  type="button"
-                  className={`ai-format-btn ${aiFormat === "quiz" ? "active" : ""}`}
-                  onClick={() => setAiFormat("quiz")}
-                  disabled={isGenerating}
-                >
-                  4 variantli test
-                </button>
-                <button
-                  type="button"
-                  className={`ai-format-btn ${aiFormat === "true_false" ? "active" : ""}`}
-                  onClick={() => setAiFormat("true_false")}
-                  disabled={isGenerating}
-                >
-                  To'g'ri / Noto'g'ri
-                </button>
-                <button
-                  type="button"
-                  className={`ai-format-btn ${aiFormat === "mixed" ? "active" : ""}`}
-                  onClick={() => setAiFormat("mixed")}
-                  disabled={isGenerating}
-                >
-                  Aralash
-                </button>
+                {AI_FORMATS.map((format) => (
+                  <button
+                    key={format.id}
+                    type="button"
+                    className={`ai-format-btn ${aiFormat === format.id ? "active" : ""}`}
+                    onClick={() => setAiFormat(format.id)}
+                    disabled={isGenerating}
+                  >
+                    {format.label}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -1217,10 +873,11 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                       onChange={(e) => setAiTimeLimit(Number(e.target.value))}
                       disabled={isGenerating}
                     >
-                      <option value={10}>10 soniya</option>
-                      <option value={20}>20 soniya</option>
-                      <option value={30}>30 soniya</option>
-                      <option value={60}>60 soniya</option>
+                      {TIME_LIMIT_OPTIONS.map((sec) => (
+                        <option key={sec} value={sec}>
+                          {sec} soniya
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -1298,9 +955,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             <button
               type="button"
               className="aiQuiz-cancel-btn"
-              onClick={() => {
-                if (!isGenerating) setAiQuizOpen(false);
-              }}
+              onClick={closeAiModal}
               disabled={isGenerating}
             >
               Bekor qilish

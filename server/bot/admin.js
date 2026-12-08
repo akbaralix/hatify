@@ -20,7 +20,9 @@ import {
 import { escapeHtml } from "../utils/escapeHtml.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
 import { TtlMap } from "../utils/ttlMap.js";
+import { getFullName, getUserHandle } from "../utils/userFormat.js";
 import { env } from "../config/env.js";
+import { DAY_MS, MINUTE_MS } from "../config/constants.js";
 
 export const ADMIN_BUTTON_LABELS = {
   OVERVIEW: "📊 Bosh Panel",
@@ -34,17 +36,16 @@ export const ADMIN_BUTTON_LABELS = {
 };
 
 const ADMIN_BUTTON_SET = new Set(Object.values(ADMIN_BUTTON_LABELS));
+const TOP_MEDALS = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"];
+const SECTION_DIVIDER = "━━━━━━━━━━━━━━━━━━━━━━";
+const STUDY_PLACE_LABELS = { maktab: "Maktab", institut: "Institut", ustoz: "Ustoz" };
+const MAX_PRO_DAYS = 3650;
+const BROADCAST_PREVIEW_LENGTH = 800;
+const BROADCAST_SEND_DELAY_MS = 40;
 
-function getAdminIds(defaultAdminId) {
-  const ids = new Set(env.telegram.adminIds);
-  if (defaultAdminId) ids.add(String(defaultAdminId));
-  return ids;
-}
-
-export function isUserAdmin(userId, defaultAdminId) {
+export function isUserAdmin(userId) {
   if (!userId) return false;
-  const adminIds = getAdminIds(defaultAdminId);
-  return adminIds.has(String(userId));
+  return env.telegram.adminIds.includes(String(userId));
 }
 
 function formatNum(value) {
@@ -52,16 +53,31 @@ function formatNum(value) {
 }
 
 function formatUserHandle(u) {
-  const raw = (u?.username || u?.telegramUsername || "").replace(/^@/, "").trim();
+  const raw = getUserHandle(u).trim();
   return raw ? `@${escapeHtml(raw)}` : "username yo'q";
 }
 
 function formatStudyPlace(place) {
-  if (place === "maktab") return "Maktab";
-  if (place === "institut") return "Institut";
-  if (place === "ustoz") return "Ustoz";
-  return "—";
+  return STUDY_PLACE_LABELS[place] || "—";
 }
+
+function formatDisplayName(u) {
+  return getFullName(u) || "Foydalanuvchi";
+}
+
+function formatTashkentDate(date) {
+  return new Date(date).toLocaleDateString("uz-UZ", { timeZone: "Asia/Tashkent" });
+}
+
+function formatUpdatedFooter(time) {
+  return `🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
+}
+
+function formatProTag(u) {
+  return hasActivePro(u) ? " · 💎 PRO" : "";
+}
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Faqat admin uchun ko'rinadigan doimiy pastki tugmalar (Reply Keyboard)
 export function getAdminReplyKeyboard() {
@@ -73,44 +89,27 @@ export function getAdminReplyKeyboard() {
   ]).resize();
 }
 
+/** Inline tugma; joriy bo'lim "• ... •" bilan belgilanadi. */
+function sectionButton(currentSection, section, icon, label) {
+  const text =
+    currentSection === section ? `${icon} • ${label} •` : `${icon} ${label}`;
+  return Markup.button.callback(text, `admin:${section}`);
+}
+
 // Xabar ostidagi boshqaruv tugmalari (Inline Keyboards)
 export function getAdminKeyboard(currentSection = "overview") {
   return Markup.inlineKeyboard([
     [
-      Markup.button.callback(
-        currentSection === "overview" ? "📊 • Bosh Panel •" : "📊 Bosh Panel",
-        "admin:overview",
-      ),
-      Markup.button.callback(
-        currentSection === "traffic"
-          ? "🟢 • Onlayn & Tashrif •"
-          : "🟢 Onlayn & Tashrif",
-        "admin:traffic",
-      ),
+      sectionButton(currentSection, "overview", "📊", "Bosh Panel"),
+      sectionButton(currentSection, "traffic", "🟢", "Onlayn & Tashrif"),
     ],
     [
-      Markup.button.callback(
-        currentSection === "users"
-          ? "👥 • Foydalanuvchilar •"
-          : "👥 Foydalanuvchilar",
-        "admin:users",
-      ),
-      Markup.button.callback(
-        currentSection === "quizzes"
-          ? "🎯 • O'yinlar & Quiz •"
-          : "🎯 O'yinlar & Quiz",
-        "admin:quizzes",
-      ),
+      sectionButton(currentSection, "users", "👥", "Foydalanuvchilar"),
+      sectionButton(currentSection, "quizzes", "🎯", "O'yinlar & Quiz"),
     ],
     [
-      Markup.button.callback(
-        currentSection === "otp" ? "🔐 • OTP & Kirish •" : "🔐 OTP & Kirish",
-        "admin:otp",
-      ),
-      Markup.button.callback(
-        currentSection === "server" ? "🖥 • Server •" : "🖥 Server",
-        "admin:server",
-      ),
+      sectionButton(currentSection, "otp", "🔐", "OTP & Kirish"),
+      sectionButton(currentSection, "server", "🖥", "Server"),
     ],
     [
       Markup.button.callback("💎 PRO boshqaruvi", "admin:pro_prompt"),
@@ -128,7 +127,7 @@ export async function renderOverviewMessage() {
   const time = formatTashkentTime();
 
   let text = `👑 <b>HATIFY — ADMIN BOSHQARUV PANELI</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  text += `${SECTION_DIVIDER}\n\n`;
 
   text += `🟢 <b>REAL VAQTDA ONLAYN</b>\n`;
   text += `├ ⚡ <b>Hozir saytda:</b> <code>${formatNum(data.online.totalOnline)}</code> kishi\n`;
@@ -158,7 +157,7 @@ export async function renderOverviewMessage() {
   text += `├ 💾 <b>Xotira (RAM):</b> <code>${data.server.memory.heapUsedMB} MB</code> / <code>${data.server.memory.rssMB} MB</code>\n`;
   text += `└ 🗄 <b>Baza (MongoDB):</b> ${data.server.dbStatus}\n\n`;
 
-  text += `🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
+  text += formatUpdatedFooter(time);
   return text;
 }
 
@@ -168,7 +167,7 @@ export async function renderUsersMessage() {
   const time = formatTashkentTime();
 
   let text = `👥 <b>FOYDALANUVCHILAR STATISTIKASI</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  text += `${SECTION_DIVIDER}\n\n`;
 
   text += `📊 <b>Umumiy ko'rsatkichlar</b>\n`;
   text += `├ 👤 <b>Jami foydalanuvchilar:</b> <code>${formatNum(users.totalUsers)}</code> ta\n`;
@@ -185,10 +184,7 @@ export async function renderUsersMessage() {
   text += `🏆 <b>TOP 5 ENG FAOL FOYDALANUVCHILAR</b>\n`;
   if (users.topUsers && users.topUsers.length > 0) {
     users.topUsers.forEach((u, i) => {
-      const medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"];
-      const fullName = `${u.firstName || ""} ${u.lastName || ""}`.trim() || "Foydalanuvchi";
-      const proTag = hasActivePro(u) ? " · 💎 PRO" : "";
-      text += `${medals[i]} <b>${escapeHtml(fullName)}</b> (${formatUserHandle(u)})${proTag}\n`;
+      text += `${TOP_MEDALS[i]} <b>${escapeHtml(formatDisplayName(u))}</b> (${formatUserHandle(u)})${formatProTag(u)}\n`;
       text += `   └ ⚡ <code>${formatNum(u.xp)} XP</code> · 📍 ${formatStudyPlace(u.studyPlace)}\n`;
     });
   } else {
@@ -198,20 +194,14 @@ export async function renderUsersMessage() {
   text += `\n🆕 <b>SO'NGGI RO'YXATDAN O'TGANLAR</b>\n`;
   if (users.recentUsers && users.recentUsers.length > 0) {
     users.recentUsers.forEach((u) => {
-      const dateStr = u.createdAt
-        ? new Date(u.createdAt).toLocaleDateString("uz-UZ", {
-            timeZone: "Asia/Tashkent",
-          })
-        : "—";
-      const fullName = `${u.firstName || ""} ${u.lastName || ""}`.trim() || "Foydalanuvchi";
-      const proTag = hasActivePro(u) ? " · 💎 PRO" : "";
-      text += `• <b>${escapeHtml(fullName)}</b> (${formatUserHandle(u)})${proTag} — <i>${dateStr}</i>\n`;
+      const dateStr = u.createdAt ? formatTashkentDate(u.createdAt) : "—";
+      text += `• <b>${escapeHtml(formatDisplayName(u))}</b> (${formatUserHandle(u)})${formatProTag(u)} — <i>${dateStr}</i>\n`;
     });
   } else {
     text += `<i>Hozircha ma'lumot yo'q</i>\n`;
   }
 
-  text += `\n🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
+  text += `\n${formatUpdatedFooter(time)}`;
   return text;
 }
 
@@ -221,7 +211,7 @@ export async function renderQuizzesMessage() {
   const time = formatTashkentTime();
 
   let text = `🎯 <b>O'YINLAR VA VIKTORINALAR</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  text += `${SECTION_DIVIDER}\n\n`;
 
   text += `📊 <b>Viktorinalar ko'rsatkichi</b>\n`;
   text += `├ 📝 <b>Jami viktorinalar:</b> <code>${formatNum(quizzes.totalQuizzes)}</code> ta\n`;
@@ -234,16 +224,15 @@ export async function renderQuizzesMessage() {
   text += `🔥 <b>ENG KO'P O'YNALGAN TOP 5 VIKTORINA</b>\n`;
   if (quizzes.topQuizzes && quizzes.topQuizzes.length > 0) {
     quizzes.topQuizzes.forEach((q, i) => {
-      const medals = ["🥇", "🥈", "🥉", "4️⃣", "5️⃣"];
       const qCount = q.questions ? q.questions.length : 0;
-      text += `${medals[i]} <b>${escapeHtml(q.title || "Nomsiz viktorina")}</b>\n`;
+      text += `${TOP_MEDALS[i]} <b>${escapeHtml(q.title || "Nomsiz viktorina")}</b>\n`;
       text += `   └ 🎮 <code>${formatNum(q.playCount)}</code> marta · ❓ <code>${formatNum(qCount)}</code> ta savol\n`;
     });
   } else {
     text += `<i>Hozircha o'yinlar ro'yxatdan o'tmagan</i>\n`;
   }
 
-  text += `\n🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
+  text += `\n${formatUpdatedFooter(time)}`;
   return text;
 }
 
@@ -253,7 +242,7 @@ export async function renderOtpMessage() {
   const time = formatTashkentTime();
 
   let text = `🔐 <b>OTP VA KIRISH SESSIYALARI</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  text += `${SECTION_DIVIDER}\n\n`;
 
   text += `📊 <b>Sessiyalar tahlili</b>\n`;
   text += `├ 📬 <b>Jami login havolalari:</b> <code>${formatNum(otp.totalOtps)}</code> ta\n`;
@@ -268,7 +257,7 @@ export async function renderOtpMessage() {
   text += `└ 🗓 <b>Oxirgi 30 kunda:</b> <code>${formatNum(otp.monthOtps)}</code> ta\n\n`;
 
   text += `💡 <i>Foydalanuvchi saytda "Telegram orqali kirish" tugmasini bosganda bir martalik himoyalangan sessiya yaratiladi.</i>\n\n`;
-  text += `🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
+  text += formatUpdatedFooter(time);
   return text;
 }
 
@@ -281,7 +270,7 @@ export async function renderTrafficMessage() {
   const time = formatTashkentTime();
 
   let text = `🟢 <b>REAL VAQTDA ONLAYN VA TASHRIFLAR</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  text += `${SECTION_DIVIDER}\n\n`;
 
   text += `⚡ <b>HOZIR SAYTDA (REAL VAQTDA)</b>\n`;
   text += `├ 🟢 <b>Jami onlayn odamlar:</b> <code>${formatNum(online.totalOnline)}</code> kishi\n`;
@@ -324,7 +313,7 @@ export async function renderTrafficMessage() {
   text += `├ 🗓 <b>Shu oy (30 kun):</b> <code>${formatNum(traffic.thisMonth.uniqueVisitors)}</code> kishi (<code>${formatNum(traffic.thisMonth.totalHits)}</code> ko'rish)\n`;
   text += `└ 🌐 <b>Barcha vaqtdagi ko'rishlar:</b> <code>${formatNum(traffic.allTimeHits)}</code> ta\n\n`;
 
-  text += `🕒 <i>Yangilandi: ${time} (Toshkent)</i>`;
+  text += formatUpdatedFooter(time);
   return text;
 }
 
@@ -333,7 +322,7 @@ export async function renderServerMessage() {
   const server = getServerStats();
 
   let text = `🖥 <b>SERVER VA TIZIM HOLATI</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  text += `${SECTION_DIVIDER}\n\n`;
 
   text += `⚙️ <b>Tizim parametrlari</b>\n`;
   text += `├ ⏱ <b>Ishlash vaqti (Uptime):</b> <code>${server.uptime}</code>\n`;
@@ -352,7 +341,7 @@ export async function renderServerMessage() {
 }
 
 // Interaktiv admin holatlari (faqat tugmalar orqali boshqariladi, 15 daqiqa TTL)
-const ADMIN_INTERACTION_TTL_MS = 15 * 60 * 1000;
+const ADMIN_INTERACTION_TTL_MS = 15 * MINUTE_MS;
 const adminInteractionMode = new TtlMap(ADMIN_INTERACTION_TTL_MS); // userId -> "broadcast" | "pro_lookup"
 const broadcastDrafts = new TtlMap(ADMIN_INTERACTION_TTL_MS);
 
@@ -398,13 +387,13 @@ async function promptBroadcastPreview(ctx, userId, messageText) {
   broadcastDrafts.set(userId, messageText);
 
   const previewText =
-    messageText.length > 800
-      ? `${messageText.slice(0, 800)}...`
+    messageText.length > BROADCAST_PREVIEW_LENGTH
+      ? `${messageText.slice(0, BROADCAST_PREVIEW_LENGTH)}...`
       : messageText;
 
   await ctx.reply(
     `📢 <b>Xabar yuborishni tasdiqlang</b>\n` +
-      `━━━━━━━━━━━━━━━━━━━━━━\n` +
+      `${SECTION_DIVIDER}\n` +
       `👥 Qabul qiluvchilar: <code>${formatNum(recipients.length)}</code> ta foydalanuvchi\n\n` +
       `📝 <b>Xabar matni:</b>\n${escapeHtml(previewText)}`,
     {
@@ -427,7 +416,7 @@ async function promptProLookup(ctx, userId) {
   adminInteractionMode.set(userId, "pro_lookup");
   await ctx.reply(
     "💎 <b>PRO obunani boshqarish</b>\n" +
-      "━━━━━━━━━━━━━━━━━━━━━━\n\n" +
+      `${SECTION_DIVIDER}\n\n` +
       "Foydalanuvchining <code>@username</code> yoki <b>Telegram ID</b> sini yozib yuboring:",
     {
       parse_mode: "HTML",
@@ -462,12 +451,12 @@ async function updateTargetUserPro(targetId, mode) {
   const isRevoke = mode === "off";
   const days =
     !isRevoke && /^\d+$/.test(mode)
-      ? Math.min(Math.max(Number(mode), 1), 3650)
+      ? Math.min(Math.max(Number(mode), 1), MAX_PRO_DAYS)
       : null;
 
   const nextIsPro = !isRevoke;
   const nextProUntil =
-    nextIsPro && days ? new Date(Date.now() + days * 24 * 60 * 60 * 1000) : null;
+    nextIsPro && days ? new Date(Date.now() + days * DAY_MS) : null;
 
   if (isDbConnected()) {
     if (!isValidObjectId(targetId)) return null;
@@ -488,20 +477,18 @@ async function updateTargetUserPro(targetId, mode) {
 }
 
 function renderProUserCard(userDoc, noticeLine = "") {
-  const fullName =
-    `${userDoc.firstName || ""} ${userDoc.lastName || ""}`.trim() ||
-    "Foydalanuvchi";
+  const fullName = formatDisplayName(userDoc);
   const activePro = hasActivePro(userDoc);
 
   let proStatusText = "❌ Faol emas (Oddiy)";
   if (activePro) {
     proStatusText = userDoc.proUntil
-      ? `💎 Faol (${new Date(userDoc.proUntil).toLocaleDateString("uz-UZ", { timeZone: "Asia/Tashkent" })} gacha)`
+      ? `💎 Faol (${formatTashkentDate(userDoc.proUntil)} gacha)`
       : "💎 Faol (Umrbod)";
   }
 
   let text = `💎 <b>PRO OBUNA BOSHQARUVI</b>\n`;
-  text += `━━━━━━━━━━━━━━━━━━━━━━\n\n`;
+  text += `${SECTION_DIVIDER}\n\n`;
   text += `👤 <b>Foydalanuvchi:</b> ${escapeHtml(fullName)}\n`;
   text += `🔗 <b>Username:</b> ${formatUserHandle(userDoc)}\n`;
   text += `🆔 <b>Telegram ID:</b> <code>${escapeHtml(String(userDoc.telegramId || "—"))}</code>\n`;
@@ -532,12 +519,79 @@ function renderProUserCard(userDoc, noticeLine = "") {
   return { text, keyboard };
 }
 
+/** Statistika bo'limlari: xabar generatori, yangilanganda ko'rsatiladigan bildirishnoma va pastki tugma. */
+const ADMIN_SECTIONS = {
+  overview: {
+    render: renderOverviewMessage,
+    toast: "⚡ Bosh panel yangilandi",
+    button: ADMIN_BUTTON_LABELS.OVERVIEW,
+  },
+  users: {
+    render: renderUsersMessage,
+    toast: "⚡ Foydalanuvchilar yangilandi",
+    button: ADMIN_BUTTON_LABELS.USERS,
+  },
+  quizzes: {
+    render: renderQuizzesMessage,
+    toast: "⚡ O'yinlar statistikasi yangilandi",
+    button: ADMIN_BUTTON_LABELS.QUIZZES,
+  },
+  otp: {
+    render: renderOtpMessage,
+    toast: "⚡ OTP ma'lumotlari yangilandi",
+    button: ADMIN_BUTTON_LABELS.OTP,
+  },
+  traffic: {
+    render: renderTrafficMessage,
+    toast: "⚡ Onlayn holat yangilandi",
+    button: ADMIN_BUTTON_LABELS.TRAFFIC,
+  },
+  server: {
+    render: renderServerMessage,
+    toast: "⚡ Server holati yangilandi",
+    button: ADMIN_BUTTON_LABELS.SERVER,
+  },
+};
+
+const SECTION_BY_BUTTON = new Map(
+  Object.entries(ADMIN_SECTIONS).map(([section, { button }]) => [button, section]),
+);
+
+/** "admin:users" yoki "admin:refresh:users" → "users" (statistika bo'limi bo'lmasa null). */
+function parseSectionCallback(data) {
+  const section = data.replace(/^admin:(?:refresh:)?/, "");
+  return Object.hasOwn(ADMIN_SECTIONS, section) ? section : null;
+}
+
+const PRO_SET_MODES = ["7", "30", "lifetime", "off"];
+
+function getProSetNotice(mode) {
+  if (mode === "off") return "ℹ️ <b>PRO obuna bekor qilindi.</b>";
+  if (mode === "lifetime") return "✅ <b>Umrbod PRO obuna yoqildi!</b>";
+  return `✅ <b>${mode} kunlik PRO obuna yoqildi!</b>`;
+}
+
+async function handleProSetCallback(ctx, data) {
+  const [, , targetId = "", mode = ""] = data.split(":");
+  if (!targetId || !PRO_SET_MODES.includes(mode)) {
+    await ctx.answerCbQuery("Noto'g'ri amal", { show_alert: true });
+    return;
+  }
+  const updatedUser = await updateTargetUserPro(targetId, mode);
+  if (!updatedUser) {
+    await ctx.answerCbQuery("Foydalanuvchi topilmadi", {
+      show_alert: true,
+    });
+    return;
+  }
+  const { text, keyboard } = renderProUserCard(updatedUser, getProSetNotice(mode));
+  await safeEditMessage(ctx, text, keyboard);
+  await ctx.answerCbQuery(mode === "off" ? "PRO o'chirildi" : "💎 PRO yangilandi");
+}
+
 // Admin tugmalari, interaktiv jarayonlar va callbacklarni ro'yxatga olish
-export function handleRegisterAdmin(bot, defaultAdminId) {
-  const checkAdmin = (ctx) => {
-    const userId = ctx.from?.id;
-    return isUserAdmin(userId, defaultAdminId);
-  };
+export function handleRegisterAdmin(bot) {
+  const checkAdmin = (ctx) => isUserAdmin(ctx.from?.id);
 
   // Inline callback querylarni boshqarish (faqat adminlar uchun)
   bot.on("callback_query", async (ctx, next) => {
@@ -556,36 +610,11 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
     const userId = String(ctx.from.id);
 
     try {
-      if (data === "admin:overview" || data === "admin:refresh:overview") {
-        const text = await renderOverviewMessage();
-        await safeEditMessage(ctx, text, getAdminKeyboard("overview"));
-        await ctx.answerCbQuery("⚡ Bosh panel yangilandi");
-      } else if (data === "admin:users" || data === "admin:refresh:users") {
-        const text = await renderUsersMessage();
-        await safeEditMessage(ctx, text, getAdminKeyboard("users"));
-        await ctx.answerCbQuery("⚡ Foydalanuvchilar yangilandi");
-      } else if (
-        data === "admin:quizzes" ||
-        data === "admin:refresh:quizzes"
-      ) {
-        const text = await renderQuizzesMessage();
-        await safeEditMessage(ctx, text, getAdminKeyboard("quizzes"));
-        await ctx.answerCbQuery("⚡ O'yinlar statistikasi yangilandi");
-      } else if (data === "admin:otp" || data === "admin:refresh:otp") {
-        const text = await renderOtpMessage();
-        await safeEditMessage(ctx, text, getAdminKeyboard("otp"));
-        await ctx.answerCbQuery("⚡ OTP ma'lumotlari yangilandi");
-      } else if (
-        data === "admin:traffic" ||
-        data === "admin:refresh:traffic"
-      ) {
-        const text = await renderTrafficMessage();
-        await safeEditMessage(ctx, text, getAdminKeyboard("traffic"));
-        await ctx.answerCbQuery("⚡ Onlayn holat yangilandi");
-      } else if (data === "admin:server" || data === "admin:refresh:server") {
-        const text = await renderServerMessage();
-        await safeEditMessage(ctx, text, getAdminKeyboard("server"));
-        await ctx.answerCbQuery("⚡ Server holati yangilandi");
+      const section = parseSectionCallback(data);
+      if (section) {
+        const { render, toast } = ADMIN_SECTIONS[section];
+        await safeEditMessage(ctx, await render(), getAdminKeyboard(section));
+        await ctx.answerCbQuery(toast);
       } else if (data === "admin:pro_prompt") {
         await ctx.answerCbQuery();
         await promptProLookup(ctx, userId);
@@ -594,31 +623,7 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
         await ctx.answerCbQuery("Yopildi");
         await safeEditMessage(ctx, "❌ PRO obuna boshqaruvi yopildi.", null);
       } else if (data.startsWith("admin:pro_set:")) {
-        const parts = data.split(":");
-        const targetId = parts[2] || "";
-        const mode = parts[3] || "";
-        if (!targetId || !["7", "30", "lifetime", "off"].includes(mode)) {
-          await ctx.answerCbQuery("Noto'g'ri amal", { show_alert: true });
-          return;
-        }
-        const updatedUser = await updateTargetUserPro(targetId, mode);
-        if (!updatedUser) {
-          await ctx.answerCbQuery("Foydalanuvchi topilmadi", {
-            show_alert: true,
-          });
-          return;
-        }
-        const notice =
-          mode === "off"
-            ? "ℹ️ <b>PRO obuna bekor qilindi.</b>"
-            : mode === "lifetime"
-              ? "✅ <b>Umrbod PRO obuna yoqildi!</b>"
-              : `✅ <b>${mode} kunlik PRO obuna yoqildi!</b>`;
-        const { text, keyboard } = renderProUserCard(updatedUser, notice);
-        await safeEditMessage(ctx, text, keyboard);
-        await ctx.answerCbQuery(
-          mode === "off" ? "PRO o'chirildi" : "💎 PRO yangilandi",
-        );
+        await handleProSetCallback(ctx, data);
       } else if (data === "admin:broadcast_prompt") {
         await ctx.answerCbQuery();
         await promptBroadcastStart(ctx, userId);
@@ -666,41 +671,12 @@ export function handleRegisterAdmin(bot, defaultAdminId) {
     if (ADMIN_BUTTON_SET.has(text)) {
       clearAdminInteraction(userId);
       try {
-        if (text === ADMIN_BUTTON_LABELS.OVERVIEW) {
-          const msg = await renderOverviewMessage();
+        const section = SECTION_BY_BUTTON.get(text);
+        if (section) {
+          const msg = await ADMIN_SECTIONS[section].render();
           await ctx.reply(msg, {
             parse_mode: "HTML",
-            ...getAdminKeyboard("overview"),
-          });
-        } else if (text === ADMIN_BUTTON_LABELS.TRAFFIC) {
-          const msg = await renderTrafficMessage();
-          await ctx.reply(msg, {
-            parse_mode: "HTML",
-            ...getAdminKeyboard("traffic"),
-          });
-        } else if (text === ADMIN_BUTTON_LABELS.USERS) {
-          const msg = await renderUsersMessage();
-          await ctx.reply(msg, {
-            parse_mode: "HTML",
-            ...getAdminKeyboard("users"),
-          });
-        } else if (text === ADMIN_BUTTON_LABELS.QUIZZES) {
-          const msg = await renderQuizzesMessage();
-          await ctx.reply(msg, {
-            parse_mode: "HTML",
-            ...getAdminKeyboard("quizzes"),
-          });
-        } else if (text === ADMIN_BUTTON_LABELS.OTP) {
-          const msg = await renderOtpMessage();
-          await ctx.reply(msg, {
-            parse_mode: "HTML",
-            ...getAdminKeyboard("otp"),
-          });
-        } else if (text === ADMIN_BUTTON_LABELS.SERVER) {
-          const msg = await renderServerMessage();
-          await ctx.reply(msg, {
-            parse_mode: "HTML",
-            ...getAdminKeyboard("server"),
+            ...getAdminKeyboard(section),
           });
         } else if (text === ADMIN_BUTTON_LABELS.PRO) {
           await promptProLookup(ctx, userId);
@@ -800,13 +776,12 @@ async function executeBroadcast(ctx, bot, messageText) {
         sentCount++;
       } catch (sendErr) {
         const errDesc = String(sendErr?.description || sendErr?.message || "");
+        // Matnda HTML xato bo'lsa — qolganlarga oddiy matn sifatida yuboramiz
         if (!usePlainMode && errDesc.includes("can't parse entities")) {
           usePlainMode = true;
           try {
             await bot.telegram.sendMessage(chatId, messageText);
             sentCount++;
-            await new Promise((r) => setTimeout(r, 40));
-            continue;
           } catch {
             failedCount++;
           }
@@ -815,7 +790,7 @@ async function executeBroadcast(ctx, bot, messageText) {
         }
       }
       // Telegram rate limitini chetlab o'tish uchun kichik pauza
-      await new Promise((r) => setTimeout(r, 40));
+      await delay(BROADCAST_SEND_DELAY_MS);
     }
 
     await ctx.telegram.editMessageText(

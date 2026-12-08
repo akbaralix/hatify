@@ -13,13 +13,11 @@ import { MdAddAPhoto, MdSchool } from "react-icons/md";
 import { GoTrophy } from "react-icons/go";
 import {
   Calendar,
-  CircleCheck,
   ClipboardList,
   Disc3,
   Eye,
   Gamepad2,
   Globe,
-  Layers,
   ListChecks,
   Loader2,
   Lock,
@@ -29,7 +27,6 @@ import {
   Plus,
   Trash2,
   Users,
-  Zap,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
@@ -61,6 +58,15 @@ import {
   parseStoredJson,
   removeStorageKeys,
 } from "../../utils/storageMigration.js";
+import { DEFAULT_AVATAR_IMAGES } from "../../utils/defaultAvatars.js";
+import { findCenteredChildIndex } from "../../utils/carousel.js";
+import { getGameModeMeta } from "../quiz/gameModeMeta.js";
+import {
+  ACTIVE_BARABAN_KEY,
+  BARABAN_LIST_KEY,
+  DEFAULT_BARABAN_TITLE,
+  getBarabanStorageKey,
+} from "../oyinlar/baraban/barabanUtils.js";
 
 import userPic from "../../assets/user.jpg";
 import coverCosmicWaves from "../../assets/images/cover_cosmic_waves_1795791495161.jpg";
@@ -117,12 +123,110 @@ const formatAvatarUrl = (pic) => {
   return userPic;
 };
 
-const images = Object.values(
-  import.meta.glob("../../assets/user/*.{png,jpg,jpeg,webp}", {
-    eager: true,
-    import: "default",
-  }),
-);
+const STUDY_LABELS = {
+  ustoz: "Ustoz",
+  maktab: "Maktab o'quvchisi",
+  institut: "Institut talabasi",
+};
+const USERNAME_DEBOUNCE_MS = 400;
+// Eski hisoblarda standart "user" username bo'lgan — u haqiqiy username hisoblanmaydi
+const PLACEHOLDER_USERNAME = "user";
+
+const formatShortDate = (date) => new Date(date).toLocaleDateString("uz-UZ");
+
+/** Saqlangan Baraban o'yinlari ro'yxati (eski versiyalarda faqat faol o'yin saqlangan). */
+function loadSavedBarabanGames() {
+  try {
+    const parsedList = parseStoredJson(localStorage.getItem(BARABAN_LIST_KEY), []);
+    const savedList = Array.isArray(parsedList) ? parsedList : [];
+    if (savedList.length === 0) {
+      const parsed = parseStoredJson(localStorage.getItem(ACTIVE_BARABAN_KEY), null);
+      if (parsed && parsed.title) {
+        savedList.push({
+          id: parsed.id || "default",
+          title: parsed.title,
+          namesCount: Array.isArray(parsed.names) ? parsed.names.length : 0,
+          questionsCount: Array.isArray(parsed.questions)
+            ? parsed.questions.length
+            : 0,
+          updatedAt: parsed.updatedAt || new Date().toISOString(),
+        });
+      }
+    }
+    return savedList;
+  } catch {
+    return [];
+  }
+}
+
+/** Kartochka yuqorisidagi o'yin formati belgisi va nomi. */
+function QuizModeIdentity({ gameMode }) {
+  const { className, Icon, label } = getGameModeMeta(gameMode);
+  return (
+    <div className="quiz-card-identity">
+      <span className={`quiz-mode-icon-box ${className}`} aria-hidden="true">
+        <Icon size={17} strokeWidth={2.2} />
+      </span>
+      <span className={`quiz-mode-label ${className}`}>{label}</span>
+    </div>
+  );
+}
+
+function PlayCount({ count }) {
+  return (
+    <span className="quiz-play-count" title={`${count || 0} marta o'ynalgan`}>
+      <Eye size={14} strokeWidth={2} aria-hidden="true" />
+      <span>{count || 0} marta</span>
+    </span>
+  );
+}
+
+function QuizCardBody({ title, description }) {
+  return (
+    <div className="quiz-card-body">
+      <h4 className="profile-quiz-title">{title}</h4>
+      {description && <p className="profile-quiz-desc">{description}</p>}
+    </div>
+  );
+}
+
+function QuestionCountMeta({ count }) {
+  if (!(Number(count) > 0)) return null;
+  return (
+    <>
+      <span className="quiz-meta-sep" aria-hidden="true">
+        ·
+      </span>
+      <span className="quiz-meta-item">
+        <ListChecks size={14} strokeWidth={2} aria-hidden="true" />
+        <span>{count} ta savol</span>
+      </span>
+    </>
+  );
+}
+
+function StartQuizButton({ isStarting, onStart }) {
+  return (
+    <button
+      type="button"
+      className="quiz-host-btn"
+      onClick={onStart}
+      disabled={isStarting}
+    >
+      {isStarting ? (
+        <>
+          <Loader2 size={15} className="quiz-btn-spin" aria-hidden="true" />
+          <span>Ochilmoqda...</span>
+        </>
+      ) : (
+        <>
+          <Play size={15} strokeWidth={2.2} aria-hidden="true" />
+          <span>Boshlash</span>
+        </>
+      )}
+    </button>
+  );
+}
 
 function Profil() {
   const navigate = useNavigate();
@@ -149,14 +253,14 @@ function Profil() {
     if (myId && String(myId) === cleanUsername) return true;
     if (
       myUsername &&
-      myUsername !== "user" &&
+      myUsername !== PLACEHOLDER_USERNAME &&
       myUsername.toLowerCase() === cleanUsername.toLowerCase()
     ) {
       return true;
     }
     if (
       myTg &&
-      myTg !== "user" &&
+      myTg !== PLACEHOLDER_USERNAME &&
       myTg.toLowerCase() === cleanUsername.toLowerCase()
     ) {
       return true;
@@ -289,32 +393,9 @@ function Profil() {
   });
 
   // LocalStorage dan Baraban o'yinlarini yuklash
-  const [barabanGames, setBarabanGames] = useState(() => {
-    if (!isMe) return [];
-    try {
-      const rawList = localStorage.getItem("hatify_baraban_list");
-      const parsedList = parseStoredJson(rawList, []);
-      const savedList = Array.isArray(parsedList) ? parsedList : [];
-      if (savedList.length === 0) {
-        const active = localStorage.getItem("hatify_active_baraban");
-        const parsed = parseStoredJson(active, null);
-        if (parsed && parsed.title) {
-          savedList.push({
-            id: parsed.id || "default",
-            title: parsed.title,
-            namesCount: Array.isArray(parsed.names) ? parsed.names.length : 0,
-            questionsCount: Array.isArray(parsed.questions)
-              ? parsed.questions.length
-              : 0,
-            updatedAt: parsed.updatedAt || new Date().toISOString(),
-          });
-        }
-      }
-      return savedList;
-    } catch {
-      return [];
-    }
-  });
+  const [barabanGames, setBarabanGames] = useState(() =>
+    isMe ? loadSavedBarabanGames() : [],
+  );
 
   const handleDeleteBaraban = (gameId, title) => {
     setConfirmDeleteModal({
@@ -353,9 +434,9 @@ function Profil() {
 
     if (type === "baraban") {
       try {
-        removeStorageKeys([`hatify_baraban_${id}`]);
+        removeStorageKeys([getBarabanStorageKey(id)]);
         const updated = barabanGames.filter((g) => g.id !== id);
-        localStorage.setItem("hatify_baraban_list", JSON.stringify(updated));
+        localStorage.setItem(BARABAN_LIST_KEY, JSON.stringify(updated));
         setBarabanGames(updated);
         toast.success("Baraban o'yini o'chirildi!");
       } catch {
@@ -376,27 +457,14 @@ function Profil() {
   // Scroll qilinganda markazdagi rasmni aniqlash
   const handlePhotoScroll = () => {
     if (!photoContainerRef.current) return;
-    const container = photoContainerRef.current;
-    const containerCenter = container.scrollLeft + container.offsetWidth / 2;
-    const buttons = container.querySelectorAll(".profile-img-btn");
-    let closestIndex = 0;
-    let minDistance = Infinity;
-
-    buttons.forEach((btn, index) => {
-      const btnCenter = btn.offsetLeft + btn.offsetWidth / 2;
-      const distance = Math.abs(containerCenter - btnCenter);
-      if (distance < minDistance) {
-        minDistance = distance;
-        closestIndex = index;
-      }
-    });
-
-    setActivePhotoIndex(closestIndex);
+    setActivePhotoIndex(
+      findCenteredChildIndex(photoContainerRef.current, ".profile-img-btn"),
+    );
   };
 
   useEffect(() => {
     if (isPhotoModalOpen) {
-      const idx = images.findIndex((img) => img === editProfilePic);
+      const idx = DEFAULT_AVATAR_IMAGES.findIndex((img) => img === editProfilePic);
       if (idx !== -1) {
         requestAnimationFrame(() => {
           setActivePhotoIndex(idx);
@@ -471,11 +539,9 @@ function Profil() {
   const isSchool = studyPlaceType === "maktab";
   const isTeacher = studyPlaceType === "ustoz";
 
-  const studyLabel = isTeacher
-    ? "Ustoz"
-    : isSchool
-      ? "Maktab o'quvchisi"
-      : "Institut talabasi";
+  const studyLabel = Object.hasOwn(STUDY_LABELS, studyPlaceType)
+    ? STUDY_LABELS[studyPlaceType]
+    : STUDY_LABELS.institut;
 
   const studyCourseText = !isTeacher && u?.course ? `(${u.course})` : "";
 
@@ -493,7 +559,8 @@ function Profil() {
     studyPlace: studyPlaceType,
     studyLabel: `${studyLabel} ${studyCourseText}`.trim(),
     course: isTeacher ? "" : u?.course || (isSchool ? "Maktab" : "1-kurs"),
-    level: (u?.xp || 0) > 1000 ? "Usta 🌟" : "Bilimdon ⚡",
+    // Daraja serverda hisoblanadi (reytinglar sahifasi bilan bir xil jadval)
+    level: u?.level || "",
     rank: computedRank,
     xp: u?.xp || 0,
   };
@@ -594,7 +661,7 @@ function Profil() {
           message: err?.message || "Bu band",
         });
       }
-    }, 400);
+    }, USERNAME_DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
   }, [editUsername, isEditModalOpen, profileData.username]);
@@ -605,10 +672,10 @@ function Profil() {
     setEditName(parts[0] || "");
     setEditLastName(parts.slice(1).join(" ") || "");
     const cleanCurrent = (profileData.username || "").replace(/^@/, "");
-    setEditUsername(cleanCurrent === "user" ? "" : cleanCurrent);
+    setEditUsername(cleanCurrent === PLACEHOLDER_USERNAME ? "" : cleanCurrent);
     setUsernameStatus({ loading: false, available: null, message: "" });
     setEditBio(profileData.bio || "");
-    setEditProfilePic(profileData.profilePic || images[0] || userPic);
+    setEditProfilePic(profileData.profilePic || DEFAULT_AVATAR_IMAGES[0] || userPic);
     setEditCoverImage(profileData.coverImage || DEFAULT_COVER_ID);
     setIsEditModalOpen(true);
   };
@@ -788,9 +855,11 @@ function Profil() {
 
                 {/* DARAJA VA MAKTAB/INSTITUT NISHONLARI */}
                 <div className="profile-badges-row">
-                  <span className="profile-level-chip">
-                    <FaAward /> {profileData.level}
-                  </span>
+                  {profileData.level && (
+                    <span className="profile-level-chip">
+                      <FaAward /> {profileData.level}
+                    </span>
+                  )}
 
                   <span
                     className={`profile-education-badge ${
@@ -938,107 +1007,36 @@ function Profil() {
             </div>
           ) : otherPublicQuizzes.length > 0 ? (
             <div className="profile-quizzes-grid">
-              {otherPublicQuizzes.map((quiz) => {
-                const isTf = quiz.gameMode === "true_false";
-                const isMixed = quiz.gameMode === "mixed";
-                const modeClass = isTf
-                  ? "mode-tf"
-                  : isMixed
-                    ? "mode-mixed"
-                    : "mode-live";
-                const ModeIcon = isTf ? CircleCheck : isMixed ? Layers : Zap;
-                const modeLabel = isTf
-                  ? "True / False"
-                  : isMixed
-                    ? "Hatify Live · Aralash"
-                    : "Hatify Live";
-
-                return (
-                  <div
-                    key={quiz._id}
-                    className={`profile-quiz-card ${modeClass}`}
-                  >
-                    <div className="quiz-card-top">
-                      <div className="quiz-card-identity">
-                        <span
-                          className={`quiz-mode-icon-box ${modeClass}`}
-                          aria-hidden="true"
-                        >
-                          <ModeIcon size={17} strokeWidth={2.2} />
-                        </span>
-                        <span className={`quiz-mode-label ${modeClass}`}>
-                          {modeLabel}
-                        </span>
-                      </div>
-                      <div className="quiz-card-top-right">
-                        <span
-                          className="quiz-play-count"
-                          title={`${quiz.playCount || 0} marta o'ynalgan`}
-                        >
-                          <Eye size={14} strokeWidth={2} aria-hidden="true" />
-                          <span>{quiz.playCount || 0} marta</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="quiz-card-body">
-                      <h4 className="profile-quiz-title">{quiz.title}</h4>
-                      {quiz.description && (
-                        <p className="profile-quiz-desc">{quiz.description}</p>
-                      )}
-                    </div>
-
-                    <div className="profile-quiz-meta">
-                      <span className="quiz-meta-item">
-                        <Calendar size={14} strokeWidth={2} aria-hidden="true" />
-                        <span>
-                          {new Date(quiz.createdAt).toLocaleDateString("uz-UZ")}
-                        </span>
-                      </span>
-                      {Number(quiz.questionCount) > 0 && (
-                        <>
-                          <span className="quiz-meta-sep" aria-hidden="true">
-                            ·
-                          </span>
-                          <span className="quiz-meta-item">
-                            <ListChecks
-                              size={14}
-                              strokeWidth={2}
-                              aria-hidden="true"
-                            />
-                            <span>{quiz.questionCount} ta savol</span>
-                          </span>
-                        </>
-                      )}
-                    </div>
-
-                    <div className="profile-quiz-actions">
-                      <button
-                        type="button"
-                        className="quiz-host-btn"
-                        onClick={() => handleStartLiveQuiz(quiz._id)}
-                        disabled={startingQuizId === quiz._id}
-                      >
-                        {startingQuizId === quiz._id ? (
-                          <>
-                            <Loader2
-                              size={15}
-                              className="quiz-btn-spin"
-                              aria-hidden="true"
-                            />
-                            <span>Ochilmoqda...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play size={15} strokeWidth={2.2} aria-hidden="true" />
-                            <span>Boshlash</span>
-                          </>
-                        )}
-                      </button>
+              {otherPublicQuizzes.map((quiz) => (
+                <div
+                  key={quiz._id}
+                  className={`profile-quiz-card ${getGameModeMeta(quiz.gameMode).className}`}
+                >
+                  <div className="quiz-card-top">
+                    <QuizModeIdentity gameMode={quiz.gameMode} />
+                    <div className="quiz-card-top-right">
+                      <PlayCount count={quiz.playCount} />
                     </div>
                   </div>
-                );
-              })}
+
+                  <QuizCardBody title={quiz.title} description={quiz.description} />
+
+                  <div className="profile-quiz-meta">
+                    <span className="quiz-meta-item">
+                      <Calendar size={14} strokeWidth={2} aria-hidden="true" />
+                      <span>{formatShortDate(quiz.createdAt)}</span>
+                    </span>
+                    <QuestionCountMeta count={quiz.questionCount} />
+                  </div>
+
+                  <div className="profile-quiz-actions">
+                    <StartQuizButton
+                      isStarting={startingQuizId === quiz._id}
+                      onStart={() => handleStartLiveQuiz(quiz._id)}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : (
             <div className="profile-empty-tab quiz-empty-card">
@@ -1083,20 +1081,7 @@ function Profil() {
           {myQuizzes.length > 0 ? (
             <div className="profile-quizzes-grid">
               {myQuizzes.map((quiz) => {
-                const isTf = quiz.gameMode === "true_false";
-                const isMixed = quiz.gameMode === "mixed";
-                const modeClass = isTf
-                  ? "mode-tf"
-                  : isMixed
-                    ? "mode-mixed"
-                    : "mode-live";
-                const ModeIcon = isTf ? CircleCheck : isMixed ? Layers : Zap;
-                const modeLabel = isTf
-                  ? "True / False"
-                  : isMixed
-                    ? "Hatify Live · Aralash"
-                    : "Hatify Live";
-
+                const modeClass = getGameModeMeta(quiz.gameMode).className;
                 const isQuizPublic = quiz.isPublic !== false;
                 const isMenuOpen = openQuizMenuId === quiz._id;
 
@@ -1106,26 +1091,10 @@ function Profil() {
                     className={`profile-quiz-card ${modeClass}${isMenuOpen ? " menu-open" : ""}`}
                   >
                     <div className="quiz-card-top">
-                      <div className="quiz-card-identity">
-                        <span
-                          className={`quiz-mode-icon-box ${modeClass}`}
-                          aria-hidden="true"
-                        >
-                          <ModeIcon size={17} strokeWidth={2.2} />
-                        </span>
-                        <span className={`quiz-mode-label ${modeClass}`}>
-                          {modeLabel}
-                        </span>
-                      </div>
+                      <QuizModeIdentity gameMode={quiz.gameMode} />
 
                       <div className="quiz-card-top-right">
-                        <span
-                          className="quiz-play-count"
-                          title={`${quiz.playCount || 0} marta o'ynalgan`}
-                        >
-                          <Eye size={14} strokeWidth={2} aria-hidden="true" />
-                          <span>{quiz.playCount || 0} marta</span>
-                        </span>
+                        <PlayCount count={quiz.playCount} />
 
                         <div className="quiz-card-more-wrap">
                           <button
@@ -1208,12 +1177,7 @@ function Profil() {
                       </div>
                     </div>
 
-                    <div className="quiz-card-body">
-                      <h4 className="profile-quiz-title">{quiz.title}</h4>
-                      {quiz.description && (
-                        <p className="profile-quiz-desc">{quiz.description}</p>
-                      )}
-                    </div>
+                    <QuizCardBody title={quiz.title} description={quiz.description} />
 
                     <div className="profile-quiz-meta">
                       <span className="quiz-meta-item">
@@ -1222,25 +1186,9 @@ function Profil() {
                           strokeWidth={2}
                           aria-hidden="true"
                         />
-                        <span>
-                          {new Date(quiz.createdAt).toLocaleDateString("uz-UZ")}
-                        </span>
+                        <span>{formatShortDate(quiz.createdAt)}</span>
                       </span>
-                      {Number(quiz.questionCount) > 0 && (
-                        <>
-                          <span className="quiz-meta-sep" aria-hidden="true">
-                            ·
-                          </span>
-                          <span className="quiz-meta-item">
-                            <ListChecks
-                              size={14}
-                              strokeWidth={2}
-                              aria-hidden="true"
-                            />
-                            <span>{quiz.questionCount} ta savol</span>
-                          </span>
-                        </>
-                      )}
+                      <QuestionCountMeta count={quiz.questionCount} />
                       <span className="quiz-meta-sep" aria-hidden="true">
                         ·
                       </span>
@@ -1259,32 +1207,10 @@ function Profil() {
                     </div>
 
                     <div className="profile-quiz-actions">
-                      <button
-                        type="button"
-                        className="quiz-host-btn"
-                        onClick={() => handleStartLiveQuiz(quiz._id)}
-                        disabled={startingQuizId === quiz._id}
-                      >
-                        {startingQuizId === quiz._id ? (
-                          <>
-                            <Loader2
-                              size={15}
-                              className="quiz-btn-spin"
-                              aria-hidden="true"
-                            />
-                            <span>Ochilmoqda...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Play
-                              size={15}
-                              strokeWidth={2.2}
-                              aria-hidden="true"
-                            />
-                            <span>Boshlash</span>
-                          </>
-                        )}
-                      </button>
+                      <StartQuizButton
+                        isStarting={startingQuizId === quiz._id}
+                        onStart={() => handleStartLiveQuiz(quiz._id)}
+                      />
                     </div>
                   </div>
                 );
@@ -1359,41 +1285,23 @@ function Profil() {
                     </span>
                   </div>
 
-                  <div className="quiz-card-body">
-                    <h4 className="profile-quiz-title">
-                      {game.title || "Aylanuvchi Baraban"}
-                    </h4>
-                    <p className="profile-quiz-desc">
-                      {game.questionsCount > 0
+                  <QuizCardBody
+                    title={game.title || DEFAULT_BARABAN_TITLE}
+                    description={
+                      game.questionsCount > 0
                         ? `${game.questionsCount} ta savol biriktirilgan`
-                        : "Faqat ismlar bilan tasodifiy tanlash"}
-                    </p>
-                  </div>
+                        : "Faqat ismlar bilan tasodifiy tanlash"
+                    }
+                  />
 
                   <div className="profile-quiz-meta">
                     <span className="quiz-meta-item">
                       <Calendar size={14} strokeWidth={2} aria-hidden="true" />
                       <span>
-                        {game.updatedAt
-                          ? new Date(game.updatedAt).toLocaleDateString("uz-UZ")
-                          : "—"}
+                        {game.updatedAt ? formatShortDate(game.updatedAt) : "—"}
                       </span>
                     </span>
-                    {Number(game.questionsCount) > 0 && (
-                      <>
-                        <span className="quiz-meta-sep" aria-hidden="true">
-                          ·
-                        </span>
-                        <span className="quiz-meta-item">
-                          <ListChecks
-                            size={14}
-                            strokeWidth={2}
-                            aria-hidden="true"
-                          />
-                          <span>{game.questionsCount} ta savol</span>
-                        </span>
-                      </>
-                    )}
+                    <QuestionCountMeta count={game.questionsCount} />
                   </div>
 
                   <div className="profile-quiz-actions">
@@ -1675,7 +1583,7 @@ function Profil() {
                 ref={photoContainerRef}
                 onScroll={handlePhotoScroll}
               >
-                {images.map((image, index) => {
+                {DEFAULT_AVATAR_IMAGES.map((image, index) => {
                   const isActive = index === activePhotoIndex;
                   const isSelected = editProfilePic === image;
                   return (

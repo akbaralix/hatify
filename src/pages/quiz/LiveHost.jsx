@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { io } from "socket.io-client";
-import { getSocketUrl } from "../../config/env.js";
 import QRCode from "qrcode";
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
@@ -22,17 +20,17 @@ import {
   FaSmile,
   FaLock,
   FaUnlock,
+  FaEye,
+  FaEyeSlash,
   FaExpand,
   FaCompress,
   FaImage,
   FaPowerOff,
   FaLink,
 } from "react-icons/fa";
-import { OPTION_COLORS, TRUE_FALSE_COLORS } from "./optionColors.jsx";
 import { toast } from "react-toastify";
 import { sfx } from "../../utils/soundEffects.js";
-import { getAuthToken, getStoredAuthUser } from "../../utils/authSession.js";
-import { getVisitorId } from "../../utils/visitorId.js";
+import { getCurrentUserId } from "../../utils/authSession.js";
 import { endGameSession } from "../../api/quizApi.js";
 import LiveCountdown from "./countdown.jsx";
 import backgroundImage from "../../assets/game/live-game-bg.jpg";
@@ -51,9 +49,92 @@ import liveResponseWait from "../../assets/hatify-lobby-wait-music.mp3";
 import lobbyStatsAudio from "../../assets/Video Project 4.m4a";
 
 import LiveReactions from "./LiveReactions.jsx";
+import StreakBadge from "./StreakBadge.jsx";
+import {
+  DEFAULT_COUNTDOWN_MS,
+  COUNTDOWN_RESYNC_DELAY_MS,
+  RANK_MEDALS,
+  RESUMED_COUNTDOWN_FALLBACK_MS,
+  URGENT_SECONDS,
+  createLiveSocket,
+  getOptionPalette,
+  getPlayerKey,
+  isTrueFalseQuestion,
+  useLiveCountdownState,
+  useServerSyncedTimer,
+} from "./liveGameShared.js";
 import "./LiveHost.css";
 
 const HOST_BG_STORAGE_KEY = "hatify_host_bg_theme";
+const WAIT_MUSIC_TRACKS = 3;
+const AUTO_NEXT_DELAY_MS = 3000;
+const AUTO_NEXT_COUNTDOWN_SEC = 4;
+const END_GAME_SOCKET_TIMEOUT_MS = 1800;
+const CONFETTI_DURATION_MS = 3500;
+const CONFETTI_COLORS = ["#6161ff", "#ffffff", "#fdab3d", "#ff7575", "#00c875"];
+const LEADERBOARD_ROW_STAGGER_SEC = 0.1;
+
+/** Podium tartibi: 2-o'rin chapda, 1-o'rin markazda, 3-o'rin o'ngda. */
+const PODIUM_PILLARS = [
+  { place: 2, tone: "silver", fallback: "🥈", motion: { y: 200, delay: 0.6, duration: 0.7 } },
+  { place: 1, tone: "gold", fallback: "👑", motion: { y: 250, delay: 1.2, duration: 0.8 } },
+  { place: 3, tone: "bronze", fallback: "🥉", motion: { y: 150, delay: 0.2, duration: 0.6 } },
+];
+
+function copyToClipboard(text, successMessage, errorMessage) {
+  navigator.clipboard
+    .writeText(text)
+    .then(() => toast.success(successMessage))
+    .catch(() => toast.error(errorMessage));
+}
+
+function readSavedBackgroundId(backgrounds) {
+  try {
+    const saved = localStorage.getItem(HOST_BG_STORAGE_KEY);
+    if (saved && backgrounds.some((bg) => bg.id === saved)) {
+      return saved;
+    }
+  } catch {
+    // localStorage yopiq bo'lsa standart fon ishlatiladi
+  }
+  return "default";
+}
+
+/** G'oliblar podiumidagi bitta ustun. */
+function PodiumPillar({ player, pillar }) {
+  const { place, tone, fallback, motion: anim } = pillar;
+  return (
+    <motion.div
+      className={`podium-pillar pillar-${place}`}
+      initial={{ y: anim.y, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ delay: anim.delay, duration: anim.duration, type: "spring" }}
+    >
+      <div className="pillar-player-info">
+        {place === 1 && <FaCrown className="crown-icon" />}
+        <div className={`pillar-avatar ${tone}`}>
+          {player.profilePic ? (
+            <img
+              src={player.profilePic}
+              alt={player.name}
+              className="pillar-avatar-img"
+            />
+          ) : (
+            fallback
+          )}
+        </div>
+        <span className="pillar-player-name">
+          <StreakBadge streak={player.streak} />
+          {player.name}
+        </span>
+        <span className="pillar-score">{player.score} ball</span>
+      </div>
+      <div className={`pillar-block block-${place}`}>
+        <span className="rank-num">{place}</span>
+      </div>
+    </motion.div>
+  );
+}
 
 const QUIZ_BACKGROUNDS = [
   { id: "default", label: "Klassik arena", src: backgroundImage },
@@ -85,22 +166,18 @@ export default function LiveHost() {
   const [confirmEndStep, setConfirmEndStep] = useState(false);
   const [reactionsEnabled, setReactionsEnabled] = useState(true);
   const [isRoomLocked, setIsRoomLocked] = useState(false);
+  // Kahoot uslubi: o'yinchilar telefonida matnlar yashirilib, faqat shakllar ko'rinadi
+  const [hideTextOnPlayers, setHideTextOnPlayers] = useState(false);
   const [avtoNextResponse, setAvtoNextResponse] = useState(false);
-  const [countdown, setCountdown] = useState(4);
+  const [countdown, setCountdown] = useState(AUTO_NEXT_COUNTDOWN_SEC);
   const [isFullscreen, setIsFullscreen] = useState(() =>
     typeof document !== "undefined"
       ? Boolean(document.fullscreenElement)
       : false,
   );
-  const [selectedBgId, setSelectedBgId] = useState(() => {
-    try {
-      const saved = localStorage.getItem(HOST_BG_STORAGE_KEY);
-      if (saved && QUIZ_BACKGROUNDS.some((bg) => bg.id === saved)) {
-        return saved;
-      }
-    } catch {}
-    return "default";
-  });
+  const [selectedBgId, setSelectedBgId] = useState(() =>
+    readSavedBackgroundId(QUIZ_BACKGROUNDS),
+  );
 
   // Action locks (ikki marta bosilishining oldini olish)
   const [isStarting, setIsStarting] = useState(false);
@@ -110,7 +187,6 @@ export default function LiveHost() {
 
   // Question State
   const [currentQuestion, setCurrentQuestion] = useState(null);
-  const [timeLeft, setTimeLeft] = useState(0);
   const [answeredCount, setAnsweredCount] = useState(0);
 
   // Answer / Leaderboard State
@@ -120,18 +196,27 @@ export default function LiveHost() {
   // Final Ended State
   const [finalLeaderboard, setFinalLeaderboard] = useState([]);
 
-  // Hatify Live Countdown State
-  const [isCountingDown, setIsCountingDown] = useState(false);
-  const [countdownStartsAt, setCountdownStartsAt] = useState(null);
-  const [serverOffsetMs, setServerOffsetMs] = useState(0);
-  const isCountingDownRef = useRef(false);
-  const countdownFinishedRef = useRef(false);
-  const countdownFallbackTimerRef = useRef(null);
-  const pendingQuestionRef = useRef(null);
-  const serverOffsetRef = useRef(0);
-  const lastTickSecRef = useRef(null);
+  const {
+    timeLeft,
+    serverOffsetMs,
+    syncServerClock,
+    clearQuestionTimer,
+    startSyncedTimer,
+  } = useServerSyncedTimer();
 
-  const timerRef = useRef(null);
+  // Hatify Live Countdown State
+  const {
+    isCountingDown,
+    countdownStartsAt,
+    isCountingDownRef,
+    countdownFinishedRef,
+    countdownFallbackTimerRef,
+    pendingQuestionRef,
+    clearCountdownFallback,
+    resetCountdown,
+    beginCountdown,
+  } = useLiveCountdownState();
+
   const socketRef = useRef(null);
   const confettiRafRef = useRef(null);
   const isMountedRef = useRef(true);
@@ -139,57 +224,6 @@ export default function LiveHost() {
   const audioRef = useRef(null); // lobby join musiqasi (liveResponseWait)
   const waitAudios = useRef([]); // question musiqalari (lobbyAudio 0,1,2)
   const audioStatsRef = useRef(null);
-
-  const syncServerClock = useCallback((serverTime) => {
-    if (typeof serverTime === "number" && Number.isFinite(serverTime)) {
-      const offset = serverTime - Date.now();
-      serverOffsetRef.current = offset;
-      setServerOffsetMs(offset);
-    }
-  }, []);
-
-  const clearQuestionTimer = useCallback(() => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    lastTickSecRef.current = null;
-  }, []);
-
-  const startSyncedTimer = useCallback(
-    (questionEndsAt, fallbackSeconds) => {
-      clearQuestionTimer();
-
-      const now = Date.now();
-      const targetLocalEnd =
-        typeof questionEndsAt === "number" && Number.isFinite(questionEndsAt)
-          ? questionEndsAt - serverOffsetRef.current
-          : now + Math.max(0, Number(fallbackSeconds) || 0) * 1000;
-
-      const updateRemaining = () => {
-        const remainingSec = Math.max(
-          0,
-          Math.ceil((targetLocalEnd - Date.now()) / 1000),
-        );
-        setTimeLeft(remainingSec);
-
-        if (remainingSec > 0 && lastTickSecRef.current !== remainingSec) {
-          lastTickSecRef.current = remainingSec;
-          sfx.playTick(remainingSec <= 5);
-        }
-
-        if (remainingSec <= 0) {
-          clearQuestionTimer();
-        }
-      };
-
-      updateRemaining();
-      if (targetLocalEnd > Date.now()) {
-        timerRef.current = setInterval(updateRemaining, 200);
-      }
-    },
-    [clearQuestionTimer],
-  );
 
   const safePlay = useCallback(
     (audio) => {
@@ -315,8 +349,8 @@ export default function LiveHost() {
       cancelAnimationFrame(confettiRafRef.current);
       confettiRafRef.current = null;
     }
-    const end = Date.now() + 3.5 * 1000;
-    const colors = ["#6161ff", "#ffffff", "#fdab3d", "#ff7575", "#00c875"];
+    const end = Date.now() + CONFETTI_DURATION_MS;
+    const colors = CONFETTI_COLORS;
 
     (function frame() {
       if (!isMountedRef.current) return;
@@ -343,44 +377,23 @@ export default function LiveHost() {
     })();
   }, []);
 
-  const getCurrentUserId = useCallback(() => {
-    try {
-      const token = getAuthToken();
-      if (token && token.includes(".")) {
-        const rawPart = token.split(".")[1] || "";
-        const base64 = rawPart.replace(/-/g, "+").replace(/_/g, "/");
-        const padded = base64.padEnd(
-          base64.length + ((4 - (base64.length % 4)) % 4),
-          "=",
-        );
-        const payload = JSON.parse(atob(padded));
-        if (payload && (payload.userId || payload.id || payload._id)) {
-          return String(payload.userId || payload.id || payload._id);
-        }
-      }
-      const u = getStoredAuthUser(null);
-      if (u && (u._id || u.id)) return String(u._id || u.id);
-    } catch {}
-    return null;
-  }, []);
+  /** Countdown tugagach yoki darhol savolni ekranga chiqaradi. */
+  const showQuestion = useCallback(
+    (qData) => {
+      sfx.playStart();
+      setWaitAudioIndex((prev) => (prev + 1) % WAIT_MUSIC_TRACKS);
+      setGameState("question");
+      setCurrentQuestion(qData);
+      setAnsweredCount(0);
+      setCorrectIndex(null);
+      startSyncedTimer(qData.questionEndsAt, qData.timeLimit);
+    },
+    [startSyncedTimer],
+  );
 
   // Connect socket
   useEffect(() => {
-    const socketUrl = getSocketUrl();
-    const newSocket = io(socketUrl, {
-      auth: (cb) =>
-        cb({
-          token: getAuthToken(),
-          visitorId: getVisitorId(),
-          path: window.location.pathname,
-        }),
-      withCredentials: true,
-      reconnection: true,
-      reconnectionAttempts: Infinity,
-      reconnectionDelay: 1000,
-      reconnectionDelayMax: 5000,
-      timeout: 20000,
-    });
+    const newSocket = createLiveSocket();
 
     socketRef.current = newSocket;
     setSocket(newSocket);
@@ -449,6 +462,9 @@ export default function LiveHost() {
       if (typeof data.isLocked === "boolean") {
         setIsRoomLocked(data.isLocked);
       }
+      if (typeof data.hideTextOnPlayers === "boolean") {
+        setHideTextOnPlayers(data.hideTextOnPlayers);
+      }
       if (
         data.backgroundTheme &&
         data.backgroundTheme !== "default" &&
@@ -473,24 +489,12 @@ export default function LiveHost() {
 
       if (data.status === "active") {
         clearQuestionTimer();
-        if (countdownFallbackTimerRef.current) {
-          clearTimeout(countdownFallbackTimerRef.current);
-          countdownFallbackTimerRef.current = null;
-        }
+        clearCountdownFallback();
         countdownFinishedRef.current = false;
-        setCountdownStartsAt(data.startsAt || Date.now() + 2000);
-        setIsCountingDown(true);
-        isCountingDownRef.current = true;
+        beginCountdown(data.startsAt || Date.now() + RESUMED_COUNTDOWN_FALLBACK_MS);
         setGameState("lobby");
       } else if (data.status === "question" && data.currentQuestion) {
-        if (countdownFallbackTimerRef.current) {
-          clearTimeout(countdownFallbackTimerRef.current);
-          countdownFallbackTimerRef.current = null;
-        }
-        countdownFinishedRef.current = false;
-        setIsCountingDown(false);
-        isCountingDownRef.current = false;
-        pendingQuestionRef.current = null;
+        resetCountdown();
         setGameState("question");
         setCurrentQuestion(data.currentQuestion);
         setAnsweredCount(data.answeredCount || 0);
@@ -500,40 +504,19 @@ export default function LiveHost() {
           data.timeLeft ?? data.currentQuestion.timeLimit,
         );
       } else if (data.status === "answer" && data.currentQuestion) {
-        if (countdownFallbackTimerRef.current) {
-          clearTimeout(countdownFallbackTimerRef.current);
-          countdownFallbackTimerRef.current = null;
-        }
-        countdownFinishedRef.current = false;
-        setIsCountingDown(false);
-        isCountingDownRef.current = false;
-        pendingQuestionRef.current = null;
+        resetCountdown();
         clearQuestionTimer();
         setGameState("answer");
         setCurrentQuestion(data.currentQuestion);
         setCorrectIndex(data.correctIndex);
         setLeaderboard(data.leaderboard || []);
       } else if (data.status === "ended") {
-        if (countdownFallbackTimerRef.current) {
-          clearTimeout(countdownFallbackTimerRef.current);
-          countdownFallbackTimerRef.current = null;
-        }
-        countdownFinishedRef.current = false;
-        setIsCountingDown(false);
-        isCountingDownRef.current = false;
-        pendingQuestionRef.current = null;
+        resetCountdown();
         clearQuestionTimer();
         setGameState("ended");
         setFinalLeaderboard(data.leaderboard || []);
       } else {
-        if (countdownFallbackTimerRef.current) {
-          clearTimeout(countdownFallbackTimerRef.current);
-          countdownFallbackTimerRef.current = null;
-        }
-        countdownFinishedRef.current = false;
-        setIsCountingDown(false);
-        isCountingDownRef.current = false;
-        pendingQuestionRef.current = null;
+        resetCountdown();
         clearQuestionTimer();
         setGameState("lobby");
       }
@@ -542,11 +525,11 @@ export default function LiveHost() {
     newSocket.on("player:new", (player) => {
       sfx.playJoin();
       setPlayers((prev) => {
-        const playerId = player.id || player._id;
-        const exists = prev.some((p) => (p.id || p._id) === playerId);
+        const playerId = getPlayerKey(player);
+        const exists = prev.some((p) => getPlayerKey(p) === playerId);
         if (exists) {
           return prev.map((p) =>
-            (p.id || p._id) === playerId ? { ...p, ...player } : p,
+            getPlayerKey(p) === playerId ? { ...p, ...player } : p,
           );
         }
         return [...prev, player];
@@ -554,25 +537,29 @@ export default function LiveHost() {
     });
 
     newSocket.on("player:left", ({ playerId }) => {
-      setPlayers((prev) => prev.filter((p) => (p.id || p._id) !== playerId));
+      setPlayers((prev) => prev.filter((p) => getPlayerKey(p) !== playerId));
     });
 
     newSocket.on("player:avatar:updated", ({ playerId, profilePic }) => {
       setPlayers((prev) =>
         prev.map((p) =>
-          (p.id || p._id) === playerId ? { ...p, profilePic } : p,
+          getPlayerKey(p) === playerId ? { ...p, profilePic } : p,
         ),
       );
     });
 
     newSocket.on("player:name:updated", ({ playerId, name }) => {
       setPlayers((prev) =>
-        prev.map((p) => ((p.id || p._id) === playerId ? { ...p, name } : p)),
+        prev.map((p) => (getPlayerKey(p) === playerId ? { ...p, name } : p)),
       );
     });
 
     newSocket.on("session:reactions-toggled", (data) => {
       setReactionsEnabled(data?.reactionsEnabled !== false);
+    });
+
+    newSocket.on("session:hide-texts-toggled", (data) => {
+      setHideTextOnPlayers(Boolean(data?.hideTextOnPlayers));
     });
 
     newSocket.on("session:lock-toggled", (data) => {
@@ -582,15 +569,10 @@ export default function LiveHost() {
     newSocket.on("game:started", (data) => {
       syncServerClock(data?.serverTime);
       setIsStarting(false);
-      if (countdownFallbackTimerRef.current) {
-        clearTimeout(countdownFallbackTimerRef.current);
-        countdownFallbackTimerRef.current = null;
-      }
+      clearCountdownFallback();
       countdownFinishedRef.current = false;
       pendingQuestionRef.current = null;
-      setCountdownStartsAt(data?.startsAt || Date.now() + 3400);
-      setIsCountingDown(true);
-      isCountingDownRef.current = true;
+      beginCountdown(data?.startsAt || Date.now() + DEFAULT_COUNTDOWN_MS);
     });
 
     newSocket.on("question:start", (data) => {
@@ -599,23 +581,11 @@ export default function LiveHost() {
       setIsStarting(false);
 
       if (isCountingDownRef.current && !countdownFinishedRef.current) {
+        // Countdown animatsiyasi tugagach ko'rsatiladi
         pendingQuestionRef.current = data;
       } else {
-        if (countdownFallbackTimerRef.current) {
-          clearTimeout(countdownFallbackTimerRef.current);
-          countdownFallbackTimerRef.current = null;
-        }
-        countdownFinishedRef.current = false;
-        setIsCountingDown(false);
-        isCountingDownRef.current = false;
-        pendingQuestionRef.current = null;
-        sfx.playStart();
-        setWaitAudioIndex((prev) => (prev + 1) % 3);
-        setGameState("question");
-        setCurrentQuestion(data);
-        setAnsweredCount(0);
-        setCorrectIndex(null);
-        startSyncedTimer(data.questionEndsAt, data.timeLimit);
+        resetCountdown();
+        showQuestion(data);
       }
     });
 
@@ -626,14 +596,7 @@ export default function LiveHost() {
     newSocket.on("question:ended", (data) => {
       syncServerClock(data?.serverTime);
       clearQuestionTimer();
-      if (countdownFallbackTimerRef.current) {
-        clearTimeout(countdownFallbackTimerRef.current);
-        countdownFallbackTimerRef.current = null;
-      }
-      countdownFinishedRef.current = false;
-      setIsCountingDown(false);
-      isCountingDownRef.current = false;
-      pendingQuestionRef.current = null;
+      resetCountdown();
       setIsAdvancing(false);
       setGameState("answer");
       setCorrectIndex(data.correctIndex);
@@ -643,14 +606,7 @@ export default function LiveHost() {
     newSocket.on("game:ended", (data) => {
       syncServerClock(data?.serverTime);
       clearQuestionTimer();
-      if (countdownFallbackTimerRef.current) {
-        clearTimeout(countdownFallbackTimerRef.current);
-        countdownFallbackTimerRef.current = null;
-      }
-      countdownFinishedRef.current = false;
-      setIsCountingDown(false);
-      isCountingDownRef.current = false;
-      pendingQuestionRef.current = null;
+      resetCountdown();
       setIsAdvancing(false);
       setIsStarting(false);
       setIsEnding(false);
@@ -669,10 +625,7 @@ export default function LiveHost() {
       window.removeEventListener("offline", handleOffline);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       clearQuestionTimer();
-      if (countdownFallbackTimerRef.current) {
-        clearTimeout(countdownFallbackTimerRef.current);
-        countdownFallbackTimerRef.current = null;
-      }
+      clearCountdownFallback();
       newSocket.disconnect();
       socketRef.current = null;
     };
@@ -682,6 +635,13 @@ export default function LiveHost() {
     clearQuestionTimer,
     startSyncedTimer,
     triggerConfetti,
+    showQuestion,
+    resetCountdown,
+    clearCountdownFallback,
+    beginCountdown,
+    isCountingDownRef,
+    countdownFinishedRef,
+    pendingQuestionRef,
   ]);
 
   const handleStartGame = useCallback(async () => {
@@ -713,22 +673,9 @@ export default function LiveHost() {
 
   const handleCountdownComplete = useCallback(() => {
     if (pendingQuestionRef.current) {
-      if (countdownFallbackTimerRef.current) {
-        clearTimeout(countdownFallbackTimerRef.current);
-        countdownFallbackTimerRef.current = null;
-      }
-      countdownFinishedRef.current = false;
-      setIsCountingDown(false);
-      isCountingDownRef.current = false;
       const qData = pendingQuestionRef.current;
-      pendingQuestionRef.current = null;
-      sfx.playStart();
-      setWaitAudioIndex((prev) => (prev + 1) % 3);
-      setGameState("question");
-      setCurrentQuestion(qData);
-      setAnsweredCount(0);
-      setCorrectIndex(null);
-      startSyncedTimer(qData.questionEndsAt, qData.timeLimit);
+      resetCountdown();
+      showQuestion(qData);
     } else {
       // Savol hali serverdan yetib kelmagan bo'lsa, lobby'ga qaytmasdan kutamiz
       countdownFinishedRef.current = true;
@@ -739,9 +686,16 @@ export default function LiveHost() {
         if (countdownFinishedRef.current) {
           socketRef.current?.emit("host:join", { sessionId });
         }
-      }, 2000);
+      }, COUNTDOWN_RESYNC_DELAY_MS);
     }
-  }, [sessionId, startSyncedTimer]);
+  }, [
+    sessionId,
+    showQuestion,
+    resetCountdown,
+    pendingQuestionRef,
+    countdownFinishedRef,
+    countdownFallbackTimerRef,
+  ]);
 
   const handleNextQuestion = useCallback(() => {
     if (isAdvancing) return;
@@ -758,14 +712,7 @@ export default function LiveHost() {
   const applyEndedState = useCallback(
     (data) => {
       clearQuestionTimer();
-      if (countdownFallbackTimerRef.current) {
-        clearTimeout(countdownFallbackTimerRef.current);
-        countdownFallbackTimerRef.current = null;
-      }
-      countdownFinishedRef.current = false;
-      setIsCountingDown(false);
-      isCountingDownRef.current = false;
-      pendingQuestionRef.current = null;
+      resetCountdown();
       setIsAdvancing(false);
       setIsStarting(false);
       setIsEnding(false);
@@ -782,7 +729,7 @@ export default function LiveHost() {
         setFinalLeaderboard(data.leaderboard);
       }
     },
-    [clearQuestionTimer, triggerConfetti],
+    [clearQuestionTimer, triggerConfetti, resetCountdown],
   );
 
   const handleConfirmEndGame = useCallback(async () => {
@@ -807,7 +754,7 @@ export default function LiveHost() {
         if (settled) return;
         settled = true;
         finishViaRest();
-      }, 1800);
+      }, END_GAME_SOCKET_TIMEOUT_MS);
 
       activeSocket.emit("host:end", { sessionId }, (ack) => {
         if (settled) return;
@@ -860,6 +807,43 @@ export default function LiveHost() {
     );
   }, [reactionsEnabled, socket, sessionId]);
 
+  const handleToggleHideTexts = useCallback(() => {
+    const activeSocket = socketRef.current || socket;
+    if (!sessionId || gameState === "ended") return;
+    if (!activeSocket?.connected) {
+      toast.warning("Server bilan aloqa tiklanmoqda, biroz kuting...");
+      activeSocket?.connect();
+      return;
+    }
+
+    const prevVal = hideTextOnPlayers;
+    const nextVal = !prevVal;
+    setHideTextOnPlayers(nextVal);
+
+    activeSocket.emit(
+      "host:toggle-hide-texts",
+      { sessionId, hidden: nextVal },
+      (ack) => {
+        if (ack && ack.ok === false) {
+          setHideTextOnPlayers(prevVal);
+          toast.error(ack.msg || "Sozlamani o'zgartirib bo'lmadi.");
+          return;
+        }
+        const confirmed =
+          typeof ack?.hideTextOnPlayers === "boolean"
+            ? ack.hideTextOnPlayers
+            : nextVal;
+        setHideTextOnPlayers(confirmed);
+        toast.info(
+          confirmed
+            ? "O'yinchilarda faqat ikonlar ko'rinadi"
+            : "O'yinchilarda matnlar ko'rinadi",
+          { autoClose: 1800 },
+        );
+      },
+    );
+  }, [hideTextOnPlayers, socket, sessionId, gameState]);
+
   const handleToggleRoomLock = useCallback(() => {
     if (gameState === "ended") return;
     const nextLocked = !isRoomLocked;
@@ -880,7 +864,9 @@ export default function LiveHost() {
       setSelectedBgId(bgId);
       try {
         localStorage.setItem(HOST_BG_STORAGE_KEY, bgId);
-      } catch {}
+      } catch {
+        // Saqlanmasa ham tanlov shu sessiyada ishlaydi
+      }
       if (socket?.connected && sessionId) {
         socket.emit("host:set-background", {
           sessionId,
@@ -933,7 +919,7 @@ export default function LiveHost() {
 
     const timer = setTimeout(() => {
       handleNextQuestion();
-    }, 3000);
+    }, AUTO_NEXT_DELAY_MS);
 
     return () => clearTimeout(timer);
   }, [
@@ -946,11 +932,11 @@ export default function LiveHost() {
 
   useEffect(() => {
     if (!avtoNextResponse || gameState !== "answer") {
-      setCountdown(4);
+      setCountdown(AUTO_NEXT_COUNTDOWN_SEC);
       return;
     }
 
-    setCountdown(4);
+    setCountdown(AUTO_NEXT_COUNTDOWN_SEC);
 
     const interval = setInterval(() => {
       setCountdown((prev) => {
@@ -980,12 +966,17 @@ export default function LiveHost() {
     [activeBackground],
   );
 
-  const currentUserId = useMemo(() => getCurrentUserId(), [getCurrentUserId]);
+  const currentUserId = useMemo(() => getCurrentUserId(), []);
   const isCreator =
     isServerAuthorizedHost ||
     !creatorId ||
     !currentUserId ||
     String(creatorId) === String(currentUserId);
+
+  const closeMenu = () => {
+    setIsMenuOpen(false);
+    setConfirmEndStep(false);
+  };
 
   if (sessionError) {
     return (
@@ -1109,16 +1100,13 @@ export default function LiveHost() {
                 </strong>
                 <button
                   type="button"
-                  onClick={() => {
-                    navigator.clipboard
-                      .writeText(`${window.location.host}/live/${pin}`)
-                      .then(() => {
-                        toast.success("O'yin URL manzili nusxalandi!");
-                      })
-                      .catch(() => {
-                        toast.error("URL manzilini nusxalab bo'lmadi");
-                      });
-                  }}
+                  onClick={() =>
+                    copyToClipboard(
+                      `${window.location.host}/live/${pin}`,
+                      "O'yin URL manzili nusxalandi!",
+                      "URL manzilini nusxalab bo'lmadi",
+                    )
+                  }
                   className="live-copy-btn"
                 >
                   <FaCopy />
@@ -1239,10 +1227,8 @@ export default function LiveHost() {
       {gameState === "question" &&
         currentQuestion &&
         (() => {
-          const isTrueFalseQ =
-            currentQuestion.type === "true_false" ||
-            (currentQuestion.options?.length === 2 && !currentQuestion.type);
-          const palette = isTrueFalseQ ? TRUE_FALSE_COLORS : OPTION_COLORS;
+          const isTrueFalseQ = isTrueFalseQuestion(currentQuestion);
+          const palette = getOptionPalette(isTrueFalseQ);
           return (
             <div className="host-question-view">
               <div className="question-top-bar">
@@ -1252,7 +1238,7 @@ export default function LiveHost() {
                 </span>
 
                 <div
-                  className={`countdown-circle-badge ${timeLeft <= 5 ? "urgent" : ""}`}
+                  className={`countdown-circle-badge ${timeLeft <= URGENT_SECONDS ? "urgent" : ""}`}
                 >
                   {timeLeft}
                 </div>
@@ -1299,10 +1285,8 @@ export default function LiveHost() {
       {gameState === "answer" &&
         currentQuestion &&
         (() => {
-          const isTrueFalseQ =
-            currentQuestion.type === "true_false" ||
-            (currentQuestion.options?.length === 2 && !currentQuestion.type);
-          const palette = isTrueFalseQ ? TRUE_FALSE_COLORS : OPTION_COLORS;
+          const isTrueFalseQ = isTrueFalseQuestion(currentQuestion);
+          const palette = getOptionPalette(isTrueFalseQ);
           return (
             <div className="host-answer-view">
               <div className="answer-header-box">
@@ -1352,17 +1336,13 @@ export default function LiveHost() {
                       key={item.id || item._id || item.name || idx}
                       initial={{ x: -20, opacity: 0 }}
                       animate={{ x: 0, opacity: 1 }}
-                      transition={{ delay: idx * 0.1 }}
+                      transition={{ delay: idx * LEADERBOARD_ROW_STAGGER_SEC }}
                       className={`leaderboard-row ${idx === 0 ? "top-1" : ""}`}
                     >
                       <div className="lb-rank">
-                        {idx === 0
-                          ? "🥇 1"
-                          : idx === 1
-                            ? "🥈 2"
-                            : idx === 2
-                              ? "🥉 3"
-                              : `${idx + 1}`}
+                        {RANK_MEDALS[idx]
+                          ? `${RANK_MEDALS[idx]} ${idx + 1}`
+                          : `${idx + 1}`}
                       </div>
                       <div className="lb-player-cell">
                         {item.profilePic ? (
@@ -1420,126 +1400,12 @@ export default function LiveHost() {
           </div>
 
           <div className="podium-container">
-            {finalLeaderboard[1] && (
-              <motion.div
-                className="podium-pillar pillar-2"
-                initial={{ y: 200, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.6, duration: 0.7, type: "spring" }}
-              >
-                <div className="pillar-player-info">
-                  <div className="pillar-avatar silver">
-                    {finalLeaderboard[1].profilePic ? (
-                      <img
-                        src={finalLeaderboard[1].profilePic}
-                        alt={finalLeaderboard[1].name}
-                        className="pillar-avatar-img"
-                      />
-                    ) : (
-                      "🥈"
-                    )}
-                  </div>
-                  <span className="pillar-player-name">
-                    {finalLeaderboard[1].streak >= 3 && (
-                      <span
-                        className="player-streak-fire"
-                        title={`${finalLeaderboard[1].streak} ta ketma-ket to'g'ri javob!`}
-                      >
-                        🔥 {finalLeaderboard[1].streak}
-                      </span>
-                    )}
-                    {finalLeaderboard[1].name}
-                  </span>
-                  <span className="pillar-score">
-                    {finalLeaderboard[1].score} ball
-                  </span>
-                </div>
-                <div className="pillar-block block-2">
-                  <span className="rank-num">2</span>
-                </div>
-              </motion.div>
-            )}
-
-            {finalLeaderboard[0] && (
-              <motion.div
-                className="podium-pillar pillar-1"
-                initial={{ y: 250, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 1.2, duration: 0.8, type: "spring" }}
-              >
-                <div className="pillar-player-info">
-                  <FaCrown className="crown-icon" />
-                  <div className="pillar-avatar gold">
-                    {finalLeaderboard[0].profilePic ? (
-                      <img
-                        src={finalLeaderboard[0].profilePic}
-                        alt={finalLeaderboard[0].name}
-                        className="pillar-avatar-img"
-                      />
-                    ) : (
-                      "👑"
-                    )}
-                  </div>
-                  <span className="pillar-player-name">
-                    {finalLeaderboard[0].streak >= 3 && (
-                      <span
-                        className="player-streak-fire"
-                        title={`${finalLeaderboard[0].streak} ta ketma-ket to'g'ri javob!`}
-                      >
-                        🔥 {finalLeaderboard[0].streak}
-                      </span>
-                    )}
-                    {finalLeaderboard[0].name}
-                  </span>
-                  <span className="pillar-score">
-                    {finalLeaderboard[0].score} ball
-                  </span>
-                </div>
-                <div className="pillar-block block-1">
-                  <span className="rank-num">1</span>
-                </div>
-              </motion.div>
-            )}
-
-            {finalLeaderboard[2] && (
-              <motion.div
-                className="podium-pillar pillar-3"
-                initial={{ y: 150, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ delay: 0.2, duration: 0.6, type: "spring" }}
-              >
-                <div className="pillar-player-info">
-                  <div className="pillar-avatar bronze">
-                    {finalLeaderboard[2].profilePic ? (
-                      <img
-                        src={finalLeaderboard[2].profilePic}
-                        alt={finalLeaderboard[2].name}
-                        className="pillar-avatar-img"
-                      />
-                    ) : (
-                      "🥉"
-                    )}
-                  </div>
-                  <span className="pillar-player-name">
-                    {finalLeaderboard[2].streak >= 3 && (
-                      <span
-                        className="player-streak-fire"
-                        title={`${finalLeaderboard[2].streak} ta ketma-ket to'g'ri javob!`}
-                      >
-                        🔥 {finalLeaderboard[2].streak}
-                      </span>
-                    )}
-                    {finalLeaderboard[2].name}
-                  </span>
-                  <span className="pillar-score">
-                    {finalLeaderboard[2].score} ball
-                  </span>
-                </div>
-                <div className="pillar-block block-3">
-                  <span className="rank-num">3</span>
-                </div>
-              </motion.div>
-            )}
+            {PODIUM_PILLARS.map((pillar) => {
+              const player = finalLeaderboard[pillar.place - 1];
+              return player ? (
+                <PodiumPillar key={pillar.place} player={player} pillar={pillar} />
+              ) : null;
+            })}
           </div>
 
           {finalLeaderboard.length > 3 && (
@@ -1565,14 +1431,7 @@ export default function LiveHost() {
                         </span>
                       )}
                       <span className="name-col">
-                        {player.streak >= 3 && (
-                          <span
-                            className="player-streak-fire"
-                            title={`${player.streak} ta ketma-ket to'g'ri javob!`}
-                          >
-                            🔥 {player.streak}
-                          </span>
-                        )}
+                        <StreakBadge streak={player.streak} />
                         {player.name}
                       </span>
                     </div>
@@ -1604,10 +1463,7 @@ export default function LiveHost() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.16 }}
-              onClick={() => {
-                setIsMenuOpen(false);
-                setConfirmEndStep(false);
-              }}
+              onClick={closeMenu}
             />
 
             <motion.aside
@@ -1626,10 +1482,7 @@ export default function LiveHost() {
                 <button
                   type="button"
                   className="host-drawer-close"
-                  onClick={() => {
-                    setIsMenuOpen(false);
-                    setConfirmEndStep(false);
-                  }}
+                  onClick={closeMenu}
                   aria-label="Menyuni yopish"
                 >
                   <FaTimes />
@@ -1704,6 +1557,33 @@ export default function LiveHost() {
                         <span className="drawer-switch-knob" />
                       </span>
                     </button>
+
+                    {gameState !== "ended" && (
+                      <button
+                        type="button"
+                        className="drawer-toggle-row"
+                        onClick={handleToggleHideTexts}
+                      >
+                        <div className="drawer-toggle-info">
+                          <span className="drawer-toggle-icon">
+                            {hideTextOnPlayers ? <FaEyeSlash /> : <FaEye />}
+                          </span>
+                          <div className="drawer-toggle-text">
+                            <strong>Matnni yashirish</strong>
+                            <span>
+                              {hideTextOnPlayers
+                                ? "O'yinchilarda faqat ikonlar — savol ekranda o'qiladi"
+                                : "O'yinchilar savol va variantlarni ko'radi"}
+                            </span>
+                          </div>
+                        </div>
+                        <span
+                          className={`drawer-switch ${hideTextOnPlayers ? "on" : ""}`}
+                        >
+                          <span className="drawer-switch-knob" />
+                        </span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
@@ -1817,12 +1697,13 @@ export default function LiveHost() {
                       <button
                         type="button"
                         className="drawer-quick-btn"
-                        onClick={() => {
-                          navigator.clipboard
-                            .writeText(pin)
-                            .then(() => toast.success("PIN nusxalandi: " + pin))
-                            .catch(() => toast.error("PIN nusxalab bo'lmadi"));
-                        }}
+                        onClick={() =>
+                          copyToClipboard(
+                            pin,
+                            "PIN nusxalandi: " + pin,
+                            "PIN nusxalab bo'lmadi",
+                          )
+                        }
                       >
                         <FaCopy /> PIN nusxalash
                       </button>
@@ -1830,16 +1711,13 @@ export default function LiveHost() {
                       <button
                         type="button"
                         className="drawer-quick-btn"
-                        onClick={() => {
-                          navigator.clipboard
-                            .writeText(`${window.location.origin}/live/${pin}`)
-                            .then(() =>
-                              toast.success("Qo'shilish havolasi nusxalandi!"),
-                            )
-                            .catch(() =>
-                              toast.error("Havolani nusxalab bo'lmadi"),
-                            );
-                        }}
+                        onClick={() =>
+                          copyToClipboard(
+                            `${window.location.origin}/live/${pin}`,
+                            "Qo'shilish havolasi nusxalandi!",
+                            "Havolani nusxalab bo'lmadi",
+                          )
+                        }
                       >
                         <FaLink /> Havola nusxalash
                       </button>

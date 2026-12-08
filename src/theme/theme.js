@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { prefersReducedMotion } from "../utils/motion.js";
 
 /**
  * Hatify mavzu (light / dark) tizimi.
@@ -75,20 +76,18 @@ function update(preference) {
   listeners.forEach((listener) => listener());
 }
 
+const THEME_TRANSITION_MS = 300;
 let transitionTimer = null;
 
 /** Foydalanuvchi almashtirganda ranglar keskin emas, yumshoq o'tadi. */
 function withThemeTransition(fn) {
   const root = document.documentElement;
-  const reduceMotion = window.matchMedia?.(
-    "(prefers-reduced-motion: reduce)",
-  )?.matches;
-  if (!reduceMotion) {
+  if (!prefersReducedMotion()) {
     root.classList.add("theme-transition");
     clearTimeout(transitionTimer);
     transitionTimer = setTimeout(
       () => root.classList.remove("theme-transition"),
-      300,
+      THEME_TRANSITION_MS,
     );
   }
   fn();

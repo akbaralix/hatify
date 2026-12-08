@@ -53,340 +53,28 @@ import {
   buildDeckSyncSignature,
   getActiveSlideIndexAfterDelete,
 } from "./slideStateUtils.js";
-import slideTechImg from "../../assets/images/slide_tech_innovation_1795968808009.jpg";
-import slideStrategyImg from "../../assets/images/slide_strategy_growth_1795968807755.jpg";
-import slideScienceImg from "../../assets/images/slide_science_research_1795968810312.jpg";
-import slideEducationImg from "../../assets/images/slide_education_clarity_1795968807899.jpg";
-import coverIndigoImg from "../../assets/images/cover_indigo_peaks_1795791496631.jpg";
-import coverStudioImg from "../../assets/images/cover_studio_prisms_1795791497263.jpg";
-import coverCosmicImg from "../../assets/images/cover_cosmic_waves_1795791495161.jpg";
-import coverLibraryImg from "../../assets/images/cover_library_dusk_1795791495760.jpg";
+import {
+  DRAFT_KEY,
+  LAYOUT_LABELS,
+  SLIDE_IMAGE_KEYS,
+  SLIDE_IMAGE_MAP,
+  SUGGESTED_SLIDE_TOPICS,
+  THEMES,
+  createNewSlide,
+  formatDeckDate,
+  getThemeVars,
+  hydrateSlidesFromDb,
+  inferImageKeyFromUrl,
+  isRemoteProxyImageUrl,
+  normalizeGeneratedSlide,
+  pickContextualSlideImageKey,
+  readSavedSlideDraft,
+  serializeSlidesForDb,
+  withLayoutDefaults,
+} from "./slideData.js";
+import { exportSlidesToPptx } from "./slidePptxExport.js";
+import { formatOrdinal } from "../../utils/format.js";
 import "./slayd.css";
-
-const DRAFT_KEY = "hatify_slayd_draft";
-
-const SLIDE_IMAGE_MAP = {
-  tech: slideTechImg,
-  strategy: slideStrategyImg,
-  science: slideScienceImg,
-  education: slideEducationImg,
-  studio: coverStudioImg,
-  indigo: coverIndigoImg,
-  cosmic: coverCosmicImg,
-  library: coverLibraryImg,
-};
-
-const SLIDE_IMAGE_KEYS = Object.keys(SLIDE_IMAGE_MAP);
-
-const SLIDE_IMAGES = SLIDE_IMAGE_KEYS.map((k) => SLIDE_IMAGE_MAP[k]);
-
-const THEMES = [
-  {
-    id: "hatify-purple",
-    name: "Hatify",
-    isDark: false,
-    titleFont: '"Plus Jakarta Sans", sans-serif',
-    bg: "#ffffff",
-    cardBg: "#f7f8fc",
-    cardBorder: "#e2e5f1",
-    titleColor: "#0f172a",
-    accent: "#4f46e5",
-    accentSoft: "rgba(79, 70, 229, 0.08)",
-    accentBorder: "rgba(79, 70, 229, 0.28)",
-    textColor: "#334155",
-    mutedColor: "#64748b",
-    hairline: "rgba(15, 23, 42, 0.09)",
-  },
-  {
-    id: "dark-pro",
-    name: "Tungi Pro",
-    isDark: true,
-    titleFont: '"Plus Jakarta Sans", sans-serif',
-    bg: "#0b1120",
-    cardBg: "#131c31",
-    cardBorder: "#24324d",
-    titleColor: "#f8fafc",
-    accent: "#38bdf8",
-    accentSoft: "rgba(56, 189, 248, 0.12)",
-    accentBorder: "rgba(56, 189, 248, 0.35)",
-    textColor: "#cbd5e1",
-    mutedColor: "#94a3b8",
-    hairline: "rgba(148, 163, 184, 0.16)",
-  },
-  {
-    id: "warm-cream",
-    name: "Editorial Krem",
-    isDark: false,
-    titleFont: '"Playfair Display", Georgia, serif',
-    bg: "#faf7f2",
-    cardBg: "#f2ece1",
-    cardBorder: "#e2d7c5",
-    titleColor: "#1c1917",
-    accent: "#b45309",
-    accentSoft: "rgba(180, 83, 9, 0.09)",
-    accentBorder: "rgba(180, 83, 9, 0.3)",
-    textColor: "#44403c",
-    mutedColor: "#78716c",
-    hairline: "rgba(28, 25, 23, 0.1)",
-  },
-  {
-    id: "emerald",
-    name: "Zumrad",
-    isDark: false,
-    titleFont: '"Plus Jakarta Sans", sans-serif',
-    bg: "#f6fbf8",
-    cardBg: "#ffffff",
-    cardBorder: "#cbe7d6",
-    titleColor: "#064e3b",
-    accent: "#047857",
-    accentSoft: "rgba(4, 120, 87, 0.08)",
-    accentBorder: "rgba(4, 120, 87, 0.28)",
-    textColor: "#1f2937",
-    mutedColor: "#4b6b5c",
-    hairline: "rgba(6, 78, 59, 0.1)",
-  },
-  {
-    id: "graphite",
-    name: "Grafit",
-    isDark: false,
-    titleFont: '"Plus Jakarta Sans", sans-serif',
-    bg: "#f4f4f5",
-    cardBg: "#ffffff",
-    cardBorder: "#dcdce0",
-    titleColor: "#18181b",
-    accent: "#dc2626",
-    accentSoft: "rgba(220, 38, 38, 0.08)",
-    accentBorder: "rgba(220, 38, 38, 0.28)",
-    textColor: "#3f3f46",
-    mutedColor: "#71717a",
-    hairline: "rgba(24, 24, 27, 0.09)",
-  },
-];
-
-const LAYOUT_LABELS = {
-  cover: "Muqova",
-  cards: "Kartalar",
-  stats: "Statistika",
-  split: "Matn va Surat",
-  process: "Bosqichlar",
-  comparison: "Taqqoslash",
-  conclusion: "Xulosa",
-};
-
-const SUGGESTED_SLIDE_TOPICS = [
-  "Sun'iy intellekt kelajagi",
-  "Startap va investitsiya rejasi",
-  "Kriptovalyuta va blokcheyn",
-  "Zamonaviy ta'lim metodlari",
-  "Raqamli marketing strategiyasi",
-  "Koinot va zamonaviy fizika",
-];
-
-function pickContextualSlideImageKey(slide, index) {
-  const hint =
-    `${slide?.imageKeyword || ""} ${slide?.title || ""}`.toLowerCase();
-  if (
-    hint.includes("ai") ||
-    hint.includes("tech") ||
-    hint.includes("digital") ||
-    hint.includes("block") ||
-    hint.includes("cyber") ||
-    hint.includes("intellekt") ||
-    hint.includes("dastur")
-  ) {
-    return index === 0 ? "studio" : "tech";
-  }
-  if (
-    hint.includes("science") ||
-    hint.includes("physics") ||
-    hint.includes("space") ||
-    hint.includes("math") ||
-    hint.includes("lab") ||
-    hint.includes("koinot") ||
-    hint.includes("fizika")
-  ) {
-    return index === 0 ? "cosmic" : "science";
-  }
-  if (
-    hint.includes("business") ||
-    hint.includes("market") ||
-    hint.includes("growth") ||
-    hint.includes("finance") ||
-    hint.includes("invest") ||
-    hint.includes("startap") ||
-    hint.includes("strateg")
-  ) {
-    return index === 0 ? "indigo" : "strategy";
-  }
-  if (
-    hint.includes("educat") ||
-    hint.includes("book") ||
-    hint.includes("study") ||
-    hint.includes("ta'lim") ||
-    hint.includes("kitob") ||
-    hint.includes("maktab")
-  ) {
-    return index === 0 ? "library" : "education";
-  }
-  return SLIDE_IMAGE_KEYS[index % SLIDE_IMAGE_KEYS.length];
-}
-
-function isRemoteProxyImageUrl(url) {
-  return (
-    typeof url === "string" &&
-    url.startsWith("/api/slides/images/proxy?url=") &&
-    url.length <= 1000
-  );
-}
-
-function inferImageKeyFromUrl(url) {
-  if (!url || typeof url !== "string") return "";
-  const found = SLIDE_IMAGE_KEYS.find((k) => SLIDE_IMAGE_MAP[k] === url);
-  return found || "";
-}
-
-function resolveSlideImage(slide, index) {
-  const contextualKey = pickContextualSlideImageKey(slide, index);
-  const validKey =
-    slide?.imageKey && SLIDE_IMAGE_MAP[slide.imageKey]
-      ? slide.imageKey
-      : contextualKey;
-
-  if (isRemoteProxyImageUrl(slide?.imageUrl)) {
-    return {
-      imageKey: validKey,
-      imageUrl: slide.imageUrl,
-    };
-  }
-
-  if (slide?.imageKey && SLIDE_IMAGE_MAP[slide.imageKey]) {
-    return {
-      imageKey: slide.imageKey,
-      imageUrl: SLIDE_IMAGE_MAP[slide.imageKey],
-    };
-  }
-  const inferred = inferImageKeyFromUrl(slide?.imageUrl);
-  if (inferred) {
-    return { imageKey: inferred, imageUrl: SLIDE_IMAGE_MAP[inferred] };
-  }
-  if (
-    typeof slide?.imageUrl === "string" &&
-    slide.imageUrl.length > 0 &&
-    !slide.imageUrl.includes("unsplash.com") &&
-    !slide.imageUrl.includes("picsum.photos")
-  ) {
-    return { imageKey: validKey, imageUrl: slide.imageUrl };
-  }
-  return { imageKey: validKey, imageUrl: SLIDE_IMAGE_MAP[validKey] };
-}
-
-function hydrateSlidesFromDb(rawSlides = []) {
-  return rawSlides.map((s, idx) => {
-    const { imageKey, imageUrl } = resolveSlideImage(s, idx);
-    return {
-      ...s,
-      id: s.id || Date.now() + idx,
-      layout: s.layout || (idx === 0 ? "cover" : "split"),
-      bullets: Array.isArray(s.bullets) ? s.bullets : [],
-      cards: Array.isArray(s.cards) ? s.cards : [],
-      stats: Array.isArray(s.stats) ? s.stats : [],
-      steps: Array.isArray(s.steps) ? s.steps : [],
-      columns: Array.isArray(s.columns) ? s.columns : [],
-      imageKey,
-      imageUrl,
-    };
-  });
-}
-
-function serializeSlidesForDb(slidesList = []) {
-  return slidesList.map((s, idx) => {
-    const imageKey =
-      (s.imageKey && SLIDE_IMAGE_MAP[s.imageKey] ? s.imageKey : "") ||
-      inferImageKeyFromUrl(s.imageUrl) ||
-      pickContextualSlideImageKey(s, idx);
-    const persistedImageUrl = isRemoteProxyImageUrl(s.imageUrl)
-      ? s.imageUrl
-      : "";
-    return {
-      id: s.id,
-      layout: s.layout || (idx === 0 ? "cover" : "split"),
-      badge: s.badge || "",
-      title: s.title || "",
-      subtitle: s.subtitle || "",
-      bullets: Array.isArray(s.bullets) ? s.bullets : [],
-      cards: Array.isArray(s.cards) ? s.cards : [],
-      stats: Array.isArray(s.stats) ? s.stats : [],
-      steps: Array.isArray(s.steps) ? s.steps : [],
-      columns: Array.isArray(s.columns) ? s.columns : [],
-      quote: s.quote || "",
-      imageKeyword: s.imageKeyword || "",
-      imageKey,
-      imageUrl: persistedImageUrl,
-    };
-  });
-}
-
-function formatDeckDate(dateValue) {
-  if (!dateValue) return "";
-  const dt = new Date(dateValue);
-  if (Number.isNaN(dt.getTime())) return "";
-  const now = new Date();
-  const isToday =
-    dt.getFullYear() === now.getFullYear() &&
-    dt.getMonth() === now.getMonth() &&
-    dt.getDate() === now.getDate();
-  const timeStr = dt.toLocaleTimeString("uz-UZ", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  if (isToday) return `Bugun, ${timeStr}`;
-  const months = [
-    "yan",
-    "fev",
-    "mar",
-    "apr",
-    "may",
-    "iyn",
-    "iyl",
-    "avg",
-    "sen",
-    "okt",
-    "noy",
-    "dek",
-  ];
-  return `${dt.getDate()}-${months[dt.getMonth()]}`;
-}
-
-function getThemeVars(theme) {
-  return {
-    "--s-bg": theme.bg,
-    "--s-card-bg": theme.cardBg,
-    "--s-card-border": theme.cardBorder,
-    "--s-title": theme.titleColor,
-    "--s-text": theme.textColor,
-    "--s-muted": theme.mutedColor,
-    "--s-accent": theme.accent,
-    "--s-accent-soft": theme.accentSoft,
-    "--s-accent-border": theme.accentBorder,
-    "--s-hairline": theme.hairline,
-    "--s-title-font": theme.titleFont,
-  };
-}
-
-function readSavedSlideDraft() {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return null;
-    const draft = JSON.parse(raw);
-    if (draft?.slides?.length > 0) {
-      draft.slides = hydrateSlidesFromDb(draft.slides);
-      return draft;
-    }
-  } catch {
-    // Draft o'qib bo'lmasa null qaytaramiz
-  }
-  return null;
-}
 
 function AutoTextarea({
   value,
@@ -527,23 +215,22 @@ function SavedDeckPreviewThumb({ imageUrl, fallbackUrl, alt, borderColor }) {
   );
 }
 
-async function imageUrlToDataUri(url) {
-  if (!url) return null;
-  if (url.startsWith("data:")) return url;
-  try {
-    const res = await fetch(resolveApiUrl(url));
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    return await new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
-}
+const NEW_BULLET_TEXT = "Yangi tahliliy fikr yoki ko'rsatkich...";
+const NEW_COLUMN_POINT_TEXT = "Yangi taqqoslash bandi...";
+const DEFAULT_THEME_ID = THEMES[0].id;
+/** Bepul rejimdagi eng katta taqdimot hajmi; undan kattasi — Pro. */
+const FREE_MAX_SLIDES = 12;
+const DEFAULT_SLIDE_COUNT = 8;
+const AUTOSAVE_DELAY_MS = 900;
+
+const SLIDE_COUNT_OPTIONS = [
+  { id: 1, num: 5, note: "Tezkor", proOnly: false },
+  { id: 2, num: 8, note: "Tavsiya", proOnly: false },
+  { id: 3, num: 10, note: "Standart", proOnly: false },
+  { id: 4, num: 12, note: "Batafsil", proOnly: false },
+  { id: 5, num: 15, note: "PRO", proOnly: true },
+  { id: 6, num: 20, note: "PRO", proOnly: true },
+];
 
 function SlaydYaratish() {
   const navigate = useNavigate();
@@ -552,7 +239,7 @@ function SlaydYaratish() {
     () => initialDraft?.slaydText || "",
   );
   const [showSlideList, setShowSlideList] = useState(false);
-  const [selectedCount, setSelectedCount] = useState(8);
+  const [selectedCount, setSelectedCount] = useState(DEFAULT_SLIDE_COUNT);
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState("");
   const [isExporting, setIsExporting] = useState(false);
@@ -617,7 +304,9 @@ function SlaydYaratish() {
         const activePro = Boolean(res.user.isPro);
         setUserIsPro(activePro);
         if (!activePro) {
-          setSelectedCount((prev) => (prev > 12 ? 8 : prev));
+          setSelectedCount((prev) =>
+            prev > FREE_MAX_SLIDES ? DEFAULT_SLIDE_COUNT : prev,
+          );
         }
         updateStoredAuthUserFields((u) => ({
           ...u,
@@ -706,7 +395,7 @@ function SlaydYaratish() {
       const serialized = serializeSlidesForDb(slidesToSave);
       const nextSignature = buildDeckSyncSignature(
         titleToSave || "",
-        themeIdToSave || "hatify-purple",
+        themeIdToSave || DEFAULT_THEME_ID,
         serialized,
       );
       setSaveStatus("saving");
@@ -714,7 +403,7 @@ function SlaydYaratish() {
         const payload = {
           title:
             (titleToSave || "").trim() || slidesToSave[0]?.title || "Taqdimot",
-          themeId: themeIdToSave || "hatify-purple",
+          themeId: themeIdToSave || DEFAULT_THEME_ID,
           slides: serialized,
         };
         if (deckIdToUpdate) {
@@ -760,7 +449,7 @@ function SlaydYaratish() {
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
       syncDeckToCloud(slides, slaydText, currentTheme.id, activeDeckId);
-    }, 900);
+    }, AUTOSAVE_DELAY_MS);
 
     return () => {
       if (saveTimerRef.current) {
@@ -797,21 +486,12 @@ function SlaydYaratish() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isPresenting, slides]);
 
-  const slideOptions = [
-    { id: 1, num: 5, note: "Tezkor", proOnly: false },
-    { id: 2, num: 8, note: "Tavsiya", proOnly: false },
-    { id: 3, num: 10, note: "Standart", proOnly: false },
-    { id: 4, num: 12, note: "Batafsil", proOnly: false },
-    { id: 5, num: 15, note: "PRO", proOnly: true },
-    { id: 6, num: 20, note: "PRO", proOnly: true },
-  ];
-
   const handleCreateSlayd = async () => {
     if (!slaydText.trim()) {
       toast.info("Iltimos, taqdimot mavzusini kiriting!");
       return;
     }
-    if (selectedCount > 12 && !userIsPro) {
+    if (selectedCount > FREE_MAX_SLIDES && !userIsPro) {
       setShowProModal(true);
       return;
     }
@@ -826,88 +506,9 @@ function SlaydYaratish() {
 
       const parsed = res?.slides;
       if (Array.isArray(parsed) && parsed.length > 0) {
-        const normalized = parsed.map((s, idx) => {
-          const layout = s.layout || (idx === 0 ? "cover" : "split");
-          const bullets = Array.isArray(s.bullets) ? s.bullets : [];
-          let cards = Array.isArray(s.cards) ? s.cards : [];
-          let stats = Array.isArray(s.stats) ? s.stats : [];
-          let steps = Array.isArray(s.steps) ? s.steps : [];
-          let columns = Array.isArray(s.columns) ? s.columns : [];
-
-          if (layout === "cards" && cards.length === 0 && bullets.length > 0) {
-            cards = bullets.slice(0, 3).map((b, bi) => ({
-              title: `${bi + 1}-Yo'nalish`,
-              desc: b,
-            }));
-          }
-          if (layout === "stats" && stats.length === 0) {
-            stats = [
-              {
-                value: "85%",
-                label: "Samaradorlik",
-                desc: bullets[0] || "Asosiy ko'rsatkich",
-              },
-              {
-                value: "2.4x",
-                label: "O'sish sur'ati",
-                desc: bullets[1] || "Dinamik rivojlanish",
-              },
-              {
-                value: "100+",
-                label: "Natijalar",
-                desc: bullets[2] || "Amaliy qamrov",
-              },
-            ];
-          }
-          if (
-            layout === "process" &&
-            steps.length === 0 &&
-            bullets.length > 0
-          ) {
-            steps = bullets.slice(0, 3).map((b, si) => ({
-              step: String(si + 1).padStart(2, "0"),
-              title: `${si + 1}-Bosqich`,
-              desc: b,
-            }));
-          }
-          if (layout === "comparison" && columns.length === 0) {
-            columns = [
-              {
-                title: "An'anaviy yondashuv",
-                points: bullets.slice(0, 2).length
-                  ? bullets.slice(0, 2)
-                  : ["Cheklangan tezlik"],
-              },
-              {
-                title: "Zamonaviy yondashuv",
-                points: bullets.slice(2, 4).length
-                  ? bullets.slice(2, 4)
-                  : ["Yuqori samaradorlik"],
-              },
-            ];
-          }
-
-          const imageKey = pickContextualSlideImageKey(s, idx);
-          const remoteImageUrl = isRemoteProxyImageUrl(s.imageUrl)
-            ? s.imageUrl
-            : "";
-          return {
-            id: s.id || Date.now() + idx,
-            layout,
-            badge: s.badge || `Bo'lim ${idx + 1}`,
-            title: s.title || `Slayd ${idx + 1}`,
-            subtitle: s.subtitle || "",
-            bullets,
-            cards,
-            stats,
-            steps,
-            columns,
-            quote: s.quote || "",
-            imageKeyword: s.imageKeyword || slaydText.trim(),
-            imageKey,
-            imageUrl: remoteImageUrl || SLIDE_IMAGE_MAP[imageKey],
-          };
-        });
+        const normalized = parsed.map((s, idx) =>
+          normalizeGeneratedSlide(s, idx, slaydText.trim()),
+        );
 
         lastSyncedSignatureRef.current = buildDeckSyncSignature(
           slaydText,
@@ -937,296 +538,100 @@ function SlaydYaratish() {
     }
   };
 
-  const updateSlideField = (index, field, value) => {
+  /** Bitta slaydni o'zgarmas (immutable) tarzda yangilaydi. */
+  const updateSlideAt = (slideIndex, updater) => {
     setSlides((prev) =>
-      prev.map((s, i) => (i === index ? { ...s, [field]: value } : s)),
+      prev.map((s, i) => (i === slideIndex ? updater(s) : s)),
     );
+  };
+
+  /** Slayd ichidagi ro'yxat elementining (karta, statistika, bosqich) bitta maydonini yangilaydi. */
+  const updateCollectionItemField = (slideIndex, collection, itemIndex, field, value) => {
+    updateSlideAt(slideIndex, (s) => ({
+      ...s,
+      [collection]: (s[collection] || []).map((item, idx) =>
+        idx === itemIndex ? { ...item, [field]: value } : item,
+      ),
+    }));
+  };
+
+  /** Taqqoslash slaydidagi bitta ustunni yangilaydi. */
+  const updateColumnAt = (slideIndex, colIndex, updater) => {
+    updateSlideAt(slideIndex, (s) => ({
+      ...s,
+      columns: (s.columns || []).map((col, ci) =>
+        ci === colIndex ? updater(col) : col,
+      ),
+    }));
+  };
+
+  const updateSlideField = (index, field, value) => {
+    updateSlideAt(index, (s) => ({ ...s, [field]: value }));
   };
 
   const updateBullet = (slideIndex, bulletIndex, value) => {
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== slideIndex) return s;
-        const nextBullets = [...(s.bullets || [])];
-        nextBullets[bulletIndex] = value;
-        return { ...s, bullets: nextBullets };
-      }),
-    );
+    updateSlideAt(slideIndex, (s) => {
+      const nextBullets = [...(s.bullets || [])];
+      nextBullets[bulletIndex] = value;
+      return { ...s, bullets: nextBullets };
+    });
   };
 
   const addBullet = (slideIndex) => {
-    setSlides((prev) =>
-      prev.map((s, i) =>
-        i === slideIndex
-          ? {
-              ...s,
-              bullets: [
-                ...(s.bullets || []),
-                "Yangi tahliliy fikr yoki ko'rsatkich...",
-              ],
-            }
-          : s,
-      ),
-    );
+    updateSlideAt(slideIndex, (s) => ({
+      ...s,
+      bullets: [...(s.bullets || []), NEW_BULLET_TEXT],
+    }));
   };
 
   const removeBullet = (slideIndex, bulletIndex) => {
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== slideIndex) return s;
-        return {
-          ...s,
-          bullets: (s.bullets || []).filter((_, bi) => bi !== bulletIndex),
-        };
-      }),
-    );
+    updateSlideAt(slideIndex, (s) => ({
+      ...s,
+      bullets: (s.bullets || []).filter((_, bi) => bi !== bulletIndex),
+    }));
   };
 
-  const updateCardField = (slideIndex, cardIndex, field, value) => {
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== slideIndex) return s;
-        const nextCards = (s.cards || []).map((c, ci) =>
-          ci === cardIndex ? { ...c, [field]: value } : c,
-        );
-        return { ...s, cards: nextCards };
-      }),
-    );
-  };
+  const updateCardField = (slideIndex, cardIndex, field, value) =>
+    updateCollectionItemField(slideIndex, "cards", cardIndex, field, value);
 
-  const updateStatField = (slideIndex, statIndex, field, value) => {
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== slideIndex) return s;
-        const nextStats = (s.stats || []).map((st, sti) =>
-          sti === statIndex ? { ...st, [field]: value } : st,
-        );
-        return { ...s, stats: nextStats };
-      }),
-    );
-  };
+  const updateStatField = (slideIndex, statIndex, field, value) =>
+    updateCollectionItemField(slideIndex, "stats", statIndex, field, value);
 
-  const updateStepField = (slideIndex, stepIndex, field, value) => {
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== slideIndex) return s;
-        const nextSteps = (s.steps || []).map((st, sti) =>
-          sti === stepIndex ? { ...st, [field]: value } : st,
-        );
-        return { ...s, steps: nextSteps };
-      }),
-    );
-  };
+  const updateStepField = (slideIndex, stepIndex, field, value) =>
+    updateCollectionItemField(slideIndex, "steps", stepIndex, field, value);
 
   const updateColumnTitle = (slideIndex, colIndex, value) => {
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== slideIndex) return s;
-        const nextCols = (s.columns || []).map((col, ci) =>
-          ci === colIndex ? { ...col, title: value } : col,
-        );
-        return { ...s, columns: nextCols };
-      }),
-    );
+    updateColumnAt(slideIndex, colIndex, (col) => ({ ...col, title: value }));
   };
 
   const updateColumnPoint = (slideIndex, colIndex, pointIndex, value) => {
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== slideIndex) return s;
-        const nextCols = (s.columns || []).map((col, ci) => {
-          if (ci !== colIndex) return col;
-          const nextPts = [...(col.points || [])];
-          nextPts[pointIndex] = value;
-          return { ...col, points: nextPts };
-        });
-        return { ...s, columns: nextCols };
-      }),
-    );
+    updateColumnAt(slideIndex, colIndex, (col) => {
+      const nextPts = [...(col.points || [])];
+      nextPts[pointIndex] = value;
+      return { ...col, points: nextPts };
+    });
   };
 
   const addColumnPoint = (slideIndex, colIndex) => {
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== slideIndex) return s;
-        const nextCols = (s.columns || []).map((col, ci) =>
-          ci === colIndex
-            ? {
-                ...col,
-                points: [...(col.points || []), "Yangi taqqoslash bandi..."],
-              }
-            : col,
-        );
-        return { ...s, columns: nextCols };
-      }),
-    );
+    updateColumnAt(slideIndex, colIndex, (col) => ({
+      ...col,
+      points: [...(col.points || []), NEW_COLUMN_POINT_TEXT],
+    }));
   };
 
   const removeColumnPoint = (slideIndex, colIndex, pointIndex) => {
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== slideIndex) return s;
-        const nextCols = (s.columns || []).map((col, ci) =>
-          ci === colIndex
-            ? {
-                ...col,
-                points: (col.points || []).filter((_, pi) => pi !== pointIndex),
-              }
-            : col,
-        );
-        return { ...s, columns: nextCols };
-      }),
-    );
+    updateColumnAt(slideIndex, colIndex, (col) => ({
+      ...col,
+      points: (col.points || []).filter((_, pi) => pi !== pointIndex),
+    }));
   };
 
   const changeSlideLayout = (slideIndex, newLayout) => {
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== slideIndex) return s;
-        const next = { ...s, layout: newLayout };
-        if (newLayout === "cards" && (!next.cards || next.cards.length === 0)) {
-          next.cards = [
-            {
-              title: "1-Yo'nalish",
-              desc: "Ushbu yo'nalish bo'yicha muhim ma'lumot va tahlil.",
-            },
-            {
-              title: "2-Yo'nalish",
-              desc: "Ikkinchi ustuvor omil va uning ahamiyati.",
-            },
-            {
-              title: "3-Yo'nalish",
-              desc: "Uchinchi istiqbolli strategik jihat.",
-            },
-          ];
-        } else if (
-          newLayout === "stats" &&
-          (!next.stats || next.stats.length === 0)
-        ) {
-          next.stats = [
-            {
-              value: "85%",
-              label: "Samaradorlik",
-              desc: "Jarayonlarni optimallashtirish ko'rsatkichi",
-            },
-            {
-              value: "2.4x",
-              label: "O'sish sur'ati",
-              desc: "Yillik rivojlanish ko'rsatkichi",
-            },
-            {
-              value: "100+",
-              label: "Yangi loyihalar",
-              desc: "Joriy etilgan yechimlar soni",
-            },
-          ];
-        } else if (
-          newLayout === "process" &&
-          (!next.steps || next.steps.length === 0)
-        ) {
-          next.steps = [
-            {
-              step: "01",
-              title: "Tayyorgarlik",
-              desc: "Dastlabki reja va tadqiqot",
-            },
-            {
-              step: "02",
-              title: "Amaliyot",
-              desc: "Asosiy jarayonni joriy qilish",
-            },
-            {
-              step: "03",
-              title: "Natija",
-              desc: "Monitoring va samaradorlikni baholash",
-            },
-          ];
-        } else if (
-          newLayout === "comparison" &&
-          (!next.columns || next.columns.length === 0)
-        ) {
-          next.columns = [
-            {
-              title: "An'anaviy usul",
-              points: ["Cheklangan tezlik", "Qo'lda bajarish talab etiladi"],
-            },
-            {
-              title: "Innovatsion usul",
-              points: [
-                "To'liq avtomatlashtirilgan",
-                "Yuqori aniqlik va tezlik",
-              ],
-            },
-          ];
-        } else if (newLayout === "conclusion" && !next.quote) {
-          next.quote =
-            "To'g'ri rejalashtirish va yangi texnologiyalar kelajak muvaffaqiyatini belgilaydi.";
-        }
-        return next;
-      }),
-    );
+    updateSlideAt(slideIndex, (s) => withLayoutDefaults(s, newLayout));
   };
 
   const addNewSlide = () => {
-    const availableLayouts = [
-      "cards",
-      "stats",
-      "split",
-      "process",
-      "comparison",
-    ];
-    const layout = availableLayouts[slides.length % availableLayouts.length];
-
-    const newSlide = {
-      id: Date.now(),
-      layout,
-      badge: "Yangi bo'lim",
-      title: "Yangi slayd sarlavhasi",
-      subtitle: "Qo'shimcha tahliliy izoh va maqsad",
-      bullets: [
-        "Birinchi muhim ko'rsatkich yoki fakt",
-        "Ikkinchi chuqur tahliliy fikr",
-      ],
-      cards: [
-        { title: "Omil 1", desc: "Asosiy parametrlar va uning natijalari." },
-        { title: "Omil 2", desc: "Samaradorlikni oshirish usullari." },
-        { title: "Omil 3", desc: "Kelajakdagi rivojlanish yo'nalishi." },
-      ],
-      stats: [
-        {
-          value: "90%",
-          label: "Muvaffaqiyat",
-          desc: "Rejalashtirilgan vazifalar bajarilishi",
-        },
-        {
-          value: "3x",
-          label: "Tezlashuv",
-          desc: "Vaqt tejalishi va samaradorlik",
-        },
-        {
-          value: "50+",
-          label: "Hamkorlar",
-          desc: "Global miqyosdagi ishonchli aloqalar",
-        },
-      ],
-      steps: [
-        { step: "01", title: "Reja", desc: "Vazifalarni belgilash" },
-        { step: "02", title: "Ijro", desc: "Amaliyotga tatbiq qilish" },
-        { step: "03", title: "Tahlil", desc: "Xulosalar chiqarish" },
-      ],
-      columns: [
-        {
-          title: "Klassik",
-          points: ["Ko'proq resurs talab etiladi", "Sekin jarayon"],
-        },
-        { title: "Zamonaviy", points: ["Tejamkor va tezkor", "Yuqori natija"] },
-      ],
-      quote: "Har bir yangi qadam yangi imkoniyatlar eshigini ochadi.",
-      imageKeyword: slaydText || "modern technology",
-      imageKey: SLIDE_IMAGE_KEYS[slides.length % SLIDE_IMAGE_KEYS.length],
-      imageUrl: SLIDE_IMAGES[slides.length % SLIDE_IMAGES.length],
-    };
-
+    const newSlide = createNewSlide(slides.length, slaydText);
     const nextIndex = slides.length;
     setSlides((prev) => [...prev, newSlide]);
     setActiveSlideIndex(nextIndex);
@@ -1297,16 +702,7 @@ function SlaydYaratish() {
         );
         const nextImg = candidates[(currIdx + 1) % candidates.length];
         if (nextImg?.url) {
-          setSlides((prev) =>
-            prev.map((s, i) =>
-              i === index
-                ? {
-                    ...s,
-                    imageUrl: nextImg.url,
-                  }
-                : s,
-            ),
-          );
+          updateSlideAt(index, (s) => ({ ...s, imageUrl: nextImg.url }));
           toast.info("Mavzuga mos yangi rasm tanlandi");
           return;
         }
@@ -1317,20 +713,17 @@ function SlaydYaratish() {
       setSwappingSlideIndex(null);
     }
 
-    setSlides((prev) =>
-      prev.map((s, i) => {
-        if (i !== index) return s;
-        const currKey = s.imageKey || inferImageKeyFromUrl(s.imageUrl);
-        const currIdx = SLIDE_IMAGE_KEYS.indexOf(currKey);
-        const nextKey =
-          SLIDE_IMAGE_KEYS[(currIdx + 1) % SLIDE_IMAGE_KEYS.length];
-        return {
-          ...s,
-          imageKey: nextKey,
-          imageUrl: SLIDE_IMAGE_MAP[nextKey],
-        };
-      }),
-    );
+    // Internetdan topilmasa — navbatdagi tayyor rasmga o'tamiz
+    updateSlideAt(index, (s) => {
+      const currKey = s.imageKey || inferImageKeyFromUrl(s.imageUrl);
+      const currIdx = SLIDE_IMAGE_KEYS.indexOf(currKey);
+      const nextKey = SLIDE_IMAGE_KEYS[(currIdx + 1) % SLIDE_IMAGE_KEYS.length];
+      return {
+        ...s,
+        imageKey: nextKey,
+        imageUrl: SLIDE_IMAGE_MAP[nextKey],
+      };
+    });
     toast.info("Tasvir almashtirildi");
   };
 
@@ -1339,469 +732,7 @@ function SlaydYaratish() {
     if (isExporting || !slides?.length) return;
     setIsExporting(true);
     try {
-      const { default: pptxgen } = await import("pptxgenjs");
-      const pptx = new pptxgen();
-      pptx.layout = "LAYOUT_16x9";
-      pptx.author = "Hatify";
-      pptx.title = slaydText || "Taqdimot";
-
-      const bgColor = currentTheme.bg.replace("#", "");
-      const cardBgColor = currentTheme.cardBg.replace("#", "");
-      const cardBorderColor = currentTheme.cardBorder.replace("#", "");
-      const titleColor = currentTheme.titleColor.replace("#", "");
-      const accentColor = currentTheme.accent.replace("#", "");
-      const textColor = currentTheme.textColor.replace("#", "");
-      const mutedColor = currentTheme.mutedColor.replace("#", "");
-
-      const imageCache = new Map();
-      await Promise.all(
-        slides.map(async (s) => {
-          if ((s.layout === "cover" || s.layout === "split") && s.imageUrl) {
-            if (!imageCache.has(s.imageUrl)) {
-              const dataUri = await imageUrlToDataUri(s.imageUrl);
-              imageCache.set(s.imageUrl, dataUri);
-            }
-          }
-        }),
-      );
-
-      slides.forEach((s, idx) => {
-        const slide = pptx.addSlide();
-        slide.background = { color: bgColor };
-
-        // Yuqori ingichka aksent chiziq
-        slide.addShape(pptx.ShapeType.rect, {
-          x: 0,
-          y: 0,
-          w: 10,
-          h: 0.06,
-          fill: { color: accentColor },
-          line: { type: "none" },
-        });
-
-        // Kicker / Bo'lim nomi
-        const kickerText = `${String(idx + 1).padStart(2, "0")} · ${(s.badge || "Bo'lim").toUpperCase()}`;
-        slide.addText(kickerText, {
-          x: 0.7,
-          y: 0.35,
-          w: 8.6,
-          h: 0.28,
-          fontSize: 10,
-          bold: true,
-          color: accentColor,
-        });
-
-        if (s.layout === "cover") {
-          const coverImg = imageCache.get(s.imageUrl);
-          const textWidth = coverImg ? 5.1 : 8.6;
-          slide.addText(s.title, {
-            x: 0.7,
-            y: 1.0,
-            w: textWidth,
-            h: 1.5,
-            fontSize: 30,
-            bold: true,
-            color: titleColor,
-            valign: "top",
-          });
-          if (s.subtitle) {
-            slide.addText(s.subtitle, {
-              x: 0.7,
-              y: 2.55,
-              w: textWidth,
-              h: 0.8,
-              fontSize: 15,
-              color: mutedColor,
-              valign: "top",
-            });
-          }
-          if (s.bullets?.length > 0) {
-            const items = s.bullets.map((b) => ({
-              text: b,
-              options: { bullet: true, breakLine: true },
-            }));
-            slide.addText(items, {
-              x: 0.7,
-              y: 3.5,
-              w: textWidth,
-              h: 1.4,
-              fontSize: 13,
-              color: textColor,
-              valign: "top",
-            });
-          }
-          if (coverImg) {
-            slide.addImage({
-              data: coverImg,
-              x: 6.1,
-              y: 0.9,
-              w: 3.2,
-              h: 4.0,
-              sizing: { type: "cover", w: 3.2, h: 4.0 },
-            });
-          }
-        } else if (s.layout === "cards" && s.cards?.length > 0) {
-          slide.addText(s.title, {
-            x: 0.7,
-            y: 0.7,
-            w: 8.6,
-            h: 0.65,
-            fontSize: 22,
-            bold: true,
-            color: titleColor,
-          });
-          if (s.subtitle) {
-            slide.addText(s.subtitle, {
-              x: 0.7,
-              y: 1.35,
-              w: 8.6,
-              h: 0.4,
-              fontSize: 13,
-              color: mutedColor,
-            });
-          }
-          const colWidth = 2.65;
-          s.cards.slice(0, 3).forEach((card, cIdx) => {
-            const posX = 0.7 + cIdx * (colWidth + 0.32);
-            slide.addShape(pptx.ShapeType.roundRect, {
-              x: posX,
-              y: 1.95,
-              w: colWidth,
-              h: 3.05,
-              fill: { color: cardBgColor },
-              line: { color: cardBorderColor, width: 1 },
-              rectRadius: 0.08,
-            });
-            slide.addText(String(cIdx + 1).padStart(2, "0"), {
-              x: posX + 0.18,
-              y: 2.1,
-              w: colWidth - 0.36,
-              h: 0.3,
-              fontSize: 11,
-              bold: true,
-              color: accentColor,
-            });
-            slide.addText(card.title, {
-              x: posX + 0.18,
-              y: 2.42,
-              w: colWidth - 0.36,
-              h: 0.55,
-              fontSize: 14,
-              bold: true,
-              color: titleColor,
-              valign: "top",
-            });
-            slide.addText(card.desc, {
-              x: posX + 0.18,
-              y: 3.0,
-              w: colWidth - 0.36,
-              h: 1.85,
-              fontSize: 11.5,
-              color: textColor,
-              valign: "top",
-            });
-          });
-        } else if (s.layout === "stats" && s.stats?.length > 0) {
-          slide.addText(s.title, {
-            x: 0.7,
-            y: 0.7,
-            w: 8.6,
-            h: 0.65,
-            fontSize: 22,
-            bold: true,
-            color: titleColor,
-          });
-          if (s.subtitle) {
-            slide.addText(s.subtitle, {
-              x: 0.7,
-              y: 1.35,
-              w: 8.6,
-              h: 0.4,
-              fontSize: 13,
-              color: mutedColor,
-            });
-          }
-          const colWidth = 2.65;
-          s.stats.slice(0, 3).forEach((st, sIdx) => {
-            const posX = 0.7 + sIdx * (colWidth + 0.32);
-            slide.addShape(pptx.ShapeType.roundRect, {
-              x: posX,
-              y: 1.95,
-              w: colWidth,
-              h: 3.05,
-              fill: { color: cardBgColor },
-              line: { color: cardBorderColor, width: 1 },
-              rectRadius: 0.08,
-            });
-            slide.addText(st.value, {
-              x: posX + 0.18,
-              y: 2.15,
-              w: colWidth - 0.36,
-              h: 0.75,
-              fontSize: 28,
-              bold: true,
-              color: accentColor,
-            });
-            slide.addText(st.label, {
-              x: posX + 0.18,
-              y: 2.95,
-              w: colWidth - 0.36,
-              h: 0.45,
-              fontSize: 13,
-              bold: true,
-              color: titleColor,
-              valign: "top",
-            });
-            slide.addText(st.desc, {
-              x: posX + 0.18,
-              y: 3.45,
-              w: colWidth - 0.36,
-              h: 1.4,
-              fontSize: 11,
-              color: mutedColor,
-              valign: "top",
-            });
-          });
-        } else if (s.layout === "process" && s.steps?.length > 0) {
-          slide.addText(s.title, {
-            x: 0.7,
-            y: 0.7,
-            w: 8.6,
-            h: 0.65,
-            fontSize: 22,
-            bold: true,
-            color: titleColor,
-          });
-          if (s.subtitle) {
-            slide.addText(s.subtitle, {
-              x: 0.7,
-              y: 1.35,
-              w: 8.6,
-              h: 0.4,
-              fontSize: 13,
-              color: mutedColor,
-            });
-          }
-          const colWidth = 2.65;
-          s.steps.slice(0, 3).forEach((st, pIdx) => {
-            const posX = 0.7 + pIdx * (colWidth + 0.32);
-            slide.addShape(pptx.ShapeType.roundRect, {
-              x: posX,
-              y: 1.95,
-              w: colWidth,
-              h: 3.05,
-              fill: { color: cardBgColor },
-              line: { color: cardBorderColor, width: 1 },
-              rectRadius: 0.08,
-            });
-            slide.addText(
-              `${st.step || String(pIdx + 1).padStart(2, "0")}-bosqich`,
-              {
-                x: posX + 0.18,
-                y: 2.15,
-                w: colWidth - 0.36,
-                h: 0.35,
-                fontSize: 11,
-                bold: true,
-                color: accentColor,
-              },
-            );
-            slide.addText(st.title, {
-              x: posX + 0.18,
-              y: 2.52,
-              w: colWidth - 0.36,
-              h: 0.5,
-              fontSize: 14,
-              bold: true,
-              color: titleColor,
-              valign: "top",
-            });
-            slide.addText(st.desc, {
-              x: posX + 0.18,
-              y: 3.08,
-              w: colWidth - 0.36,
-              h: 1.75,
-              fontSize: 11.5,
-              color: textColor,
-              valign: "top",
-            });
-          });
-        } else if (s.layout === "comparison" && s.columns?.length > 0) {
-          slide.addText(s.title, {
-            x: 0.7,
-            y: 0.7,
-            w: 8.6,
-            h: 0.65,
-            fontSize: 22,
-            bold: true,
-            color: titleColor,
-          });
-          if (s.subtitle) {
-            slide.addText(s.subtitle, {
-              x: 0.7,
-              y: 1.35,
-              w: 8.6,
-              h: 0.4,
-              fontSize: 13,
-              color: mutedColor,
-            });
-          }
-          const colWidth = 4.15;
-          s.columns.slice(0, 2).forEach((col, cIdx) => {
-            const posX = 0.7 + cIdx * (colWidth + 0.3);
-            slide.addShape(pptx.ShapeType.roundRect, {
-              x: posX,
-              y: 1.9,
-              w: colWidth,
-              h: 3.1,
-              fill: { color: cardBgColor },
-              line: {
-                color: cIdx === 1 ? accentColor : cardBorderColor,
-                width: cIdx === 1 ? 1.25 : 1,
-              },
-              rectRadius: 0.08,
-            });
-            slide.addText(col.title, {
-              x: posX + 0.22,
-              y: 2.08,
-              w: colWidth - 0.44,
-              h: 0.45,
-              fontSize: 15,
-              bold: true,
-              color: titleColor,
-            });
-            const pItems = (col.points || []).map((pt) => ({
-              text: pt,
-              options: { bullet: true, breakLine: true },
-            }));
-            slide.addText(pItems, {
-              x: posX + 0.22,
-              y: 2.6,
-              w: colWidth - 0.44,
-              h: 2.25,
-              fontSize: 12,
-              color: textColor,
-              valign: "top",
-            });
-          });
-        } else if (s.layout === "conclusion") {
-          slide.addText(s.title, {
-            x: 0.7,
-            y: 0.75,
-            w: 8.6,
-            h: 0.65,
-            fontSize: 24,
-            bold: true,
-            color: titleColor,
-          });
-          if (s.quote) {
-            slide.addShape(pptx.ShapeType.roundRect, {
-              x: 0.7,
-              y: 1.55,
-              w: 8.6,
-              h: 1.35,
-              fill: { color: cardBgColor },
-              line: { color: cardBorderColor, width: 1 },
-              rectRadius: 0.08,
-            });
-            slide.addText(`"${s.quote}"`, {
-              x: 0.95,
-              y: 1.68,
-              w: 8.1,
-              h: 1.1,
-              fontSize: 15,
-              italic: true,
-              color: titleColor,
-              valign: "middle",
-            });
-          }
-          if (s.bullets?.length > 0) {
-            const items = s.bullets.map((b) => ({
-              text: b,
-              options: { bullet: true, breakLine: true },
-            }));
-            slide.addText(items, {
-              x: 0.7,
-              y: 3.15,
-              w: 8.6,
-              h: 1.8,
-              fontSize: 13,
-              color: textColor,
-              valign: "top",
-            });
-          }
-        } else {
-          const splitImg = imageCache.get(s.imageUrl);
-          const leftW = splitImg ? 4.9 : 8.6;
-          slide.addText(s.title, {
-            x: 0.7,
-            y: 0.7,
-            w: leftW,
-            h: 0.85,
-            fontSize: 22,
-            bold: true,
-            color: titleColor,
-            valign: "top",
-          });
-          if (s.subtitle) {
-            slide.addText(s.subtitle, {
-              x: 0.7,
-              y: 1.6,
-              w: leftW,
-              h: 0.45,
-              fontSize: 13,
-              color: mutedColor,
-              valign: "top",
-            });
-          }
-          if (s.bullets?.length > 0) {
-            const items = s.bullets.map((b) => ({
-              text: b,
-              options: { bullet: true, breakLine: true },
-            }));
-            slide.addText(items, {
-              x: 0.7,
-              y: 2.2,
-              w: leftW,
-              h: 2.7,
-              fontSize: 13,
-              color: textColor,
-              valign: "top",
-            });
-          }
-          if (splitImg) {
-            slide.addImage({
-              data: splitImg,
-              x: 5.95,
-              y: 0.85,
-              w: 3.35,
-              h: 4.0,
-              sizing: { type: "cover", w: 3.35, h: 4.0 },
-            });
-          }
-        }
-
-        // Pastki satr
-        slide.addText("Hatify Taqdimot", {
-          x: 0.7,
-          y: 5.2,
-          w: 3.0,
-          h: 0.28,
-          fontSize: 9.5,
-          color: mutedColor,
-        });
-        slide.addText(`${idx + 1} / ${slides.length}`, {
-          x: 8.5,
-          y: 5.2,
-          w: 0.8,
-          h: 0.28,
-          fontSize: 9.5,
-          color: mutedColor,
-          align: "right",
-        });
-      });
-
-      await pptx.writeFile({ fileName: `${slaydText || "Taqdimot"}.pptx` });
+      await exportSlidesToPptx({ slides, theme: currentTheme, title: slaydText });
       toast.success("PowerPoint (.pptx) fayli yuklab olindi!");
     } catch (e) {
       console.error("PPTX eksport xatosi:", e);
@@ -1998,7 +929,7 @@ function SlaydYaratish() {
               <div key={cIdx} className="gamma-card-item">
                 <div className="card-item-header">
                   <span className="card-item-num">
-                    {String(cIdx + 1).padStart(2, "0")}
+                    {formatOrdinal(cIdx)}
                   </span>
                 </div>
                 <AutoTextarea
@@ -2074,7 +1005,7 @@ function SlaydYaratish() {
               <div key={spIdx} className="gamma-process-step">
                 <div className="process-step-header">
                   <span className="step-num-label">
-                    {stepItem.step || String(spIdx + 1).padStart(2, "0")}
+                    {stepItem.step || formatOrdinal(spIdx)}
                     -BOSQICH
                   </span>
                   {spIdx < slide.steps.length - 1 && (
@@ -2438,7 +1369,7 @@ function SlaydYaratish() {
                   }}
                 >
                   <span className="thumb-number">
-                    {String(index + 1).padStart(2, "0")}
+                    {formatOrdinal(index)}
                   </span>
                   <div
                     className="thumb-preview"
@@ -2532,7 +1463,7 @@ function SlaydYaratish() {
                   <div className="slide-top-bar">
                     <div className="slide-header-info">
                       <span className="slide-index-tag">
-                        {String(sIdx + 1).padStart(2, "0")}
+                        {formatOrdinal(sIdx)}
                       </span>
                       <span className="slide-sep" aria-hidden="true">
                         /
@@ -2558,13 +1489,11 @@ function SlaydYaratish() {
                         }
                         title="Slayd tartibini (layout) o'zgartirish"
                       >
-                        <option value="cover">Muqova</option>
-                        <option value="cards">Kartalar</option>
-                        <option value="stats">Statistika</option>
-                        <option value="split">Matn va Surat</option>
-                        <option value="process">Bosqichlar</option>
-                        <option value="comparison">Taqqoslash</option>
-                        <option value="conclusion">Xulosa</option>
+                        {Object.entries(LAYOUT_LABELS).map(([layout, label]) => (
+                          <option key={layout} value={layout}>
+                            {label}
+                          </option>
+                        ))}
                       </select>
 
                       {sIdx > 0 && (
@@ -2637,7 +1566,7 @@ function SlaydYaratish() {
                 <div className="slide-top-bar">
                   <div className="slide-header-info">
                     <span className="slide-index-tag">
-                      {String(presentIndex + 1).padStart(2, "0")}
+                      {formatOrdinal(presentIndex)}
                     </span>
                     <span className="slide-sep" aria-hidden="true">
                       /
@@ -2750,7 +1679,7 @@ function SlaydYaratish() {
 
             {showSlideList && (
               <div className="board-container">
-                {slideOptions.map((item) => {
+                {SLIDE_COUNT_OPTIONS.map((item) => {
                   const isLocked = item.proOnly && !userIsPro;
                   return (
                     <button
@@ -3188,7 +2117,7 @@ function SlaydYaratish() {
                 type="button"
                 className="pro-modal-primary"
                 onClick={() => {
-                  setSelectedCount(12);
+                  setSelectedCount(FREE_MAX_SLIDES);
                   setShowProModal(false);
                 }}
               >

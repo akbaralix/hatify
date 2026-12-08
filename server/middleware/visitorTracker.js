@@ -28,7 +28,9 @@ export function visitorTracker(req, res, next) {
         trackedUserId = String(decoded.userId);
       }
     }
-  } catch {}
+  } catch {
+    // Yaroqsiz token — tashrif anonim sifatida hisoblanadi
+  }
 
   // Tashrifni asinxron hisoblash (foydalanuvchi javobini kechiktirmaydi)
   recordVisit(req, { userId: trackedUserId }).catch(() => {});

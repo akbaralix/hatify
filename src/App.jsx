@@ -9,10 +9,15 @@ import { getMe } from "./api/authApi.js";
 import { getAuthToken, setAuthSession } from "./utils/authSession.js";
 import { usePresenceSocket } from "./hooks/usePresenceSocket.js";
 import { useAuthToken } from "./hooks/useAuth.js";
+import { isFullscreenRoute } from "./router/routeConfig.js";
 import "./App.css";
 
-// Navbar ko'rsatilmaydigan (to'liq ekranli) sahifalar
-const NO_NAVBAR_PREFIXES = ["/login", "/quiz/host", "/live", "/quiz/builder"];
+// Logout bo'lganda tozalanadigan, foydalanuvchiga tegishli so'rov keshlari
+const USER_SCOPED_QUERY_KEYS = [
+  "userProfile",
+  "myQuizGames",
+  "otherUserProfile",
+];
 const SIDEBAR_STATE_KEY = "hatify_sidebar_collapsed";
 
 function readSidebarState() {
@@ -37,7 +42,7 @@ function App() {
   // (aks holda keyingi login qilgan foydalanuvchi eski profil ma'lumotlarini ko'rib qolishi mumkin)
   useEffect(() => {
     if (prevTokenRef.current && !token) {
-      for (const key of ["userProfile", "myQuizGames", "otherUserProfile"]) {
+      for (const key of USER_SCOPED_QUERY_KEYS) {
         queryClient.removeQueries({ queryKey: [key] });
       }
     }
@@ -78,9 +83,7 @@ function App() {
     });
   };
 
-  const showNavbar = !NO_NAVBAR_PREFIXES.some((p) =>
-    location.pathname.startsWith(p),
-  );
+  const showNavbar = !isFullscreenRoute(location.pathname);
 
   return (
     <div className="app-layout">
@@ -96,7 +99,7 @@ function App() {
         draggable
         pauseOnHover
         theme="colored"
-        limit={4}
+        limit={3}
         style={{ zIndex: 999999 }}
       />
       {showNavbar && (

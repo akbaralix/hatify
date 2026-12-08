@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
 import os from "node:os";
-import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import User from "../db/User/User.js";
 import QuizGame from "../db/Quiz/QuizGame.js";
@@ -15,10 +14,27 @@ import {
   listMemorySessions,
   listMemoryUsers,
 } from "../db/memoryStore.js";
-import { JWT_SECRET } from "../config/env.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
+import { getUserIdFromToken } from "../utils/jwtUser.js";
+import { getFullName, getUserHandle } from "../utils/userFormat.js";
+import {
+  ACTIVE_SESSION_STATUSES,
+  DAY_MS,
+  HOUR_MS,
+  MINUTE_MS,
+  STUDY_PLACES,
+} from "../config/constants.js";
 
-const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000;
+const TASHKENT_OFFSET_MS = 5 * HOUR_MS;
+const ACTIVE_SHORT_WINDOW_MS = 5 * MINUTE_MS;
+const ACTIVE_LONG_WINDOW_MS = 15 * MINUTE_MS;
+const USER_SUMMARY_FRESH_MS = 5 * MINUTE_MS;
+const USER_SUMMARY_MAX_AGE_MS = 10 * MINUTE_MS;
+const MEMORY_VISIT_DAYS_KEPT = 45;
+const MAX_ACTIVE_USERS_LISTED = 12;
+const TOP_LIST_SIZE = 5;
+const BYTES_PER_MB = 1024 * 1024;
+const BYTES_PER_GB = 1024 * BYTES_PER_MB;
 
 // Socket.IO instansiyasi saqlanadigan joy
 let ioInstance = null;
@@ -71,7 +87,7 @@ export function formatTashkentTime(date = new Date()) {
 // Har 1 daqiqada eskirgan faollik va keshlarni tozalash
 const cleanupInterval = setInterval(() => {
   const now = Date.now();
-  const fifteenMinutesAgo = now - 15 * 60 * 1000;
+  const fifteenMinutesAgo = now - ACTIVE_LONG_WINDOW_MS;
 
   for (const [key, info] of recentActiveClients.entries()) {
     if ((info?.lastSeen || 0) < fifteenMinutesAgo) {
@@ -89,7 +105,7 @@ const cleanupInterval = setInterval(() => {
   }
 
   for (const [uid, cached] of userSummaryCache.entries()) {
-    if (now - (cached?.fetchedAt || 0) > 10 * 60 * 1000) {
+    if (now - (cached?.fetchedAt || 0) > USER_SUMMARY_MAX_AGE_MS) {
       userSummaryCache.delete(uid);
     }
   }
@@ -102,16 +118,8 @@ const cleanupInterval = setInterval(() => {
       }
     }
   }
-}, 60 * 1000);
+}, MINUTE_MS);
 cleanupInterval.unref?.();
-
-export function setSocketIO(io) {
-  ioInstance = io;
-}
-
-export function getSocketIO() {
-  return ioInstance;
-}
 
 // IP manzilini xavfsiz heshlash (maxfiylikni saqlash maqsadida)
 function hashIp(ip = "") {
@@ -124,11 +132,30 @@ function hashIp(ip = "") {
 
 // User-Agent orqali qurilma turini aniqlash
 function detectDevice(userAgent = "") {
-  const ua = String(userAgent).toLowerCase();
+  const ua = String(userAgent);
   if (/mobile|android|iphone|ipad|phone|tablet/i.test(ua)) {
     return /ipad|tablet/i.test(ua) ? "tablet" : "mobile";
   }
   return "desktop";
+}
+
+/** Proksi ortidagi haqiqiy mijoz IP si (birinchi X-Forwarded-For qiymati). */
+function getForwardedIp(headers) {
+  return headers["x-forwarded-for"]?.split(",")[0]?.trim();
+}
+
+function canUpdateUserInDb(userId) {
+  return Boolean(userId) && isDbConnected() && mongoose.Types.ObjectId.isValid(userId);
+}
+
+/** Foydalanuvchining oxirgi faollik vaqtini fonda yangilaydi (javobni kutmaydi). */
+function touchUserLastActive(userId, at = new Date()) {
+  if (!canUpdateUserInDb(userId)) return;
+  User.updateOne({ _id: userId }, { lastActiveAt: at }).catch(() => {});
+}
+
+function createStudyPlaceCounters() {
+  return Object.fromEntries(STUDY_PLACES.map((place) => [place, 0]));
 }
 
 function sanitizeVisitorId(raw) {
@@ -164,7 +191,7 @@ async function resolveUserSummary(userId) {
   if (!userId) return null;
   const uid = String(userId);
   const cached = userSummaryCache.get(uid);
-  if (cached && Date.now() - cached.fetchedAt < 5 * 60 * 1000) {
+  if (cached && Date.now() - cached.fetchedAt < USER_SUMMARY_FRESH_MS) {
     return cached;
   }
 
@@ -184,17 +211,9 @@ async function resolveUserSummary(userId) {
 
   if (!userDoc) return null;
 
-  const fullName =
-    `${userDoc.firstName || ""} ${userDoc.lastName || ""}`.trim() ||
-    "Foydalanuvchi";
-  const username = (
-    userDoc.username ||
-    userDoc.telegramUsername ||
-    ""
-  ).replace(/^@/, "");
   const summary = {
-    name: fullName,
-    username,
+    name: getFullName(userDoc) || "Foydalanuvchi",
+    username: getUserHandle(userDoc),
     fetchedAt: Date.now(),
   };
   userSummaryCache.set(uid, summary);
@@ -222,7 +241,7 @@ function touchRecentClient({ userId, ipHash }) {
     const ipBucket = activeUsersByIpHash.get(ipHash);
     if (ipBucket) {
       for (const [uidKey, lastSeen] of ipBucket.entries()) {
-        if (now - lastSeen < 5 * 60 * 1000) {
+        if (now - lastSeen < ACTIVE_SHORT_WINDOW_MS) {
           hasUserOnSameIp = true;
           break;
         } else {
@@ -244,7 +263,7 @@ export function initPresenceSocket(io) {
 
   io.on("connection", (socket) => {
     const rawIp =
-      socket.handshake.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
+      getForwardedIp(socket.handshake.headers) ||
       socket.handshake.headers["x-real-ip"]?.trim() ||
       socket.handshake.address ||
       "127.0.0.1";
@@ -258,18 +277,8 @@ export function initPresenceSocket(io) {
     let userId = socket.userId ? String(socket.userId) : null;
     if (!userId) {
       const token = extractSocketToken(socket);
-      if (token) {
-        try {
-          const decoded = jwt.verify(token, JWT_SECRET);
-          const uid = decoded?.userId || decoded?.id || decoded?._id;
-          if (uid) {
-            userId = String(uid);
-            socket.userId = userId;
-          }
-        } catch {
-          userId = null;
-        }
-      }
+      userId = token ? getUserIdFromToken(token) : null;
+      if (userId) socket.userId = userId;
     }
 
     const entry = {
@@ -290,11 +299,7 @@ export function initPresenceSocket(io) {
     touchRecentClient({ userId, ipHash });
 
     if (userId) {
-      if (isDbConnected() && mongoose.Types.ObjectId.isValid(userId)) {
-        User.updateOne({ _id: userId }, { lastActiveAt: new Date() }).catch(
-          () => {},
-        );
-      }
+      touchUserLastActive(userId);
       resolveUserSummary(userId).then((summary) => {
         const current = connectedSockets.get(socket.id);
         if (current && summary && current.userId === userId) {
@@ -325,36 +330,22 @@ export function initPresenceSocket(io) {
           current.username = "";
           socket.userId = null;
         } else {
-          try {
-            const decoded = jwt.verify(rawTok, JWT_SECRET);
-            const uid = decoded?.userId || decoded?.id || decoded?._id;
-            if (uid) {
-              const uidStr = String(uid);
-              current.userId = uidStr;
-              socket.userId = uidStr;
-              const summary = await resolveUserSummary(uidStr);
-              if (summary && connectedSockets.get(socket.id)) {
-                current.userName = summary.name;
-                current.username = summary.username;
-              }
+          // Yaroqsiz token kelsa — joriy holat o'zgarmaydi
+          const uidStr = getUserIdFromToken(rawTok);
+          if (uidStr) {
+            current.userId = uidStr;
+            socket.userId = uidStr;
+            const summary = await resolveUserSummary(uidStr);
+            if (summary && connectedSockets.get(socket.id)) {
+              current.userName = summary.name;
+              current.username = summary.username;
             }
-          } catch {
-            // Ignore invalid token update
           }
         }
       }
 
       touchRecentClient({ userId: current.userId, ipHash: current.ipHash });
-      if (
-        current.userId &&
-        isDbConnected() &&
-        mongoose.Types.ObjectId.isValid(current.userId)
-      ) {
-        User.updateOne(
-          { _id: current.userId },
-          { lastActiveAt: new Date() },
-        ).catch(() => {});
-      }
+      touchUserLastActive(current.userId);
     });
 
     socket.on("presence:heartbeat", (payload = {}) => {
@@ -377,7 +368,7 @@ export function initPresenceSocket(io) {
 export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
   try {
     const rawIp =
-      req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
+      getForwardedIp(req.headers) ||
       req.socket?.remoteAddress ||
       req.ip ||
       "127.0.0.1";
@@ -398,8 +389,8 @@ export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
     if (!dayMap) {
       dayMap = new Map();
       memoryVisitsByDate.set(todayStr, dayMap);
-      // 45 kundan eski kunlarni tozalab boramiz
-      if (memoryVisitsByDate.size > 45) {
+      // Eski kunlarni tozalab boramiz
+      if (memoryVisitsByDate.size > MEMORY_VISIT_DAYS_KEPT) {
         const oldestKey = memoryVisitsByDate.keys().next().value;
         if (oldestKey) memoryVisitsByDate.delete(oldestKey);
       }
@@ -411,14 +402,11 @@ export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
       lastSeenAt: now,
     });
 
-    if (mongoose.connection.readyState !== 1) {
+    if (!isDbConnected()) {
       return;
     }
 
-    // Foydalanuvchining lastActiveAt maydonini yangilash
-    if (userId && mongoose.Types.ObjectId.isValid(userId)) {
-      User.updateOne({ _id: userId }, { lastActiveAt: now }).catch(() => {});
-    }
+    touchUserLastActive(userId, now);
 
     // Bazaga asinxron upsert (kutmasdan orqa fonda bajariladi)
     VisitLog.findOneAndUpdate(
@@ -429,9 +417,7 @@ export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
           lastSeenAt: now,
           device,
           path,
-          ...(userId && mongoose.Types.ObjectId.isValid(userId)
-            ? { userId }
-            : {}),
+          ...(canUpdateUserInDb(userId) ? { userId } : {}),
         },
       },
       { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
@@ -448,8 +434,8 @@ export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
 // Real-vaqt onlayn statistikasi
 export function getOnlineStats() {
   const now = Date.now();
-  const fiveMinAgo = now - 5 * 60 * 1000;
-  const fifteenMinAgo = now - 15 * 60 * 1000;
+  const fiveMinAgo = now - ACTIVE_SHORT_WINDOW_MS;
+  const fifteenMinAgo = now - ACTIVE_LONG_WINDOW_MS;
 
   let active5m = 0;
   let active15m = 0;
@@ -575,7 +561,7 @@ export function getOnlineStats() {
     loggedInActive5m,
     devices,
     pageBreakdown,
-    activeUsers: activeUsers.slice(0, 12),
+    activeUsers: activeUsers.slice(0, MAX_ACTIVE_USERS_LISTED),
   };
 }
 
@@ -602,8 +588,8 @@ export async function getTrafficStats() {
     const monthIps = new Set();
     let monthHits = 0;
     let allTimeHits = 0;
-    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+    const sevenDaysMs = 7 * DAY_MS;
+    const thirtyDaysMs = 30 * DAY_MS;
 
     for (const [dateKey, dayMap] of memoryVisitsByDate.entries()) {
       const ageMs = now.getTime() - new Date(`${dateKey}T00:00:00Z`).getTime();
@@ -633,8 +619,8 @@ export async function getTrafficStats() {
     };
   }
 
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const sevenDaysAgo = new Date(Date.now() - 7 * DAY_MS);
+  const thirtyDaysAgo = new Date(Date.now() - 30 * DAY_MS);
 
   const [todayAggregation, weekVisitors, monthAggregation, totalAllHits] =
     await Promise.all([
@@ -705,12 +691,12 @@ export async function getTrafficStats() {
 // Foydalanuvchilar statistikasi
 export async function getUserStats() {
   const startOfToday = getTashkentStartOfToday();
-  const startOfWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const startOfMonth = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const startOfWeek = new Date(Date.now() - 7 * DAY_MS);
+  const startOfMonth = new Date(Date.now() - 30 * DAY_MS);
 
   if (!isDbConnected()) {
     const allUsers = listMemoryUsers();
-    const places = { maktab: 0, institut: 0, ustoz: 0 };
+    const places = createStudyPlaceCounters();
     let totalXp = 0;
     let todayUsers = 0;
     let weekUsers = 0;
@@ -730,10 +716,10 @@ export async function getUserStats() {
     }
     const topUsers = [...allUsers]
       .sort((a, b) => (b.xp || 0) - (a.xp || 0))
-      .slice(0, 5);
+      .slice(0, TOP_LIST_SIZE);
     const recentUsers = [...allUsers]
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-      .slice(0, 5);
+      .slice(0, TOP_LIST_SIZE);
     return {
       totalUsers: allUsers.length,
       todayUsers,
@@ -780,15 +766,15 @@ export async function getUserStats() {
     ]),
     User.find({}, "firstName lastName username telegramUsername xp rank studyPlace isPro proUntil")
       .sort({ xp: -1 })
-      .limit(5)
+      .limit(TOP_LIST_SIZE)
       .lean(),
     User.find({}, "firstName lastName username telegramUsername studyPlace createdAt isPro proUntil")
       .sort({ createdAt: -1 })
-      .limit(5)
+      .limit(TOP_LIST_SIZE)
       .lean(),
   ]);
 
-  const places = { maktab: 0, institut: 0, ustoz: 0 };
+  const places = createStudyPlaceCounters();
   for (const item of studyPlaces) {
     if (item._id && places[item._id] !== undefined) {
       places[item._id] = item.count;
@@ -815,7 +801,7 @@ export async function getQuizStats() {
     const allSessions = listMemorySessions();
     const totalPlays = allQuizzes.reduce((acc, q) => acc + (q.playCount || 0), 0);
     const activeSessions = allSessions.filter((s) =>
-      ["waiting", "active", "question", "answer"].includes(s.status),
+      ACTIVE_SESSION_STATUSES.includes(s.status),
     ).length;
     return {
       totalQuizzes: allQuizzes.length,
@@ -832,7 +818,7 @@ export async function getQuizStats() {
       activeSessions,
       topQuizzes: [...allQuizzes]
         .sort((a, b) => (b.playCount || 0) - (a.playCount || 0))
-        .slice(0, 5),
+        .slice(0, TOP_LIST_SIZE),
       recentQuizzes: allQuizzes.slice(0, 3),
     };
   }
@@ -861,11 +847,11 @@ export async function getQuizStats() {
     ]),
     GameSession.countDocuments(),
     GameSession.countDocuments({
-      status: { $in: ["waiting", "active", "question", "answer"] },
+      status: { $in: ACTIVE_SESSION_STATUSES },
     }),
     QuizGame.find({}, "title playCount questions isPublic")
       .sort({ playCount: -1 })
-      .limit(5)
+      .limit(TOP_LIST_SIZE)
       .lean(),
     QuizGame.find({}, "title host createdAt")
       .populate("host", "firstName lastName")
@@ -894,7 +880,7 @@ export async function getOtpStats() {
   }
   const now = new Date();
   const startOfToday = getTashkentStartOfToday();
-  const startOfMonth = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const startOfMonth = new Date(Date.now() - 30 * DAY_MS);
 
   const [
     totalOtps,
@@ -932,17 +918,18 @@ export async function getOtpStats() {
 // Server va tizim parametrlari
 export function getServerStats() {
   const uptimeSeconds = Math.floor(process.uptime());
-  const days = Math.floor(uptimeSeconds / (24 * 3600));
-  const hours = Math.floor((uptimeSeconds % (24 * 3600)) / 3600);
+  const secondsPerDay = DAY_MS / 1000;
+  const days = Math.floor(uptimeSeconds / secondsPerDay);
+  const hours = Math.floor((uptimeSeconds % secondsPerDay) / 3600);
   const minutes = Math.floor((uptimeSeconds % 3600) / 60);
   const seconds = uptimeSeconds % 60;
 
   const mem = process.memoryUsage();
-  const heapUsedMB = (mem.heapUsed / 1024 / 1024).toFixed(1);
-  const heapTotalMB = (mem.heapTotal / 1024 / 1024).toFixed(1);
-  const rssMB = (mem.rss / 1024 / 1024).toFixed(1);
-  const totalSystemMemGB = (os.totalmem() / 1024 / 1024 / 1024).toFixed(1);
-  const freeSystemMemGB = (os.freemem() / 1024 / 1024 / 1024).toFixed(1);
+  const heapUsedMB = (mem.heapUsed / BYTES_PER_MB).toFixed(1);
+  const heapTotalMB = (mem.heapTotal / BYTES_PER_MB).toFixed(1);
+  const rssMB = (mem.rss / BYTES_PER_MB).toFixed(1);
+  const totalSystemMemGB = (os.totalmem() / BYTES_PER_GB).toFixed(1);
+  const freeSystemMemGB = (os.freemem() / BYTES_PER_GB).toFixed(1);
 
   const dbStateMap = {
     0: "🔴 Uzilgan (Disconnected)",

@@ -1,7 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { io } from "socket.io-client";
-import { getSocketUrl } from "../../config/env.js";
 import confetti from "canvas-confetti";
 import { motion } from "framer-motion";
 import {
@@ -14,12 +12,10 @@ import {
   FaDice,
   FaCheck,
   FaPen,
-  FaTimes,
   FaBolt,
   FaShieldAlt,
 } from "react-icons/fa";
 
-import { OPTION_COLORS, TRUE_FALSE_COLORS } from "./optionColors.jsx";
 import {
   getAuthToken,
   getStoredAuthUser,
@@ -29,7 +25,6 @@ import {
   parseStoredJson,
   removeStorageKeys,
 } from "../../utils/storageMigration.js";
-import { getVisitorId } from "../../utils/visitorId.js";
 
 import quizAvatar1 from "../../assets/quiz-avatar/quiz-avatar1.jpg";
 import quizAvatar2 from "../../assets/quiz-avatar/quiz-avatar2.jpg";
@@ -46,7 +41,7 @@ import quizAvatar12 from "../../assets/quiz-avatar/quiz-avatar12.jpg";
 
 import hatifyLogo from "../../assets/hatify_white_logo.png";
 
-export const QUIZ_AVATARS = [
+const QUIZ_AVATARS = [
   { id: 1, src: quizAvatar1, name: "Qahramon 1" },
   { id: 2, src: quizAvatar2, name: "Qahramon 2" },
   { id: 3, src: quizAvatar3, name: "Qahramon 3" },
@@ -66,16 +61,30 @@ import { sfx } from "../../utils/soundEffects.js";
 import { toast } from "react-toastify";
 import LiveCountdown from "./countdown.jsx";
 import LiveReactions from "./LiveReactions.jsx";
+import StreakBadge from "./StreakBadge.jsx";
+import {
+  DEFAULT_COUNTDOWN_MS,
+  COUNTDOWN_RESYNC_DELAY_MS,
+  RANK_MEDALS,
+  RESUMED_COUNTDOWN_FALLBACK_MS,
+  URGENT_SECONDS,
+  createLiveSocket,
+  getOptionPalette,
+  isTrueFalseQuestion,
+  useLiveCountdownState,
+  useServerSyncedTimer,
+} from "./liveGameShared.js";
 import "./LivePlayer.css";
 
-export const XP_CONFIG = {
+// Serverdagi XP formulasi bilan bir xil — server xpEarned yubormaganda zaxira sifatida hisoblanadi
+const XP_CONFIG = {
   PARTICIPATION_XP: 10,
   SCORE_XP_PERCENT: 0.03,
   RANK_BONUS: { 1: 20, 2: 10 },
   MAX_XP_PER_GAME: 200,
 };
 
-export function calculateQuizXp(score = 0, rank = null) {
+function calculateQuizXp(score = 0, rank = null) {
   const numScore = Math.max(0, Number(score) || 0);
   const scoreXp = Math.floor(numScore * XP_CONFIG.SCORE_XP_PERCENT);
   const rankBonus = XP_CONFIG.RANK_BONUS[rank] || 0;
@@ -91,6 +100,18 @@ export function calculateQuizXp(score = 0, rank = null) {
 }
 
 const LIVE_PLAYER_STORAGE_KEY = "hatify_live_player";
+const AWARDED_SESSIONS_KEY = "hatify_awarded_quiz_sessions";
+const MAX_AWARDED_SESSIONS = 50;
+const LEADERBOARD_PREVIEW_SIZE = 5;
+const PODIUM_SIZE = 3;
+// Bunday xatoda saqlangan o'yinchi sessiyasi yaroqsiz — qayta qo'shilish kerak
+const STALE_SESSION_ERROR_MARKERS = [
+  "topilmadi",
+  "yakunlangan",
+  "boshlangan",
+  "qulflangan",
+  "allaqachon band",
+];
 
 function readSavedLivePlayer() {
   try {
@@ -104,14 +125,77 @@ function readSavedLivePlayer() {
 function writeSavedLivePlayer(data) {
   try {
     sessionStorage.setItem(LIVE_PLAYER_STORAGE_KEY, JSON.stringify(data));
-  } catch {}
+  } catch {
+    // sessionStorage yopiq bo'lsa qayta ulanishda sessiya tiklanmaydi
+  }
+}
+
+/** Saqlangan o'yinchi ma'lumotining bir qismini yangilaydi (masalan, ism yoki avatar). */
+function updateSavedLivePlayer(patch) {
+  const saved = readSavedLivePlayer();
+  if (saved) {
+    writeSavedLivePlayer({ ...saved, ...patch });
+  }
 }
 
 function clearSavedLivePlayer() {
   try {
     sessionStorage.removeItem(LIVE_PLAYER_STORAGE_KEY);
-    removeStorageKeys(["hatify_live_player"]);
-  } catch {}
+    // Eski versiyalar localStorage'da saqlagan
+    removeStorageKeys([LIVE_PLAYER_STORAGE_KEY]);
+  } catch {
+    // storage yopiq bo'lsa tozalash shart emas
+  }
+}
+
+function readAwardedSessions() {
+  const parsed = parseStoredJson(localStorage.getItem(AWARDED_SESSIONS_KEY), []);
+  return Array.isArray(parsed) ? parsed : [];
+}
+
+/** Anti-farm: XP berilgan sessiyalar ro'yxatiga qo'shadi (eng yangisi boshida). */
+function markSessionAwarded(sid) {
+  const updated = [sid, ...readAwardedSessions().filter((s) => s !== sid)].slice(
+    0,
+    MAX_AWARDED_SESSIONS,
+  );
+  localStorage.setItem(AWARDED_SESSIONS_KEY, JSON.stringify(updated));
+}
+
+/** Natijalar jadvalida o'yinchining o'rni: avval ID bo'yicha, ID bo'lmasa ism bo'yicha. */
+function findMyLeaderboardIndex(leaderboard, myPlayerId, myName) {
+  if (!Array.isArray(leaderboard)) return -1;
+  if (myPlayerId) {
+    return leaderboard.findIndex((p) => p.id && String(p.id) === String(myPlayerId));
+  }
+  const normalizedName = (myName || "").trim().toLowerCase();
+  return leaderboard.findIndex(
+    (p) => normalizedName && p.name?.trim().toLowerCase() === normalizedName,
+  );
+}
+
+function formatPlaceLabel(rank) {
+  return RANK_MEDALS[rank - 1] ? `${RANK_MEDALS[rank - 1]} ${rank}-o'rin` : `#${rank}-o'rin`;
+}
+
+/** Javob natijasi ekranidagi joriy o'rin bloki. */
+function FeedbackRankBox({ rank, totalPlayers, label }) {
+  return (
+    <div className={`feedback-rank-box rank-${rank <= PODIUM_SIZE ? rank : "other"}`}>
+      {label && <span className="feedback-rank-sublabel">{label}</span>}
+      <div className="feedback-rank-main">
+        {rank === 1 && "🥇 1-o'rin 🔥"}
+        {rank === 2 && "🥈 2-o'rin"}
+        {rank === 3 && "🥉 3-o'rin"}
+        {rank > 3 && `🏅 #${rank}-o'rin`}
+      </div>
+      {totalPlayers > 0 && (
+        <span className="feedback-rank-count">
+          Jami {totalPlayers} ishtirokchi orasida
+        </span>
+      )}
+    </div>
+  );
 }
 
 export default function LivePlayer() {
@@ -183,27 +267,36 @@ export default function LivePlayer() {
   // Question state
   const [currentQuestion, setCurrentQuestion] = useState(null);
   const [selectedOption, setSelectedOption] = useState(null);
-  const [timeLeft, setTimeLeft] = useState(0);
 
   // Answer result state
   const [answerFeedback, setAnswerFeedback] = useState(null);
-  const [, setCorrectIndex] = useState(null);
   const [totalScore, setTotalScore] = useState(0);
   const [currentRank, setCurrentRank] = useState(null);
   const [totalPlayersCount, setTotalPlayersCount] = useState(0);
 
+  const {
+    timeLeft,
+    serverOffsetMs,
+    syncServerClock,
+    clearQuestionTimer,
+    startSyncedTimer,
+  } = useServerSyncedTimer({ urgentOnly: true });
+
   // Hatify Live Countdown state
-  const [isCountingDown, setIsCountingDown] = useState(false);
-  const [countdownStartsAt, setCountdownStartsAt] = useState(null);
-  const [serverOffsetMs, setServerOffsetMs] = useState(0);
-  const isCountingDownRef = useRef(false);
-  const countdownFinishedRef = useRef(false);
-  const countdownFallbackTimerRef = useRef(null);
-  const pendingQuestionRef = useRef(null);
+  const {
+    isCountingDown,
+    countdownStartsAt,
+    isCountingDownRef,
+    countdownFinishedRef,
+    countdownFallbackTimerRef,
+    pendingQuestionRef,
+    clearCountdownFallback,
+    stopCountdown,
+    resetCountdown,
+    beginCountdown,
+  } = useLiveCountdownState();
   const pendingAnswerFeedbackRef = useRef(null);
   const currentQuestionRef = useRef(null);
-  const serverOffsetRef = useRef(0);
-  const lastTickSecRef = useRef(null);
 
   // Final Ended state & Review
   const [finalLeaderboard, setFinalLeaderboard] = useState([]);
@@ -212,10 +305,11 @@ export default function LivePlayer() {
   const [endViewTab, setEndViewTab] = useState("leaderboard");
   const [myAnswerHistory, setMyAnswerHistory] = useState([]);
   const [reactionsEnabled, setReactionsEnabled] = useState(true);
+  // Host yoqsa: savol va variant matnlari yashiriladi, faqat rangli shakllar qoladi
+  const [hideTexts, setHideTexts] = useState(false);
   const [xpReward, setXpReward] = useState(null);
   const hasAwardedXpRef = useRef(false);
 
-  const timerRef = useRef(null);
   const socketRef = useRef(null);
   const hasAutoJoinedUrlPinRef = useRef(false);
   const sessionInfoRef = useRef({
@@ -227,73 +321,9 @@ export default function LivePlayer() {
     profilePic: "",
   });
 
-  const syncServerClock = useCallback((serverTime) => {
-    if (typeof serverTime === "number" && Number.isFinite(serverTime)) {
-      const offset = serverTime - Date.now();
-      serverOffsetRef.current = offset;
-      setServerOffsetMs(offset);
-    }
-  }, []);
-
-  const clearQuestionTimer = useCallback(() => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    lastTickSecRef.current = null;
-  }, []);
-
-  const startSyncedTimer = useCallback(
-    (questionEndsAt, fallbackSeconds) => {
-      clearQuestionTimer();
-
-      const now = Date.now();
-      const targetLocalEnd =
-        typeof questionEndsAt === "number" && Number.isFinite(questionEndsAt)
-          ? questionEndsAt - serverOffsetRef.current
-          : now + Math.max(0, Number(fallbackSeconds) || 0) * 1000;
-
-      const updateRemaining = () => {
-        const remainingSec = Math.max(
-          0,
-          Math.ceil((targetLocalEnd - Date.now()) / 1000),
-        );
-        setTimeLeft(remainingSec);
-
-        if (
-          remainingSec > 0 &&
-          remainingSec <= 5 &&
-          lastTickSecRef.current !== remainingSec
-        ) {
-          lastTickSecRef.current = remainingSec;
-          sfx.playTick(true);
-        }
-
-        if (remainingSec <= 0) {
-          clearQuestionTimer();
-        }
-      };
-
-      updateRemaining();
-      if (targetLocalEnd > Date.now()) {
-        timerRef.current = setInterval(updateRemaining, 200);
-      }
-    },
-    [clearQuestionTimer],
-  );
-
-  const handleCountdownComplete = useCallback(() => {
-    if (pendingQuestionRef.current) {
-      if (countdownFallbackTimerRef.current) {
-        clearTimeout(countdownFallbackTimerRef.current);
-        countdownFallbackTimerRef.current = null;
-      }
-      countdownFinishedRef.current = false;
-      setIsCountingDown(false);
-      isCountingDownRef.current = false;
-
-      const qData = pendingQuestionRef.current;
-      pendingQuestionRef.current = null;
+  /** Yangi savolni ekranga chiqaradi va avvalgi javob holatini tozalaydi. */
+  const showQuestion = useCallback(
+    (qData) => {
       currentQuestionRef.current = qData;
       sfx.playStart();
       setPlayerState("question");
@@ -301,12 +331,28 @@ export default function LivePlayer() {
       setSelectedOption(null);
       setAnswerFeedback(null);
       pendingAnswerFeedbackRef.current = null;
-      setCorrectIndex(null);
       startSyncedTimer(qData.questionEndsAt, qData.timeLimit);
+    },
+    [startSyncedTimer],
+  );
+
+  /** PIN bo'yicha topilgan sessiya ma'lumotini holatga yozadi. */
+  const applyPinLookup = useCallback((res) => {
+    setSessionId(res.sessionId);
+    if (res.quizTitle || res.title) setQuizTitle(res.quizTitle || res.title);
+    if (typeof res.reactionsEnabled === "boolean") {
+      setReactionsEnabled(res.reactionsEnabled);
+    }
+  }, []);
+
+  const handleCountdownComplete = useCallback(() => {
+    if (pendingQuestionRef.current) {
+      const qData = pendingQuestionRef.current;
+      resetCountdown();
+      showQuestion(qData);
     } else if (currentQuestionRef.current) {
       countdownFinishedRef.current = false;
-      setIsCountingDown(false);
-      isCountingDownRef.current = false;
+      stopCountdown();
       const qData = currentQuestionRef.current;
       sfx.playStart();
       setPlayerState("question");
@@ -330,9 +376,17 @@ export default function LivePlayer() {
             });
           }
         }
-      }, 2000);
+      }, COUNTDOWN_RESYNC_DELAY_MS);
     }
-  }, [startSyncedTimer]);
+  }, [
+    startSyncedTimer,
+    showQuestion,
+    resetCountdown,
+    stopCountdown,
+    pendingQuestionRef,
+    countdownFinishedRef,
+    countdownFallbackTimerRef,
+  ]);
 
   // Internet uzilib qayta ulanganda yoki tab qayta ochilganda sinxronizatsiya
   useEffect(() => {
@@ -410,21 +464,7 @@ export default function LivePlayer() {
         profilePic: activePic,
       };
 
-      const socketUrl = getSocketUrl();
-      const newSocket = io(socketUrl, {
-        auth: (cb) =>
-          cb({
-            token: getAuthToken(),
-            visitorId: getVisitorId(),
-            path: window.location.pathname,
-          }),
-        withCredentials: true,
-        reconnection: true,
-        reconnectionAttempts: Infinity,
-        reconnectionDelay: 1000,
-        reconnectionDelayMax: 5000,
-        timeout: 20000,
-      });
+      const newSocket = createLiveSocket();
 
       socketRef.current = newSocket;
       setSocket(newSocket);
@@ -482,6 +522,9 @@ export default function LivePlayer() {
         if (typeof data.reactionsEnabled === "boolean") {
           setReactionsEnabled(data.reactionsEnabled);
         }
+        if (typeof data.hideTextOnPlayers === "boolean") {
+          setHideTexts(data.hideTextOnPlayers);
+        }
         if (Array.isArray(data.myAnswerHistory)) {
           setMyAnswerHistory(data.myAnswerHistory);
         }
@@ -502,28 +545,15 @@ export default function LivePlayer() {
 
         if (data.status === "active") {
           clearQuestionTimer();
-          if (countdownFallbackTimerRef.current) {
-            clearTimeout(countdownFallbackTimerRef.current);
-            countdownFallbackTimerRef.current = null;
-          }
+          clearCountdownFallback();
           countdownFinishedRef.current = false;
-          setCountdownStartsAt(data.startsAt || Date.now() + 2000);
-          setIsCountingDown(true);
-          isCountingDownRef.current = true;
+          beginCountdown(data.startsAt || Date.now() + RESUMED_COUNTDOWN_FALLBACK_MS);
           setPlayerState("lobby");
           if (data.score !== undefined) setTotalScore(data.score);
         } else if (data.status === "question" && data.currentQuestion) {
-          if (countdownFallbackTimerRef.current) {
-            clearTimeout(countdownFallbackTimerRef.current);
-            countdownFallbackTimerRef.current = null;
-          }
-          countdownFinishedRef.current = false;
-          setIsCountingDown(false);
-          isCountingDownRef.current = false;
-          pendingQuestionRef.current = null;
+          resetCountdown();
           currentQuestionRef.current = data.currentQuestion;
           setCurrentQuestion(data.currentQuestion);
-          setCorrectIndex(null);
           setAnswerFeedback(null);
           startSyncedTimer(
             data.questionEndsAt || data.currentQuestion.questionEndsAt,
@@ -547,22 +577,17 @@ export default function LivePlayer() {
             setPlayerState("question");
           }
         } else if (data.status === "answer" && data.currentQuestion) {
-          setIsCountingDown(false);
-          isCountingDownRef.current = false;
-          pendingQuestionRef.current = null;
+          stopCountdown();
           clearQuestionTimer();
           currentQuestionRef.current = data.currentQuestion;
           setCurrentQuestion(data.currentQuestion);
-          setCorrectIndex(data.correctIndex);
           setAnswerFeedback(data.myAnswer);
           setPlayerState("answer_result");
           if (data.score !== undefined) setTotalScore(data.score);
           if (data.myRank) setCurrentRank(data.myRank);
           if (data.totalPlayers) setTotalPlayersCount(data.totalPlayers);
         } else if (data.status === "ended") {
-          setIsCountingDown(false);
-          isCountingDownRef.current = false;
-          pendingQuestionRef.current = null;
+          stopCountdown();
           clearQuestionTimer();
           setPlayerState("ended");
           if (data.score !== undefined) setTotalScore(data.score);
@@ -570,9 +595,7 @@ export default function LivePlayer() {
           if (data.questionsReview) setQuestionsReview(data.questionsReview);
           if (data.myRank) setMyRank(data.myRank);
         } else {
-          setIsCountingDown(false);
-          isCountingDownRef.current = false;
-          pendingQuestionRef.current = null;
+          stopCountdown();
           clearQuestionTimer();
           if (data.score !== undefined) setTotalScore(data.score);
           setPlayerState("lobby");
@@ -592,16 +615,16 @@ export default function LivePlayer() {
         if (data.playerId === currentPid) {
           setName(data.name);
           sessionInfoRef.current.name = data.name;
-          const saved = readSavedLivePlayer();
-          if (saved) {
-            saved.name = data.name;
-            writeSavedLivePlayer(saved);
-          }
+          updateSavedLivePlayer({ name: data.name });
         }
       });
 
       newSocket.on("player:name:error", (data) => {
         if (data?.msg) toast.warning(data.msg);
+      });
+
+      newSocket.on("session:hide-texts-toggled", (data) => {
+        setHideTexts(Boolean(data?.hideTextOnPlayers));
       });
 
       newSocket.on("session:reactions-toggled", (data) => {
@@ -613,13 +636,7 @@ export default function LivePlayer() {
         setErrorMsg(msg);
         toast.error(msg);
         setIsJoining(false);
-        if (
-          msg.includes("topilmadi") ||
-          msg.includes("yakunlangan") ||
-          msg.includes("boshlangan") ||
-          msg.includes("qulflangan") ||
-          msg.includes("allaqachon band")
-        ) {
+        if (STALE_SESSION_ERROR_MARKERS.some((marker) => msg.includes(marker))) {
           clearSavedLivePlayer();
           sessionInfoRef.current.playerId = null;
           sessionInfoRef.current.playerToken = null;
@@ -630,39 +647,20 @@ export default function LivePlayer() {
 
       newSocket.on("game:started", (data) => {
         syncServerClock(data?.serverTime);
-        if (countdownFallbackTimerRef.current) {
-          clearTimeout(countdownFallbackTimerRef.current);
-          countdownFallbackTimerRef.current = null;
-        }
+        clearCountdownFallback();
         countdownFinishedRef.current = false;
         pendingQuestionRef.current = null;
-        setCountdownStartsAt(data?.startsAt || Date.now() + 3400);
-        setIsCountingDown(true);
-        isCountingDownRef.current = true;
+        beginCountdown(data?.startsAt || Date.now() + DEFAULT_COUNTDOWN_MS);
       });
 
       newSocket.on("question:start", (data) => {
         syncServerClock(data?.serverTime);
         if (isCountingDownRef.current && !countdownFinishedRef.current) {
+          // Countdown animatsiyasi tugagach ko'rsatiladi
           pendingQuestionRef.current = data;
         } else {
-          if (countdownFallbackTimerRef.current) {
-            clearTimeout(countdownFallbackTimerRef.current);
-            countdownFallbackTimerRef.current = null;
-          }
-          countdownFinishedRef.current = false;
-          setIsCountingDown(false);
-          isCountingDownRef.current = false;
-          pendingQuestionRef.current = null;
-          currentQuestionRef.current = data;
-          sfx.playStart();
-          setPlayerState("question");
-          setCurrentQuestion(data);
-          setSelectedOption(null);
-          setAnswerFeedback(null);
-          pendingAnswerFeedbackRef.current = null;
-          setCorrectIndex(null);
-          startSyncedTimer(data.questionEndsAt, data.timeLimit);
+          resetCountdown();
+          showQuestion(data);
         }
       });
 
@@ -690,15 +688,7 @@ export default function LivePlayer() {
       newSocket.on("question:ended", (data) => {
         syncServerClock(data?.serverTime);
         clearQuestionTimer();
-        if (countdownFallbackTimerRef.current) {
-          clearTimeout(countdownFallbackTimerRef.current);
-          countdownFallbackTimerRef.current = null;
-        }
-        countdownFinishedRef.current = false;
-        setIsCountingDown(false);
-        isCountingDownRef.current = false;
-        pendingQuestionRef.current = null;
-        setCorrectIndex(data.correctIndex);
+        resetCountdown();
 
         const rawFeedback = pendingAnswerFeedbackRef.current;
         const feedback =
@@ -710,13 +700,11 @@ export default function LivePlayer() {
         pendingAnswerFeedbackRef.current = null;
 
         const lb = data.allLeaderboard || data.leaderboard || [];
-        const myPid = sessionInfoRef.current.playerId;
-        const myName = (sessionInfoRef.current.name || "").trim().toLowerCase();
-        const foundIdx = myPid
-          ? lb.findIndex((p) => p.id && String(p.id) === String(myPid))
-          : lb.findIndex(
-              (p) => myName && p.name && p.name.trim().toLowerCase() === myName,
-            );
+        const foundIdx = findMyLeaderboardIndex(
+          lb,
+          sessionInfoRef.current.playerId,
+          sessionInfoRef.current.name,
+        );
         const lbPlayer = foundIdx !== -1 ? lb[foundIdx] : null;
 
         if (feedback) {
@@ -759,14 +747,7 @@ export default function LivePlayer() {
       newSocket.on("game:ended", (data) => {
         syncServerClock(data?.serverTime);
         clearQuestionTimer();
-        if (countdownFallbackTimerRef.current) {
-          clearTimeout(countdownFallbackTimerRef.current);
-          countdownFallbackTimerRef.current = null;
-        }
-        countdownFinishedRef.current = false;
-        setIsCountingDown(false);
-        isCountingDownRef.current = false;
-        pendingQuestionRef.current = null;
+        resetCountdown();
         pendingAnswerFeedbackRef.current = null;
         setPlayerState("ended");
         setFinalLeaderboard(data.leaderboard || []);
@@ -774,25 +755,12 @@ export default function LivePlayer() {
           setQuestionsReview(data.questionsReview);
         }
 
-        const myPid = sessionInfoRef.current.playerId;
-        const currentPlayerName = (
-          sessionInfoRef.current.name ||
-          nameToUse ||
-          ""
-        )
-          .trim()
-          .toLowerCase();
-
-        const found = myPid
-          ? data.leaderboard?.findIndex(
-              (p) => p.id && String(p.id) === String(myPid),
-            )
-          : data.leaderboard?.findIndex(
-              (p) =>
-                currentPlayerName &&
-                p.name?.trim().toLowerCase() === currentPlayerName,
-            );
-        if (found !== -1 && found !== undefined) {
+        const found = findMyLeaderboardIndex(
+          data.leaderboard,
+          sessionInfoRef.current.playerId,
+          sessionInfoRef.current.name || nameToUse,
+        );
+        if (found !== -1) {
           const me = data.leaderboard[found];
           const rank = found + 1;
           setMyRank(rank);
@@ -801,7 +769,7 @@ export default function LivePlayer() {
           if (Array.isArray(me?.answers)) {
             setMyAnswerHistory(me.answers);
           }
-          if (found < 3) {
+          if (found < PODIUM_SIZE) {
             sfx.playFanfare();
             confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
           }
@@ -815,16 +783,7 @@ export default function LivePlayer() {
           // Anti-farm: sessiya ID bo'yicha takroriy XP olishdan himoyalash
           let isAlreadyClaimed = false;
           try {
-            const rawSessions = localStorage.getItem(
-              "hatify_awarded_quiz_sessions",
-            );
-            const parsedSessions = parseStoredJson(rawSessions, []);
-            const awardedSessions = Array.isArray(parsedSessions)
-              ? parsedSessions
-              : [];
-            if (sid && awardedSessions.includes(sid)) {
-              isAlreadyClaimed = true;
-            }
+            isAlreadyClaimed = Boolean(sid) && readAwardedSessions().includes(sid);
           } catch {
             isAlreadyClaimed = false;
           }
@@ -856,21 +815,7 @@ export default function LivePlayer() {
             try {
               // 1. Sessiyani saqlab qo'yish (Anti-farm ro'yxati)
               if (sid) {
-                const rawSessions = localStorage.getItem(
-                  "hatify_awarded_quiz_sessions",
-                );
-                const parsedSessions = parseStoredJson(rawSessions, []);
-                const awardedSessions = Array.isArray(parsedSessions)
-                  ? parsedSessions
-                  : [];
-                const updatedSessions = [
-                  sid,
-                  ...awardedSessions.filter((s) => s !== sid),
-                ].slice(0, 50);
-                localStorage.setItem(
-                  "hatify_awarded_quiz_sessions",
-                  JSON.stringify(updatedSessions),
-                );
+                markSessionAwarded(sid);
               }
 
               // 2. Foydalanuvchi profiliga XP qo'shish
@@ -886,7 +831,20 @@ export default function LivePlayer() {
         }
       });
     },
-    [syncServerClock, clearQuestionTimer, startSyncedTimer, getLoggedInUser],
+    [
+      syncServerClock,
+      clearQuestionTimer,
+      startSyncedTimer,
+      getLoggedInUser,
+      showQuestion,
+      resetCountdown,
+      stopCountdown,
+      clearCountdownFallback,
+      beginCountdown,
+      isCountingDownRef,
+      countdownFinishedRef,
+      pendingQuestionRef,
+    ],
   );
 
   // Bosqich 1: O'yin kodini tekshirish
@@ -913,12 +871,7 @@ export default function LivePlayer() {
         return;
       }
 
-      setSessionId(res.sessionId);
-      if (res.quizTitle || res.title) setQuizTitle(res.quizTitle || res.title);
-      if (typeof res.reactionsEnabled === "boolean") {
-        setReactionsEnabled(res.reactionsEnabled);
-      }
-
+      applyPinLookup(res);
       setJoinStep("name");
       setIsVerifyingPin(false);
     } catch (err) {
@@ -955,13 +908,7 @@ export default function LivePlayer() {
           return;
         }
         targetSessionId = res.sessionId;
-        setSessionId(res.sessionId);
-        if (res.quizTitle || res.title) {
-          setQuizTitle(res.quizTitle || res.title);
-        }
-        if (typeof res.reactionsEnabled === "boolean") {
-          setReactionsEnabled(res.reactionsEnabled);
-        }
+        applyPinLookup(res);
       }
 
       connectToGame({
@@ -991,12 +938,7 @@ export default function LivePlayer() {
     if (trimmed !== name) {
       setName(trimmed);
       sessionInfoRef.current.name = trimmed;
-
-      const saved = readSavedLivePlayer();
-      if (saved) {
-        saved.name = trimmed;
-        writeSavedLivePlayer(saved);
-      }
+      updateSavedLivePlayer({ name: trimmed });
 
       const activeSocket = socketRef.current || socket;
       if (activeSocket && sessionId && playerId) {
@@ -1042,10 +984,7 @@ export default function LivePlayer() {
 
       return () => {
         clearQuestionTimer();
-        if (countdownFallbackTimerRef.current) {
-          clearTimeout(countdownFallbackTimerRef.current);
-          countdownFallbackTimerRef.current = null;
-        }
+        clearCountdownFallback();
         if (socketRef.current) {
           socketRef.current.disconnect();
           socketRef.current = null;
@@ -1070,13 +1009,7 @@ export default function LivePlayer() {
         joinByPin(cleanPin)
           .then((res) => {
             if (res && res.sessionId) {
-              setSessionId(res.sessionId);
-              if (res.quizTitle || res.title) {
-                setQuizTitle(res.quizTitle || res.title);
-              }
-              if (typeof res.reactionsEnabled === "boolean") {
-                setReactionsEnabled(res.reactionsEnabled);
-              }
+              applyPinLookup(res);
               connectToGame({
                 pinToUse: cleanPin,
                 sessionIdToUse: res.sessionId,
@@ -1104,26 +1037,25 @@ export default function LivePlayer() {
 
     return () => {
       clearQuestionTimer();
-      if (countdownFallbackTimerRef.current) {
-        clearTimeout(countdownFallbackTimerRef.current);
-        countdownFallbackTimerRef.current = null;
-      }
+      clearCountdownFallback();
       if (socketRef.current) {
         socketRef.current.disconnect();
         socketRef.current = null;
       }
     };
-  }, [urlPin, connectToGame, clearQuestionTimer, getLoggedInUser]);
+  }, [
+    urlPin,
+    connectToGame,
+    clearQuestionTimer,
+    clearCountdownFallback,
+    getLoggedInUser,
+    applyPinLookup,
+  ]);
 
   const handleSelectAvatar = (avatarSrc) => {
     setProfilePic(avatarSrc);
     sessionInfoRef.current.profilePic = avatarSrc;
-
-    const saved = readSavedLivePlayer();
-    if (saved) {
-      saved.profilePic = avatarSrc;
-      writeSavedLivePlayer(saved);
-    }
+    updateSavedLivePlayer({ profilePic: avatarSrc });
 
     const activeSocket = socketRef.current || socket;
     if (activeSocket && sessionId && playerId) {
@@ -1216,14 +1148,7 @@ export default function LivePlayer() {
               playerState !== "question" &&
               playerState !== "answered" && (
                 <span className="player-badge-rank">
-                  {currentRank === 1
-                    ? "🥇"
-                    : currentRank === 2
-                      ? "🥈"
-                      : currentRank === 3
-                        ? "🥉"
-                        : "🏅"}{" "}
-                  #{currentRank}-o'rin
+                  {RANK_MEDALS[currentRank - 1] || "🏅"} #{currentRank}-o'rin
                 </span>
               )}
             <span className="player-badge-score">⭐ {totalScore} ball</span>
@@ -1415,10 +1340,8 @@ export default function LivePlayer() {
       {(playerState === "question" || playerState === "answered") &&
         currentQuestion &&
         (() => {
-          const isTrueFalseQ =
-            currentQuestion.type === "true_false" ||
-            (currentQuestion.options?.length === 2 && !currentQuestion.type);
-          const palette = isTrueFalseQ ? TRUE_FALSE_COLORS : OPTION_COLORS;
+          const isTrueFalseQ = isTrueFalseQuestion(currentQuestion);
+          const palette = getOptionPalette(isTrueFalseQ);
           return (
             <div className="player-question-view">
               <div className="player-q-topbar">
@@ -1427,17 +1350,25 @@ export default function LivePlayer() {
                   {currentQuestion.totalQuestions}
                 </span>
                 <div
-                  className={`player-timer-chip ${timeLeft <= 5 ? "urgent" : ""}`}
+                  className={`player-timer-chip ${timeLeft <= URGENT_SECONDS ? "urgent" : ""}`}
                 >
                   <FaClock /> {timeLeft}s
                 </div>
               </div>
 
-              <div className="player-q-text-card">
+              <div
+                className={`player-q-text-card ${hideTexts ? "is-text-hidden" : ""}`}
+              >
                 {isTrueFalseQ && (
                   <span className="player-tf-badge">To'g'ri / Noto'g'ri</span>
                 )}
-                <h3>{currentQuestion.text}</h3>
+                {hideTexts ? (
+                  <p className="player-q-hidden-hint">
+                    Savol va javoblarni katta ekrandan o'qing 👀
+                  </p>
+                ) : (
+                  <h3>{currentQuestion.text}</h3>
+                )}
               </div>
 
               {playerState === "answered" && (
@@ -1453,7 +1384,7 @@ export default function LivePlayer() {
               )}
 
               <div
-                className={`player-options-grid ${isTrueFalseQ ? "true-false-grid" : ""}`}
+                className={`player-options-grid ${isTrueFalseQ ? "true-false-grid" : ""} ${hideTexts ? "icons-only" : ""}`}
               >
                 {currentQuestion.options.map((opt, idx) => {
                   const color = palette[idx % palette.length];
@@ -1472,9 +1403,10 @@ export default function LivePlayer() {
                       }}
                       disabled={selectedOption !== null || timeLeft <= 0}
                       onClick={() => handleSelectOption(idx)}
+                      aria-label={hideTexts ? `${idx + 1}-variant (${color.name})` : undefined}
                     >
                       <span className="btn-shape-icon">{color.shape}</span>
-                      <span className="btn-option-text">{opt}</span>
+                      {!hideTexts && <span className="btn-option-text">{opt}</span>}
                     </button>
                   );
                 })}
@@ -1500,23 +1432,7 @@ export default function LivePlayer() {
               </span>
 
               {currentRank && (
-                <div
-                  className={`feedback-rank-box rank-${
-                    currentRank <= 3 ? currentRank : "other"
-                  }`}
-                >
-                  <div className="feedback-rank-main">
-                    {currentRank === 1 && "🥇 1-o'rin 🔥"}
-                    {currentRank === 2 && "🥈 2-o'rin"}
-                    {currentRank === 3 && "🥉 3-o'rin"}
-                    {currentRank > 3 && `🏅 #${currentRank}-o'rin`}
-                  </div>
-                  {totalPlayersCount > 0 && (
-                    <span className="feedback-rank-count">
-                      Jami {totalPlayersCount} ishtirokchi orasida
-                    </span>
-                  )}
-                </div>
+                <FeedbackRankBox rank={currentRank} totalPlayers={totalPlayersCount} />
               )}
             </motion.div>
           ) : (
@@ -1537,26 +1453,11 @@ export default function LivePlayer() {
               </span>
 
               {currentRank && (
-                <div
-                  className={`feedback-rank-box rank-${
-                    currentRank <= 3 ? currentRank : "other"
-                  }`}
-                >
-                  <span className="feedback-rank-sublabel">
-                    Sizning joriy o'rningiz:
-                  </span>
-                  <div className="feedback-rank-main">
-                    {currentRank === 1 && "🥇 1-o'rin 🔥"}
-                    {currentRank === 2 && "🥈 2-o'rin"}
-                    {currentRank === 3 && "🥉 3-o'rin"}
-                    {currentRank > 3 && `🏅 #${currentRank}-o'rin`}
-                  </div>
-                  {totalPlayersCount > 0 && (
-                    <span className="feedback-rank-count">
-                      Jami {totalPlayersCount} ishtirokchi orasida
-                    </span>
-                  )}
-                </div>
+                <FeedbackRankBox
+                  rank={currentRank}
+                  totalPlayers={totalPlayersCount}
+                  label="Sizning joriy o'rningiz:"
+                />
               )}
             </motion.div>
           )}
@@ -1584,15 +1485,7 @@ export default function LivePlayer() {
               </div>
               {myRank ? (
                 <>
-                  <span className="rank-highlight">
-                    {myRank === 1
-                      ? "🥇 1-o'rin"
-                      : myRank === 2
-                        ? "🥈 2-o'rin"
-                        : myRank === 3
-                          ? "🥉 3-o'rin"
-                          : `#${myRank}-o'rin`}
-                  </span>
+                  <span className="rank-highlight">{formatPlaceLabel(myRank)}</span>
                 </>
               ) : (
                 <span className="rank-title">Ishtirokingiz uchun rahmat!</span>
@@ -1691,7 +1584,7 @@ export default function LivePlayer() {
             {endViewTab === "leaderboard" && (
               <div className="player-top3-list">
                 <h4>Top ishtirokchilar reytingi:</h4>
-                {finalLeaderboard.slice(0, 5).map((p, idx) => {
+                {finalLeaderboard.slice(0, LEADERBOARD_PREVIEW_SIZE).map((p, idx) => {
                   const isCurrent = playerId
                     ? Boolean(p.id && String(p.id) === String(playerId))
                     : Boolean(
@@ -1712,13 +1605,7 @@ export default function LivePlayer() {
                     >
                       <div className="top3-item-left">
                         <span className="top3-rank-icon">
-                          {idx === 0
-                            ? "🥇"
-                            : idx === 1
-                              ? "🥈"
-                              : idx === 2
-                                ? "🥉"
-                                : `${idx + 1}.`}
+                          {RANK_MEDALS[idx] || `${idx + 1}.`}
                         </span>
                         {pAvatar ? (
                           <img
@@ -1732,14 +1619,7 @@ export default function LivePlayer() {
                           </span>
                         )}
                         <span className="top3-player-name">
-                          {p.streak >= 3 && (
-                            <span
-                              className="player-streak-fire"
-                              title={`${p.streak} ta ketma-ket to'g'ri javob!`}
-                            >
-                              🔥 {p.streak}
-                            </span>
-                          )}
+                          <StreakBadge streak={p.streak} />
                           {p.name}{" "}
                           {isCurrent && <span className="me-label">(Siz)</span>}
                         </span>

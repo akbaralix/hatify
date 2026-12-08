@@ -1,4 +1,7 @@
 import crypto from "node:crypto";
+import { deriveGameMode } from "../utils/quizRules.js";
+import { buildQuizAuthor } from "../utils/userFormat.js";
+import { ACTIVE_SESSION_STATUSES, DAY_MS, MINUTE_MS } from "../config/constants.js";
 
 // In-memory fallback store used only when MongoDB is disconnected (readyState !== 1)
 const otpSessions = new Map();
@@ -19,7 +22,7 @@ setInterval(() => {
       otpSessions.delete(token);
     }
   }
-}, 60 * 1000).unref?.();
+}, MINUTE_MS).unref?.();
 
 // ===================== OTP SESSIONS =====================
 
@@ -65,7 +68,7 @@ export function getMemoryOtpStats() {
     now.getMonth(),
     now.getDate(),
   );
-  const startOfMonth = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const startOfMonth = new Date(Date.now() - 30 * DAY_MS);
   const all = Array.from(otpSessions.values());
 
   const totalOtps = all.length;
@@ -224,13 +227,7 @@ export function createMemoryQuiz({
     timeLimit: Number(q.timeLimit) || 20,
     points: Number(q.points) || 100,
   }));
-  const derivedMode =
-    gameMode ||
-    (mappedQuestions.every((q) => q.type === "true_false")
-      ? "true_false"
-      : mappedQuestions.some((q) => q.type === "true_false")
-        ? "mixed"
-        : "quiz");
+  const derivedMode = gameMode || deriveGameMode(mappedQuestions);
   const quiz = {
     _id,
     host: String(host),
@@ -305,30 +302,14 @@ export function listPublicMemoryQuizzes() {
       if (playDiff !== 0) return playDiff;
       return new Date(b.createdAt) - new Date(a.createdAt);
     })
-    .map(({ questions: _q, ...rest }) => {
-      const hostUser = findMemoryUserById(rest.host);
-      const fullName = hostUser
-        ? `${hostUser.firstName || ""} ${hostUser.lastName || ""}`.trim()
-        : "";
-      const username = (
-        hostUser?.username ||
-        hostUser?.telegramUsername ||
-        ""
-      ).replace(/^@/, "");
-      return {
-        ...rest,
-        isPublic: true,
-        isOfficial: false,
-        gameMode: rest.gameMode || "quiz",
-        questionCount: rest.questionCount ?? (_q ? _q.length : 0),
-        author: {
-          _id: hostUser?._id || rest.host,
-          name: fullName || (username ? `@${username}` : "Hatify a'zosi"),
-          username,
-          profilePic: hostUser?.profilePic || "",
-        },
-      };
-    });
+    .map(({ questions: _q, ...rest }) => ({
+      ...rest,
+      isPublic: true,
+      isOfficial: false,
+      gameMode: rest.gameMode || "quiz",
+      questionCount: rest.questionCount ?? (_q ? _q.length : 0),
+      author: buildQuizAuthor(findMemoryUserById(rest.host), rest.host),
+    }));
 }
 
 export function deleteMemoryQuizByIdAndHost(id, hostId) {
@@ -361,6 +342,7 @@ export function createMemoryGameSession({ quiz, host, pin }) {
     endedAt: null,
     reactionsEnabled: true,
     isLocked: false,
+    hideTextOnPlayers: false,
     backgroundTheme: "default",
     players: [],
     createdAt: now,
@@ -372,11 +354,10 @@ export function createMemoryGameSession({ quiz, host, pin }) {
 
 export function endMemorySessionsForHost(hostId) {
   const target = String(hostId);
-  const activeStatuses = new Set(["waiting", "active", "question", "answer"]);
   const now = new Date();
   const endedIds = [];
   for (const s of gameSessions.values()) {
-    if (String(s.host) === target && activeStatuses.has(s.status)) {
+    if (String(s.host) === target && ACTIVE_SESSION_STATUSES.includes(s.status)) {
       s.status = "ended";
       s.endedAt = now;
       endedIds.push(String(s._id));
@@ -421,31 +402,13 @@ export function createMemorySlideDeck({ owner, title, themeId, slides }) {
   return deck;
 }
 
-export function findMemorySlideDecksByOwner(ownerId) {
+/** Egasining so'nggi yangilangan (ko'pi bilan `limit` ta) taqdimotlari — eng yangisi birinchi. */
+export function findMemorySlideDecksByOwner(ownerId, limit = 50) {
   const target = String(ownerId);
   return Array.from(slideDecks.values())
     .filter((d) => String(d.owner) === target)
     .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
-    .slice(0, 50)
-    .map((d) => {
-      const first = Array.isArray(d.slides) && d.slides[0] ? d.slides[0] : {};
-      return {
-        _id: d._id,
-        title: d.title,
-        themeId: d.themeId,
-        slideCount: d.slideCount ?? d.slides?.length ?? 0,
-        createdAt: d.createdAt,
-        updatedAt: d.updatedAt,
-        preview: {
-          layout: first.layout || "cover",
-          badge: first.badge || "",
-          title: first.title || d.title,
-          subtitle: first.subtitle || "",
-          imageKey: first.imageKey || "",
-          imageUrl: first.imageUrl || "",
-        },
-      };
-    });
+    .slice(0, limit);
 }
 
 export function findMemorySlideDeckByIdAndOwner(id, ownerId) {

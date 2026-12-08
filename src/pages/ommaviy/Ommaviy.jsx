@@ -4,10 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import {
   Calendar,
-  CircleCheck,
   Eye,
   Globe,
-  Layers,
   ListChecks,
   Loader2,
   Play,
@@ -17,10 +15,10 @@ import {
   User,
   Users,
   X,
-  Zap,
 } from "lucide-react";
 import { createGameSession, getPublicQuizGames } from "../../api/quizApi.js";
 import { getAuthToken } from "../../utils/authSession.js";
+import { getGameModeMeta } from "../quiz/gameModeMeta.js";
 import "./ommaviy.css";
 
 const MODE_OPTIONS = [
@@ -30,12 +28,140 @@ const MODE_OPTIONS = [
   { id: "mixed", label: "Aralash" },
 ];
 
+const SEARCH_DEBOUNCE_MS = 240;
+const SKELETON_CARD_COUNT = 6;
+
 const SAFE_MEDIA_URL_RE = /^(https?:\/\/|\/(?!\/)|data:image\/)/i;
 
 function formatSafeAvatar(pic) {
   if (typeof pic !== "string") return "";
   const trimmed = pic.trim();
   return SAFE_MEDIA_URL_RE.test(trimmed) ? trimmed : "";
+}
+
+/** Bitta ommaviy viktorina kartochkasi: format, muallif va "Boshlash" tugmasi. */
+function PublicQuizCard({ quiz, isStarting, onStart }) {
+  const {
+    className: modeClass,
+    Icon: ModeIcon,
+    label: modeLabel,
+  } = getGameModeMeta(quiz.gameMode);
+
+  const authorName = quiz.author?.name || "Hatify a'zosi";
+  const authorUsername = (quiz.author?.username || "").replace(/^@/, "");
+  const authorAvatar = formatSafeAvatar(quiz.author?.profilePic);
+  const hasAuthorProfileLink = authorUsername && authorUsername !== "user";
+
+  return (
+    <article className={`ommaviy-quiz-card ${modeClass}`}>
+      <div className="ommaviy-card-top">
+        <div className="ommaviy-card-identity">
+          <span
+            className={`ommaviy-mode-icon-box ${modeClass}`}
+            aria-hidden="true"
+          >
+            <ModeIcon size={17} strokeWidth={2.2} />
+          </span>
+          <span className={`ommaviy-mode-label ${modeClass}`}>
+            {modeLabel}
+          </span>
+        </div>
+
+        <span
+          className="ommaviy-play-count"
+          title={`${quiz.playCount || 0} marta o'ynalgan`}
+        >
+          <Eye size={14} strokeWidth={2} aria-hidden="true" />
+          <span>{quiz.playCount || 0} marta</span>
+        </span>
+      </div>
+
+      <div className="ommaviy-card-body">
+        <h3 className="ommaviy-quiz-title">{quiz.title}</h3>
+        {quiz.description && (
+          <p className="ommaviy-quiz-desc">{quiz.description}</p>
+        )}
+      </div>
+
+      <div className="ommaviy-quiz-meta">
+        {quiz.createdAt && (
+          <span className="ommaviy-meta-item">
+            <Calendar size={14} strokeWidth={2} aria-hidden="true" />
+            <span>
+              {new Date(quiz.createdAt).toLocaleDateString("uz-UZ")}
+            </span>
+          </span>
+        )}
+
+        {Number(quiz.questionCount) > 0 && (
+          <>
+            {quiz.createdAt && (
+              <span className="ommaviy-meta-sep" aria-hidden="true">
+                ●
+              </span>
+            )}
+            <span className="ommaviy-meta-item">
+              <ListChecks size={14} strokeWidth={2} aria-hidden="true" />
+              <span>{quiz.questionCount} ta savol</span>
+            </span>
+          </>
+        )}
+
+        <span className="ommaviy-meta-sep" aria-hidden="true">
+          ●
+        </span>
+
+        {hasAuthorProfileLink ? (
+          <Link
+            to={`/@${authorUsername}`}
+            className="ommaviy-author-link"
+            title={`@${authorUsername} profilini ochish`}
+          >
+            {authorAvatar ? (
+              <img
+                src={authorAvatar}
+                alt={authorName}
+                className="ommaviy-author-avatar"
+              />
+            ) : (
+              <User size={14} strokeWidth={2} aria-hidden="true" />
+            )}
+            <span>{authorName}</span>
+          </Link>
+        ) : (
+          <span className="ommaviy-meta-item">
+            <User size={14} strokeWidth={2} aria-hidden="true" />
+            <span>{authorName}</span>
+          </span>
+        )}
+      </div>
+
+      <div className="ommaviy-quiz-actions">
+        <button
+          type="button"
+          className="ommaviy-host-btn"
+          onClick={() => onStart(quiz._id)}
+          disabled={isStarting}
+        >
+          {isStarting ? (
+            <>
+              <Loader2
+                size={15}
+                className="ommaviy-btn-spin"
+                aria-hidden="true"
+              />
+              <span>Ochilmoqda...</span>
+            </>
+          ) : (
+            <>
+              <Play size={15} strokeWidth={2.2} aria-hidden="true" />
+              <span>Boshlash</span>
+            </>
+          )}
+        </button>
+      </div>
+    </article>
+  );
 }
 
 function Ommaviy() {
@@ -48,7 +174,7 @@ function Ommaviy() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchText.trim());
-    }, 240);
+    }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [searchText]);
 
@@ -62,7 +188,7 @@ function Ommaviy() {
     staleTime: 1000 * 60 * 2,
   });
 
-  const publicGames = data?.games || data?.communityGames || [];
+  const publicGames = data?.games || [];
   const hasActiveFilter = selectedMode !== "all" || Boolean(debouncedSearch);
 
   const resetFilters = () => {
@@ -97,134 +223,6 @@ function Ommaviy() {
       return;
     }
     navigate("/quiz/builder");
-  };
-
-  const renderQuizCard = (quiz) => {
-    const isTf = quiz.gameMode === "true_false";
-    const isMixed = quiz.gameMode === "mixed";
-    const modeClass = isTf ? "mode-tf" : isMixed ? "mode-mixed" : "mode-live";
-    const ModeIcon = isTf ? CircleCheck : isMixed ? Layers : Zap;
-    const modeLabel = isTf
-      ? "True / False"
-      : isMixed
-        ? "Hatify Live · Aralash"
-        : "Hatify Live";
-
-    const authorName = quiz.author?.name || "Hatify a'zosi";
-    const authorUsername = (quiz.author?.username || "").replace(/^@/, "");
-    const authorAvatar = formatSafeAvatar(quiz.author?.profilePic);
-    const hasAuthorProfileLink = authorUsername && authorUsername !== "user";
-
-    return (
-      <article key={quiz._id} className={`ommaviy-quiz-card ${modeClass}`}>
-        <div className="ommaviy-card-top">
-          <div className="ommaviy-card-identity">
-            <span
-              className={`ommaviy-mode-icon-box ${modeClass}`}
-              aria-hidden="true"
-            >
-              <ModeIcon size={17} strokeWidth={2.2} />
-            </span>
-            <span className={`ommaviy-mode-label ${modeClass}`}>
-              {modeLabel}
-            </span>
-          </div>
-
-          <span
-            className="ommaviy-play-count"
-            title={`${quiz.playCount || 0} marta o'ynalgan`}
-          >
-            <Eye size={14} strokeWidth={2} aria-hidden="true" />
-            <span>{quiz.playCount || 0} marta</span>
-          </span>
-        </div>
-
-        <div className="ommaviy-card-body">
-          <h3 className="ommaviy-quiz-title">{quiz.title}</h3>
-          {quiz.description && (
-            <p className="ommaviy-quiz-desc">{quiz.description}</p>
-          )}
-        </div>
-
-        <div className="ommaviy-quiz-meta">
-          {quiz.createdAt && (
-            <span className="ommaviy-meta-item">
-              <Calendar size={14} strokeWidth={2} aria-hidden="true" />
-              <span>
-                {new Date(quiz.createdAt).toLocaleDateString("uz-UZ")}
-              </span>
-            </span>
-          )}
-
-          {Number(quiz.questionCount) > 0 && (
-            <>
-              {quiz.createdAt && (
-                <span className="ommaviy-meta-sep" aria-hidden="true">
-                  ●
-                </span>
-              )}
-              <span className="ommaviy-meta-item">
-                <ListChecks size={14} strokeWidth={2} aria-hidden="true" />
-                <span>{quiz.questionCount} ta savol</span>
-              </span>
-            </>
-          )}
-
-          <span className="ommaviy-meta-sep" aria-hidden="true">
-            ●
-          </span>
-
-          {hasAuthorProfileLink ? (
-            <Link
-              to={`/@${authorUsername}`}
-              className="ommaviy-author-link"
-              title={`@${authorUsername} profilini ochish`}
-            >
-              {authorAvatar ? (
-                <img
-                  src={authorAvatar}
-                  alt={authorName}
-                  className="ommaviy-author-avatar"
-                />
-              ) : (
-                <User size={14} strokeWidth={2} aria-hidden="true" />
-              )}
-              <span>{authorName}</span>
-            </Link>
-          ) : (
-            <span className="ommaviy-meta-item">
-              <User size={14} strokeWidth={2} aria-hidden="true" />
-              <span>{authorName}</span>
-            </span>
-          )}
-        </div>
-
-        <div className="ommaviy-quiz-actions">
-          <button
-            type="button"
-            className="ommaviy-host-btn"
-            onClick={() => handleStartLiveQuiz(quiz._id)}
-            disabled={startingQuizId === quiz._id}
-          >
-            {startingQuizId === quiz._id ? (
-              <>
-                <Loader2
-                  size={15}
-                  className="ommaviy-btn-spin"
-                  aria-hidden="true"
-                />
-                <span>Ochilmoqda...</span>
-              </>
-            ) : (
-              <>
-                <Play size={15} strokeWidth={2.2} aria-hidden="true" />
-                <span>Boshlash</span>
-              </>
-            )}
-          </button>
-        </div>
-      </article>
-    );
   };
 
   return (
@@ -304,7 +302,7 @@ function Ommaviy() {
       {isLoading ? (
         <section className="ommaviy-section" aria-label="Yuklanmoqda">
           <div className="ommaviy-quizzes-grid">
-            {Array.from({ length: 6 }).map((_, idx) => (
+            {Array.from({ length: SKELETON_CARD_COUNT }).map((_, idx) => (
               <div key={idx} className="ommaviy-skeleton-card">
                 <div className="ommaviy-skel-line w-40" />
                 <div className="ommaviy-skel-line w-85" />
@@ -351,7 +349,14 @@ function Ommaviy() {
 
           {publicGames.length > 0 ? (
             <div className="ommaviy-quizzes-grid">
-              {publicGames.map(renderQuizCard)}
+              {publicGames.map((quiz) => (
+                <PublicQuizCard
+                  key={quiz._id}
+                  quiz={quiz}
+                  isStarting={startingQuizId === quiz._id}
+                  onStart={handleStartLiveQuiz}
+                />
+              ))}
             </div>
           ) : (
             <div className="ommaviy-state-card">
