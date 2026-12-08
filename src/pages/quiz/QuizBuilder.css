@@ -6,7 +6,8 @@
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  background-color: var(--bg-subtle);
+  --builder-bg: var(--bg-subtle);
+  background-color: var(--builder-bg);
   display: flex;
   flex-direction: column;
   font-family: inherit;
@@ -16,9 +17,11 @@
 
 /* Header */
 .builder-header {
-  background: var(--bg-card);
-  border-bottom: 1.5px solid var(--border-color);
-  padding: 12px 20px;
+  background: var(--surface-glass);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--border-color);
+  padding: 10px 20px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -62,21 +65,32 @@
 .builder-title-input-wrap {
   flex: 1;
   min-width: 160px;
+  max-width: 560px;
 }
 
 .builder-title-input {
   width: 100%;
-  font-size: var(--font-base);
-  font-weight: 500;
-  border: 1.5px solid var(--border-color);
-  padding: 10px 16px;
-  border-radius: 12px;
+  font-size: var(--font-lg);
+  font-weight: 600;
+  letter-spacing: var(--tracking-body);
+  border: 1.5px solid transparent;
+  padding: 9px 16px;
+  border-radius: var(--radius-md);
   outline: none;
   background: var(--bg-subtle);
   color: var(--text-primary);
   transition: all var(--transition-fast);
   box-sizing: border-box;
   font-family: inherit;
+}
+
+.builder-title-input:hover {
+  border-color: var(--border-color);
+}
+
+.builder-title-input::placeholder {
+  color: var(--text-light);
+  font-weight: 500;
 }
 
 .builder-title-input:focus {
@@ -93,11 +107,23 @@
 }
 
 .question-count-badge {
-  color: var(--primary);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
   font-size: var(--font-sm);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.question-count-badge strong {
+  color: var(--text-primary);
+  font-weight: 700;
 }
 
 .builder-save-btn {
@@ -113,13 +139,16 @@
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
+  box-shadow: 0 4px 14px rgba(var(--primary-rgb), 0.28);
   transition:
     opacity var(--transition-fast),
+    transform var(--transition-fast),
     background-color var(--transition-fast);
 }
 
 .builder-save-btn:hover:not(:disabled) {
   background: var(--primary-hover);
+  transform: translateY(-1px);
 }
 
 .builder-save-btn:disabled {
@@ -146,9 +175,9 @@
 
 /* Left Sidebar */
 .builder-sidebar {
-  width: 280px;
+  width: 296px;
   background: var(--bg-card);
-  border-right: 1.5px solid var(--border-color);
+  border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
   padding: 16px;
@@ -169,8 +198,9 @@
 
 .sidebar-header h4 {
   margin: 0;
-  font-size: var(--font-base);
-  font-weight: 600;
+  font-size: var(--font-md);
+  font-weight: 700;
+  letter-spacing: var(--tracking-body);
   color: var(--text-primary);
 }
 
@@ -206,33 +236,36 @@
 }
 
 .sidebar-q-card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
+  padding: 10px 10px 10px 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition: all var(--transition-fast);
+  flex-shrink: 0;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .sidebar-q-card:hover {
   background: var(--bg-hover);
-  border-color: var(--primary-border);
 }
 
 .sidebar-q-card.active {
-  background: var(--primary-light);
-  border-color: var(--primary);
+  background: var(--primary-soft);
+  border-color: var(--primary-border);
 }
 
 .q-card-number {
-  width: 26px;
-  height: 26px;
-  background: var(--border-color);
+  width: 28px;
+  height: 28px;
+  background: var(--bg-muted);
   color: var(--text-secondary);
-  border-radius: var(--radius-full);
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -264,12 +297,30 @@
   text-overflow: ellipsis;
 }
 
+.q-preview-text.is-empty {
+  color: var(--text-light);
+  font-style: italic;
+  font-weight: 400;
+}
+
 .q-preview-meta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 11px;
   color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.q-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.q-meta-item svg {
+  font-size: 9px;
+  opacity: 0.8;
 }
 
 .q-type-chip {
@@ -284,9 +335,24 @@
   font-weight: 600;
 }
 
+/* Amallar faqat hover yoki faol kartada ko'rinadi — ro'yxat tinchroq */
 .q-card-actions {
   display: flex;
   gap: 4px;
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.sidebar-q-card:hover .q-card-actions,
+.sidebar-q-card.active .q-card-actions,
+.sidebar-q-card:focus-within .q-card-actions {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .q-card-actions {
+    opacity: 1;
+  }
 }
 
 .q-action-btn {
@@ -318,7 +384,8 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .sidebar-add-btn {
@@ -337,6 +404,17 @@
   font-family: inherit;
   transition: background-color var(--transition-fast);
   white-space: nowrap;
+}
+
+.sidebar-add-btn:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.sidebar-add-btn:disabled,
+.add-q-mini-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .sidebar-add-btn.tf-add {
@@ -360,20 +438,32 @@
 }
 
 .ai-builder-btn button {
-  background: var(--primary-light);
-  color: var(--primary);
-  height: 46px;
-  width: 46px;
+  background: linear-gradient(135deg, #8b5cf6 0%, var(--primary) 100%);
+  color: #ffffff;
+  height: 48px;
+  padding: 0 20px 0 16px;
   border-radius: var(--radius-pill);
-  font-size: 18px;
+  font-size: var(--font-sm);
   font-weight: 600;
+  font-family: inherit;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: var(--shadow-md);
-  transition: all var(--transition-fast);
+  box-shadow: 0 8px 24px rgba(var(--primary-rgb), 0.35);
+  transition:
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.ai-builder-btn button svg {
+  font-size: 18px;
+}
+
+.ai-builder-btn button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(var(--primary-rgb), 0.45);
 }
 
 /* AI Modal Card */
@@ -774,7 +864,7 @@
   flex: 1;
   overflow-y: auto;
   scrollbar-width: none;
-  padding: clamp(16px, 3vw, 28px);
+  padding: clamp(16px, 3vw, 28px) clamp(16px, 3vw, 28px) 96px;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -797,35 +887,56 @@
   align-items: center;
   gap: 8px;
   background: var(--bg-card);
-  padding: 8px 16px;
+  padding: 6px 6px 6px 14px;
   border-radius: var(--radius-pill);
-  border: 1.5px solid var(--border-color);
+  border: 1px solid var(--border-color);
   font-size: var(--font-sm);
+  font-weight: 500;
   color: var(--text-secondary);
+  box-shadow: var(--shadow-xs);
+}
+
+.meta-icon {
+  color: var(--primary);
+}
+
+.meta-icon.award {
+  color: var(--status-working);
 }
 
 .meta-select {
-  border: 1px solid var(--border-hover);
-  border-radius: var(--radius-xl);
-  padding: 4px 10px;
-  font-size: var(--font-xs);
-  font-weight: 500;
-  background: var(--bg-subtle);
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  padding: 6px 30px 6px 12px;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  background-color: var(--bg-subtle);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%238a8fa3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
   color: var(--text-primary);
   outline: none;
   cursor: pointer;
   font-family: inherit;
+  transition: border-color var(--transition-fast);
+}
+
+.meta-select:hover,
+.meta-select:focus-visible {
+  border-color: var(--primary-border);
 }
 
 /* Question Input Card */
 .question-input-card {
   background: var(--bg-card);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   border: 1px solid var(--border-color);
-  padding: 20px 22px;
+  padding: 18px 20px 20px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   box-shadow: var(--shadow-card);
 }
 
@@ -840,10 +951,22 @@
 .question-input-label {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: var(--font-sm);
+  gap: 10px;
+  font-size: var(--font-md);
   font-weight: 600;
-  color: var(--primary);
+  color: var(--text-primary);
+}
+
+.question-number-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: var(--font-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .q-type-switcher {
@@ -885,9 +1008,10 @@
 .question-textarea {
   width: 100%;
   border: 1.5px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 14px 18px;
-  font-size: var(--font-base);
+  font-size: var(--font-lg);
+  font-weight: 500;
   font-family: inherit;
   color: var(--text-primary);
   resize: none;
@@ -896,6 +1020,11 @@
   box-sizing: border-box;
   transition: all var(--transition-fast);
   line-height: 1.5;
+}
+
+.question-textarea::placeholder {
+  color: var(--text-light);
+  font-weight: 400;
 }
 
 .question-textarea:focus {
@@ -917,16 +1046,31 @@
 }
 
 .option-edit-card {
+  position: relative;
   background: var(--bg-card);
-  box-shadow: rgba(0, 0, 0, 0.14) 0px -0.25rem 0px 0px inset;
-  border-radius: 12px;
+  box-shadow: rgba(0, 0, 0, 0.16) 0px -0.25rem 0px 0px inset;
+  border-radius: var(--radius-md);
   min-height: 5rem;
-  border: 1.5px solid var(--border-color);
-  padding: 10px 14px;
+  border: none;
+  padding: 10px 14px 14px;
   display: flex;
   align-items: center;
   gap: 10px;
-  transition: all var(--transition-fast);
+  transition:
+    transform var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.option-edit-card:focus-within {
+  transform: translateY(-1px);
+}
+
+/* To'g'ri javob — oq halqa bilan ajralib turadi */
+.option-edit-card.is-correct {
+  box-shadow:
+    rgba(0, 0, 0, 0.16) 0px -0.25rem 0px 0px inset,
+    0 0 0 3px var(--builder-bg),
+    0 0 0 5px var(--color-success);
 }
 
 .option-edit-card.true-false-edit-card {
@@ -938,10 +1082,6 @@
 
 .option-edit-card.true-false-edit-card.is-correct {
   opacity: 1;
-  box-shadow:
-    rgba(0, 0, 0, 0.22) 0px -0.3rem 0px 0px inset,
-    0 0 0 3px rgba(255, 255, 255, 0.85),
-    0 8px 20px rgba(0, 0, 0, 0.15);
 }
 
 .tf-edit-input {
@@ -969,40 +1109,57 @@
   border-radius: var(--radius-md);
   font-size: var(--font-base);
   color: var(--text-white);
+  font-weight: 600;
   border: none;
   outline: none;
   background: transparent;
-}
-.option-edit-input::placeholder {
-  color: var(--text-white);
+  transition: background-color var(--transition-fast);
 }
 
+.option-edit-input:focus {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.option-edit-input::placeholder {
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 500;
+}
+
+/* Kahoot uslubi: bo'sh oq halqa → tanlanganda yashil belgili oq doira */
 .correct-toggle-btn {
   width: 34px;
   height: 34px;
   border-radius: var(--radius-full);
-  border: 3px solid var(--bg-card);
-  background: none;
-  color: var(--border-hover);
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  background: rgba(0, 0, 0, 0.08);
+  color: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast),
+    transform var(--transition-fast);
   flex-shrink: 0;
 }
 
+.correct-toggle-btn:hover {
+  color: rgba(255, 255, 255, 0.75);
+  transform: scale(1.06);
+}
+
 .correct-toggle-btn.active {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--text-white);
+  background: #ffffff;
+  border-color: #ffffff;
+  color: var(--color-success);
 }
 
 /* Question Explanation Card */
 .question-explanation-card {
   background: var(--bg-card);
-  border-radius: 24px;
+  border-radius: var(--radius-xl);
   border: 1px solid var(--border-color);
   padding: 16px 20px;
   display: flex;
@@ -1052,7 +1209,7 @@
 
 .nav-step-btn {
   padding: 10px 20px;
-  border-radius: 12px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-secondary);
@@ -1075,7 +1232,7 @@
   background: var(--primary);
   border-color: var(--primary);
   color: var(--text-white);
-  border-radius: var(--radius-pill);
+  font-weight: 600;
 }
 
 .nav-step-btn.primary:hover {
@@ -1086,6 +1243,7 @@
   background: var(--color-success);
   border-color: var(--color-success);
   color: var(--text-white);
+  font-weight: 600;
 }
 
 .nav-step-btn.add:hover {
@@ -1151,10 +1309,30 @@
   }
 
   .sidebar-q-card {
-    min-width: 120px;
+    min-width: 140px;
     max-width: 180px;
     padding: 8px 10px;
     flex-shrink: 0;
+    background: var(--bg-subtle);
+  }
+
+  .builder-title-input-wrap {
+    max-width: none;
+  }
+
+  .ai-builder-btn {
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .ai-builder-btn button {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+  }
+
+  .ai-builder-btn-label {
+    display: none;
   }
 
   .q-card-actions {
@@ -1339,4 +1517,19 @@
   .aiQuiz-footer {
     padding: 10px 12px;
   }
+}
+
+/* ==================== DARK MODE ==================== */
+:root[data-theme="dark"] .q-type-chip,
+:root[data-theme="dark"] .sidebar-add-btn.tf-add {
+  color: #7ed48a;
+}
+
+:root[data-theme="dark"] .sidebar-add-btn.tf-add:hover:not(:disabled) {
+  color: #ffffff;
+}
+
+/* Sahifa foni Telegram'dagidek eng to'q qatlam, paneller undan ochroq */
+:root[data-theme="dark"] .quiz-builder-layout {
+  --builder-bg: var(--bg-main);
 }

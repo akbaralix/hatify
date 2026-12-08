@@ -10,7 +10,9 @@ import {
   checkTelegramSession,
   registerTelegramUser,
 } from "../../api/authApi.js";
-import logo from "../../assets/hatify_black_logo.png";
+import logoDark from "../../assets/hatify_black_logo.png";
+import logoLight from "../../assets/hatify_white_logo.png";
+import { useTheme } from "../../theme/theme.js";
 import telegramImg from "../../assets/telegram.png";
 import "./login.css";
 import ModalOverlay from "../../components/ModalOverlay/ModalOverlay.jsx";
@@ -40,6 +42,8 @@ const normalizeTelegramText = (text) => {
 };
 
 function Login() {
+  const { isDark } = useTheme();
+  const logo = isDark ? logoLight : logoDark;
   const navigate = useNavigate();
   const token = getAuthToken();
 

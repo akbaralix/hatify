@@ -1185,7 +1185,7 @@ export default function LivePlayer() {
   };
 
   return (
-    <div className="live-player-layout">
+    <div className="live-player-layout theme-light">
       {/* ==================== HATIFY LIVE COUNTDOWN OVERLAY ==================== */}
       {isCountingDown && (
         <LiveCountdown

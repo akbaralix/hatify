@@ -95,7 +95,7 @@
 .game-card__category {
   left: 14px;
   color: var(--apple-text);
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--surface-glass-soft);
 }
 
 .game-card__soon-badge {
@@ -253,4 +253,16 @@
   .game-card {
     animation: none;
   }
+}
+
+/* ==================== DARK MODE ==================== */
+:root[data-theme="dark"] .games-hub {
+  --apple-text: var(--text-primary);
+  --apple-text-2: var(--text-secondary);
+  --apple-text-3: var(--text-muted);
+  --apple-fill: var(--bg-subtle);
+}
+
+:root[data-theme="dark"] .game-card {
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--bg-card));
 }

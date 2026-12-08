@@ -84,7 +84,7 @@
 
 .host-sound-btn {
   background: rgba(255, 255, 255, 0.08);
-  color: var(--border-color);
+  color: #dddfeb;
   box-shadow: var(--glass-shadow);
   width: 40px;
   height: 40px;
@@ -112,7 +112,7 @@
   height: 40px;
   padding: 0 14px;
   background: rgba(255, 255, 255, 0.08);
-  color: var(--bg-subtle);
+  color: #f0f3ff;
   box-shadow: var(--glass-shadow);
   border-radius: 12px;
   font-size: 14px;
@@ -138,7 +138,7 @@
 
 .host-hamburger-btn {
   background: rgba(255, 255, 255, 0.08);
-  color: var(--bg-subtle);
+  color: #f0f3ff;
   box-shadow: var(--glass-shadow);
 
   width: 40px;
@@ -484,7 +484,7 @@
   gap: 10px;
   background: rgba(255, 255, 255, 0.94);
   border: 1px solid var(--border-color);
-  color: var(--text-primary);
+  color: #323338;
   padding: 8px 14px 8px 10px;
   border-radius: 12px;
   font-size: var(--font-base);
@@ -1302,7 +1302,7 @@
   backdrop-filter: blur(18px);
   border-left: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: -16px 0 42px rgba(0, 0, 0, 0.45);
-  color: var(--bg-subtle);
+  color: #f0f3ff;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1351,7 +1351,7 @@
   background: rgba(255, 255, 255, 0.08);
   box-shadow: var(--glass-shadow);
 
-  color: var(--border-color);
+  color: #dddfeb;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1489,7 +1489,7 @@
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.05);
   box-shadow: var(--glass-shadow);
-  color: var(--bg-subtle);
+  color: #f0f3ff;
   cursor: pointer;
   text-align: left;
   font-family: inherit;
@@ -1515,7 +1515,7 @@
   height: 34px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.08);
-  color: var(--border-color);
+  color: #dddfeb;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1592,7 +1592,7 @@
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.07);
   box-shadow: var(--glass-shadow);
-  color: var(--bg-subtle);
+  color: #f0f3ff;
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
@@ -1694,7 +1694,7 @@
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.08);
-  color: var(--border-color);
+  color: #dddfeb;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;

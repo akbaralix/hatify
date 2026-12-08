@@ -1,12 +1,16 @@
 /* Shriftlar index.html da <link> orqali yuklanadi (CSS @import render'ni bloklaydi). */
 
-:root {
-  /*
-   * Dizayn tizimi: monday.com uslubidan ilhomlangan (loyiha ildizidagi DESIGN.md).
-   * Asosiy qoidalar: yagona elektr-indigo rang faqat asosiy amallar uchun,
-   * barcha asosiy tugmalar "pill" shaklida, oq kanvas + hairline chegaralar,
-   * Poppins sarlavhalar manfiy harf oralig'i bilan, holat ranglari faqat kontent ichida.
-   */
+/*
+ * MAVZU TIZIMI
+ * - :root            — yorug' (light) tokenlar (standart)
+ * - [data-theme=dark] — qorong'i tokenlar (Telegram Web palitrasi), pastda
+ * - .theme-light      — ichidagi hamma narsa har doim yorug' qoladi
+ *                       (masalan, o'z dizayniga ega o'yin ekranlari)
+ * data-theme atributini src/theme/theme.js boshqaradi.
+ */
+:root,
+.theme-light {
+  color-scheme: light;
 
   /* glass shadow */
   --glass-shadow:
@@ -135,6 +139,25 @@
   --shadow-xl: 0 12px 48px rgba(0, 0, 0, 0.14);
   --shadow-card: 0 2px 48px rgba(205, 208, 223, 0.4);
   --shadow-elevated: 0 2px 48px rgba(205, 208, 223, 0.4);
+  --shadow-modal: 0 20px 40px -10px rgba(0, 0, 0, 0.2);
+
+  /* --- Shaffof (blur) yuzalar: sticky header, mobil menyu --- */
+  --surface-glass: rgba(255, 255, 255, 0.9);
+  --surface-glass-soft: rgba(255, 255, 255, 0.72);
+  --overlay-backdrop: rgba(15, 23, 42, 0.45);
+  --skeleton-shine: rgba(255, 255, 255, 0.65);
+  --scrollbar-thumb: rgba(112, 117, 121, 0.28);
+
+  /* Tugmalar uchun glass soyasi (faqat dark mode'da qo'llanadi) */
+  --button-glass-shadow: none;
+
+  /* Telegram sozlamalari uslubidagi ikonka plitkalari (light mode) */
+  --tile-violet: linear-gradient(180deg, #8a8aff 0%, #6161ff 100%);
+  --tile-green: linear-gradient(180deg, #72d376 0%, #4cb551 100%);
+  --tile-blue: linear-gradient(180deg, #5ebdff 0%, #2a9dfb 100%);
+  --tile-red: linear-gradient(180deg, #ff7b71 0%, #ff4a3d 100%);
+  --tile-orange: linear-gradient(180deg, #ffb547 0%, #f59200 100%);
+  --tile-gray: linear-gradient(180deg, #a6b8c2 0%, #849dab 100%);
 
   /* --- Spacing Scale (8px rhythm) --- */
   --space-1: 4px;
@@ -155,6 +178,295 @@
   --transition-fast: 0.15s ease;
   --transition-normal: 0.22s ease;
   --transition-slow: 0.32s var(--ease-out);
+}
+
+/* ==========================================================================
+   DARK MODE — Telegram Web (binafsha aksent, neytral kul rang yuzalar)
+   ========================================================================== */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* --- Brand: Telegram binafsha aksenti --- */
+  --primary: #8774e1;
+  --primary-rgb: 135, 116, 225;
+  --primary-hover: #9584e6;
+  --primary-active: #7663d4;
+  --primary-deep: #766ac8; /* chiquvchi xabar pufakchasi */
+  --primary-light: #60569e;
+  --primary-soft: #8d77da; /* faol tab foni */
+  --primary-border: #4b4370;
+  --primary-text: #a395f0; /* havola / aksentli matn (AA kontrast) */
+  --tg-cyan: #a395f0;
+  --tg-bubble-in: #212121;
+  --tg-bubble-out: #766ac8;
+
+  /* --- Pastel cushions (to'q variantlar) --- */
+  --pastel-lavender: #36305a;
+  --pastel-mist: #1f1d29;
+  --pastel-sky: #3d3570;
+  --pastel-cyan: #3fd3cb; /* "Forwarded from" firuza rangi */
+  --pastel-pink: #4a2b47;
+
+  /* --- Yuzalar --- */
+  --bg-main: #0f0f0f; /* sahifa foni */
+  --bg-card: #212121; /* panel / sidebar / pufakcha */
+  --bg-subtle: #181818; /* qidiruv, input */
+  --bg-muted: #2c2c2c;
+  --bg-hover: #2c2c2c;
+  --bg-active: #36305a; /* tanlangan element */
+  --bg-ink: #2c2c2c;
+
+  /* --- Matn --- */
+  --text-primary: #ffffff;
+  --text-secondary: #aaaaaa;
+  --text-muted: #909090;
+  --text-light: #707070;
+  --text-white: #ffffff;
+
+  /* --- Chegaralar --- */
+  --border-color: #303030;
+  --border-subtle: #282828;
+  --border-hover: #3d3d3d;
+
+  /* --- Status ranglari --- */
+  --color-success: #5cc85e;
+  --color-success-dark: #46a848;
+  --color-success-bg: #1d2a1e;
+  --color-success-border: #2f4a31;
+
+  --color-danger: #e53935;
+  --color-danger-dark: #ef5350; /* to'q fonda o'qiladigan qizil matn */
+  --color-danger-bg: #2e1c1c;
+  --color-danger-border: #5a2a2a;
+
+  --color-warning: #e3a33b;
+  --color-warning-dark: #c98b25;
+  --color-warning-bg: #2e2618;
+  --color-warning-border: #554222;
+
+  --color-info: #a395f0;
+  --color-info-dark: #8774e1;
+  --color-info-bg: #292730;
+  --color-info-border: #4b4370;
+
+  /* --- Soyalar (qorong'i yuzada qora, chuqurroq) --- */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 4px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 24px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 6px 28px rgba(0, 0, 0, 0.4);
+  --shadow-xl: 0 12px 48px rgba(0, 0, 0, 0.5);
+  --shadow-card: 0 2px 24px rgba(0, 0, 0, 0.3);
+  --shadow-elevated: 0 4px 32px rgba(0, 0, 0, 0.4);
+  --shadow-modal: 0 24px 60px -10px rgba(0, 0, 0, 0.6);
+
+  --surface-glass: rgba(33, 33, 33, 0.88);
+  --surface-glass-soft: rgba(33, 33, 33, 0.72);
+  --overlay-backdrop: rgba(0, 0, 0, 0.6);
+  --skeleton-shine: rgba(255, 255, 255, 0.06);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.22);
+
+  --focus-ring: 0 0 0 3px rgba(135, 116, 225, 0.4);
+
+  --button-glass-shadow: var(--glass-shadow);
+}
+
+html[data-theme="dark"]
+  :where(button, .ui-btn, [role="button"]):not(
+    :where(.no-glass, .theme-light *)
+  ) {
+  box-shadow: var(--button-glass-shadow);
+}
+
+/*
+ * Light mode: ikonka plitkalari Telegram sozlamalaridagi kabi — rangli
+ * gradient fon, oq ikonka, chegarasiz. Barcha qoidalar bir xil
+ * spetsifiklikda (0,3,1), shuning uchun pastdagi rang variantlari
+ * asosiy binafsha qoidani bosib o'tadi.
+ */
+html:not([data-theme="dark"])
+  :is(
+    .empty-state__icon,
+    .ommaviy-header-icon,
+    .ommaviy-section-icon,
+    .ommaviy-mode-icon-box,
+    .ai-icon-bubble,
+    .profile-section-icon-box,
+    .empty-tab-icon-box,
+    .quiz-mode-icon-box,
+    .card-games .home-card-icon
+  ) {
+  background: var(--tile-violet);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+html:not([data-theme="dark"])
+  :is(
+    .ommaviy-section-icon.community,
+    .ommaviy-mode-icon-box.mode-tf,
+    .quiz-mode-icon-box.mode-tf
+  ) {
+  background: var(--tile-green);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+html:not([data-theme="dark"])
+  :is(.ommaviy-mode-icon-box.mode-mixed, .quiz-mode-icon-box.mode-mixed) {
+  background: var(--tile-blue);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+html:not([data-theme="dark"])
+  :is(
+    .profile-section-icon-box.baraban-section-icon,
+    .quiz-mode-icon-box.mode-baraban,
+    .card-ratings .home-card-icon,
+    .winner-trophy-icon
+  ) {
+  background: var(--tile-orange);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+html:not([data-theme="dark"])
+  :is(.empty-state--danger .empty-state__icon, .error-boundary__icon) {
+  background: var(--tile-red);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+html:not([data-theme="dark"]) .ommaviy-state-icon {
+  background: var(--tile-gray);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+/* O'yin kartalari: har bir o'yinning o'z rangi (--accent) asosida */
+html:not([data-theme="dark"]) .game-card .game-card__icon {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 72%, #ffffff) 0%,
+    var(--accent) 100%
+  );
+  color: #ffffff;
+}
+
+html[data-theme="dark"] :is(
+    .navbar-user:hover,
+    .navbar-user.active,
+    .user-pointes,
+    .step-badge,
+    .ommaviy-state-btn:hover,
+    .baraban-ai-btn,
+    .preset-btn:hover,
+    .q-icon-btn:hover,
+    .quick-add-btn,
+    .profile-level-chip,
+    .profile-education-badge,
+    .profile-tab-btn.active,
+    .create-new-inline-btn,
+    .edit-change-photo-btn,
+    .quiz-edit-btn:hover,
+    .ai-builder-btn button,
+    .ai-format-btn.active,
+    .ai-generating-indicator,
+    .reyting-page .you-pill,
+    .reyting-page .xp-display-chip,
+    .create-theme-swatch-btn.active,
+    .board-container button:hover,
+    .board-container button.active-count,
+    .quick-topic-chip:hover,
+    .saved-action-open,
+    .gamma-btn-present:hover,
+    .gamma-add-slide-btn:hover,
+    /* binafsha plitkadagi ikonkalar */
+    :not(.empty-state--danger) > .empty-state__icon,
+    .ommaviy-header-icon,
+    .ommaviy-section-icon,
+    .ai-icon-bubble,
+    .profile-section-icon-box:not(.baraban-section-icon),
+    .empty-tab-icon-box,
+    .quiz-mode-icon-box:not([class*="mode-"]),
+    .ommaviy-mode-icon-box:not([class*="mode-"]),
+    .player-timer-chip:not(.urgent),
+    .host-tf-type-tag,
+    .player-tf-badge,
+    /* kulrang hover fonidagi binafsha ikonka tugmalar */
+    .notification > button:hover,
+    .navbar-sidebar-btn:hover,
+    .baraban-circle-btn:hover,
+    .close-modal-btn:hover,
+    .quiz-dropdown-item:hover:not(:disabled):not(.danger),
+    .quiz-dropdown-item:hover:not(:disabled):not(.danger) svg,
+    .builder-back-btn:hover,
+    .saved-action-icon:hover:not(:disabled),
+    .gamma-icon-btn:hover
+  ) {
+  color: #ffffff;
+}
+
+/*
+ * Dark mode: yashil fonli tugma / belgilar — oq matn o'qilishi uchun fon
+ * biroz to'qroq qilinadi (#5cc85e ustida oq matn deyarli ko'rinmaydi).
+ */
+html[data-theme="dark"]
+  :is(
+    .badge-tag:not(.wrong),
+    .nav-step-btn.add,
+    .opt-radio-btn.selected,
+    .play-opt-btn.is-correct-answer .opt-char,
+    .ommaviy-section-icon.community
+  ) {
+  background: #3a8f3d;
+  border-color: #3a8f3d;
+  color: #ffffff;
+}
+
+html[data-theme="dark"] .nav-step-btn.add:hover {
+  background: #2f7a32;
+  border-color: #2f7a32;
+}
+
+html[data-theme="dark"] .correct-toggle-btn.active {
+  color: #2e7d32;
+}
+
+/* Dark mode: kontrasti past bo'lgan kulrang / qattiq rangli ikonka va matnlar */
+html[data-theme="dark"] .reyting-page .empty-icon {
+  color: var(--text-muted);
+}
+
+html[data-theme="dark"] .top3-xp-pill {
+  color: #fbbf24;
+}
+
+html[data-theme="dark"] .ommaviy-mode-icon-box.mode-mixed {
+  background: #16314a;
+  color: #5fb8f0;
+  border-color: #23506f;
+}
+
+html[data-theme="dark"] .ommaviy-mode-label.mode-mixed {
+  color: #5fb8f0;
+}
+
+/* Faol menyu bandi — rasmdagi faol suhbat kabi to'liq binafsha */
+html[data-theme="dark"] :is(.navbar-link.active, .mobil-nav-link.active) {
+  background-color: var(--primary);
+  color: #ffffff;
+}
+
+:root.theme-transition,
+:root.theme-transition *,
+:root.theme-transition *::before,
+:root.theme-transition *::after {
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease,
+    fill 0.25s ease !important;
 }
 
 /* ==========================================================================
@@ -242,7 +554,7 @@ img {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(112, 117, 121, 0.28);
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
 }
 
@@ -447,7 +759,7 @@ img {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.65),
+    var(--skeleton-shine),
     transparent
   );
   animation: ui-shimmer 1.3s ease-in-out infinite;
