@@ -50,6 +50,7 @@ function toPlainUser(user) {
 function sanitizePublicUser(user, rank) {
   const obj = toPlainUser(user);
   delete obj.telegramId;
+  delete obj.notificationsSeenAt; // shaxsiy holat — boshqalarga ko'rsatilmaydi
   obj.isPro = hasActivePro(obj);
   obj.level = calculateLevel(obj.xp || 0);
   if (rank !== undefined) obj.rank = rank;

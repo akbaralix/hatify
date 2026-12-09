@@ -78,6 +78,11 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Saytdagi 🔔 bildirishnomalar: shu vaqtgacha joylanganlari o'qilgan hisoblanadi
+    notificationsSeenAt: {
+      type: Date,
+      default: null,
+    },
   },
 
   { timestamps: true },
