@@ -57,14 +57,24 @@ export async function getMe() {
   });
 }
 
+const LOGOUT_TIMEOUT_MS = 5000;
+
 /**
- * 5. Tizimdan chiqish
+ * 5. Tizimdan chiqish.
+ * Avval server httpOnly cookie'ni o'chiradi, shundan keyingina lokal sessiya tozalanadi.
+ * Aks holda oraliqda ketgan /api/auth/me so'rovi hali o'chirilmagan cookie orqali
+ * sessiyani qayta tiklab qo'yardi (chiqishdan keyin yana tizimga kirib qolish xatosi).
  */
-export function logout() {
+export async function logout() {
+  try {
+    await fetch(`${frontendEnv.apiUrl}/api/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+      signal: AbortSignal.timeout?.(LOGOUT_TIMEOUT_MS),
+    });
+  } catch {
+    // Tarmoq xatosida ham lokal sessiya baribir tozalanadi
+  }
   clearAuthSession();
-  const baseUrl = frontendEnv.apiUrl;
-  fetch(`${baseUrl}/api/auth/logout`, {
-    method: "POST",
-    credentials: "include",
-  }).catch(() => {});
 }

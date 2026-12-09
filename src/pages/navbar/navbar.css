@@ -55,11 +55,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 2px;
   flex-shrink: 0;
   padding: 2px var(--space-1);
 }
 
 .navbar-logo {
+  position: relative;
   width: 44px;
   height: 44px;
   border-radius: var(--radius-md);
@@ -170,6 +172,15 @@
   justify-content: center;
 }
 
+/* Yangi yil qor tugmasi: sarlavhada, yig'ish tugmasidan oldin (logo o'ngga suriladi) */
+.navbar-snow-toggle {
+  margin-left: auto;
+}
+
+.navbar--collapsed .navbar-snow-toggle {
+  margin-left: 0;
+}
+
 .navbar-theme-full {
   width: 100%;
 }
@@ -246,7 +257,6 @@
   border: 1px solid var(--border-color);
   background-color: var(--surface-glass);
   backdrop-filter: blur(18px) saturate(1.4);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
   box-shadow: 0 8px 28px rgba(15, 23, 42, 0.1);
   z-index: 1000;
 }
@@ -343,6 +353,11 @@
   }
   .navbar .navbar-theme-compact {
     display: inline-flex;
+  }
+  /* Yig'ish tugmasi yashirilsa ham qor tugmasi ko'rinib turadi */
+  .navbar .navbar-snow-toggle {
+    display: flex;
+    margin-left: 0;
   }
 }
 

@@ -3,7 +3,7 @@ import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import { findMemoryUserById, saveMemoryUser } from "../db/memoryStore.js";
 import { JWT_SECRET } from "../config/env.js";
-import { extractRequestToken } from "../utils/tokenExtractor.js";
+import { extractRequestTokenWithSource } from "../utils/tokenExtractor.js";
 
 async function resolveUserFromToken(decoded) {
   if (!decoded?.userId && !decoded?.telegramId) return null;
@@ -40,7 +40,7 @@ async function resolveUserFromToken(decoded) {
 }
 
 export const authMiddleware = async (req, res, next) => {
-  const token = extractRequestToken(req);
+  const { token, source } = extractRequestTokenWithSource(req);
   if (!token) {
     return res.status(401).json({
       success: false,
@@ -69,6 +69,7 @@ export const authMiddleware = async (req, res, next) => {
 
     req.user = user;
     req.authToken = token;
+    req.authTokenSource = source;
     next();
   } catch (err) {
     console.error("authMiddleware DB xatosi:", err?.message || err);
@@ -81,13 +82,14 @@ export const authMiddleware = async (req, res, next) => {
 
 export const optionalAuthMiddleware = async (req, res, next) => {
   try {
-    const token = extractRequestToken(req);
+    const { token, source } = extractRequestTokenWithSource(req);
     if (token) {
       const decoded = jwt.verify(token, JWT_SECRET);
       const user = await resolveUserFromToken(decoded);
       if (user) {
         req.user = user;
         req.authToken = token;
+        req.authTokenSource = source;
       }
     }
   } catch {

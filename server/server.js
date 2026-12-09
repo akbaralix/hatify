@@ -15,6 +15,7 @@ import authRoutes from "./routes/authRoutes.js";
 import quizRoutes from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import slideRoutes from "./routes/slideRoutes.js";
+import notificationRoutes from "./routes/notificationRoutes.js";
 import { initSocketIO } from "./socket/gameSocket.js";
 import { initPresenceSocket } from "./services/analyticsService.js";
 import env, { assertValidEnv } from "./config/env.js";
@@ -102,6 +103,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/quiz", quizRoutes);
 app.use("/api/slides", slideRoutes);
 app.use("/api/ratings", ratingRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 app.get("/api/health", (req, res) => {
   res.json({

@@ -23,6 +23,14 @@ import { TtlMap } from "../utils/ttlMap.js";
 import { getFullName, getUserHandle } from "../utils/userFormat.js";
 import { env } from "../config/env.js";
 import { DAY_MS, MINUTE_MS } from "../config/constants.js";
+import {
+  NOTIFICATION_TEXT_MAX,
+  NOTIFICATION_TITLE_MAX,
+  createNotification,
+  deleteNotification,
+  listNotifications,
+  parseNotificationInput,
+} from "../services/notificationService.js";
 
 export const ADMIN_BUTTON_LABELS = {
   OVERVIEW: "📊 Bosh Panel",
@@ -33,6 +41,7 @@ export const ADMIN_BUTTON_LABELS = {
   SERVER: "🖥 Server holati",
   PRO: "💎 PRO boshqaruvi",
   BROADCAST: "📢 Xabar yuborish",
+  SITE_NOTIFY: "🔔 Sayt bildirishnomasi",
 };
 
 const ADMIN_BUTTON_SET = new Set(Object.values(ADMIN_BUTTON_LABELS));
@@ -86,6 +95,7 @@ export function getAdminReplyKeyboard() {
     [ADMIN_BUTTON_LABELS.USERS, ADMIN_BUTTON_LABELS.QUIZZES],
     [ADMIN_BUTTON_LABELS.OTP, ADMIN_BUTTON_LABELS.SERVER],
     [ADMIN_BUTTON_LABELS.PRO, ADMIN_BUTTON_LABELS.BROADCAST],
+    [ADMIN_BUTTON_LABELS.SITE_NOTIFY],
   ]).resize();
 }
 
@@ -115,6 +125,7 @@ export function getAdminKeyboard(currentSection = "overview") {
       Markup.button.callback("💎 PRO boshqaruvi", "admin:pro_prompt"),
       Markup.button.callback("📢 Xabar yuborish", "admin:broadcast_prompt"),
     ],
+    [Markup.button.callback("🔔 Sayt bildirishnomasi", "admin:notif_prompt")],
     [
       Markup.button.callback("🔄 Yangilash", `admin:refresh:${currentSection}`),
     ],
@@ -342,12 +353,14 @@ export async function renderServerMessage() {
 
 // Interaktiv admin holatlari (faqat tugmalar orqali boshqariladi, 15 daqiqa TTL)
 const ADMIN_INTERACTION_TTL_MS = 15 * MINUTE_MS;
-const adminInteractionMode = new TtlMap(ADMIN_INTERACTION_TTL_MS); // userId -> "broadcast" | "pro_lookup"
+const adminInteractionMode = new TtlMap(ADMIN_INTERACTION_TTL_MS); // userId -> "broadcast" | "pro_lookup" | "site_notify"
 const broadcastDrafts = new TtlMap(ADMIN_INTERACTION_TTL_MS);
+const notificationDrafts = new TtlMap(ADMIN_INTERACTION_TTL_MS);
 
 function clearAdminInteraction(userId) {
   adminInteractionMode.delete(userId);
   broadcastDrafts.delete(userId);
+  notificationDrafts.delete(userId);
 }
 
 async function getBroadcastRecipients() {
@@ -409,6 +422,130 @@ async function promptBroadcastPreview(ctx, userId, messageText) {
       ]),
     },
   );
+}
+
+/* ---------------------- Saytdagi bildirishnomalar (qo'ng'iroqcha) ---------------------- */
+
+const NOTIFICATION_LIST_IN_BOT = 5;
+const NOTIFICATION_BUTTON_TITLE_LENGTH = 28;
+
+function shortenTitle(title) {
+  return title.length > NOTIFICATION_BUTTON_TITLE_LENGTH
+    ? `${title.slice(0, NOTIFICATION_BUTTON_TITLE_LENGTH - 1)}…`
+    : title;
+}
+
+/** Bildirishnoma yozish oynasi: oxirgi e'lonlar ro'yxati (o'chirish tugmalari bilan) + yo'riqnoma. */
+async function renderSiteNotificationPrompt() {
+  const latest = await listNotifications(NOTIFICATION_LIST_IN_BOT);
+
+  let text = `🔔 <b>SAYT BILDIRISHNOMASI</b>\n${SECTION_DIVIDER}\n\n`;
+  text +=
+    "Xabar saytdagi 🔔 qo'ng'iroqcha bo'limida barcha foydalanuvchilarga ko'rinadi.\n\n" +
+    "✍️ <b>Xabarni yozib yuboring:</b>\n" +
+    `• 1-qator — <b>sarlavha</b> (${NOTIFICATION_TITLE_MAX} belgigacha)\n` +
+    `• keyingi qatorlar — <b>matn</b> (${NOTIFICATION_TEXT_MAX} belgigacha, ixtiyoriy)\n`;
+
+  if (latest.length) {
+    text += `\n📋 <b>Saytdagi oxirgi e'lonlar:</b>\n`;
+    latest.forEach((n, i) => {
+      text += `${i + 1}. ${escapeHtml(n.title)} <i>(${formatTashkentDate(n.createdAt)})</i>\n`;
+    });
+  } else {
+    text += `\n📭 Saytda hozircha e'lon yo'q.\n`;
+  }
+
+  const rows = latest.map((n, i) => [
+    Markup.button.callback(
+      `🗑 ${i + 1}. ${shortenTitle(n.title)}`,
+      `admin:notif_del:${n.id}`,
+    ),
+  ]);
+  rows.push([Markup.button.callback("❌ Yopish", "admin:notif_cancel")]);
+
+  return { text, keyboard: Markup.inlineKeyboard(rows) };
+}
+
+async function promptSiteNotification(ctx, userId, { edit = false } = {}) {
+  notificationDrafts.delete(userId);
+  broadcastDrafts.delete(userId);
+  adminInteractionMode.set(userId, "site_notify");
+  const { text, keyboard } = await renderSiteNotificationPrompt();
+  if (edit) {
+    await safeEditMessage(ctx, text, keyboard);
+  } else {
+    await ctx.reply(text, { parse_mode: "HTML", ...keyboard });
+  }
+}
+
+async function promptSiteNotificationPreview(ctx, userId, rawText) {
+  const draft = parseNotificationInput(rawText);
+  if (!draft) {
+    await ctx.reply("❌ Xabar bo'sh. Iltimos, matn yozib yuboring.");
+    adminInteractionMode.set(userId, "site_notify");
+    return;
+  }
+  notificationDrafts.set(userId, draft);
+
+  let text = `🔔 <b>Saytga joylashni tasdiqlang</b>\n${SECTION_DIVIDER}\n\n`;
+  text += `<b>${escapeHtml(draft.title)}</b>\n`;
+  if (draft.text) text += `${escapeHtml(draft.text)}\n`;
+  text += `\n👁 Bu xabar saytdagi barcha foydalanuvchilarga ko'rinadi.`;
+
+  await ctx.reply(text, {
+    parse_mode: "HTML",
+    ...Markup.inlineKeyboard([
+      [Markup.button.callback("✅ Saytga joylash", "admin:notif_confirm")],
+      [
+        Markup.button.callback("✏️ Qayta yozish", "admin:notif_prompt"),
+        Markup.button.callback("❌ Bekor qilish", "admin:notif_cancel"),
+      ],
+    ]),
+  });
+}
+
+async function handleNotificationCallback(ctx, data, userId) {
+  if (data === "admin:notif_prompt") {
+    await ctx.answerCbQuery();
+    await promptSiteNotification(ctx, userId);
+    return;
+  }
+
+  if (data === "admin:notif_cancel") {
+    clearAdminInteraction(userId);
+    await ctx.answerCbQuery("Yopildi");
+    await safeEditMessage(ctx, "❌ Sayt bildirishnomasi yopildi.", null);
+    return;
+  }
+
+  if (data === "admin:notif_confirm") {
+    const draft = notificationDrafts.get(userId);
+    if (!draft) {
+      await ctx.answerCbQuery("Xabar topilmadi — qaytadan yozing", {
+        show_alert: true,
+      });
+      return;
+    }
+    clearAdminInteraction(userId);
+    await createNotification({ ...draft, createdBy: userId });
+    await ctx.answerCbQuery("✅ Saytga joylandi");
+    await safeEditMessage(
+      ctx,
+      `✅ <b>Bildirishnoma saytga joylandi!</b>\n\n<b>${escapeHtml(draft.title)}</b>` +
+        (draft.text ? `\n${escapeHtml(draft.text)}` : ""),
+      Markup.inlineKeyboard([
+        [Markup.button.callback("🔔 Bildirishnomalarni boshqarish", "admin:notif_prompt")],
+      ]),
+    );
+    return;
+  }
+
+  if (data.startsWith("admin:notif_del:")) {
+    const id = data.slice("admin:notif_del:".length);
+    const removed = await deleteNotification(id);
+    await ctx.answerCbQuery(removed ? "🗑 O'chirildi" : "Topilmadi (allaqachon o'chirilgan)");
+    await promptSiteNotification(ctx, userId, { edit: true });
+  }
 }
 
 async function promptProLookup(ctx, userId) {
@@ -624,6 +761,8 @@ export function handleRegisterAdmin(bot) {
         await safeEditMessage(ctx, "❌ PRO obuna boshqaruvi yopildi.", null);
       } else if (data.startsWith("admin:pro_set:")) {
         await handleProSetCallback(ctx, data);
+      } else if (data.startsWith("admin:notif_")) {
+        await handleNotificationCallback(ctx, data, userId);
       } else if (data === "admin:broadcast_prompt") {
         await ctx.answerCbQuery();
         await promptBroadcastStart(ctx, userId);
@@ -682,6 +821,8 @@ export function handleRegisterAdmin(bot) {
           await promptProLookup(ctx, userId);
         } else if (text === ADMIN_BUTTON_LABELS.BROADCAST) {
           await promptBroadcastStart(ctx, userId);
+        } else if (text === ADMIN_BUTTON_LABELS.SITE_NOTIFY) {
+          await promptSiteNotification(ctx, userId);
         }
       } catch (error) {
         console.error("Admin reply button xatosi:", error);
@@ -727,6 +868,17 @@ export function handleRegisterAdmin(bot) {
     if (mode === "broadcast") {
       adminInteractionMode.delete(userId);
       await promptBroadcastPreview(ctx, userId, text);
+      return;
+    }
+
+    if (mode === "site_notify") {
+      adminInteractionMode.delete(userId);
+      try {
+        await promptSiteNotificationPreview(ctx, userId, rawText);
+      } catch (err) {
+        console.error("Admin sayt bildirishnomasi xatosi:", err);
+        await ctx.reply("❌ Xabarni tayyorlashda xatolik yuz berdi.");
+      }
       return;
     }
 

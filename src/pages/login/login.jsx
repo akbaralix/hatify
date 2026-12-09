@@ -12,6 +12,7 @@ import {
 } from "../../api/authApi.js";
 import logoDark from "../../assets/hatify_black_logo.png";
 import logoLight from "../../assets/hatify_white_logo.png";
+import { SantaHat } from "../../components/NewYear/NewYearDecor.jsx";
 import { useTheme } from "../../theme/theme.js";
 import telegramImg from "../../assets/telegram.png";
 import "./login.css";
@@ -408,6 +409,7 @@ function Login() {
           <div className="login-header">
             <div className="login-logo-img">
               <img src={logo} alt="Logo" draggable="false" />
+              <SantaHat variant="wordmark" />
             </div>
             <h2>Xush kelibsiz!</h2>
             <p>Davom etish uchun kirish usulini tanlang.</p>

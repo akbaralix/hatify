@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { MdNotificationsNone } from "react-icons/md";
+import { MdCampaign, MdNotificationsNone } from "react-icons/md";
+import { useQuery } from "@tanstack/react-query";
+import { getNotifications } from "../../api/notificationApi.js";
 import { GoTrophy } from "react-icons/go";
 import { IoGameControllerOutline, IoArrowForward } from "react-icons/io5";
 import { useAuthUser } from "../../hooks/useAuth.js";
@@ -9,6 +11,11 @@ import hatifyLogoDark from "../../assets/hatify_black_logo.png";
 import hatifyLogoLight from "../../assets/hatify_white_logo.png";
 import { useTheme } from "../../theme/theme.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
+import {
+  Garland,
+  SantaHat,
+  SnowToggle,
+} from "../../components/NewYear/NewYearDecor.jsx";
 import liveJoin from "../../assets/rasmlar/live-join.svg";
 import liveGame from "../../assets/rasmlar/livi-game.svg";
 import slaydCreate from "../../assets/rasmlar/slayd-create.svg";
@@ -36,12 +43,81 @@ const TOOLBAR_ITEMS = [
   },
 ];
 
-/** Bildirishnomalar popoveri: tashqariga bosish va Escape bilan yopiladi. */
+const NOTIF_SEEN_KEY = "hatify_notif_seen_at";
+const NOTIF_REFETCH_MS = 2 * 60 * 1000;
+
+function readSeenAt() {
+  try {
+    const ms = Date.parse(localStorage.getItem(NOTIF_SEEN_KEY) || "");
+    return Number.isFinite(ms) ? ms : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeSeenAt(iso) {
+  try {
+    localStorage.setItem(NOTIF_SEEN_KEY, iso);
+  } catch {
+    // storage yopiq bo'lsa "o'qilgan" holati faqat shu sessiyada saqlanadi
+  }
+}
+
+const UZ_MONTHS = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"];
+
+/** "hozirgina", "5 daqiqa oldin", "kecha", "12-dek" ko'rinishidagi vaqt. */
+function formatNotifTime(value) {
+  const date = new Date(value);
+  const ms = date.getTime();
+  if (!Number.isFinite(ms)) return "";
+  const diffMin = Math.floor((Date.now() - ms) / 60000);
+  if (diffMin < 1) return "hozirgina";
+  if (diffMin < 60) return `${diffMin} daqiqa oldin`;
+  const diffHours = Math.floor(diffMin / 60);
+  if (diffHours < 24) return `${diffHours} soat oldin`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return "kecha";
+  if (diffDays < 7) return `${diffDays} kun oldin`;
+  return `${date.getDate()}-${UZ_MONTHS[date.getMonth()]}`;
+}
+
+/**
+ * Bildirishnomalar popoveri: admin Telegram bot orqali joylagan e'lonlar.
+ * O'qilmaganlar soni qo'ng'iroqcha ustida ko'rinadi; ochilganda o'qilgan deb belgilanadi.
+ * Tashqariga bosish va Escape bilan yopiladi.
+ */
 function NotificationMenu() {
   const navigate = useNavigate();
   const menuRef = useRef(null);
   const buttonRef = useRef(null);
   const [open, setOpen] = useState(false);
+  const [seenAt, setSeenAt] = useState(readSeenAt);
+  // Ochilgan paytdagi "yangi" e'lonlar — ro'yxatda belgilanib turishi uchun
+  const [highlightAfter, setHighlightAfter] = useState(0);
+
+  const { data: notifications = [] } = useQuery({
+    queryKey: ["siteNotifications"],
+    queryFn: getNotifications,
+    staleTime: 60 * 1000,
+    refetchInterval: NOTIF_REFETCH_MS,
+    refetchOnWindowFocus: true,
+  });
+
+  const unreadCount = notifications.filter(
+    (n) => Date.parse(n.createdAt) > seenAt,
+  ).length;
+
+  const toggleOpen = () => {
+    if (!open) {
+      setHighlightAfter(seenAt);
+      const latest = notifications[0]?.createdAt;
+      if (latest && Date.parse(latest) > seenAt) {
+        writeSeenAt(latest);
+        setSeenAt(Date.parse(latest));
+      }
+    }
+    setOpen(!open);
+  };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -66,18 +142,28 @@ function NotificationMenu() {
     };
   }, [open]);
 
+  const bellLabel = unreadCount
+    ? `Bildirishnomalar: ${unreadCount} ta yangi`
+    : "Bildirishnomalar";
+
   return (
     <div className="notification" ref={menuRef}>
       <button
         ref={buttonRef}
         type="button"
-        aria-label="Bildirishnomalar"
+        aria-label={bellLabel}
+        title={bellLabel}
         aria-haspopup="true"
         aria-expanded={open}
         aria-controls="home-notifications"
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={toggleOpen}
       >
         <MdNotificationsNone />
+        {unreadCount > 0 && (
+          <span className="notif-badge" aria-hidden="true">
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        )}
       </button>
       {open && (
         <div
@@ -87,20 +173,53 @@ function NotificationMenu() {
           aria-label="Bildirishnomalar"
         >
           <div className="notif-popover-header">Bildirishnomalar</div>
-          <button
-            type="button"
-            role="menuitem"
-            className="notif-item-btn"
-            onClick={() => {
-              setOpen(false);
-              navigate("/reytinglar");
-            }}
-          >
-            <span className="notif-item-title">Peshqadamlar jadvali</span>
-            <span className="notif-item-sub">
-              Hozirgi reytingingizni tekshiring
-            </span>
-          </button>
+
+          {notifications.length > 0 ? (
+            <div className="notif-list">
+              {notifications.map((n) => {
+                const isNew = Date.parse(n.createdAt) > highlightAfter;
+                return (
+                  <div
+                    key={n.id}
+                    role="menuitem"
+                    className={`notif-entry ${isNew ? "is-new" : ""}`}
+                  >
+                    <span className="notif-entry-icon" aria-hidden="true">
+                      <MdCampaign />
+                    </span>
+                    <div className="notif-entry-body">
+                      <div className="notif-entry-top">
+                        <span className="notif-item-title">{n.title}</span>
+                        {isNew && <span className="notif-new-dot" aria-label="Yangi" />}
+                      </div>
+                      {n.text && <p className="notif-entry-text">{n.text}</p>}
+                      <span className="notif-entry-time">
+                        {formatNotifTime(n.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <>
+              <p className="notif-empty">Hozircha yangi bildirishnoma yo'q</p>
+              <button
+                type="button"
+                role="menuitem"
+                className="notif-item-btn"
+                onClick={() => {
+                  setOpen(false);
+                  navigate("/reytinglar");
+                }}
+              >
+                <span className="notif-item-title">Peshqadamlar jadvali</span>
+                <span className="notif-item-sub">
+                  Hozirgi reytingingizni tekshiring
+                </span>
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -118,11 +237,14 @@ function Home() {
   return (
     <div className="home-container">
       <header className="home-header">
+        <Garland />
         <Link to="/" className="home-logo" aria-label="Hatify bosh sahifa">
           <img src={hatifyLogo} alt="Hatify" />
+          <SantaHat variant="wordmark" />
         </Link>
 
         <div className="header-action">
+          <SnowToggle />
           <ThemeToggle variant="icon" className="home-theme-toggle" />
           <NotificationMenu />
           <span className="header-divider" aria-hidden="true" />

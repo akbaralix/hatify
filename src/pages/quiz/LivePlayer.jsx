@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import confetti from "canvas-confetti";
+import { getFestiveConfettiOptions } from "../../season/newYear.js";
 import { motion } from "framer-motion";
 import {
   FaCheckCircle,
@@ -771,7 +772,12 @@ export default function LivePlayer() {
           }
           if (found < PODIUM_SIZE) {
             sfx.playFanfare();
-            confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+            confetti({
+              particleCount: 100,
+              spread: 70,
+              origin: { y: 0.6 },
+              ...getFestiveConfettiOptions(confetti),
+            });
           }
 
           // ===== XP TIZIMI & ANTI-FARM =====

@@ -477,10 +477,15 @@ export const getMe = async (req, res) => {
       setAuthCookie(req, res, req.authToken);
     }
 
+    // Token faqat cookie orqali kelganda qaytariladi: localStorage tozalangan bo'lsa
+    // frontend uni qayta tiklaydi (socket va Authorization header uchun).
+    // Bearer bilan kelganda mijozda token allaqachon bor — qayta yuborilmaydi.
+    const shouldReturnToken = req.authToken && req.authTokenSource === "cookie";
+
     return res.json({
       success: true,
       user: userObj,
-      ...(req.authToken ? { token: req.authToken } : {}),
+      ...(shouldReturnToken ? { token: req.authToken } : {}),
     });
   } catch (error) {
     console.error("getProfile error:", error);

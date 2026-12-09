@@ -39,6 +39,9 @@ import quizBgAstronomy from "../../assets/images/quiz_bg_astronomy_1795793371984
 import quizBgKnowledge from "../../assets/images/quiz_bg_knowledge_1795793372275.jpg";
 import quizBgLogic from "../../assets/images/quiz_bg_logic_1795793372533.jpg";
 import quizBgScience from "../../assets/images/quiz_bg_science_1795793372766.jpg";
+import quizBgWinter from "../../assets/images/quiz_bg_winter.svg";
+import Snowfall from "../../components/NewYear/Snowfall.jsx";
+import { NEW_YEAR_ACTIVE, getFestiveConfettiOptions } from "../../season/newYear.js";
 import hostnavlogo from "../../assets/hatify_white_logo.png";
 import lobbyAudio from "../../assets/hatify-lobby-music.mp3";
 import lobbyAudio1 from "../../assets/hatify-lobby-music1.mp3";
@@ -136,8 +139,14 @@ function PodiumPillar({ player, pillar }) {
   );
 }
 
+const DEFAULT_BG_OVERLAY = [0.56, 0.72];
+
 const QUIZ_BACKGROUNDS = [
   { id: "default", label: "Klassik arena", src: backgroundImage },
+  // Yangi yil mavsumida qo'shiladigan qishki fon (yorqinroq ko'rinishi uchun qoraytirish kamroq)
+  ...(NEW_YEAR_ACTIVE
+    ? [{ id: "winter", label: "Qishki ertak ❄️", src: quizBgWinter, overlay: [0.18, 0.4], snow: true }]
+    : []),
   { id: "math", label: "Matematika", src: quizBgMath },
   { id: "astronomy", label: "Kosmos", src: quizBgAstronomy },
   { id: "knowledge", label: "Kutubxona", src: quizBgKnowledge },
@@ -351,6 +360,8 @@ export default function LiveHost() {
     }
     const end = Date.now() + CONFETTI_DURATION_MS;
     const colors = CONFETTI_COLORS;
+    // Yangi yil mavsumida konfetti o'rniga qor parchalari va yulduzchalar
+    const festive = getFestiveConfettiOptions(confetti);
 
     (function frame() {
       if (!isMountedRef.current) return;
@@ -360,6 +371,7 @@ export default function LiveHost() {
         spread: 55,
         origin: { x: 0 },
         colors,
+        ...festive,
       });
       confetti({
         particleCount: 4,
@@ -367,6 +379,7 @@ export default function LiveHost() {
         spread: 55,
         origin: { x: 1 },
         colors,
+        ...festive,
       });
 
       if (Date.now() < end) {
@@ -959,12 +972,12 @@ export default function LiveHost() {
     [selectedBgId],
   );
 
-  const screenBgStyle = useMemo(
-    () => ({
-      backgroundImage: `linear-gradient(rgba(12, 13, 28, 0.56), rgba(12, 13, 28, 0.72)), url(${activeBackground.src})`,
-    }),
-    [activeBackground],
-  );
+  const screenBgStyle = useMemo(() => {
+    const [top, bottom] = activeBackground.overlay || DEFAULT_BG_OVERLAY;
+    return {
+      backgroundImage: `linear-gradient(rgba(12, 13, 28, ${top}), rgba(12, 13, 28, ${bottom})), url(${activeBackground.src})`,
+    };
+  }, [activeBackground]);
 
   const currentUserId = useMemo(() => getCurrentUserId(), []);
   const isCreator =
@@ -1022,6 +1035,10 @@ export default function LiveHost() {
 
   return (
     <div className="live-host-screen theme-light" style={screenBgStyle}>
+      {/* Qishki fonda qor faqat kutish zali va yakuniy ekranda yog'adi — savol paytida chalg'itmaydi */}
+      {activeBackground.snow && (gameState === "lobby" || gameState === "ended") && (
+        <Snowfall tone="night" density={0.9} />
+      )}
       <header className="live-host-nav">
         <div className="host-nav-brand">
           <span className="live-quiz-title">{quizTitle}</span>

@@ -9,6 +9,7 @@ import { useTheme } from "../../theme/theme.js";
 import { useAuthUser } from "../../hooks/useAuth.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
 import ProBadge from "../../components/ProBadge/ProBadge.jsx";
+import { SantaHat, SnowToggle } from "../../components/NewYear/NewYearDecor.jsx";
 import "./navbar.css";
 
 const NAV_ITEMS = [
@@ -48,7 +49,9 @@ function Navbar({ isCollapsed, onToggle }) {
         <div className="navbar-header">
           <NavLink to="/" className="navbar-logo" aria-label="Hatify bosh sahifa">
             <img src={headerLogo} alt="" draggable="false" />
+            <SantaHat variant="mascot" />
           </NavLink>
+          <SnowToggle plain className="navbar-sidebar-btn navbar-snow-toggle" />
           <button
             type="button"
             className="navbar-sidebar-btn"

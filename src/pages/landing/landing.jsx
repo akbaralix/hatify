@@ -5,7 +5,9 @@ import {
   TbBackpack,
   TbBolt,
   TbCheck,
+  TbChristmasTree,
   TbClock,
+  TbGift,
   TbPresentation,
   TbSchool,
   TbSparkles,
@@ -18,6 +20,13 @@ import hatifyLogoLight from "../../assets/hatify_white_logo.png";
 import { useTheme } from "../../theme/theme.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
 import { joinByPin } from "../../api/quizApi.js";
+import { NEW_YEAR_ACTIVE } from "../../season/newYear.js";
+import {
+  Garland,
+  SantaHat,
+  SnowToggle,
+  useNewYearCountdown,
+} from "../../components/NewYear/NewYearDecor.jsx";
 import "./landing.css";
 
 const NAV_LINKS = [
@@ -198,6 +207,31 @@ function JoinForm({ variant = "main" }) {
   );
 }
 
+/** Yangi yil mavsumida "o'quvchi qo'shildi" kartochkasi o'rnida chiqadigan sanoq. */
+function NewYearFloat() {
+  const { year, done, days, hours, minutes, seconds, pad2 } = useNewYearCountdown();
+  return (
+    <div className="landing-float landing-float--players">
+      <span className="landing-tile landing-tile--red landing-tile--sm">
+        <TbGift />
+      </span>
+      {done ? (
+        <span className="ny-countdown">
+          <span className="ny-countdown-label">Hatify jamoasidan</span>
+          <span className="ny-countdown-value">{year}-yil muborak! 🎉</span>
+        </span>
+      ) : (
+        <span className="ny-countdown">
+          <span className="ny-countdown-label">{year}-yilgacha</span>
+          <span className="ny-countdown-value">
+            {days} kun · {pad2(hours)}:{pad2(minutes)}:{pad2(seconds)}
+          </span>
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** Hero o'ng tomonidagi jonli o'yin ko'rinishi (rasm o'rniga sof HTML/CSS). */
 function HeroPreview() {
   const options = [
@@ -257,13 +291,30 @@ function HeroPreview() {
         </span>
         +120 XP
       </div>
-      <div className="landing-float landing-float--players">
-        <span className="landing-tile landing-tile--green landing-tile--sm">
-          <TbBackpack />
-        </span>
-        28 o'quvchi qo'shildi
-      </div>
+      {NEW_YEAR_ACTIVE ? (
+        <NewYearFloat />
+      ) : (
+        <div className="landing-float landing-float--players">
+          <span className="landing-tile landing-tile--green landing-tile--sm">
+            <TbBackpack />
+          </span>
+          28 o'quvchi qo'shildi
+        </div>
+      )}
     </div>
+  );
+}
+
+/** Mavsumiy hero belgisi: dekabrda "yilni boshlang", yanvarda tabrik. */
+function NewYearBadge() {
+  const { year, done } = useNewYearCountdown();
+  return (
+    <span className="landing-badge">
+      <TbChristmasTree className="ny-badge-icon" aria-hidden="true" />
+      {done
+        ? `${year}-yil muborak — bilim bilan boshlang!`
+        : `${year}-yilni bilim bilan boshlang`}
+    </span>
   );
 }
 
@@ -274,9 +325,11 @@ function Landing() {
   return (
     <div className="landing">
       <header className="landing-header">
+        <Garland />
         <div className="landing-container landing-header-inner">
           <Link to="/" className="landing-logo" aria-label="Hatify bosh sahifa">
             <img src={logo} alt="Hatify" />
+            <SantaHat variant="wordmark" />
           </Link>
 
           <nav className="landing-nav" aria-label="Sahifa bo'limlari">
@@ -288,6 +341,7 @@ function Landing() {
           </nav>
 
           <div className="landing-header-actions">
+            <SnowToggle />
             <ThemeToggle variant="icon" />
             <Link to="/login" className="landing-btn landing-btn--ghost landing-login">
               Kirish
@@ -303,10 +357,14 @@ function Landing() {
       <section className="landing-hero">
         <div className="landing-container landing-hero-inner">
           <div className="landing-hero-text">
-            <span className="landing-badge">
-              <TbSparkles aria-hidden="true" />
-              O'qituvchilar va o'quvchilar uchun
-            </span>
+            {NEW_YEAR_ACTIVE ? (
+              <NewYearBadge />
+            ) : (
+              <span className="landing-badge">
+                <TbSparkles aria-hidden="true" />
+                O'qituvchilar va o'quvchilar uchun
+              </span>
+            )}
             <h1>
               Darsni <span className="landing-accent">jonli o'yinga</span> aylantiring
             </h1>

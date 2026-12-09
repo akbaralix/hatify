@@ -256,7 +256,9 @@
   border-radius: 4px;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
   cursor: pointer;
-  transition: background 0.15s ease, transform 0.1s ease;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease;
 }
 
 .live-copy-btn:hover {
@@ -980,7 +982,6 @@
     rgba(255, 255, 255, 0.14) 100%
   );
   backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
 }
 
 /* Blok — tepa yuzasi (3D) */
