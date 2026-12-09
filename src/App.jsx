@@ -1,15 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ToastContainer } from "react-toastify";
-import "react-toastify/dist/ReactToastify.css";
 import Router from "./router/router.jsx";
 import Navbar from "./pages/navbar/navbar.jsx";
+import Toaster from "./components/Toast/Toaster.jsx";
 import { getMe } from "./api/authApi.js";
 import { getAuthToken, setAuthSession } from "./utils/authSession.js";
 import { usePresenceSocket } from "./hooks/usePresenceSocket.js";
 import { useAuthToken } from "./hooks/useAuth.js";
-import { isFullscreenRoute } from "./router/routeConfig.js";
+import { isFullscreenRoute, isLandingRoute } from "./router/routeConfig.js";
 import "./App.css";
 
 // Logout bo'lganda tozalanadigan, foydalanuvchiga tegishli so'rov keshlari
@@ -83,25 +82,16 @@ function App() {
     });
   };
 
-  const showNavbar = !isFullscreenRoute(location.pathname);
+  const showNavbar =
+    !isFullscreenRoute(location.pathname) &&
+    !isLandingRoute(location.pathname, token);
 
   return (
     <div className="app-layout">
       <a href="#main-content" className="skip-link">
         Asosiy kontentga o'tish
       </a>
-      <ToastContainer
-        position="top-right"
-        autoClose={3000}
-        newestOnTop
-        closeOnClick
-        pauseOnFocusLoss
-        draggable
-        pauseOnHover
-        theme="colored"
-        limit={3}
-        style={{ zIndex: 999999 }}
-      />
+      <Toaster />
       {showNavbar && (
         <Navbar isCollapsed={isCollapsed} onToggle={toggleSidebar} />
       )}

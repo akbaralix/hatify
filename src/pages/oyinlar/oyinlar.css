@@ -47,7 +47,7 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: var(--apple-radius);
-  background: var(--bg-card);
+  background: var(--bg-muted);
   animation: ui-fade-up 0.5s var(--ease-out) backwards;
   animation-delay: var(--delay, 0ms);
 }

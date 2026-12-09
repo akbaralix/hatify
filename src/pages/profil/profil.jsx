@@ -29,7 +29,8 @@ import {
   Users,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "react-toastify";
+import { toast } from "../../components/Toast/toast.js";
+import ProBadge from "../../components/ProBadge/ProBadge.jsx";
 import ModalOverlay from "../../components/ModalOverlay";
 import PageLoader from "../../components/PageLoader/PageLoader.jsx";
 import "./profil.css";
@@ -547,6 +548,7 @@ function Profil() {
 
   const profileData = {
     name: fullName,
+    isPro: Boolean(u?.isPro),
     // Faqat serverdan kelgan haqiqiy username (URL dagi matn ishlatilmaydi)
     username:
       u?.username ||
@@ -846,7 +848,10 @@ function Profil() {
           <div className="profile-main-details">
             <div className="profile-user-headline">
               <div className="profile-name-group">
-                <h1 className="profile-fullname">{profileData.name}</h1>
+                <h1 className="profile-fullname">
+                  {profileData.name}
+                  {profileData.isPro && <ProBadge />}
+                </h1>
                 {profileData.username && (
                   <span className="profile-handle">
                     @{profileData.username}

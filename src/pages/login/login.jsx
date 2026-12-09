@@ -4,7 +4,7 @@ import { FaTelegram, FaSpinner } from "react-icons/fa";
 import { MdAddAPhoto } from "react-icons/md";
 import { FcGoogle } from "react-icons/fc";
 import { IoIosArrowBack } from "react-icons/io";
-import { toast } from "react-toastify";
+import { toast } from "../../components/Toast/toast.js";
 import {
   initTelegramSession,
   checkTelegramSession,

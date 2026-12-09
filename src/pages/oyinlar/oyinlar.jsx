@@ -7,7 +7,7 @@ import {
   TbSquareCheck,
   TbWheel,
 } from "react-icons/tb";
-import { toast } from "react-toastify";
+import { toast } from "../../components/Toast/toast.js";
 import quiz from "../../assets/game/quiz.jpg";
 import baraban from "../../assets/game/baraban.jpg";
 import arvoh from "../../assets/game/arvoh.jpg";

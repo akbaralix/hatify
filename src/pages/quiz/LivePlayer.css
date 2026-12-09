@@ -90,12 +90,22 @@
 }
 
 /* ==================== 1. JOIN SCREEN ==================== */
+/*
+ * Sahifa foni har doim to'q, shuning uchun ranglar mavzu (light/dark)
+ * o'zgaruvchilariga bog'lanmaydi — ikkala rejimda ham bir xil ko'rinadi.
+ */
 .player-join-container {
+  --join-primary: #6161ff;
+  --join-primary-hover: #5555df;
+  --join-danger: #ff8a8a;
+  --join-muted: rgba(255, 255, 255, 0.6);
+
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
@@ -105,19 +115,13 @@
   max-width: 400px;
   text-align: center;
   box-sizing: border-box;
+  animation: join-fade-up 0.35s var(--ease-out) both;
 }
 
 .player-join-card img {
   height: 60px;
+  width: auto;
   margin: 0 auto 40px auto;
-}
-
-.join-error-text {
-  color: var(--color-danger-dark);
-  padding: 10px 16px;
-  font-size: var(--font-sm);
-  margin-bottom: 16px;
-  text-align: left;
 }
 
 .player-join-form {
@@ -130,57 +134,253 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
 }
 
 .join-input-group label {
   font-size: var(--font-xs);
   font-weight: 600;
-  color: var(--text-white);
+  color: #ffffff;
   letter-spacing: 0.5px;
 }
 
 .join-input-group input {
   width: 100%;
-  padding: 13px 16px;
+  height: 52px;
+  padding: 0 16px;
   border-radius: 12px;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
-  background: #ffffffdd;
+  border: 1.5px solid transparent;
+  background: #ffffff;
   color: #323338;
-  font-size: var(--font-base);
+  /* 16px — iOS'da maydonga bosilganda sahifa avtomatik kattalashmasligi uchun */
+  font-size: 16px;
+  font-weight: 500;
   outline: none;
   box-sizing: border-box;
   font-family: inherit;
-  transition: all var(--transition-fast);
+  transition:
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast),
+    opacity var(--transition-fast);
+}
+
+.join-input-group input::placeholder {
+  color: #9a9caa;
+  font-weight: 400;
 }
 
 .join-input-group input:focus {
-  border-color: var(--tg-cyan);
-  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.25);
+  border-color: var(--join-primary);
+  box-shadow: 0 0 0 4px rgba(97, 97, 255, 0.35);
+}
+
+.join-input-group input:disabled {
+  opacity: 0.75;
+}
+
+/* PIN: katta, markazda, raqamlar orasida bo'shliq */
+.join-input-group .join-pin-input {
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  font-variant-numeric: tabular-nums;
+}
+
+.join-input-group .join-pin-input::placeholder {
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.join-input-group input.has-error {
+  border-color: #ff6b6b;
+  box-shadow: 0 0 0 4px rgba(255, 107, 107, 0.25);
+  animation: join-shake 0.35s ease;
+}
+
+.join-error-text {
+  margin: 0;
+  font-size: var(--font-sm);
+  line-height: 1.4;
+  text-align: left;
+}
+
+.join-error-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--join-danger);
+  font-weight: 500;
+}
+
+.join-error-text svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  font-size: 14px;
 }
 
 .player-enter-btn {
-  background: var(--primary);
-  color: var(--text-white);
-  border: 1.5px solid var(--primary);
-  padding: 14px 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  background: var(--join-primary);
+  color: #ffffff;
+  border: 1.5px solid var(--join-primary);
+  padding: 12px 20px;
   border-radius: var(--radius-pill);
-  font-size: var(--font-base);
+  font-size: var(--font-lg);
   font-weight: 600;
   cursor: pointer;
-  margin-top: 6px;
+  margin-top: 4px;
   box-shadow: var(--glass-shadow);
-  transition: all var(--transition-fast);
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    transform var(--transition-fast),
+    opacity var(--transition-fast);
   font-family: inherit;
 }
 
 .player-enter-btn:hover:not(:disabled) {
-  background: var(--primary-hover);
+  background: var(--join-primary-hover);
+  border-color: var(--join-primary-hover);
+}
+
+.player-enter-btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .player-enter-btn:disabled {
-  opacity: 0.9;
+  opacity: 0.8;
+  cursor: progress;
+}
+
+.join-btn-spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: join-spin 0.7s linear infinite;
+}
+
+/* Ikkinchi darajali amal: "Bosh sahifaga qaytish" / "Kodni o'zgartirish" */
+.join-secondary-btn {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--join-muted);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: none;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.join-secondary-btn svg {
+  font-size: 12px;
+}
+
+.join-secondary-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.join-secondary-btn:disabled {
+  opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* Ism bosqichi: qaysi o'yinga kirilayotgani */
+.join-game-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.join-pin-chip {
+  padding: 5px 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #d9d4ff;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.join-quiz-title {
+  margin: 0;
+  color: #ffffff;
+  font-size: var(--font-xl);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+@keyframes join-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes join-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-5px);
+  }
+  40%,
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+@keyframes join-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-join-card,
+  .join-input-group input.has-error {
+    animation: none;
+  }
+}
+
+/* Past ekranlar (kichik telefonlar, klaviatura ochiq) */
+@media (max-height: 680px) {
+  .player-join-card {
+    padding-top: 16px;
+    padding-bottom: 16px;
+  }
+  .player-join-card img {
+    height: 50px;
+    margin-bottom: 28px;
+  }
 }
 
 /* --- Lobby Name Inline Edit with Pen Icon --- */
@@ -1332,6 +1532,8 @@
 }
 
 .player-options-grid.icons-only .btn-shape-icon,
-.player-options-grid.icons-only .player-option-btn.true-false-btn .btn-shape-icon {
+.player-options-grid.icons-only
+  .player-option-btn.true-false-btn
+  .btn-shape-icon {
   font-size: clamp(56px, 14vw, 96px);
 }

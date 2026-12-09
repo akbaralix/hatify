@@ -359,7 +359,7 @@ export async function getPublicQuizGames(req, res) {
         .select("-questions")
         .populate(
           "host",
-          "firstName lastName username telegramUsername profilePic",
+          "firstName lastName username telegramUsername profilePic isPro proUntil",
         )
         .sort({ playCount: -1, createdAt: -1 })
         .limit(PUBLIC_QUIZZES_LIMIT)

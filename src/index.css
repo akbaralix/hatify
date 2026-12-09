@@ -151,7 +151,7 @@
   /* Tugmalar uchun glass soyasi (faqat dark mode'da qo'llanadi) */
   --button-glass-shadow: none;
 
-  /* Telegram sozlamalari uslubidagi ikonka plitkalari (light mode) */
+  /* Telegram uslubidagi ikonka plitkalari — ikkala mavzuda ham bir xil */
   --tile-violet: linear-gradient(180deg, #8a8aff 0%, #6161ff 100%);
   --tile-green: linear-gradient(180deg, #72d376 0%, #4cb551 100%);
   --tile-blue: linear-gradient(180deg, #5ebdff 0%, #2a9dfb 100%);
@@ -241,7 +241,7 @@
 
   --color-warning: #e3a33b;
   --color-warning-dark: #c98b25;
-  --color-warning-bg: #2e2618;
+  --color-warning-bg: #ffb637;
   --color-warning-border: #554222;
 
   --color-info: #a395f0;
@@ -278,30 +278,27 @@ html[data-theme="dark"]
 }
 
 /*
- * Light mode: ikonka plitkalari Telegram sozlamalaridagi kabi — rangli
- * gradient fon, oq ikonka, chegarasiz. Barcha qoidalar bir xil
- * spetsifiklikda (0,3,1), shuning uchun pastdagi rang variantlari
- * asosiy binafsha qoidani bosib o'tadi.
+ * Ikonka plitkalari — Telegram sozlamalaridagi kabi: har biri o'z rangidagi
+ * yengil gradient fon, oq ikonka, chegarasiz. Light va dark mode'da bir xil.
+ * "html" prefiksi sahifa CSS'idagi asosiy qoidalarni bosib o'tish uchun.
  */
-html:not([data-theme="dark"])
-  :is(
+html :is(
     .empty-state__icon,
     .ommaviy-header-icon,
     .ommaviy-section-icon,
     .ommaviy-mode-icon-box,
     .ai-icon-bubble,
-    .profile-section-icon-box,
     .empty-tab-icon-box,
-    .quiz-mode-icon-box,
-    .card-games .home-card-icon
-  ) {
+    .quiz-mode-icon-box
+  ),
+html .card-games .home-card-icon {
   background: var(--tile-violet);
   color: #ffffff;
   border-color: transparent;
 }
 
-html:not([data-theme="dark"])
-  :is(
+html .profile-section-icon-box,
+html :is(
     .ommaviy-section-icon.community,
     .ommaviy-mode-icon-box.mode-tf,
     .quiz-mode-icon-box.mode-tf
@@ -311,40 +308,38 @@ html:not([data-theme="dark"])
   border-color: transparent;
 }
 
-html:not([data-theme="dark"])
-  :is(.ommaviy-mode-icon-box.mode-mixed, .quiz-mode-icon-box.mode-mixed) {
+html :is(.ommaviy-mode-icon-box.mode-mixed, .quiz-mode-icon-box.mode-mixed) {
   background: var(--tile-blue);
   color: #ffffff;
   border-color: transparent;
 }
 
-html:not([data-theme="dark"])
-  :is(
+html :is(
     .profile-section-icon-box.baraban-section-icon,
-    .quiz-mode-icon-box.mode-baraban,
-    .card-ratings .home-card-icon,
-    .winner-trophy-icon
-  ) {
+    .quiz-mode-icon-box.mode-baraban
+  ),
+html .card-ratings .home-card-icon,
+html .winner-trophy-icon {
   background: var(--tile-orange);
   color: #ffffff;
   border-color: transparent;
 }
 
-html:not([data-theme="dark"])
-  :is(.empty-state--danger .empty-state__icon, .error-boundary__icon) {
+html .empty-state--danger .empty-state__icon,
+html .error-boundary__icon {
   background: var(--tile-red);
   color: #ffffff;
   border-color: transparent;
 }
 
-html:not([data-theme="dark"]) .ommaviy-state-icon {
+html .ommaviy-state-icon {
   background: var(--tile-gray);
   color: #ffffff;
   border-color: transparent;
 }
 
 /* O'yin kartalari: har bir o'yinning o'z rangi (--accent) asosida */
-html:not([data-theme="dark"]) .game-card .game-card__icon {
+html .game-card .game-card__icon {
   background: linear-gradient(
     180deg,
     color-mix(in srgb, var(--accent) 72%, #ffffff) 0%,
@@ -416,8 +411,7 @@ html[data-theme="dark"]
     .badge-tag:not(.wrong),
     .nav-step-btn.add,
     .opt-radio-btn.selected,
-    .play-opt-btn.is-correct-answer .opt-char,
-    .ommaviy-section-icon.community
+    .play-opt-btn.is-correct-answer .opt-char
   ) {
   background: #3a8f3d;
   border-color: #3a8f3d;
@@ -440,12 +434,6 @@ html[data-theme="dark"] .reyting-page .empty-icon {
 
 html[data-theme="dark"] .top3-xp-pill {
   color: #fbbf24;
-}
-
-html[data-theme="dark"] .ommaviy-mode-icon-box.mode-mixed {
-  background: #16314a;
-  color: #5fb8f0;
-  border-color: #23506f;
 }
 
 html[data-theme="dark"] .ommaviy-mode-label.mode-mixed {
@@ -615,7 +603,7 @@ img {
 /* Animatsiyalarni kamaytirishni so'ragan foydalanuvchilar uchun */
 /*
  * Eslatma: bu yerda global `* { transition/animation-duration: 0.01ms }` ishlatilmaydi —
- * u hover/transition effektlarini butunlay o'chirib, react-toastify progress-bar
+ * u hover/transition effektlarini butunlay o'chirib, toast vaqt halqasi
  * animatsiyasini ham buzardi (toast darhol yopilib qolardi). Faqat sahifa scroll'i
  * va kirish animatsiyalari yumshatiladi.
  */
@@ -812,10 +800,3 @@ img {
   }
 }
 
-/* Toast bildirishnomalarini dizayn tizimiga moslash */
-.Toastify__toast {
-  border-radius: var(--radius-md);
-  font-family: var(--font-family-base), sans-serif;
-  font-size: var(--font-base);
-  box-shadow: var(--shadow-lg);
-}

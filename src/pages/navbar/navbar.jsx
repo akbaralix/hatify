@@ -2,12 +2,13 @@ import { VscLayoutSidebarLeftOff, VscLayoutSidebarLeft } from "react-icons/vsc";
 import { NavLink } from "react-router-dom";
 import { GoHome, GoTrophy, GoPerson } from "react-icons/go";
 import { IoGameControllerOutline, IoGlobeOutline } from "react-icons/io5";
-import logo from "../../assets/hatify-logo.png";
+import defaultAvatar from "../../assets/user.jpg";
 import logoOnDark from "../../assets/logo-oq.png";
 import logoOnLight from "../../assets/logo-qora.png";
 import { useTheme } from "../../theme/theme.js";
 import { useAuthUser } from "../../hooks/useAuth.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
+import ProBadge from "../../components/ProBadge/ProBadge.jsx";
 import "./navbar.css";
 
 const NAV_ITEMS = [
@@ -19,16 +20,17 @@ const NAV_ITEMS = [
 ];
 
 function getDisplayUser(user) {
-  if (!user) return { profilePic: logo, name: "Profil" };
+  if (!user) return { profilePic: defaultAvatar, name: "Profil", isPro: false };
   return {
-    profilePic: user.profilePic || logo,
+    profilePic: user.profilePic || defaultAvatar,
+    isPro: Boolean(user.isPro),
     name: user.firstName || (user.name ? user.name.split(" ")[0] : "Profil"),
   };
 }
 
 function handleAvatarError(e) {
   e.currentTarget.onerror = null;
-  e.currentTarget.src = logo;
+  e.currentTarget.src = defaultAvatar;
 }
 
 function Navbar({ isCollapsed, onToggle }) {
@@ -96,7 +98,12 @@ function Navbar({ isCollapsed, onToggle }) {
                 onError={handleAvatarError}
               />
             </div>
-            {!isCollapsed && <span className="navbar-user-name">{user.name}</span>}
+            {!isCollapsed && (
+              <span className="pro-name">
+                <span className="navbar-user-name">{user.name}</span>
+                {user.isPro && <ProBadge />}
+              </span>
+            )}
           </NavLink>
         </div>
       </aside>

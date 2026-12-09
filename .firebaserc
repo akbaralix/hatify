@@ -1,6 +1,6 @@
 {
   "projects": {
-    "default": "hatify",
+    "default": "hatify-uz",
     "production": "hatify-uz"
   },
   "targets": {},

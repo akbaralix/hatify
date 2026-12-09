@@ -1,4 +1,4 @@
-import User from "../db/User/User.js";
+import User, { hasActivePro } from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import { listMemoryUsers } from "../db/memoryStore.js";
 import { calculateUserRank } from "./authController.js";
@@ -10,7 +10,7 @@ const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 200;
 
 const LEADERBOARD_FIELDS =
-  "firstName lastName username telegramUsername profilePic xp solvedQuizzes studyPlace course createdAt";
+  "firstName lastName username telegramUsername profilePic isPro proUntil xp solvedQuizzes studyPlace course createdAt";
 
 function compareUsers(a, b) {
   if ((b.xp || 0) !== (a.xp || 0)) return (b.xp || 0) - (a.xp || 0);
@@ -29,6 +29,7 @@ function toRatingEntry(u, rank) {
     name,
     username,
     profilePic: u.profilePic,
+    isPro: hasActivePro(u),
     xp: u.xp || 0,
     level: calculateLevel(u.xp || 0),
     solvedQuizzes: u.solvedQuizzes || 0,

@@ -28,7 +28,7 @@ import {
   FaPowerOff,
   FaLink,
 } from "react-icons/fa";
-import { toast } from "react-toastify";
+import { toast } from "../../components/Toast/toast.js";
 import { sfx } from "../../utils/soundEffects.js";
 import { getCurrentUserId } from "../../utils/authSession.js";
 import { endGameSession } from "../../api/quizApi.js";

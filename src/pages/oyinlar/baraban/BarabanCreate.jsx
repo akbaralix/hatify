@@ -14,7 +14,7 @@ import {
   IoCreateOutline,
   IoShuffleOutline,
 } from "react-icons/io5";
-import { toast } from "react-toastify";
+import { toast } from "../../../components/Toast/toast.js";
 import SpinWheel from "./SpinWheel.jsx";
 import {
   ACTIVE_BARABAN_KEY,

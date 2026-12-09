@@ -7,7 +7,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import { resolveApiUrl } from "../../config/env.js";
-import { toast } from "react-toastify";
+import { toast } from "../../components/Toast/toast.js";
 import {
   IoArrowBack,
   IoChevronDown,

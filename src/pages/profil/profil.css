@@ -1106,7 +1106,7 @@
   padding: 9px 11px;
   border: none;
   border-radius: 8px;
-  background: transparent;
+  background: var(--primary-light);
   color: var(--text-primary);
   font-size: 13px;
   font-weight: 500;
@@ -1750,12 +1750,6 @@
 
 :root[data-theme="dark"] .cancel-btn:hover {
   background: var(--bg-hover);
-}
-
-:root[data-theme="dark"] .quiz-mode-icon-box.mode-mixed {
-  background: #16314a;
-  color: #5fb8f0;
-  border-color: #23506f;
 }
 
 :root[data-theme="dark"] .quiz-mode-label.mode-mixed {

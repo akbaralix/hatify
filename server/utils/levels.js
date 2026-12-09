@@ -1,4 +1,5 @@
 const LEVELS = [
+  [50000, "Eplab bo'mayabdi 😎"],
   [15000, "Grandmaster 🏆"],
   [10000, "Akademik 🎓"],
   [6000, "Master 🌟"],
