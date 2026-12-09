@@ -19,7 +19,6 @@
 .builder-header {
   background: var(--surface-glass);
   backdrop-filter: saturate(180%) blur(14px);
-  -webkit-backdrop-filter: saturate(180%) blur(14px);
   border-bottom: 1px solid var(--border-color);
   padding: 10px 20px;
   display: flex;

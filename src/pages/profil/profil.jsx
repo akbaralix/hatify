@@ -253,6 +253,7 @@ function Profil() {
 
   // Profil rasmini tanlash modali
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const photoContainerRef = useRef(null);
 
@@ -674,8 +675,12 @@ function Profil() {
     });
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+    // Yo'ldagi /me so'rovlari natijasi sessiyani qayta tiklamasligi uchun bekor qilinadi
+    await queryClient.cancelQueries();
+    await logout();
     queryClient.clear();
     toast.info("Tizimdan chiqdingiz.");
     navigate("/login");
@@ -847,6 +852,7 @@ function Profil() {
                       type="button"
                       className="profile-btn btn-logout"
                       onClick={handleLogout}
+                      disabled={isLoggingOut}
                       title="Chiqish"
                     >
                       <FaSignOutAlt />

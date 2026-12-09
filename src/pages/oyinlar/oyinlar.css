@@ -89,7 +89,6 @@
   letter-spacing: -0.005em;
   border-radius: var(--radius-pill);
   backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
 
 .game-card__category {

@@ -18,13 +18,24 @@ export function extractCookieTokenFromHeader(rawCookie) {
   return null;
 }
 
-export function extractRequestToken(req) {
+/**
+ * So'rovdagi token va uning manbasi: "header" (Authorization: Bearer) yoki "cookie".
+ * Token bo'lmasa — { token: null, source: null }.
+ */
+export function extractRequestTokenWithSource(req) {
   const authHeader = req?.headers?.authorization;
   if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
     const token = authHeader.slice(7).trim();
-    if (token) return token;
+    if (token) return { token, source: "header" };
   }
-  return extractCookieTokenFromHeader(req?.headers?.cookie);
+  const cookieToken = extractCookieTokenFromHeader(req?.headers?.cookie);
+  return cookieToken
+    ? { token: cookieToken, source: "cookie" }
+    : { token: null, source: null };
+}
+
+export function extractRequestToken(req) {
+  return extractRequestTokenWithSource(req).token;
 }
 
 export function extractSocketToken(socket) {

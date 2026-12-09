@@ -35,6 +35,7 @@
 }
 
 .login-logo-img {
+  position: relative;
   height: auto;
   width: 150px;
   margin: 0 auto 10px auto;
