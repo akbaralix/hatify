@@ -70,39 +70,7 @@ import {
 } from "../oyinlar/baraban/barabanUtils.js";
 
 import userPic from "../../assets/user.jpg";
-import coverCosmicWaves from "../../assets/images/cover_cosmic_waves_1795791495161.jpg";
-import coverLibraryDusk from "../../assets/images/cover_library_dusk_1795791495760.jpg";
-import coverIndigoPeaks from "../../assets/images/cover_indigo_peaks_1795791496631.jpg";
-import coverStudioPrisms from "../../assets/images/cover_studio_prisms_1795791497263.jpg";
 
-const COVER_BANNERS = [
-  {
-    id: "cosmic-waves",
-    label: "Koinot to'lqinlari",
-    src: coverCosmicWaves,
-  },
-  {
-    id: "library-dusk",
-    label: "Tungi kutubxona",
-    src: coverLibraryDusk,
-  },
-  {
-    id: "indigo-peaks",
-    label: "Tog' ufq chizig'i",
-    src: coverIndigoPeaks,
-  },
-  {
-    id: "studio-prisms",
-    label: "Geometrik prizmalar",
-    src: coverStudioPrisms,
-  },
-];
-
-const DEFAULT_COVER_ID = "cosmic-waves";
-
-const resolveCoverBanner = (coverId) => {
-  return COVER_BANNERS.find((item) => item.id === coverId) || COVER_BANNERS[0];
-};
 
 const SAFE_IMAGE_DATA_URL_RE =
   /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
@@ -282,7 +250,6 @@ function Profil() {
   });
   const [editBio, setEditBio] = useState("");
   const [editProfilePic, setEditProfilePic] = useState("");
-  const [editCoverImage, setEditCoverImage] = useState(DEFAULT_COVER_ID);
 
   // Profil rasmini tanlash modali
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
@@ -555,8 +522,6 @@ function Profil() {
       u?.telegramUsername ||
       (isMe ? currentLoggedUser?.username || "" : ""),
     profilePic: formatAvatarUrl(u?.profilePic),
-    coverImage: resolveCoverBanner(u?.coverImage).id,
-    coverSrc: resolveCoverBanner(u?.coverImage).src,
     bio: u?.bio,
     studyPlace: studyPlaceType,
     studyLabel: `${studyLabel} ${studyCourseText}`.trim(),
@@ -678,7 +643,6 @@ function Profil() {
     setUsernameStatus({ loading: false, available: null, message: "" });
     setEditBio(profileData.bio || "");
     setEditProfilePic(profileData.profilePic || DEFAULT_AVATAR_IMAGES[0] || userPic);
-    setEditCoverImage(profileData.coverImage || DEFAULT_COVER_ID);
     setIsEditModalOpen(true);
   };
 
@@ -707,7 +671,6 @@ function Profil() {
       username: trimmedUsername,
       bio: editBio.trim(),
       profilePic: editProfilePic,
-      coverImage: editCoverImage,
     });
   };
 
@@ -805,27 +768,6 @@ function Profil() {
     <div className="profile-page">
       {/* Profile Header Card */}
       <div className="profile-card">
-        <div className="profile-cover-banner">
-          <img
-            src={profileData.coverSrc}
-            alt="Profil muqovasi"
-            className="profile-cover-img"
-            referrerPolicy="no-referrer"
-          />
-          <div className="profile-cover-overlay" />
-          {isMe && (
-            <button
-              type="button"
-              className="profile-cover-edit-btn"
-              onClick={handleOpenEdit}
-              title="Muqovani o'zgartirish"
-            >
-              <MdAddAPhoto />
-              <span>Muqova</span>
-            </button>
-          )}
-        </div>
-
         <div className="profile-header-body">
           <div className="profile-avatar-container">
             <div
@@ -1427,38 +1369,6 @@ function Profil() {
                 >
                   <MdAddAPhoto /> Rasmni o'zgartirish
                 </button>
-              </div>
-
-              <div className="form-field">
-                <label>Profil muqovasi (Banner)</label>
-                <div className="cover-picker-grid">
-                  {COVER_BANNERS.map((cover) => {
-                    const isSelected = editCoverImage === cover.id;
-                    return (
-                      <button
-                        key={cover.id}
-                        type="button"
-                        className={`cover-picker-option ${isSelected ? "selected" : ""}`}
-                        onClick={() => setEditCoverImage(cover.id)}
-                        aria-pressed={isSelected}
-                      >
-                        <img
-                          src={cover.src}
-                          alt={cover.label}
-                          referrerPolicy="no-referrer"
-                        />
-                        <span className="cover-picker-label">
-                          {cover.label}
-                        </span>
-                        {isSelected && (
-                          <span className="cover-picker-check">
-                            <IoCheckmark />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
               <div className="form-field">

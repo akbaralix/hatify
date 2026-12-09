@@ -165,7 +165,6 @@ export function saveMemoryUser(userData) {
     username: "",
     telegramUsername: "",
     profilePic: "",
-    coverImage: "cosmic-waves",
     isPro: false,
     proUntil: null,
     createdAt: existing?.createdAt || now,
