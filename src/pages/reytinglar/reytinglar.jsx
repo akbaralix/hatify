@@ -14,6 +14,7 @@ import { getRatings } from "../../api/ratingApi.js";
 import { useAuthUser } from "../../hooks/useAuth.js";
 import EmptyState from "../../components/EmptyState/EmptyState.jsx";
 import "./reytinglar.css";
+import ProBadge from "../../components/ProBadge/ProBadge.jsx";
 
 const PODIUM_META = {
   1: { tone: "gold", label: "G'olib", Icon: GoTrophy },
@@ -79,7 +80,16 @@ function PodiumItem({ user, rank, clickableProps }) {
           />
           <div className={`podium-rank-badge ${tone}`}>{rank}</div>
         </div>
-        <h3 className="podium-user-name">{user.name}</h3>
+        <h3 className="podium-user-name">
+          {user.isPro ? (
+            <span className="pro-name">
+              <span className="pro-name-text">{user.name}</span>
+              <ProBadge />
+            </span>
+          ) : (
+            user.name
+          )}
+        </h3>
         {user.username && (
           <span className="podium-user-handle">@{user.username}</span>
         )}
@@ -121,6 +131,7 @@ function LeaderboardRow({ user, isMe, clickableProps, className = "" }) {
         <div className="user-text-info">
           <div className="user-title-row">
             <span className="user-realname">{user.name}</span>
+            {user.isPro && <ProBadge className="pro-badge--flush" />}
             {isMe && <span className="you-pill">Siz</span>}
           </div>
           <span className="user-subhandle">

@@ -4,11 +4,12 @@ import ProtectedRoute from "../components/ProtectedRoute/ProtectedRoute.jsx";
 import ErrorBoundary from "../components/ErrorBoundary/ErrorBoundary.jsx";
 import PageLoader from "../components/PageLoader/PageLoader.jsx";
 import { useAuthToken } from "../hooks/useAuth.js";
-import { isFullscreenRoute } from "./routeConfig.js";
+import { isFullscreenRoute, isLandingRoute } from "./routeConfig.js";
 
 // Har bir sahifa alohida chunk sifatida yuklanadi — dastlabki JS hajmi keskin kamayadi
 const Login = lazy(() => import("../pages/login/login.jsx"));
 const Home = lazy(() => import("../pages/home/home.jsx"));
+const Landing = lazy(() => import("../pages/landing/landing.jsx"));
 const Profil = lazy(() => import("../pages/profil/profil.jsx"));
 const Reytinglar = lazy(() => import("../pages/reytinglar/reytinglar.jsx"));
 const QuizBuilder = lazy(() => import("../pages/quiz/QuizBuilder.jsx"));
@@ -53,14 +54,16 @@ function LoginRoute() {
 function Router() {
   const token = useAuthToken();
   const location = useLocation();
-  const isFullScreen = isFullscreenRoute(location.pathname);
+  const isFullScreen =
+    isFullscreenRoute(location.pathname) ||
+    isLandingRoute(location.pathname, token);
 
   return (
     <ErrorBoundary resetKey={location.pathname}>
       <Suspense fallback={<PageLoader fullScreen={isFullScreen} />}>
         <Routes>
           <Route path="/login" element={<LoginRoute />} />
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={token ? <Home /> : <Landing />} />
           <Route path="/ommaviy" element={<Ommaviy />} />
           <Route path="/live" element={<LivePlayer />} />
           <Route path="/live/:pin" element={<LivePlayer />} />

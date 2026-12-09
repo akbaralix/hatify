@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import confetti from "canvas-confetti";
 import { motion } from "framer-motion";
 import {
@@ -58,7 +58,7 @@ const QUIZ_AVATARS = [
 
 import { joinByPin } from "../../api/quizApi.js";
 import { sfx } from "../../utils/soundEffects.js";
-import { toast } from "react-toastify";
+import { toast } from "../../components/Toast/toast.js";
 import LiveCountdown from "./countdown.jsx";
 import LiveReactions from "./LiveReactions.jsx";
 import StreakBadge from "./StreakBadge.jsx";
@@ -864,9 +864,7 @@ export default function LivePlayer() {
     try {
       const res = await joinByPin(cleanPin);
       if (!res || !res.sessionId) {
-        const msg = "Bunday kodli faol o'yin topilmadi!";
-        setErrorMsg(msg);
-        toast.error(msg);
+        setErrorMsg("Bunday kodli faol o'yin topilmadi!");
         setIsVerifyingPin(false);
         return;
       }
@@ -875,11 +873,19 @@ export default function LivePlayer() {
       setJoinStep("name");
       setIsVerifyingPin(false);
     } catch (err) {
-      const msg = err.message || "Bunday kodli faol o'yin topilmadi!";
-      setErrorMsg(msg);
-      toast.error(msg);
+      setErrorMsg(err.message || "Bunday kodli faol o'yin topilmadi!");
       setIsVerifyingPin(false);
     }
+  };
+
+  // Ism bosqichidan PIN bosqichiga qaytish (kod noto'g'ri bo'lsa yoki boshqa o'yinga kirish uchun)
+  const handleChangePin = () => {
+    setErrorMsg("");
+    setSessionId(null);
+    setQuizTitle("");
+    setIsJoining(false);
+    setJoinStep("pin");
+    if (urlPin) navigate("/live", { replace: true });
   };
 
   // Bosqich 2: Ism kiritilgandan so'ng o'yinga ulanish
@@ -901,9 +907,7 @@ export default function LivePlayer() {
       if (!targetSessionId) {
         const res = await joinByPin(pin.trim());
         if (!res || !res.sessionId) {
-          const msg = "Bunday o'yin topilmadi!";
-          setErrorMsg(msg);
-          toast.error(msg);
+          setErrorMsg("Bunday o'yin topilmadi!");
           setIsJoining(false);
           return;
         }
@@ -920,9 +924,7 @@ export default function LivePlayer() {
         profilePicToUse: profilePic,
       });
     } catch (err) {
-      const msg = err.message || "Ulanishda xatolik yuz berdi";
-      setErrorMsg(msg);
-      toast.error(msg);
+      setErrorMsg(err.message || "Ulanishda xatolik yuz berdi");
       setIsJoining(false);
     }
   };
@@ -955,6 +957,7 @@ export default function LivePlayer() {
 
   // URL orqali kirilganda va sessiyani qayta tiklash
   useEffect(() => {
+    let cancelled = false;
     const saved = readSavedLivePlayer();
 
     if (
@@ -1030,12 +1033,28 @@ export default function LivePlayer() {
           });
       } else {
         setJoinStep("name");
+        joinByPin(cleanPin)
+          .then((res) => {
+            if (cancelled) return;
+            if (res && res.sessionId) {
+              applyPinLookup(res);
+            } else {
+              setErrorMsg("Bunday kodli faol o'yin topilmadi!");
+              setJoinStep("pin");
+            }
+          })
+          .catch((err) => {
+            if (cancelled) return;
+            setErrorMsg(err.message || "Bunday kodli faol o'yin topilmadi!");
+            setJoinStep("pin");
+          });
       }
     } else {
       setJoinStep("pin");
     }
 
     return () => {
+      cancelled = true;
       clearQuestionTimer();
       clearCountdownFallback();
       if (socketRef.current) {
@@ -1159,55 +1178,127 @@ export default function LivePlayer() {
       {/* ==================== 1. JOIN SCREEN ==================== */}
       {playerState === "join" && (
         <div className="player-join-container">
-          <div className="player-join-card">
+          <div className="player-join-card" key={joinStep}>
             <img src={hatifyLogo} alt="Hatify" />
             {joinStep === "pin" ? (
-              <form onSubmit={handlePinSubmit} className="player-join-form">
+              <form
+                onSubmit={handlePinSubmit}
+                className="player-join-form"
+                noValidate
+              >
                 <div className="join-input-group">
-                  <label>O'YIN KODI (PIN)</label>
+                  <label htmlFor="join-pin-input">O'YIN KODI (PIN)</label>
                   <input
-                    type="number"
+                    id="join-pin-input"
+                    className={`join-pin-input ${errorMsg ? "has-error" : ""}`}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
                     placeholder="Kodni kiritish"
                     value={pin}
-                    onChange={(e) => setPin(e.target.value)}
+                    onChange={(e) => {
+                      setPin(e.target.value.replace(/\D/g, ""));
+                      if (errorMsg) setErrorMsg("");
+                    }}
                     maxLength={10}
+                    disabled={isVerifyingPin}
+                    aria-invalid={Boolean(errorMsg)}
+                    aria-describedby={errorMsg ? "join-error" : undefined}
                     autoFocus
-                    required
                   />
+                  {errorMsg && (
+                    <p id="join-error" className="join-error-text" role="alert">
+                      <FaTimesCircle aria-hidden="true" />
+                      {errorMsg}
+                    </p>
+                  )}
                 </div>
 
                 <button
                   type="submit"
                   className="player-enter-btn"
                   disabled={isVerifyingPin}
+                  aria-busy={isVerifyingPin}
                 >
-                  {isVerifyingPin ? "Tekshirilmoqda..." : "Qo'shilish"}
+                  {isVerifyingPin ? (
+                    <>
+                      <span className="join-btn-spinner" aria-hidden="true" />
+                      Tekshirilmoqda
+                    </>
+                  ) : (
+                    "Qo'shilish"
+                  )}
                 </button>
-                {errorMsg && <div className="join-error-text">{errorMsg}</div>}
+
+                <Link to="/" className="join-secondary-btn no-glass">
+                  <FaArrowLeft aria-hidden="true" />
+                  Bosh sahifaga qaytish
+                </Link>
               </form>
             ) : (
-              <form onSubmit={handleNameSubmit} className="player-join-form">
-                {errorMsg && <div className="join-error-text">{errorMsg}</div>}
+              <form
+                onSubmit={handleNameSubmit}
+                className="player-join-form"
+                noValidate
+              >
+                <div className="join-game-info">
+                  <span className="join-pin-chip">
+                    PIN: {pin.replace(/(\d{3})(?=\d)/g, "$1 ")}
+                  </span>
+                  {quizTitle && <p className="join-quiz-title">{quizTitle}</p>}
+                </div>
 
                 <div className="join-input-group">
-                  <label>SIZNING ISMINGIZ</label>
+                  <label htmlFor="join-name-input">SIZNING ISMINGIZ</label>
                   <input
+                    id="join-name-input"
+                    className={errorMsg ? "has-error" : ""}
                     type="text"
+                    autoComplete="nickname"
                     placeholder="Ismingiz yoki taxallusingiz"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      if (errorMsg) setErrorMsg("");
+                    }}
                     maxLength={30}
+                    disabled={isJoining}
+                    aria-invalid={Boolean(errorMsg)}
+                    aria-describedby={errorMsg ? "join-error" : undefined}
                     autoFocus
-                    required
                   />
+                  {errorMsg && (
+                    <p id="join-error" className="join-error-text" role="alert">
+                      <FaTimesCircle aria-hidden="true" />
+                      {errorMsg}
+                    </p>
+                  )}
                 </div>
 
                 <button
                   type="submit"
                   className="player-enter-btn"
                   disabled={isJoining}
+                  aria-busy={isJoining}
                 >
-                  {isJoining ? "Ulanmoqda..." : "Qo'shilish"}
+                  {isJoining ? (
+                    <>
+                      <span className="join-btn-spinner" aria-hidden="true" />
+                      Ulanmoqda
+                    </>
+                  ) : (
+                    "Qo'shilish"
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  className="join-secondary-btn no-glass"
+                  onClick={handleChangePin}
+                  disabled={isJoining}
+                >
+                  <FaArrowLeft aria-hidden="true" />
+                  Kodni o'zgartirish
                 </button>
               </form>
             )}

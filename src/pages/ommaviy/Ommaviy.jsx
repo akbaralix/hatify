@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { toast } from "react-toastify";
+import { toast } from "../../components/Toast/toast.js";
 import {
   Calendar,
   Eye,
@@ -20,6 +20,7 @@ import { createGameSession, getPublicQuizGames } from "../../api/quizApi.js";
 import { getAuthToken } from "../../utils/authSession.js";
 import { getGameModeMeta } from "../quiz/gameModeMeta.js";
 import "./ommaviy.css";
+import ProBadge from "../../components/ProBadge/ProBadge.jsx";
 
 const MODE_OPTIONS = [
   { id: "all", label: "Barchasi" },
@@ -48,6 +49,7 @@ function PublicQuizCard({ quiz, isStarting, onStart }) {
   } = getGameModeMeta(quiz.gameMode);
 
   const authorName = quiz.author?.name || "Hatify a'zosi";
+  const authorIsPro = Boolean(quiz.author?.isPro);
   const authorUsername = (quiz.author?.username || "").replace(/^@/, "");
   const authorAvatar = formatSafeAvatar(quiz.author?.profilePic);
   const hasAuthorProfileLink = authorUsername && authorUsername !== "user";
@@ -127,11 +129,13 @@ function PublicQuizCard({ quiz, isStarting, onStart }) {
               <User size={14} strokeWidth={2} aria-hidden="true" />
             )}
             <span>{authorName}</span>
+            {authorIsPro && <ProBadge className="pro-badge--flush" />}
           </Link>
         ) : (
           <span className="ommaviy-meta-item">
             <User size={14} strokeWidth={2} aria-hidden="true" />
             <span>{authorName}</span>
+            {authorIsPro && <ProBadge className="pro-badge--flush" />}
           </span>
         )}
       </div>

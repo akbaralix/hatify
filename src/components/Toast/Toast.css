@@ -1,0 +1,192 @@
+/* ==========================================================================
+   Telegram uslubidagi toast: to'q shaffof "pufakcha", chapda rangli ikonka,
+   o'ngda qolgan vaqtni ko'rsatuvchi halqa (bosilsa yopiladi).
+   ========================================================================== */
+
+.tg-toaster {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 1000000;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.tg-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 9px 10px 9px 10px;
+  border-radius: 14px;
+  background: rgba(24, 24, 27, 0.86);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  color: #ffffff;
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.22),
+    0 1px 2px rgba(0, 0, 0, 0.18);
+  font-family: var(--font-family-base), sans-serif;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  user-select: none;
+  touch-action: pan-y;
+  animation: tg-toast-in 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.tg-toast.is-dragging {
+  transition: none;
+}
+
+.tg-toast.is-leaving {
+  animation: tg-toast-out 0.2s ease forwards;
+}
+
+/* Dark mode'da to'q fon ustida ajralib turishi uchun biroz ochroq va chegarali */
+html[data-theme="dark"] .tg-toast {
+  background: rgba(44, 44, 48, 0.9);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+/* --- Ikonka (Telegram sozlamalaridagi kabi gradient plitka) --- */
+.tg-toast-icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 17px;
+  color: #ffffff;
+  background: var(--tile-violet);
+}
+
+.tg-toast-icon svg {
+  stroke-width: 2.6;
+}
+
+.tg-toast--success .tg-toast-icon { background: var(--tile-green); }
+.tg-toast--error .tg-toast-icon { background: var(--tile-red); }
+.tg-toast--warning .tg-toast-icon { background: var(--tile-orange); }
+.tg-toast--info .tg-toast-icon { background: var(--tile-blue); }
+
+.tg-toast--info .tg-toast-icon {
+  font-size: 24px;
+}
+
+.tg-toast-message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* --- Yopish tugmasi + vaqt halqasi --- */
+.tg-toast-close {
+  position: relative;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.tg-toast-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.tg-toast-close-x {
+  font-size: 13px;
+  stroke-width: 2.6;
+}
+
+.tg-toast-ring {
+  position: absolute;
+  inset: 3px;
+  width: 24px;
+  height: 24px;
+  transform: rotate(-90deg);
+}
+
+.tg-toast-ring circle {
+  fill: none;
+  stroke-width: 2;
+}
+
+.tg-toast-ring-track {
+  stroke: rgba(255, 255, 255, 0.18);
+}
+
+.tg-toast-ring-progress {
+  stroke: #ffffff;
+  stroke-linecap: round;
+  stroke-dashoffset: 0;
+  animation-name: tg-toast-ring;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.tg-toast-ring-progress.is-paused {
+  animation-play-state: paused;
+}
+
+/* --- Animatsiyalar --- */
+@keyframes tg-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tg-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.96);
+  }
+}
+
+@keyframes tg-toast-ring {
+  to {
+    stroke-dashoffset: var(--tg-ring-length);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tg-toast,
+  .tg-toast.is-leaving {
+    animation-duration: 0.01ms;
+  }
+}
+
+@media (max-width: 480px) {
+  .tg-toaster {
+    top: max(8px, env(safe-area-inset-top));
+    width: calc(100vw - 16px);
+  }
+
+  .tg-toast {
+    font-size: 14px;
+  }
+}

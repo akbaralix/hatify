@@ -1,3 +1,5 @@
+import { hasActivePro } from "../db/User/User.js";
+
 /** "Ism Familiya" ko'rinishidagi to'liq ism (bo'sh bo'lsa — bo'sh qator). */
 export function getFullName(user) {
   return `${user?.firstName || ""} ${user?.lastName || ""}`.trim();
@@ -17,5 +19,6 @@ export function buildQuizAuthor(hostUser, fallbackId = null) {
     name: fullName || (username ? `@${username}` : "Hatify a'zosi"),
     username,
     profilePic: hostUser?.profilePic || "",
+    isPro: hasActivePro(hostUser),
   };
 }

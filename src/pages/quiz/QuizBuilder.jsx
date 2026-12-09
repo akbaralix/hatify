@@ -23,7 +23,7 @@ import {
 } from "react-icons/io5";
 
 import { OPTION_COLORS, TRUE_FALSE_COLORS } from "./optionColors.jsx";
-import { toast } from "react-toastify";
+import { toast } from "../../components/Toast/toast.js";
 import ModalOverlay from "../../components/ModalOverlay";
 import {
   createQuizGame,

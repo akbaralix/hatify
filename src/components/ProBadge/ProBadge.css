@@ -1,0 +1,50 @@
+.pro-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 0.95em;
+  height: 0.95em;
+  min-width: 14px;
+  min-height: 14px;
+  margin-left: 0.3em;
+  vertical-align: -0.12em;
+  line-height: 0;
+  cursor: default;
+}
+
+.pro-badge svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pro-badge-shape {
+  fill: #0095f6;
+}
+
+.pro-badge-check {
+  stroke: #ffffff;
+  stroke-width: 2.4;
+}
+
+/* Belgi flex qatorda (gap bilan) turganda qo'shimcha chap bo'shliq kerak emas */
+.pro-badge--flush {
+  margin-left: 0;
+}
+
+/*
+ * Ism qisqartiriladigan (ellipsis) joylar uchun: matn qisqaradi,
+ * belgi esa doim ko'rinib turadi.
+ */
+.pro-name {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.pro-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
