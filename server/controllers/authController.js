@@ -42,6 +42,7 @@ const LOGIN_LINK_USED_RESPONSE = Object.freeze({
 function toPlainUser(user) {
   const obj = user.toObject ? user.toObject() : { ...user };
   delete obj.recentQuizSessions;
+  delete obj.coverImage; // muqova funksiyasi olib tashlangan — eski yozuvlardagi qiymat yuborilmaydi
   delete obj.__v;
   return obj;
 }
@@ -64,13 +65,6 @@ function sanitizeSelfUser(user, rank) {
   if (rank !== undefined) obj.rank = rank;
   return obj;
 }
-
-const ALLOWED_COVERS = new Set([
-  "cosmic-waves",
-  "library-dusk",
-  "indigo-peaks",
-  "studio-prisms",
-]);
 
 const generateJwtToken = (user) => {
   return jwt.sign(
@@ -510,7 +504,6 @@ export const updateProfile = async (req, res) => {
       lastName,
       username,
       profilePic,
-      coverImage,
       bio,
       studyPlace,
       course,
@@ -533,15 +526,6 @@ export const updateProfile = async (req, res) => {
         });
       }
       user.profilePic = safePic;
-    }
-    if (coverImage !== undefined) {
-      if (typeof coverImage !== "string" || !ALLOWED_COVERS.has(coverImage.trim())) {
-        return res.status(400).json({
-          success: false,
-          message: "Noto'g'ri muqova rasmi tanlandi.",
-        });
-      }
-      user.coverImage = coverImage.trim();
     }
 
     if (username !== undefined) {
