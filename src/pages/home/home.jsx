@@ -1,8 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { MdCampaign, MdNotificationsNone } from "react-icons/md";
-import { useQuery } from "@tanstack/react-query";
-import { getNotifications } from "../../api/notificationApi.js";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  getNotifications,
+  markNotificationsSeen,
+} from "../../api/notificationApi.js";
+import { removeStorageKeys } from "../../utils/storageMigration.js";
 import { GoTrophy } from "react-icons/go";
 import { IoGameControllerOutline, IoArrowForward } from "react-icons/io5";
 import { useAuthUser } from "../../hooks/useAuth.js";
@@ -43,24 +47,16 @@ const TOOLBAR_ITEMS = [
   },
 ];
 
-const NOTIF_SEEN_KEY = "hatify_notif_seen_at";
+const NOTIF_QUERY_KEY = ["siteNotifications"];
 const NOTIF_REFETCH_MS = 2 * 60 * 1000;
+const EMPTY_NOTIFICATIONS = { notifications: [], seenAt: null };
 
-function readSeenAt() {
-  try {
-    const ms = Date.parse(localStorage.getItem(NOTIF_SEEN_KEY) || "");
-    return Number.isFinite(ms) ? ms : 0;
-  } catch {
-    return 0;
-  }
-}
+// "O'qilgan" holati endi bazada saqlanadi — eski brauzer kaliti tozalanadi
+removeStorageKeys(["hatify_notif_seen_at"]);
 
-function writeSeenAt(iso) {
-  try {
-    localStorage.setItem(NOTIF_SEEN_KEY, iso);
-  } catch {
-    // storage yopiq bo'lsa "o'qilgan" holati faqat shu sessiyada saqlanadi
-  }
+function toMs(iso) {
+  const ms = Date.parse(iso || "");
+  return Number.isFinite(ms) ? ms : 0;
 }
 
 const UZ_MONTHS = ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"];
@@ -83,37 +79,51 @@ function formatNotifTime(value) {
 
 /**
  * Bildirishnomalar popoveri: admin Telegram bot orqali joylagan e'lonlar.
- * O'qilmaganlar soni qo'ng'iroqcha ustida ko'rinadi; ochilganda o'qilgan deb belgilanadi.
- * Tashqariga bosish va Escape bilan yopiladi.
+ * O'qilmaganlar soni qo'ng'iroqcha ustida ko'rinadi; ochilganda o'qilgan deb
+ * belgilanadi — bu holat foydalanuvchi akkauntiga (bazaga) yoziladi, shuning
+ * uchun barcha qurilmalarda bir xil bo'ladi. Tashqariga bosish va Escape bilan yopiladi.
  */
 function NotificationMenu() {
   const navigate = useNavigate();
   const menuRef = useRef(null);
   const buttonRef = useRef(null);
+  const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [seenAt, setSeenAt] = useState(readSeenAt);
-  // Ochilgan paytdagi "yangi" e'lonlar — ro'yxatda belgilanib turishi uchun
+  // Ochilgan paytdagi "yangi" e'lonlar — ro'yxatda belgilanib turishi uchun (faqat UI holati)
   const [highlightAfter, setHighlightAfter] = useState(0);
 
-  const { data: notifications = [] } = useQuery({
-    queryKey: ["siteNotifications"],
+  const { data = EMPTY_NOTIFICATIONS } = useQuery({
+    queryKey: NOTIF_QUERY_KEY,
     queryFn: getNotifications,
     staleTime: 60 * 1000,
     refetchInterval: NOTIF_REFETCH_MS,
     refetchOnWindowFocus: true,
   });
+  const { notifications } = data;
+  const seenAtMs = toMs(data.seenAt);
 
   const unreadCount = notifications.filter(
-    (n) => Date.parse(n.createdAt) > seenAt,
+    (n) => toMs(n.createdAt) > seenAtMs,
   ).length;
+
+  const markAllSeen = (latestIso) => {
+    // Belgi darhol yo'qoladi (optimistik), server javobini kutmaydi
+    queryClient.setQueryData(NOTIF_QUERY_KEY, (prev) => ({
+      ...(prev || EMPTY_NOTIFICATIONS),
+      seenAt: latestIso,
+    }));
+    markNotificationsSeen(latestIso).catch(() => {
+      // Saqlanmasa — serverdagi haqiqiy holat qayta yuklanadi
+      queryClient.invalidateQueries({ queryKey: NOTIF_QUERY_KEY });
+    });
+  };
 
   const toggleOpen = () => {
     if (!open) {
-      setHighlightAfter(seenAt);
+      setHighlightAfter(seenAtMs);
       const latest = notifications[0]?.createdAt;
-      if (latest && Date.parse(latest) > seenAt) {
-        writeSeenAt(latest);
-        setSeenAt(Date.parse(latest));
+      if (latest && toMs(latest) > seenAtMs) {
+        markAllSeen(latest);
       }
     }
     setOpen(!open);
@@ -177,7 +187,7 @@ function NotificationMenu() {
           {notifications.length > 0 ? (
             <div className="notif-list">
               {notifications.map((n) => {
-                const isNew = Date.parse(n.createdAt) > highlightAfter;
+                const isNew = toMs(n.createdAt) > highlightAfter;
                 return (
                   <div
                     key={n.id}

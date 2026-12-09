@@ -22,6 +22,7 @@ const USER_SCOPED_QUERY_KEYS = [
   "userProfile",
   "myQuizGames",
   "otherUserProfile",
+  "siteNotifications", // o'qilgan holati foydalanuvchiga bog'liq
 ];
 const SIDEBAR_STATE_KEY = "hatify_sidebar_collapsed";
 
