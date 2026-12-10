@@ -12,6 +12,49 @@
   gap: 24px;
 }
 
+/* ---------------- TUGALLANMAGAN O'YIN BANNERI ---------------- */
+.ommaviy-resume-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 12px 12px 14px;
+  border-radius: 24px;
+  background: var(--pastel-mist);
+  border: 1px solid var(--pastel-lavender);
+  animation: ui-fade-up 0.25s ease-out;
+}
+
+.ommaviy-resume-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--tile-orange);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ommaviy-resume-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ommaviy-resume-text strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
 /* ---------------- HEADER & FILTERS CARD ---------------- */
 .ommaviy-hero-card {
   background: var(--bg-card);
@@ -68,7 +111,8 @@
   line-height: 1.45;
 }
 
-.ommaviy-create-btn {
+.ommaviy-create-btn,
+.ommaviy-resume-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -86,7 +130,8 @@
   transition: background-color var(--transition-fast);
 }
 
-.ommaviy-create-btn:hover {
+.ommaviy-create-btn:hover,
+.ommaviy-resume-btn:hover {
   background: var(--primary-hover);
 }
 
@@ -593,6 +638,7 @@
 }
 
 .ommaviy-create-btn:focus-visible,
+.ommaviy-resume-btn:focus-visible,
 .ommaviy-mode-btn:focus-visible,
 .ommaviy-host-btn:focus-visible,
 .ommaviy-state-btn:focus-visible,
@@ -604,6 +650,9 @@
 @media (prefers-reduced-motion: reduce) {
   .ommaviy-quiz-card {
     transition: none;
+  }
+  .ommaviy-resume-banner {
+    animation: none;
   }
   .ommaviy-btn-spin,
   .ommaviy-skel-line {
@@ -632,8 +681,16 @@
     display: none;
   }
 
-  .ommaviy-create-btn {
+  .ommaviy-create-btn,
+  .ommaviy-resume-btn {
     width: 100%;
+  }
+
+  /* Tor ekranda tugma matn yonida sig'maydi — alohida qatorga tushadi */
+  .ommaviy-resume-banner {
+    flex-wrap: wrap;
+    padding: 12px;
+    gap: 12px;
   }
 
   .ommaviy-mode-filter {

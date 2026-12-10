@@ -528,24 +528,41 @@ export async function createGameSession(req, res) {
 }
 
 /**
+ * Hostning yakunlanmagan sessiyasi va uning viktorinasi. Viktorina o'chirilgan bo'lsa
+ * o'yinni davom ettirib bo'lmaydi (host:join rad etadi), shuning uchun null qaytadi.
+ */
+async function findResumableHostSession(hostId) {
+  if (isDbConnected()) {
+    const session = await GameSession.findOne({
+      host: hostId,
+      status: { $in: ACTIVE_SESSION_STATUSES },
+    })
+      .sort({ createdAt: -1 })
+      .select("quiz")
+      .populate("quiz", "title")
+      .lean();
+    return session?.quiz ? { sessionId: session._id, quiz: session.quiz } : null;
+  }
+  const session = findActiveMemorySessionForHost(hostId);
+  const quiz = session ? findMemoryQuizById(session.quiz) : null;
+  return quiz ? { sessionId: session._id, quiz } : null;
+}
+
+/**
  * Hostning yakunlanmagan jonli o'yini. Host sahifadan chiqib ketsa sessiya serverda
- * yopilmaydi (host:join holatni tiklaydi), shuning uchun profil unga "Davom etish" taklif qiladi.
+ * yopilmaydi (host:join holatni tiklaydi), shuning uchun profil va Ommaviy sahifa
+ * unga "Davom etish" taklif qiladi.
  */
 export async function getActiveHostSession(req, res) {
   try {
-    const session = isDbConnected()
-      ? await GameSession.findOne({
-          host: req.user._id,
-          status: { $in: ACTIVE_SESSION_STATUSES },
-        })
-          .sort({ createdAt: -1 })
-          .select("quiz")
-          .lean()
-      : findActiveMemorySessionForHost(req.user._id);
-
+    const found = await findResumableHostSession(req.user._id);
     return res.json({
-      session: session
-        ? { sessionId: String(session._id), quizId: String(session.quiz) }
+      session: found
+        ? {
+            sessionId: String(found.sessionId),
+            quizId: String(found.quiz._id),
+            quizTitle: found.quiz.title,
+          }
         : null,
     });
   } catch (err) {
