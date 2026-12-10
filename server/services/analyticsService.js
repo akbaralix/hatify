@@ -795,6 +795,72 @@ export async function getUserStats() {
 }
 
 // Quizlar statistikasi
+const ACTIVITY_DAYS = 7;
+
+/** Toshkent vaqti bo'yicha kun kaliti (YYYY-MM-DD). */
+function tashkentDayKey(date) {
+  return new Date(date).toLocaleDateString("en-CA", { timeZone: "Asia/Tashkent" });
+}
+
+/**
+ * Jonli o'yinlar faolligi: loyiha haqiqatan ishlatilyaptimi — shuni ko'rsatadi.
+ * "O'ynalgan" — kamida bitta savol ko'rsatilgan o'yin (lobby'da qolib ketganlar hisobga olinmaydi).
+ * "Qaytgan boshlovchi" — shu hafta o'yin o'tkazgan va undan oldin ham o'tkazgan foydalanuvchi.
+ */
+export async function getGameActivityStats() {
+  const now = Date.now();
+  const weekAgo = new Date(now - ACTIVITY_DAYS * DAY_MS);
+  const todayKey = tashkentDayKey(now);
+
+  let sessions;
+  let earlierHosts;
+  if (isDbConnected()) {
+    sessions = await GameSession.find(
+      { createdAt: { $gte: weekAgo } },
+      "host createdAt currentQuestion players._id",
+    ).lean();
+    const weekHosts = [...new Set(sessions.map((s) => String(s.host)))];
+    earlierHosts = new Set(
+      (
+        await GameSession.distinct("host", {
+          createdAt: { $lt: weekAgo },
+          host: { $in: weekHosts },
+        })
+      ).map(String),
+    );
+  } else {
+    const all = listMemorySessions();
+    sessions = all.filter((s) => new Date(s.createdAt) >= weekAgo);
+    earlierHosts = new Set(
+      all.filter((s) => new Date(s.createdAt) < weekAgo).map((s) => String(s.host)),
+    );
+  }
+
+  const played = sessions.filter((s) => (s.currentQuestion ?? -1) >= 0);
+  const countPlayers = (list) =>
+    list.reduce((sum, s) => sum + (s.players?.length || 0), 0);
+  const weekHosts = new Set(played.map((s) => String(s.host)));
+
+  // Kunlar bo'yicha (eng eskisidan bugungacha)
+  const daily = Array.from({ length: ACTIVITY_DAYS }, (_, idx) => {
+    const key = tashkentDayKey(now - (ACTIVITY_DAYS - 1 - idx) * DAY_MS);
+    const dayGames = played.filter((s) => tashkentDayKey(s.createdAt) === key);
+    return { day: key.slice(5), games: dayGames.length, players: countPlayers(dayGames) };
+  });
+  const today = played.filter((s) => tashkentDayKey(s.createdAt) === todayKey);
+
+  return {
+    todayGames: today.length,
+    todayPlayers: countPlayers(today),
+    weekCreated: sessions.length,
+    weekGames: played.length,
+    weekPlayers: countPlayers(played),
+    weekHosts: weekHosts.size,
+    returningHosts: [...weekHosts].filter((h) => earlierHosts.has(h)).length,
+    daily,
+  };
+}
+
 export async function getQuizStats() {
   if (!isDbConnected()) {
     const allQuizzes = listMemoryQuizzes();

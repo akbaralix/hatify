@@ -12,6 +12,7 @@ import {
   getFullDashboardStats,
   getUserStats,
   getQuizStats,
+  getGameActivityStats,
   getOtpStats,
   getTrafficStats,
   getOnlineStats,
@@ -218,7 +219,10 @@ export async function renderUsersMessage() {
 
 // 3. Quizlar va o'yinlar batafsil tahlili
 export async function renderQuizzesMessage() {
-  const quizzes = await getQuizStats();
+  const [quizzes, activity] = await Promise.all([
+    getQuizStats(),
+    getGameActivityStats(),
+  ]);
   const time = formatTashkentTime();
 
   let text = `🎯 <b>O'YINLAR VA VIKTORINALAR</b>\n`;
@@ -231,6 +235,20 @@ export async function renderQuizzesMessage() {
   text += `├ 🎮 <b>Jami o'ynalgan:</b> <code>${formatNum(quizzes.totalPlays)}</code> marta\n`;
   text += `├ 🎲 <b>Jami sessiyalar:</b> <code>${formatNum(quizzes.totalSessions)}</code> ta\n`;
   text += `└ 🔴 <b>Hozir faol Live Quiz xonalari:</b> <code>${formatNum(quizzes.activeSessions)}</code> ta\n\n`;
+
+  // Faollik: loyiha haqiqatan ishlatilyaptimi (kamida bitta savol ko'rsatilgan o'yinlar)
+  text += `📈 <b>FAOLLIK (oxirgi 7 kun)</b>\n`;
+  text += `├ 🎮 <b>Bugun:</b> <code>${formatNum(activity.todayGames)}</code> o'yin · <code>${formatNum(activity.todayPlayers)}</code> o'yinchi\n`;
+  text += `├ 📅 <b>Hafta:</b> <code>${formatNum(activity.weekGames)}</code> o'yin · <code>${formatNum(activity.weekPlayers)}</code> o'yinchi\n`;
+  text += `├ 🚪 <b>Ochilib, o'ynalmagan xonalar:</b> <code>${formatNum(activity.weekCreated - activity.weekGames)}</code> ta\n`;
+  text += `└ 👩‍🏫 <b>Boshlovchilar:</b> <code>${formatNum(activity.weekHosts)}</code> ta, shundan qaytganlar: <code>${formatNum(activity.returningHosts)}</code>\n\n`;
+  text += `🗓 <b>Kunlar bo'yicha</b> (o'yin / o'yinchi)\n`;
+  activity.daily.forEach((d, i) => {
+    const branch = i === activity.daily.length - 1 ? "└" : "├";
+    const bar = "▇".repeat(Math.min(d.games, 12)) || "·";
+    text += `${branch} <code>${d.day}</code> ${bar} <code>${d.games}</code> / <code>${d.players}</code>\n`;
+  });
+  text += `\n`;
 
   text += `🔥 <b>ENG KO'P O'YNALGAN TOP 5 VIKTORINA</b>\n`;
   if (quizzes.topQuizzes && quizzes.topQuizzes.length > 0) {

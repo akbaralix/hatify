@@ -8,6 +8,7 @@ import {
   deleteMemoryQuizByIdAndHost,
   endMemorySessionsForHost,
   findActiveMemorySessionForHost,
+  listActiveMemorySessionIdsForHost,
   findMemoryQuizById,
   findMemoryQuizByIdAndHost,
   findMemoryQuizzesByHost,
@@ -427,16 +428,37 @@ async function findPlayableQuiz(quizId, userId, dbOnline) {
  * Hostning avvalgi faol sessiyalarini yakunlab, noyob PIN bilan yangi sessiya yaratadi.
  * PIN band bo'lsa yoki parallel so'rov uni olib qo'ysa (E11000) — qayta urinadi.
  */
+/**
+ * Hostning oldingi yakunlanmagan o'yinlarini to'g'ri yakunlaydi: o'yinchilarga "game:ended"
+ * yuboriladi (aks holda ular kutish ekranida qotib qolardi), natija va XP saqlanadi —
+ * xuddi host o'zi "O'yinni yakunlash"ni bosgandagidek.
+ */
+async function endPreviousHostSessions(sessionIds, hostId) {
+  for (const id of sessionIds) {
+    try {
+      await endGameByHost(String(id), hostId);
+    } catch (err) {
+      console.error("endPreviousHostSessions error:", err);
+    }
+  }
+}
+
 async function createDbGameSession(quiz, hostId) {
   const activeSessions = await GameSession.find({
     host: hostId,
     status: { $in: ACTIVE_SESSION_STATUSES },
   }).select("_id");
 
+  await endPreviousHostSessions(
+    activeSessions.map((s) => s._id),
+    hostId,
+  );
+
   for (const s of activeSessions) {
     clearSessionTimers(s._id.toString());
   }
 
+  // Zaxira: biror sabab bilan yakunlanmay qolganlari baribir yopiladi (bitta faol o'yin qoidasi)
   if (activeSessions.length > 0) {
     await GameSession.updateMany(
       {
@@ -470,7 +492,8 @@ async function createDbGameSession(quiz, hostId) {
   return null;
 }
 
-function createMemoryGameSessionForHost(quiz, hostId) {
+async function createMemoryGameSessionForHost(quiz, hostId) {
+  await endPreviousHostSessions(listActiveMemorySessionIdsForHost(hostId), hostId);
   const endedIds = endMemorySessionsForHost(hostId);
   for (const id of endedIds) {
     clearSessionTimers(id);
@@ -506,7 +529,7 @@ export async function createGameSession(req, res) {
 
     const session = dbOnline
       ? await createDbGameSession(quiz, req.user._id)
-      : createMemoryGameSessionForHost(quiz, req.user._id);
+      : await createMemoryGameSessionForHost(quiz, req.user._id);
 
     if (!session) {
       return res

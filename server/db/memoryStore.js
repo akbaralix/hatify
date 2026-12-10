@@ -365,6 +365,14 @@ export function endMemorySessionsForHost(hostId) {
   return endedIds;
 }
 
+/** Hostning barcha yakunlanmagan sessiyalari identifikatorlari. */
+export function listActiveMemorySessionIdsForHost(hostId) {
+  const target = String(hostId);
+  return Array.from(gameSessions.values())
+    .filter((s) => String(s.host) === target && ACTIVE_SESSION_STATUSES.includes(s.status))
+    .map((s) => String(s._id));
+}
+
 /** Hostning eng so'nggi yakunlanmagan sessiyasi (bo'lmasa null). */
 export function findActiveMemorySessionForHost(hostId) {
   const target = String(hostId);
