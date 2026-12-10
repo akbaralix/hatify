@@ -3,16 +3,21 @@
    ========================================================================== */
 
 .live-player-layout {
+  /* Sahna (qorong'i fon) ustidagi shaffof elementlar — host ekrani bilan bir xil til */
+  --stage-glass: rgba(15, 15, 15, 0.72);
+  --stage-chip: rgba(255, 255, 255, 0.12);
+  --stage-line: rgba(255, 255, 255, 0.12);
+  --stage-text-soft: rgba(255, 255, 255, 0.74);
+  --player-card-shadow: 0 18px 48px rgba(6, 6, 20, 0.3);
+
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(
-    circle at top center,
-    #251e54 0%,
-    #151426 60%,
-    #0d0d1a 100%
-  );
+  background:
+    radial-gradient(120% 70% at 50% 0%, #2c2470 0%, rgba(44, 36, 112, 0) 70%),
+    radial-gradient(80% 50% at 100% 100%, rgba(97, 97, 255, 0.18) 0%, rgba(97, 97, 255, 0) 70%),
+    #120f24;
   color: var(--text-primary);
   font-family: inherit;
   box-sizing: border-box;
@@ -22,39 +27,41 @@
 
 .player-top-header {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
-  padding: 12px 20px;
-  background: rgba(21, 20, 38, 0.82);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 10px 16px;
+  background: var(--stage-glass);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border-bottom: 1px solid var(--stage-line);
   position: sticky;
   top: 0;
   z-index: 50;
-  gap: 10px;
 }
 
 .player-name-badge {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #f0f3ff;
-  padding: 4px 14px 4px 6px;
-  border-radius: var(--radius-pill);
-  font-size: var(--font-sm);
+  width: 100%;
+  max-width: 640px;
+  min-width: 0;
+  color: #ffffff;
+  font-size: 14px;
   font-weight: 600;
-  max-width: 360px;
 }
 
 .player-badge-avatar-wrap {
   width: 36px;
   height: 36px;
-  border-radius: var(--radius-full);
+  border-radius: 50%;
   overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  background: var(--tile-violet);
+  border: 2px solid rgba(255, 255, 255, 0.85);
 }
 
 .player-badge-avatar {
@@ -64,29 +71,38 @@
 }
 
 .player-badge-avatar-fallback {
-  font-size: 14px;
+  font-size: 15px;
 }
 
 .player-badge-name {
+  min-width: 0;
+  margin-right: auto;
+  letter-spacing: var(--tracking-heading);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 120px;
 }
 
-.player-badge-score {
-  color: #a494f9;
+.player-badge-score,
+.player-badge-rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--stage-line);
+  background: var(--stage-chip);
+  color: #ffffff;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
+  flex-shrink: 0;
   font-variant-numeric: tabular-nums;
 }
 
 .player-badge-rank {
-  padding: 2px 8px;
-  font-weight: 600;
-  color: #facc15;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
+  color: #ffd59a;
 }
 
 /* ==================== 1. JOIN SCREEN ==================== */
@@ -110,7 +126,12 @@
 }
 
 .player-join-card {
-  padding: 36px 24px;
+  padding: 36px 24px 28px;
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 24px 60px rgba(6, 6, 20, 0.35);
   width: 100%;
   max-width: 400px;
   text-align: center;
@@ -463,153 +484,152 @@
 }
 
 .lobby-waiting-card {
-  padding: 40px 24px;
+  padding: 8px 0 24px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   position: relative;
-  gap: 16px;
+  gap: 14px;
   max-width: 480px;
   width: 100%;
   box-sizing: border-box;
 }
 
+/* Avatar atrofida "kutilmoqda" to'lqini */
 .pulse-avatar-circle {
-  width: 124px;
-  height: 124px;
-  background: var(--primary);
-  color: var(--text-white);
-  border-radius: var(--radius-full);
+  width: 116px;
+  height: 116px;
+  background: var(--tile-violet);
+  color: #ffffff;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 34px;
-  animation: pulse 2s infinite;
+  font-size: 40px;
+  font-weight: 600;
   overflow: hidden;
-  border: 3px solid #fff;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  border: 4px solid #ffffff;
+  box-shadow: 0 0 0 0 rgba(138, 138, 255, 0.55), var(--player-card-shadow);
+  animation: player-ring 2s ease-out infinite;
 }
 
 .pulse-avatar-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: var(--radius-full);
 }
-/* Hatify-style Avatar Picker */
+
+/* Avatar tanlash — sayt uslubidagi oq karta */
 .hatify-avatar-picker-box {
   width: 100%;
-  background: #ffffff84;
-  backdrop-filter: blur(8px);
-  border: 1.5px solid var(--border-color);
-  border-radius: var(--radius-2xl);
-  padding: 14px 16px;
+  margin-top: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 24px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   box-sizing: border-box;
+  box-shadow: var(--player-card-shadow);
 }
 
 .picker-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
 }
 
 .picker-title {
-  font-size: var(--font-xs);
+  font-size: 15px;
   font-weight: 600;
+  letter-spacing: var(--tracking-heading);
   color: var(--text-primary);
-  letter-spacing: 0.3px;
-  text-transform: uppercase;
-}
-
-.random-avatar-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: #f8f8f899;
-  color: var(--primary);
-  font-size: var(--font-xs);
-  font-weight: 600;
-  padding: 5px 12px;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-  font-family: inherit;
-}
-
-.random-avatar-btn:hover {
-  background: var(--primary-light);
-  border-color: var(--primary-border);
 }
 
 .hatify-avatar-grid {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
-  flex-wrap: wrap;
+  justify-items: center;
 }
 
 .hatify-avatar-item {
-  width: 70px;
-  height: 70px;
-  border-radius: var(--radius-full);
-  border: 2.5px solid var(--border-color);
+  width: 100%;
+  max-width: 76px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 3px solid transparent;
   padding: 0;
-  background: var(--bg-card);
+  background: var(--bg-subtle);
   cursor: pointer;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   box-sizing: border-box;
-  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: border-color 0.15s ease;
 }
 
 .hatify-avatar-item.selected {
   border-color: var(--primary);
-  box-shadow:
-    0 0 0 3px var(--primary-light),
-    0 4px 12px rgba(0, 0, 0, 0.16);
-  transform: scale(1.08);
+  box-shadow: 0 0 0 4px var(--pastel-lavender);
 }
 
 .hatify-avatar-img {
   width: 100%;
   height: 100%;
+  border-radius: 50%;
   object-fit: cover;
   display: block;
 }
 
 .avatar-check-badge {
   position: absolute;
-  bottom: 2px;
-  right: 2px;
-  width: 15px;
-  height: 15px;
+  bottom: -2px;
+  right: -2px;
+  width: 22px;
+  height: 22px;
   background: var(--primary);
   color: #fff;
-  border-radius: var(--radius-full);
+  border: 2px solid #ffffff;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 8px;
-  z-index: 100;
+  font-size: 10px;
+  z-index: 2;
 }
 
 .lobby-waiting-card h2 {
   margin: 0;
-  font-size: clamp(18px, 5vw, 22px);
+  font-size: clamp(19px, 5vw, 24px);
   font-weight: 600;
+  letter-spacing: var(--tracking-heading);
   color: #ffffff;
 }
 
 .lobby-waiting-card p {
   margin: 0;
-  font-size: var(--font-base);
-  color: rgba(255, 255, 255, 0.8);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--stage-line);
+  background: var(--stage-chip);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--stage-text-soft);
+}
+
+@keyframes player-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(138, 138, 255, 0.55), var(--player-card-shadow);
+  }
+  100% {
+    box-shadow: 0 0 0 22px rgba(138, 138, 255, 0), var(--player-card-shadow);
+  }
 }
 
 @keyframes spin {
@@ -623,9 +643,9 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 10px 10px max(20px, env(safe-area-inset-bottom));
-  gap: 14px;
-  max-width: 640px;
+  padding: 14px 14px max(18px, env(safe-area-inset-bottom));
+  gap: 12px;
+  max-width: 720px;
   margin: 0 auto;
   width: 100%;
   box-sizing: border-box;
@@ -635,88 +655,95 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 4px;
+  gap: 10px;
 }
 
-.player-q-num {
-  font-size: var(--font-sm);
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  padding: 5px 14px;
+.player-q-num,
+.player-timer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
   border-radius: var(--radius-pill);
+  border: 1px solid var(--stage-line);
+  background: var(--stage-chip);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .player-timer-chip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--primary-light);
-  color: var(--primary);
-  border: 1px solid var(--primary-border);
-  padding: 5px 14px;
-  border-radius: var(--radius-pill);
-  font-size: var(--font-sm);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  min-width: 74px;
+  justify-content: center;
+  background: var(--primary);
+  border-color: var(--primary);
 }
 
 .player-timer-chip.urgent {
-  background: var(--color-danger-bg);
-  color: var(--color-danger-dark);
-  border-color: var(--color-danger-border);
-  animation: pulse 0.7s infinite;
+  background: #ff4a3d;
+  border-color: #ff4a3d;
+  animation: player-pulse 0.7s ease-in-out infinite;
 }
 
 .player-q-text-card {
-  background: #f8f8f8c0;
-  backdrop-filter: blur(6px);
-  border-radius: 8px;
-  padding: 12px 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 24px;
+  padding: 20px 18px;
   text-align: center;
+  box-shadow: var(--player-card-shadow);
 }
 
 .player-q-text-card h3 {
   margin: 0;
-  font-size: clamp(16px, 4.5vw, 20px);
+  font-size: clamp(17px, 4.6vw, 22px);
   font-weight: 600;
-  line-height: 1.4;
+  letter-spacing: var(--tracking-heading);
+  line-height: 1.35;
   color: var(--text-primary);
+  overflow-wrap: anywhere;
 }
 
+/* "Javobingiz qabul qilindi" — shisha karta */
+/* Yuklovchi chapda, ikki qator matn o'ngda */
 .player-answered-notice {
-  text-align: center;
-  font-size: var(--font-sm);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  border: 1px solid var(--stage-line);
+  background: var(--stage-chip);
+  backdrop-filter: blur(10px);
+  text-align: left;
   animation: fadeIn 0.3s ease;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  box-shadow: var(--shadow-sm);
 }
 
 .player-answered-title {
-  font-size: var(--font-base);
+  font-size: 14.5px;
   font-weight: 600;
-  color: var(--primary);
+  color: #ffffff;
 }
 
 .player-answered-sub {
-  font-size: var(--font-xs);
-  color: var(--text-white);
+  font-size: 12.5px;
+  color: var(--stage-text-soft);
   font-weight: 500;
 }
 
 .answered-pulse-loader {
-  width: 26px;
-  height: 26px;
-  border: 2.5px solid var(--primary-border);
-  border-top-color: var(--primary);
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #8a8aff;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
-  margin-bottom: 2px;
+  grid-row: 1 / span 2;
+  align-self: center;
 }
 
 @keyframes fadeIn {
@@ -730,101 +757,125 @@
   }
 }
 
+@keyframes player-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
 .player-tf-badge {
-  display: inline-block;
-  margin-bottom: 6px;
-  padding: 2px 10px;
-  border-radius: 8px;
-  background: rgba(var(--primary-rgb), 0.14);
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--pastel-lavender);
   color: var(--primary);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
+/* Variantlar qolgan joyni to'liq egallaydi — katta, bosish oson tugmalar */
 .player-options-grid {
+  flex: 1;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(110px, 1fr);
   gap: 12px;
-  /* flex: 1; */
-  min-height: 140px;
-  margin-top: 10px;
+  min-height: 240px;
+  max-height: 620px;
 }
 
 .player-options-grid.true-false-grid {
-  gap: 14px;
-  min-height: 185px;
+  grid-auto-rows: minmax(160px, 1fr);
 }
 
 .player-option-btn {
-  border-radius: 12px;
+  position: relative;
+  min-width: 0;
+  border-radius: 22px;
   border: none;
-  color: var(--text-white);
-  padding: 18px 14px;
+  color: #ffffff;
+  padding: 16px 14px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 15px;
-  min-height: 110px;
+  gap: 12px;
+  font-family: inherit;
   user-select: none;
-  box-shadow: rgba(0, 0, 0, 0.2) 0px -5px 0px 0px inset;
+  cursor: pointer;
+  /* Saytdagi ikon plitkalaridek yengil yorug'lik (rang inline beriladi) */
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 60%);
+  box-shadow:
+    0 10px 24px rgba(6, 6, 20, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
   transition:
     transform 0.15s ease,
-    opacity 0.15s ease;
-}
-
-.player-option-btn.true-false-btn {
-  min-height: 165px;
-  flex-direction: column;
-  gap: 10px;
+    opacity 0.2s ease,
+    filter 0.2s ease;
 }
 
 .player-option-btn.true-false-btn .btn-shape-icon {
-  font-size: 36px;
+  width: 64px;
+  height: 64px;
+  font-size: 34px;
 }
 
 .player-option-btn.true-false-btn .btn-option-text {
-  font-size: clamp(18px, 4.5vw, 22px);
-  font-weight: 600;
-  text-align: center;
+  font-size: clamp(19px, 5vw, 24px);
 }
 
 .player-option-btn:hover:not(:disabled) {
-  transform: scale(1.02);
+  transform: translateY(-2px);
 }
 
 .player-option-btn:active:not(:disabled) {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 .player-option-btn.selected {
   box-shadow:
-    0 0 0 4px rgba(255, 255, 255, 0.45),
-    rgba(0, 0, 0, 0.25) 0px -6px 0px 0px inset !important;
+    0 0 0 4px #ffffff,
+    0 14px 30px rgba(6, 6, 20, 0.4);
   transform: scale(1.02);
 }
 
 .player-option-btn:disabled:not(.selected) {
-  opacity: 0.45;
+  opacity: 0.35;
+  filter: saturate(0.4);
   cursor: not-allowed;
 }
 
 .btn-shape-icon {
-  font-size: 26px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   line-height: 1;
 }
 
 .btn-option-text {
-  font-size: clamp(13px, 3.8vw, 16px);
-  font-weight: 500;
-  text-align: start;
+  font-size: clamp(14px, 4vw, 18px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
   line-height: 1.3;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
+
 
 /* ==================== 4. ANSWER FEEDBACK ==================== */
 .player-feedback-view {
@@ -848,15 +899,27 @@
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  max-width: 380px;
+  max-width: 400px;
   width: 100%;
   box-sizing: border-box;
-  box-shadow: var(--shadow-xl);
+  box-shadow: var(--player-card-shadow);
 }
 
+/* Ikon pastel halqa ichida — saytdagi holat (status) belgilari kabi */
 .feedback-icon {
-  font-size: 54px;
+  font-size: 56px;
   line-height: 1;
+  padding: 10px;
+  border-radius: 50%;
+  box-sizing: content-box;
+}
+
+.feedback-icon.correct {
+  background: var(--color-success-bg);
+}
+
+.feedback-icon.wrong {
+  background: var(--color-danger-bg);
 }
 
 .feedback-icon.correct {
@@ -869,21 +932,23 @@
 
 .feedback-card h2 {
   margin: 0;
-  font-size: clamp(18px, 5vw, 22px);
+  font-size: clamp(19px, 5vw, 24px);
   font-weight: 600;
+  letter-spacing: var(--tracking-heading);
   color: var(--text-primary);
 }
 
 .points-won {
-  background-color: var(--tg-deep);
   width: fit-content;
-  padding: 6px 16px;
-  border-radius: 8px;
-  font-size: 24px;
-  letter-spacing: var(--tracking-heading);
-  font-weight: 600;
-  color: var(--text-white);
   margin: 0;
+  padding: 6px 18px;
+  border-radius: var(--radius-pill);
+  background: var(--color-success-bg);
+  border: 1px solid var(--color-success-border);
+  color: var(--color-success);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-heading);
   font-variant-numeric: tabular-nums;
 }
 
@@ -944,8 +1009,7 @@
 }
 
 .ended-card {
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(10px);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 24px;
   padding: 32px 20px;
@@ -954,15 +1018,24 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  max-width: 440px;
+  max-width: 460px;
   width: 100%;
   box-sizing: border-box;
-  box-shadow: var(--shadow-xl);
+  box-shadow: var(--player-card-shadow);
 }
 
+/* Kubok saytdagi rangli plitka ichida */
 .ended-trophy-icon {
-  font-size: 48px;
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  background: var(--tile-orange);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 40px;
   line-height: 1;
+  box-shadow: 0 10px 24px rgba(245, 146, 0, 0.3);
 }
 
 .ended-card h2 {
@@ -1002,7 +1075,7 @@
   top: -20px;
   right: 18px;
   font-size: 24px;
-  animation: bounce 1.5s infinite;
+  animation: player-bounce 1.5s infinite;
 }
 
 .rank-title {
@@ -1176,12 +1249,21 @@
 }
 
 /* Streak Flame Badge */
+/* Seriya nishoni — saytning "ogohlantirish" chipi */
 .player-streak-fire {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  font-size: 15px;
+  gap: 3px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--color-warning-bg);
+  border: 1px solid var(--color-warning-border);
+  color: var(--color-warning);
+  font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 @keyframes streakPulse {
@@ -1310,10 +1392,11 @@
 }
 
 .top3-player-name {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .me-label {
@@ -1536,4 +1619,73 @@
   .player-option-btn.true-false-btn
   .btn-shape-icon {
   font-size: clamp(56px, 14vw, 96px);
+}
+
+@keyframes player-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse-avatar-circle,
+  .player-timer-chip.urgent,
+  .my-rank-crown {
+    animation: none;
+  }
+}
+
+/* ==================== Animatsiyali Hatify avatarlari ====================
+   Avatarlar doira ichiga qirqilmaydi: personaj o'zi "tik turadi", soyasi bilan.
+   (Rasm yo'q — ism harfi ko'rsatilganda — doira saqlanadi.) */
+.pulse-avatar-circle:has(.pulse-avatar-img) {
+  width: 164px;
+  height: 164px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  overflow: visible;
+  box-shadow: none;
+  animation: none;
+}
+
+.pulse-avatar-img {
+  border-radius: 0;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 22px rgba(6, 6, 20, 0.35));
+}
+
+.hatify-avatar-item {
+  max-width: 84px;
+  border-radius: 22px;
+  border-width: 2px;
+  background: var(--bg-subtle);
+}
+
+.hatify-avatar-item.selected {
+  background: var(--pastel-lavender);
+}
+
+.hatify-avatar-img {
+  border-radius: 0;
+  object-fit: contain;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.my-rank-avatar-wrapper {
+  width: 104px;
+  height: 104px;
+}
+
+.my-rank-avatar-img {
+  border: none;
+  border-radius: 0;
+  object-fit: contain;
+  box-shadow: none;
+  filter: drop-shadow(0 10px 16px rgba(6, 6, 20, 0.2));
 }

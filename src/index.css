@@ -386,7 +386,6 @@ html[data-theme="dark"] :is(
     .quiz-mode-icon-box:not([class*="mode-"]),
     .ommaviy-mode-icon-box:not([class*="mode-"]),
     .player-timer-chip:not(.urgent),
-    .host-tf-type-tag,
     .player-tf-badge,
     /* kulrang hover fonidagi binafsha ikonka tugmalar */
     .notification > button:hover,

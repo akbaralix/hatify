@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <g transform="translate(256 492)">
+    <g>
+      <animateTransform attributeName="transform" type="scale" values="1;0.82;1" dur="1.60s" begin="-1.85s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/>
+      <ellipse cx="0" cy="0" rx="150" ry="16" fill="#1d1d2b" opacity=".26"/>
+    </g>
+  </g>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -18;0 0" dur="1.60s" begin="-1.85s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/>
+    <g transform="translate(256 470)">
+      <g>
+        <animateTransform attributeName="transform" type="scale" values="1.04 0.96;0.98 1.02;1.04 0.96" dur="1.60s" begin="-1.85s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/>
+        <g transform="translate(-256 -470)">
+          <g transform="translate(256 300) scale(1.15) translate(-256 -272)">
+            <g>
+              <animateTransform attributeName="transform" type="rotate" values="-4 256 170;4 256 170;-4 256 170" dur="3.20s" begin="-1.85s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/>
+              <circle cx="150" cy="160" r="46" fill="#9d50dd"/><circle cx="150" cy="160" r="24" fill="#7f37bd"/><circle cx="362" cy="160" r="46" fill="#9d50dd"/><circle cx="362" cy="160" r="24" fill="#7f37bd"/>
+            </g>
+            <circle cx="256" cy="282" r="150" fill="#9d50dd"/>
+            <ellipse cx="256" cy="402" rx="120" ry="28" fill="#7f37bd" opacity=".35"/>
+            <ellipse cx="196" cy="190" rx="44" ry="24" fill="#fff" opacity=".24" transform="rotate(-24 196 190)"/>
+            <circle cx="168" cy="318" r="20" fill="#ff7575" opacity=".35"/>
+            <circle cx="344" cy="318" r="20" fill="#ff7575" opacity=".35"/>
+            <g transform="translate(256 262)">
+              <g>
+                
+                <g transform="translate(-256 -262)"><path d="M158 238h196v18c0 30-22 44-50 44-26 0-40-16-48-30-8 14-22 30-48 30-28 0-50-14-50-44z" fill="#1d1d2b"/><path d="M176 250l26-8" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".6"/></g>
+              </g>
+            </g>
+            <path d="M200 322q56 70 112 0z" fill="#1d1d2b"/><path d="M226 352q30 22 60 0q-30-14-60 0z" fill="#ff7575"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>
