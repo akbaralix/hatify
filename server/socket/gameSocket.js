@@ -7,7 +7,13 @@ import {
   findMemorySessionById,
   findMemoryUserById,
   generateMemoryId,
+  listMemorySessions,
 } from "../db/memoryStore.js";
+import {
+  ACTIVE_SESSION_STATUSES,
+  HOUR_MS,
+  MINUTE_MS,
+} from "../config/constants.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
 import { getUserIdFromToken } from "../utils/jwtUser.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
@@ -333,6 +339,8 @@ async function persistSession(session) {
       hideTextOnPlayers: session.hideTextOnPlayers,
       backgroundTheme: session.backgroundTheme,
       players: session.players,
+      // Bazadagi timestamps kabi — tashlab ketilgan o'yinlarni aniqlash uchun
+      updatedAt: new Date(),
     });
     return;
   }
@@ -1719,4 +1727,61 @@ async function endGameLocked(io, sessionId) {
   }
 
   return endedPayload;
+}
+
+// ===================== TASHLAB KETILGAN O'YINLARNI YOPISH =====================
+
+/** Shuncha vaqt hech qanday harakat bo'lmagan (yakunlanmagan) o'yin tashlab ketilgan hisoblanadi. */
+const SESSION_IDLE_TIMEOUT_MS = 12 * HOUR_MS;
+const STALE_SWEEP_INTERVAL_MS = 30 * MINUTE_MS;
+/** Server ishga tushgach baza ulanishiga vaqt beriladi. */
+const STALE_SWEEP_FIRST_DELAY_MS = MINUTE_MS;
+const STALE_SWEEP_BATCH = 100;
+
+async function findStaleSessionIds(cutoff) {
+  if (isDbConnected()) {
+    const docs = await GameSession.find({
+      status: { $in: ACTIVE_SESSION_STATUSES },
+      updatedAt: { $lt: cutoff },
+    })
+      .select("_id")
+      .limit(STALE_SWEEP_BATCH)
+      .lean();
+    return docs.map((d) => String(d._id));
+  }
+  return listMemorySessions()
+    .filter(
+      (s) =>
+        ACTIVE_SESSION_STATUSES.includes(s.status) &&
+        new Date(s.updatedAt || s.createdAt) < cutoff,
+    )
+    .slice(0, STALE_SWEEP_BATCH)
+    .map((s) => String(s._id));
+}
+
+/** Bir marta tekshiradi va topilgan o'yinlarni odatdagidek yakunlaydi (natija, XP, "game:ended"). */
+export async function sweepStaleSessions(now = Date.now()) {
+  const ids = await findStaleSessionIds(new Date(now - SESSION_IDLE_TIMEOUT_MS));
+  for (const id of ids) {
+    await withSessionLock(id, () => endGameLocked(activeIo, id));
+  }
+  if (ids.length > 0) {
+    console.log(`🧹 ${ids.length} ta tashlab ketilgan o'yin avtomatik yopildi`);
+  }
+  return ids.length;
+}
+
+/**
+ * Davriy tozalash: profilda "Davom etish" abadiy qolmaydi, PIN'lar bo'shaydi.
+ * Server jarayonini ushlab turmaydi (unref).
+ */
+export function startStaleSessionSweeper() {
+  const run = () =>
+    sweepStaleSessions().catch((err) =>
+      console.error("stale session sweep error:", err),
+    );
+  const first = setTimeout(run, STALE_SWEEP_FIRST_DELAY_MS);
+  const timer = setInterval(run, STALE_SWEEP_INTERVAL_MS);
+  first.unref?.();
+  timer.unref?.();
 }

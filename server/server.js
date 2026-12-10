@@ -16,7 +16,7 @@ import quizRoutes from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import slideRoutes from "./routes/slideRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
-import { initSocketIO } from "./socket/gameSocket.js";
+import { initSocketIO, startStaleSessionSweeper } from "./socket/gameSocket.js";
 import { initPresenceSocket } from "./services/analyticsService.js";
 import env, { assertValidEnv } from "./config/env.js";
 
@@ -133,6 +133,7 @@ app.use(errorHandler);
 
 initPresenceSocket(io);
 initSocketIO(io);
+startStaleSessionSweeper();
 
 await connectDB();
 // Eski foydalanuvchilarga username biriktirish (fonda, serverni bloklamaydi)
