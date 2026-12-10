@@ -49,6 +49,7 @@ import {
   deleteQuizGame,
   toggleQuizVisibility,
   getPublicQuizGames,
+  getActiveHostSession,
 } from "../../api/quizApi.js";
 import {
   getAuthToken,
@@ -62,6 +63,10 @@ import {
 import { DEFAULT_AVATAR_IMAGES } from "../../utils/defaultAvatars.js";
 import { findCenteredChildIndex } from "../../utils/carousel.js";
 import { getGameModeMeta } from "../quiz/gameModeMeta.js";
+import {
+  ACTIVE_HOST_SESSION_KEY,
+  rememberActiveHostSession,
+} from "../quiz/activeHostSession.js";
 import {
   ACTIVE_BARABAN_KEY,
   BARABAN_LIST_KEY,
@@ -174,13 +179,15 @@ function QuestionCountMeta({ count }) {
   );
 }
 
-function StartQuizButton({ isStarting, onStart }) {
+/** `isResume` — viktorinada yakunlanmagan o'yin bor: yangisini ochish o'rniga unga qaytadi. */
+function StartQuizButton({ isStarting, isResume = false, onStart }) {
   return (
     <button
       type="button"
       className="quiz-host-btn"
       onClick={onStart}
       disabled={isStarting}
+      title={isResume ? "Tugallanmagan o'yiningizga qaytish" : undefined}
     >
       {isStarting ? (
         <>
@@ -190,7 +197,7 @@ function StartQuizButton({ isStarting, onStart }) {
       ) : (
         <>
           <Play size={15} strokeWidth={2.2} aria-hidden="true" />
-          <span>Boshlash</span>
+          <span>{isResume ? "Davom etish" : "Boshlash"}</span>
         </>
       )}
     </button>
@@ -292,15 +299,29 @@ function Profil() {
     staleTime: 1000 * 60 * 2,
   });
 
+  const canLoadMyGames =
+    isMe && Boolean(getAuthToken() || myProfileResponse?.user?._id);
+
   // TanStack Query orqali foydalanuvchining viktorinalari (faqat o'ziniki bo'lsa)
   const { data: myQuizzesResponse, refetch: refetchQuizzes } = useQuery({
     queryKey: ["myQuizGames"],
     queryFn: getMyQuizGames,
-    enabled: isMe && Boolean(getAuthToken() || myProfileResponse?.user?._id),
+    enabled: canLoadMyGames,
     staleTime: 1000 * 60 * 2,
   });
 
   const myQuizzes = isMe ? myQuizzesResponse?.games || [] : [];
+
+  // Boshlab, lekin yakunlamay chiqib ketilgan o'yin — o'sha viktorinada "Davom etish" chiqadi.
+  // Har safar yangilanadi: o'yin boshqa oyna yoki qurilmada tugagan bo'lishi mumkin.
+  const { data: activeSessionResponse } = useQuery({
+    queryKey: [ACTIVE_HOST_SESSION_KEY],
+    queryFn: getActiveHostSession,
+    enabled: canLoadMyGames,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+  const activeSession = isMe ? activeSessionResponse?.session || null : null;
 
   // Boshqa foydalanuvchining faqat OMMAVIY viktorinalari (shaxsiylari server tomonidan chiqarilmaydi)
   const otherUserId = !isMe && u?._id ? String(u._id) : "";
@@ -379,6 +400,8 @@ function Profil() {
     try {
       const res = await createGameSession(quizId);
       if (res?.sessionId) {
+        // Server hostning avvalgi faol o'yinini yopadi — kesh ham yangi o'yinga o'tadi
+        rememberActiveHostSession(queryClient, res.sessionId, quizId);
         navigate(`/quiz/host/${res.sessionId}`);
       }
     } catch (err) {
@@ -1037,6 +1060,10 @@ function Profil() {
                 const modeClass = getGameModeMeta(quiz.gameMode).className;
                 const isQuizPublic = quiz.isPublic !== false;
                 const isMenuOpen = openQuizMenuId === quiz._id;
+                const resumeSessionId =
+                  activeSession?.quizId === String(quiz._id)
+                    ? activeSession.sessionId
+                    : null;
 
                 return (
                   <div
@@ -1162,7 +1189,12 @@ function Profil() {
                     <div className="profile-quiz-actions">
                       <StartQuizButton
                         isStarting={startingQuizId === quiz._id}
-                        onStart={() => handleStartLiveQuiz(quiz._id)}
+                        isResume={Boolean(resumeSessionId)}
+                        onStart={() =>
+                          resumeSessionId
+                            ? navigate(`/quiz/host/${resumeSessionId}`)
+                            : handleStartLiveQuiz(quiz._id)
+                        }
                       />
                     </div>
                   </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
@@ -53,6 +54,7 @@ import lobbyStatsAudio from "../../assets/Video Project 4.m4a";
 
 import LiveReactions from "./LiveReactions.jsx";
 import StreakBadge from "./StreakBadge.jsx";
+import { forgetActiveHostSession } from "./activeHostSession.js";
 import {
   DEFAULT_COUNTDOWN_MS,
   COUNTDOWN_RESYNC_DELAY_MS,
@@ -157,6 +159,7 @@ const QUIZ_BACKGROUNDS = [
 export default function LiveHost() {
   const { sessionId } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [socket, setSocket] = useState(null);
   const [gameState, setGameState] = useState("lobby"); // 'lobby' | 'question' | 'answer' | 'ended'
@@ -341,6 +344,13 @@ export default function LiveHost() {
       if (audioStatsRef.current) audioStatsRef.current.pause();
     };
   }, [gameState, isCountingDown, isMuted, safePlay, waitAudioIndex]);
+
+  // Yakunlangan o'yin profilda "Davom etish" bo'lib ko'rinmasligi uchun keshdan olib tashlanadi
+  useEffect(() => {
+    if (gameState === "ended") {
+      forgetActiveHostSession(queryClient, sessionId);
+    }
+  }, [gameState, queryClient, sessionId]);
 
   useEffect(() => {
     isMountedRef.current = true;
