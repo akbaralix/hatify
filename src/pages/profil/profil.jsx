@@ -72,7 +72,6 @@ import {
 
 import userPic from "../../assets/user.jpg";
 
-
 const SAFE_IMAGE_DATA_URL_RE =
   /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
 
@@ -107,10 +106,16 @@ const formatShortDate = (date) => new Date(date).toLocaleDateString("uz-UZ");
 /** Saqlangan Baraban o'yinlari ro'yxati (eski versiyalarda faqat faol o'yin saqlangan). */
 function loadSavedBarabanGames() {
   try {
-    const parsedList = parseStoredJson(localStorage.getItem(BARABAN_LIST_KEY), []);
+    const parsedList = parseStoredJson(
+      localStorage.getItem(BARABAN_LIST_KEY),
+      [],
+    );
     const savedList = Array.isArray(parsedList) ? parsedList : [];
     if (savedList.length === 0) {
-      const parsed = parseStoredJson(localStorage.getItem(ACTIVE_BARABAN_KEY), null);
+      const parsed = parseStoredJson(
+        localStorage.getItem(ACTIVE_BARABAN_KEY),
+        null,
+      );
       if (parsed && parsed.title) {
         savedList.push({
           id: parsed.id || "default",
@@ -181,9 +186,9 @@ function StartQuizButton({ isStarting, isResume = false, onStart }) {
     <button
       type="button"
       className="quiz-host-btn"
+      style={isResume ? { backgroundColor: "#c34141" } : {}}
       onClick={onStart}
       disabled={isStarting}
-      title={isResume ? "Tugallanmagan o'yiningizga qaytish" : undefined}
     >
       {isStarting ? (
         <>
@@ -321,13 +326,11 @@ function Profil() {
       staleTime: 1000 * 60 * 2,
     });
   // Ikkinchi himoya: faqat shu profil egasining ommaviy viktorinalari qoladi
-  const otherPublicQuizzes = (otherQuizzesResponse?.games || []).filter(
-    (q) => {
-      if (q.isPublic === false) return false;
-      const ownerId = q.author?._id ?? q.host?._id ?? q.host;
-      return ownerId != null && String(ownerId) === otherUserId;
-    },
-  );
+  const otherPublicQuizzes = (otherQuizzesResponse?.games || []).filter((q) => {
+    if (q.isPublic === false) return false;
+    const ownerId = q.author?._id ?? q.host?._id ?? q.host;
+    return ownerId != null && String(ownerId) === otherUserId;
+  });
   const [startingQuizId, setStartingQuizId] = useState(null);
   const [openQuizMenuId, setOpenQuizMenuId] = useState(null);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState(null); // { type: 'quiz' | 'baraban', id, title }
@@ -442,7 +445,9 @@ function Profil() {
 
   useEffect(() => {
     if (isPhotoModalOpen) {
-      const idx = DEFAULT_AVATAR_IMAGES.findIndex((img) => img === editProfilePic);
+      const idx = DEFAULT_AVATAR_IMAGES.findIndex(
+        (img) => img === editProfilePic,
+      );
       if (idx !== -1) {
         requestAnimationFrame(() => {
           setActivePhotoIndex(idx);
@@ -474,7 +479,8 @@ function Profil() {
     }
     if (isMe) {
       const stored = getStoredAuthUser(null);
-      const storedName = `${stored?.firstName || ""} ${stored?.lastName || ""}`.trim();
+      const storedName =
+        `${stored?.firstName || ""} ${stored?.lastName || ""}`.trim();
       if (storedName) return storedName;
     }
     return "Foydalanuvchi";
@@ -652,7 +658,9 @@ function Profil() {
     setEditUsername(cleanCurrent === PLACEHOLDER_USERNAME ? "" : cleanCurrent);
     setUsernameStatus({ loading: false, available: null, message: "" });
     setEditBio(profileData.bio || "");
-    setEditProfilePic(profileData.profilePic || DEFAULT_AVATAR_IMAGES[0] || userPic);
+    setEditProfilePic(
+      profileData.profilePic || DEFAULT_AVATAR_IMAGES[0] || userPic,
+    );
     setIsEditModalOpen(true);
   };
 
@@ -981,7 +989,10 @@ function Profil() {
                     </div>
                   </div>
 
-                  <QuizCardBody title={quiz.title} description={quiz.description} />
+                  <QuizCardBody
+                    title={quiz.title}
+                    description={quiz.description}
+                  />
 
                   <div className="profile-quiz-meta">
                     <span className="quiz-meta-item">
@@ -1143,7 +1154,10 @@ function Profil() {
                       </div>
                     </div>
 
-                    <QuizCardBody title={quiz.title} description={quiz.description} />
+                    <QuizCardBody
+                      title={quiz.title}
+                      description={quiz.description}
+                    />
 
                     <div className="profile-quiz-meta">
                       <span className="quiz-meta-item">
@@ -1166,9 +1180,7 @@ function Profil() {
                         ) : (
                           <Lock size={14} strokeWidth={2} aria-hidden="true" />
                         )}
-                        <span>
-                          {isQuizPublic ? "Ommaviy" : "Ommaviy emas"}
-                        </span>
+                        <span>{isQuizPublic ? "Ommaviy" : "Ommaviy emas"}</span>
                       </span>
                     </div>
 

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <g transform="translate(256 492)">
+    <g>
+      <animateTransform attributeName="transform" type="scale" values="1;0.82;1" dur="2.20s" begin="-1.18s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/>
+      <ellipse cx="0" cy="0" rx="150" ry="16" fill="#1d1d2b" opacity=".26"/>
+    </g>
+  </g>
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="0 0;0 -18;0 0" dur="2.20s" begin="-1.18s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/>
+    <g transform="translate(256 470)">
+      <g>
+        <animateTransform attributeName="transform" type="scale" values="1.04 0.96;0.98 1.02;1.04 0.96" dur="2.20s" begin="-1.18s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/>
+        <g transform="translate(-256 -470)">
+          <g transform="translate(256 300) scale(1.15) translate(-256 -272)">
+            <g>
+              <animateTransform attributeName="transform" type="rotate" values="-4 256 170;4 256 170;-4 256 170" dur="4.40s" begin="-1.18s" repeatCount="indefinite" calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"/>
+              
+            </g>
+            <path d="M256 112c96 0 158 74 158 178 0 86-70 130-158 130S98 376 98 290c0-104 62-178 158-178z" fill="#ffcc00"/>
+            <ellipse cx="256" cy="402" rx="120" ry="28" fill="#e0b000" opacity=".35"/>
+            <ellipse cx="196" cy="190" rx="44" ry="24" fill="#fff" opacity=".24" transform="rotate(-24 196 190)"/>
+            <circle cx="168" cy="318" r="20" fill="#ff7575" opacity=".35"/>
+            <circle cx="344" cy="318" r="20" fill="#ff7575" opacity=".35"/>
+            <g transform="translate(256 262)">
+              <g>
+                <animateTransform attributeName="transform" type="scale" values="1 1;1 1;1 0.08;1 1;1 1" dur="4.4s" begin="-1.18s" repeatCount="indefinite" keyTimes="0;0.9;0.94;0.98;1"/>
+                <g transform="translate(-256 -262)"><circle cx="256" cy="250" r="56" fill="#fff"/><circle cx="264" cy="258" r="28" fill="#1d1d2b"/><circle cx="274" cy="246" r="10" fill="#fff"/></g>
+              </g>
+            </g>
+            <ellipse cx="256" cy="342" rx="26" ry="30" fill="#1d1d2b"/><ellipse cx="256" cy="356" rx="16" ry="12" fill="#ff7575"/>
+          </g>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

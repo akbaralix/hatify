@@ -5,30 +5,32 @@ import QRCode from "qrcode";
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  FaPlay,
-  FaPause,
-  FaUsers,
-  FaForward,
-  FaTrophy,
-  FaCrown,
-  FaArrowLeft,
-  FaVolumeUp,
-  FaVolumeMute,
-  FaCopy,
-  FaBars,
-  FaTimes,
-  FaCheck,
-  FaSmile,
-  FaLock,
-  FaUnlock,
-  FaEye,
-  FaEyeSlash,
-  FaExpand,
-  FaCompress,
-  FaImage,
-  FaPowerOff,
-  FaLink,
-} from "react-icons/fa";
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  ImageIcon,
+  Link2,
+  ListOrdered,
+  Lock,
+  LockOpen,
+  Maximize,
+  Menu,
+  Minimize,
+  Pause,
+  Play,
+  Power,
+  Radio,
+  Smile,
+  TriangleAlert,
+  Trophy,
+  Users,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { toast } from "../../components/Toast/toast.js";
 import { sfx } from "../../utils/soundEffects.js";
 import { getCurrentUserId } from "../../utils/authSession.js";
@@ -119,7 +121,6 @@ function PodiumPillar({ player, pillar }) {
       transition={{ delay: anim.delay, duration: anim.duration, type: "spring" }}
     >
       <div className="pillar-player-info">
-        {place === 1 && <FaCrown className="crown-icon" />}
         <div className={`pillar-avatar ${tone}`}>
           {player.profilePic ? (
             <img
@@ -132,8 +133,8 @@ function PodiumPillar({ player, pillar }) {
           )}
         </div>
         <span className="pillar-player-name">
+          <span className="pillar-name-text">{player.name}</span>
           <StreakBadge streak={player.streak} />
-          {player.name}
         </span>
         <span className="pillar-score">{player.score} ball</span>
       </div>
@@ -141,6 +142,46 @@ function PodiumPillar({ player, pillar }) {
         <span className="rank-num">{place}</span>
       </div>
     </motion.div>
+  );
+}
+
+const TIMER_RADIUS = 31;
+const TIMER_CIRCUMFERENCE = 2 * Math.PI * TIMER_RADIUS;
+
+/** Savol taymeri: qolgan vaqt halqa ko'rinishida — proyektorda uzoqdan ham sezilarli. */
+function QuestionTimer({ timeLeft, timeLimit }) {
+  const progress = Math.min(1, Math.max(0, timeLeft / Math.max(1, Number(timeLimit) || 1)));
+  return (
+    <div
+      className={`countdown-circle-badge ${timeLeft <= URGENT_SECONDS ? "urgent" : ""}`}
+      role="timer"
+      aria-label={`${timeLeft} soniya qoldi`}
+    >
+      <svg viewBox="0 0 72 72" aria-hidden="true">
+        <circle className="timer-track" cx="36" cy="36" r={TIMER_RADIUS} />
+        <circle
+          className="timer-progress"
+          cx="36"
+          cy="36"
+          r={TIMER_RADIUS}
+          strokeDasharray={TIMER_CIRCUMFERENCE}
+          strokeDashoffset={TIMER_CIRCUMFERENCE * (1 - progress)}
+        />
+      </svg>
+      <span className="timer-value">{timeLeft}</span>
+    </div>
+  );
+}
+
+/** Oq kartalar sarlavhasi: rangli ikon plitkasi + nom (saytdagi bo'lim sarlavhalari kabi). */
+function HostCardHeader({ icon: Icon, tone, title }) {
+  return (
+    <div className="host-card-header">
+      <span className={`host-section-tile tone-${tone}`} aria-hidden="true">
+        <Icon size={18} strokeWidth={2.2} />
+      </span>
+      <h3>{title}</h3>
+    </div>
   );
 }
 
@@ -1015,40 +1056,19 @@ export default function LiveHost() {
 
   if (sessionError) {
     return (
-      <div
-        className="live-host-screen"
-        style={{
-          ...screenBgStyle,
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "24px",
-        }}
-      >
-        <div
-          style={{
-            background: "rgba(21, 20, 38, 0.92)",
-            border: "1px solid rgba(255,255,255,0.14)",
-            borderRadius: "20px",
-            padding: "32px 28px",
-            maxWidth: "420px",
-            width: "100%",
-            textAlign: "center",
-            color: "#fff",
-          }}
-        >
-          <h2 style={{ margin: "0 0 10px", fontSize: "20px" }}>
-            O'yin ochilmadi
-          </h2>
-          <p style={{ margin: "0 0 22px", color: "#cbd5e1", fontSize: "14px" }}>
-            {sessionError}
-          </p>
+      <div className="live-host-screen theme-light host-error-screen" style={screenBgStyle}>
+        <div className="host-error-card" role="alert">
+          <span className="host-section-tile tone-red host-error-tile" aria-hidden="true">
+            <TriangleAlert size={22} strokeWidth={2.2} />
+          </span>
+          <h2>O'yin ochilmadi</h2>
+          <p>{sessionError}</p>
           <button
             type="button"
             className="finish-btn"
             onClick={() => navigate("/oyinlar")}
-            style={{ width: "100%", justifyContent: "center" }}
           >
-            <FaArrowLeft /> O'yinlarga qaytish
+            <ArrowLeft size={17} strokeWidth={2.2} /> O'yinlarga qaytish
           </button>
         </div>
       </div>
@@ -1063,10 +1083,13 @@ export default function LiveHost() {
       )}
       <header className="live-host-nav">
         <div className="host-nav-brand">
+          <span className="host-brand-tile" aria-hidden="true">
+            <Radio size={18} strokeWidth={2.2} />
+          </span>
           <span className="live-quiz-title">{quizTitle}</span>
           {isRoomLocked && gameState === "lobby" && (
             <span className="host-locked-badge" title="Xona qulflangan">
-              <FaLock /> Qulflangan
+              <Lock size={13} strokeWidth={2.4} /> Qulflangan
             </span>
           )}
         </div>
@@ -1074,21 +1097,40 @@ export default function LiveHost() {
           <img src={hostnavlogo} alt="" />
         </div>
         <div className="host-nav-meta">
+          <div
+            className="host-players-badge"
+            title={`${players.length} ta ishtirokchi`}
+          >
+            <Users size={16} strokeWidth={2.2} aria-hidden="true" />
+            {players.length}
+          </div>
+
           <button
             type="button"
             className="host-sound-btn"
             onClick={toggleAudio}
             title={isMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}
+            aria-label={isMuted ? "Ovozni yoqish" : "Ovozni o'chirish"}
           >
-            {isMuted ? <FaVolumeMute /> : <FaVolumeUp />}
+            {isMuted ? (
+              <VolumeX size={18} strokeWidth={2.2} />
+            ) : (
+              <Volume2 size={18} strokeWidth={2.2} />
+            )}
           </button>
 
-          <div className="host-players-badge">
-            <FaUsers /> {players.length}
-          </div>
-
-          <button onClick={handleToggleFullscreen} className="host-sound-btn">
-            {isFullscreen ? <FaCompress /> : <FaExpand />}
+          <button
+            type="button"
+            className="host-sound-btn"
+            onClick={handleToggleFullscreen}
+            title={isFullscreen ? "Oddiy oyna" : "To'liq ekran"}
+            aria-label={isFullscreen ? "Oddiy oyna" : "To'liq ekran"}
+          >
+            {isFullscreen ? (
+              <Minimize size={18} strokeWidth={2.2} />
+            ) : (
+              <Maximize size={18} strokeWidth={2.2} />
+            )}
           </button>
 
           {gameState === "lobby" && !isCountingDown && (
@@ -1098,7 +1140,8 @@ export default function LiveHost() {
               onClick={handleStartGame}
               disabled={players.length === 0 || isStarting}
             >
-              <FaPlay /> {isStarting ? "Boshlanmoqda..." : "O'yinni boshlash"}
+              <Play size={16} strokeWidth={2.4} fill="currentColor" />
+              {isStarting ? "Boshlanmoqda..." : "O'yinni boshlash"}
             </button>
           )}
 
@@ -1113,7 +1156,7 @@ export default function LiveHost() {
             aria-expanded={isMenuOpen}
             title="Sozlamalar va menyu"
           >
-            <FaBars />
+            <Menu size={19} strokeWidth={2.2} />
           </button>
         </div>
       </header>
@@ -1130,13 +1173,13 @@ export default function LiveHost() {
       {gameState === "lobby" && (
         <div className="host-lobby-view">
           <div className="lobby-hero-card">
-            <div className="lobby-instructions">
+            <div className="lobby-join-zone">
               <h2>O'yinga qo'shiling! 🚀</h2>
-              <p className="lobby-url">
-                Brauzerda kiring:{" "}
-                <strong>
+              <span className="lobby-url-label">Brauzerda kiring:</span>
+              <div className="lobby-url-field">
+                <span className="lobby-url-text">
                   {window.location.host}/live/{pin}
-                </strong>
+                </span>
                 <button
                   type="button"
                   onClick={() =>
@@ -1147,29 +1190,34 @@ export default function LiveHost() {
                     )
                   }
                   className="live-copy-btn"
+                  title="Havolani nusxalash"
+                  aria-label="Havolani nusxalash"
                 >
-                  <FaCopy />
+                  <Copy size={16} strokeWidth={2.2} />
                 </button>
-              </p>
-              <div className="lobby-pin-box">
-                <span className="pin-label">O'YIN KODI (PIN):</span>
-                <div
-                  onClick={() => {
-                    if (!pin) return;
-                    navigator.clipboard
-                      .writeText(pin)
-                      .then(() => {
-                        toast.success("PIN nusxalandi: " + pin);
-                      })
-                      .catch((err) => {
-                        console.error("Nusxalashda xatolik:", err);
-                      });
-                  }}
-                  className="pin-digits"
-                >
-                  {pin || "......"}
-                </div>
               </div>
+            </div>
+
+            <div className="lobby-pin-box">
+              <span className="pin-label">O'yin kodi (PIN)</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!pin) return;
+                  navigator.clipboard
+                    .writeText(pin)
+                    .then(() => {
+                      toast.success("PIN nusxalandi: " + pin);
+                    })
+                    .catch((err) => {
+                      console.error("Nusxalashda xatolik:", err);
+                    });
+                }}
+                className="pin-digits"
+                title="Nusxalash uchun bosing"
+              >
+                {pin || "......"}
+              </button>
             </div>
 
             {qrDataUrl && (
@@ -1213,7 +1261,7 @@ export default function LiveHost() {
                     onClick={() => setIsQrZoomed(false)}
                     aria-label="Yopish"
                   >
-                    <FaTimes />
+                    <X size={20} strokeWidth={2.2} />
                   </button>
                   <img src={qrDataUrl} alt="QR kod" className="qr-zoom-img" />
                   <span className="qr-zoom-caption">
@@ -1225,7 +1273,15 @@ export default function LiveHost() {
             )}
           </AnimatePresence>
 
-          <div className="lobby-players-section">
+          <section className="lobby-players-section" aria-label="Ishtirokchilar">
+            <div className="lobby-players-header">
+              <span className="host-section-tile tone-green" aria-hidden="true">
+                <Users size={18} strokeWidth={2.2} />
+              </span>
+              <h3>Ishtirokchilar</h3>
+              <span className="lobby-players-count">{players.length}</span>
+            </div>
+
             <div className="lobby-players-grid">
               <AnimatePresence>
                 {players.map((p, idx) => (
@@ -1254,12 +1310,13 @@ export default function LiveHost() {
 
               {players.length === 0 && (
                 <div className="lobby-no-players">
-                  Ishtirokchilar ulanishi kutilmoqda... PIN kod yoki QR orqali
-                  kiring!
+                  <span className="lobby-waiting-dot" aria-hidden="true" />
+                  <strong>Ishtirokchilar ulanishi kutilmoqda...</strong>
+                  <span>PIN kod yoki QR orqali kiring!</span>
                 </div>
               )}
             </div>
-          </div>
+          </section>
         </div>
       )}
 
@@ -1276,14 +1333,14 @@ export default function LiveHost() {
                   {currentQuestion.totalQuestions}
                 </span>
 
-                <div
-                  className={`countdown-circle-badge ${timeLeft <= URGENT_SECONDS ? "urgent" : ""}`}
-                >
-                  {timeLeft}
-                </div>
+                <QuestionTimer
+                  timeLeft={timeLeft}
+                  timeLimit={currentQuestion.timeLimit}
+                />
 
                 <span className="answers-counter">
-                  {answeredCount} / {players.length} Javob
+                  <Users size={15} strokeWidth={2.2} aria-hidden="true" />
+                  {answeredCount} / {players.length} javob
                 </span>
               </div>
 
@@ -1316,11 +1373,6 @@ export default function LiveHost() {
             </div>
           );
         })()}
-      {avtoNextResponse && gameState === "answer" && (
-        <div className="avtonext-countdown">
-          <span>{countdown}</span>
-        </div>
-      )}
       {gameState === "answer" &&
         currentQuestion &&
         (() => {
@@ -1329,20 +1381,31 @@ export default function LiveHost() {
           return (
             <div className="host-answer-view">
               <div className="answer-header-box">
-                <h2>Natijalar & To'g'ri javob</h2>
+                <div className="answer-heading">
+                  <span className="question-counter">
+                    Savol {currentQuestion.questionIndex + 1} /{" "}
+                    {currentQuestion.totalQuestions}
+                  </span>
+                  <h2>Natijalar & To'g'ri javob</h2>
+                </div>
                 <button
                   type="button"
                   className="host-next-btn"
                   onClick={handleNextQuestion}
                   disabled={isAdvancing}
                 >
-                  {isAdvancing ? "Yuklanmoqda..." : "Keyingi"} <FaForward />
+                  {isAdvancing ? "Yuklanmoqda..." : "Keyingi"}
+                  {/* Avtomatik o'tish yoqilganda qolgan soniyalar tugma ichida ko'rinadi */}
+                  {avtoNextResponse && !isAdvancing && (
+                    <span className="next-auto-count" aria-label={`${countdown} soniyadan so'ng`}>
+                      {countdown}
+                    </span>
+                  )}
+                  <ArrowRight size={18} strokeWidth={2.4} aria-hidden="true" />
                 </button>
               </div>
 
-              <div
-                className={`host-options-grid small ${isTrueFalseQ ? "true-false-grid" : ""}`}
-              >
+              <div className="host-options-grid small">
                 {currentQuestion.options.map((opt, idx) => {
                   const optColor = palette[idx % palette.length];
                   const isCorrect = idx === correctIndex;
@@ -1350,26 +1413,25 @@ export default function LiveHost() {
                     <div
                       key={idx}
                       className={`host-option-card ${isCorrect ? "correct-highlight" : "dimmed"}`}
-                      style={{
-                        backgroundColor: optColor.bg,
-                        boxShadow: "rgba(0, 0, 0, 0.2) 0px -6px 0px 0px inset",
-                      }}
+                      style={{ backgroundColor: optColor.bg }}
                     >
                       <span className="option-shape-icon">
                         {optColor.shape}
                       </span>
                       <span className="option-text-label">{opt}</span>
-                      {isCorrect && <span className="correct-badge">✔</span>}
+                      {isCorrect && (
+                        <span className="correct-badge" aria-label="To'g'ri javob">
+                          <Check size={18} strokeWidth={3} />
+                        </span>
+                      )}
                     </div>
                   );
                 })}
               </div>
 
               <div className="host-leaderboard-card">
-                <h3>
-                  <FaTrophy /> Yetakchilar jadvali
-                </h3>
-                <div className="leaderboard-list">
+                <HostCardHeader icon={Trophy} tone="orange" title="Yetakchilar jadvali" />
+                <div className="host-leaderboard-list">
                   {leaderboard.map((item, idx) => (
                     <motion.div
                       key={item.id || item._id || item.name || idx}
@@ -1378,11 +1440,9 @@ export default function LiveHost() {
                       transition={{ delay: idx * LEADERBOARD_ROW_STAGGER_SEC }}
                       className={`leaderboard-row ${idx === 0 ? "top-1" : ""}`}
                     >
-                      <div className="lb-rank">
-                        {RANK_MEDALS[idx]
-                          ? `${RANK_MEDALS[idx]} ${idx + 1}`
-                          : `${idx + 1}`}
-                      </div>
+                      <span className={`lb-rank ${RANK_MEDALS[idx] ? "is-medal" : ""}`}>
+                        {RANK_MEDALS[idx] || idx + 1}
+                      </span>
                       <div className="lb-player-cell">
                         {item.profilePic ? (
                           <img
@@ -1395,35 +1455,12 @@ export default function LiveHost() {
                             {item.name?.charAt(0).toUpperCase()}
                           </span>
                         )}
-                        <span className="lb-name">
-                          {item.name}{" "}
-                          {item.streak >= 3 && (
-                            <span
-                              className="player-streak-fire"
-                              title={`${item.streak} ta ketma-ket to'g'ri javob!`}
-                            >
-                              <span
-                                style={{
-                                  display: "inline-block",
-                                  width: "3px",
-                                  height: "20px",
-                                  marginTop: "1px",
-                                  marginLeft: "5px",
-                                  marginRight: "5px",
-                                  backgroundColor: "#ddd4f2",
-                                  borderRadius: "999px",
-                                  verticalAlign: "middle",
-                                  flexShrink: 0,
-                                }}
-                              />
-                              {item.streak} 🔥
-                            </span>
-                          )}
-                        </span>
+                        <span className="lb-name">{item.name}</span>
+                        <StreakBadge streak={item.streak} />
                       </div>
-                      <div className="lb-score">
-                        {item.score.toLocaleString()} ball
-                      </div>
+                      <span className="lb-score">
+                        {item.score.toLocaleString()} <small>ball</small>
+                      </span>
                     </motion.div>
                   ))}
                 </div>
@@ -1436,6 +1473,7 @@ export default function LiveHost() {
         <div className="host-podium-view">
           <div className="podium-title-box">
             <h1>G'oliblarni tabriklaymiz! 🎉</h1>
+            {quizTitle && <p>{quizTitle}</p>}
           </div>
 
           <div className="podium-container">
@@ -1449,7 +1487,7 @@ export default function LiveHost() {
 
           {finalLeaderboard.length > 3 && (
             <div className="podium-full-rankings">
-              <h3>Ishtirokchilar natijalari</h3>
+              <HostCardHeader icon={ListOrdered} tone="violet" title="Ishtirokchilar natijalari" />
               <div className="full-rankings-table">
                 {finalLeaderboard.slice(3).map((player, idx) => (
                   <div
@@ -1469,12 +1507,12 @@ export default function LiveHost() {
                           {player.name?.charAt(0).toUpperCase()}
                         </span>
                       )}
-                      <span className="name-col">
-                        <StreakBadge streak={player.streak} />
-                        {player.name}
-                      </span>
+                      <span className="name-col">{player.name}</span>
+                      <StreakBadge streak={player.streak} />
                     </div>
-                    <span className="score-col">{player.score} ball</span>
+                    <span className="score-col">
+                      {player.score} <small>ball</small>
+                    </span>
                   </div>
                 ))}
               </div>
@@ -1487,7 +1525,7 @@ export default function LiveHost() {
               className="finish-btn"
               onClick={() => navigate("/profil")}
             >
-              <FaArrowLeft /> Profilga qaytish
+              <ArrowLeft size={17} strokeWidth={2.2} /> Profilga qaytish
             </button>
           </div>
         </div>
@@ -1524,7 +1562,7 @@ export default function LiveHost() {
                   onClick={closeMenu}
                   aria-label="Menyuni yopish"
                 >
-                  <FaTimes />
+                  <X size={18} strokeWidth={2.2} />
                 </button>
               </div>
 
@@ -1532,7 +1570,7 @@ export default function LiveHost() {
                 {/* 1. Background Picker */}
                 <section className="drawer-section">
                   <div className="drawer-section-header">
-                    <FaImage />
+                    <ImageIcon size={14} strokeWidth={2.2} />
                     <span>Orqa fon rasmi</span>
                   </div>
                   <div className="drawer-bg-grid">
@@ -1555,7 +1593,7 @@ export default function LiveHost() {
                             <span className="drawer-bg-label">{bg.label}</span>
                             {isActive && (
                               <span className="drawer-bg-check">
-                                <FaCheck />
+                                <Check size={12} strokeWidth={3} />
                               </span>
                             )}
                           </div>
@@ -1578,8 +1616,8 @@ export default function LiveHost() {
                       onClick={handleToggleReactions}
                     >
                       <div className="drawer-toggle-info">
-                        <span className="drawer-toggle-icon">
-                          <FaSmile />
+                        <span className="drawer-toggle-icon tone-orange">
+                          <Smile size={17} strokeWidth={2.2} />
                         </span>
                         <div className="drawer-toggle-text">
                           <strong>Reaksiyalar</strong>
@@ -1604,8 +1642,8 @@ export default function LiveHost() {
                         onClick={handleToggleHideTexts}
                       >
                         <div className="drawer-toggle-info">
-                          <span className="drawer-toggle-icon">
-                            {hideTextOnPlayers ? <FaEyeSlash /> : <FaEye />}
+                          <span className="drawer-toggle-icon tone-blue">
+                            {hideTextOnPlayers ? <EyeOff size={17} strokeWidth={2.2} /> : <Eye size={17} strokeWidth={2.2} />}
                           </span>
                           <div className="drawer-toggle-text">
                             <strong>Matnni yashirish</strong>
@@ -1630,8 +1668,8 @@ export default function LiveHost() {
                       onClick={toggleAudio}
                     >
                       <div className="drawer-toggle-info">
-                        <span className="drawer-toggle-icon">
-                          {isMuted ? <FaVolumeMute /> : <FaVolumeUp />}
+                        <span className="drawer-toggle-icon tone-violet">
+                          {isMuted ? <VolumeX size={17} strokeWidth={2.2} /> : <Volume2 size={17} strokeWidth={2.2} />}
                         </span>
                         <div className="drawer-toggle-text">
                           <strong>Musiqa va ovoz</strong>
@@ -1654,8 +1692,8 @@ export default function LiveHost() {
                         onClick={handleToggleRoomLock}
                       >
                         <div className="drawer-toggle-info">
-                          <span className="drawer-toggle-icon">
-                            {isRoomLocked ? <FaLock /> : <FaUnlock />}
+                          <span className="drawer-toggle-icon tone-red">
+                            {isRoomLocked ? <Lock size={17} strokeWidth={2.2} /> : <LockOpen size={17} strokeWidth={2.2} />}
                           </span>
                           <div className="drawer-toggle-text">
                             <strong>Xonani qulflash</strong>
@@ -1680,8 +1718,8 @@ export default function LiveHost() {
                       onClick={handleToggleFullscreen}
                     >
                       <div className="drawer-toggle-info">
-                        <span className="drawer-toggle-icon">
-                          {isFullscreen ? <FaCompress /> : <FaExpand />}
+                        <span className="drawer-toggle-icon tone-gray">
+                          {isFullscreen ? <Minimize size={17} strokeWidth={2.2} /> : <Maximize size={17} strokeWidth={2.2} />}
                         </span>
                         <div className="drawer-toggle-text">
                           <strong>To'liq ekran</strong>
@@ -1705,8 +1743,8 @@ export default function LiveHost() {
                       onClick={handleToggleAutoNextResponse}
                     >
                       <div className="drawer-toggle-info">
-                        <span className="drawer-toggle-icon">
-                          {avtoNextResponse ? <FaPause /> : <FaPlay />}
+                        <span className="drawer-toggle-icon tone-green">
+                          {avtoNextResponse ? <Pause size={17} strokeWidth={2.2} /> : <Play size={17} strokeWidth={2.2} />}
                         </span>
                         <div className="drawer-toggle-text">
                           <strong>Avtomatik o'tkazish</strong>
@@ -1744,7 +1782,7 @@ export default function LiveHost() {
                           )
                         }
                       >
-                        <FaCopy /> PIN nusxalash
+                        <Copy size={15} strokeWidth={2.2} /> PIN nusxalash
                       </button>
 
                       <button
@@ -1758,7 +1796,7 @@ export default function LiveHost() {
                           )
                         }
                       >
-                        <FaLink /> Havola nusxalash
+                        <Link2 size={15} strokeWidth={2.2} /> Havola nusxalash
                       </button>
 
                       {gameState === "answer" && (
@@ -1771,7 +1809,7 @@ export default function LiveHost() {
                             setIsMenuOpen(false);
                           }}
                         >
-                          <FaForward />{" "}
+                          <ArrowRight size={15} strokeWidth={2.4} />{" "}
                           {isAdvancing ? "Yuklanmoqda..." : "Keyingi savol"}
                         </button>
                       )}
@@ -1789,7 +1827,7 @@ export default function LiveHost() {
                       className="drawer-end-btn"
                       onClick={() => setConfirmEndStep(true)}
                     >
-                      <FaPowerOff /> O'yinni yakunlash
+                      <Power size={16} strokeWidth={2.4} /> O'yinni yakunlash
                     </button>
                   ) : (
                     <div className="drawer-end-confirm">
@@ -1821,7 +1859,7 @@ export default function LiveHost() {
                     style={{ width: "100%", justifyContent: "center" }}
                     onClick={() => navigate("/oyinlar")}
                   >
-                    <FaArrowLeft /> O'yinlarga qaytish
+                    <ArrowLeft size={16} strokeWidth={2.2} /> O'yinlarga qaytish
                   </button>
                 )}
               </div>
@@ -1835,7 +1873,8 @@ export default function LiveHost() {
           socket={socket}
           sessionId={sessionId}
           senderName="Boshlovchi"
-          showTrigger={reactionsEnabled}
+          // Ochiq menyuda tugma "O'yinni yakunlash" ustiga chiqib qolmasin
+          showTrigger={reactionsEnabled && !isMenuOpen}
           enabled={reactionsEnabled}
         />
       )}

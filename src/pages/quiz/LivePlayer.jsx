@@ -10,7 +10,6 @@ import {
   FaClock,
   FaBookOpen,
   FaListOl,
-  FaDice,
   FaCheck,
   FaPen,
   FaBolt,
@@ -27,35 +26,25 @@ import {
   removeStorageKeys,
 } from "../../utils/storageMigration.js";
 
-import quizAvatar1 from "../../assets/quiz-avatar/quiz-avatar1.jpg";
-import quizAvatar2 from "../../assets/quiz-avatar/quiz-avatar2.jpg";
-import quizAvatar3 from "../../assets/quiz-avatar/quiz-avatar3.jpg";
-import quizAvatar4 from "../../assets/quiz-avatar/quiz-avatar4.jpg";
-import quizAvatar5 from "../../assets/quiz-avatar/quiz-avatar5.jpg";
-import quizAvatar6 from "../../assets/quiz-avatar/quiz-avatar6.jpg";
-import quizAvatar7 from "../../assets/quiz-avatar/quiz-avatar7.jpg";
-import quizAvatar8 from "../../assets/quiz-avatar/quiz-avatar8.jpg";
-import quizAvatar9 from "../../assets/quiz-avatar/quiz-avatar9.jpg";
-import quizAvatar10 from "../../assets/quiz-avatar/quiz-avatar10.png";
-import quizAvatar11 from "../../assets/quiz-avatar/quiz-avatar11.png";
-import quizAvatar12 from "../../assets/quiz-avatar/quiz-avatar12.jpg";
+// Hatify'ning o'z animatsiyali avatarlari (SVG ichida CSS animatsiya: sakrash, ko'z yumish).
+// ?no-inline — kichik fayllar data: URL bo'lib qolmasin: server faqat yo'l yoki png/jpeg data URL qabul qiladi
+const AVATAR_URLS = Object.values(
+  import.meta.glob("../../assets/hatify-avatars/*.svg", {
+    eager: true,
+    query: "?no-inline",
+    import: "default",
+  }),
+);
 
 import hatifyLogo from "../../assets/hatify_white_logo.png";
 
-const QUIZ_AVATARS = [
-  { id: 1, src: quizAvatar1, name: "Qahramon 1" },
-  { id: 2, src: quizAvatar2, name: "Qahramon 2" },
-  { id: 3, src: quizAvatar3, name: "Qahramon 3" },
-  { id: 4, src: quizAvatar4, name: "Qahramon 4" },
-  { id: 5, src: quizAvatar5, name: "Qahramon 5" },
-  { id: 6, src: quizAvatar6, name: "Qahramon 6" },
-  { id: 7, src: quizAvatar7, name: "Qahramon 7" },
-  { id: 8, src: quizAvatar8, name: "Qahramon 8" },
-  { id: 9, src: quizAvatar9, name: "Qahramon 9" },
-  { id: 10, src: quizAvatar10, name: "Qahramon 10" },
-  { id: 11, src: quizAvatar11, name: "Qahramon 11" },
-  { id: 12, src: quizAvatar12, name: "Qahramon 12" },
-];
+const QUIZ_AVATARS = AVATAR_URLS.map((src, idx) => ({
+  id: idx + 1,
+  src,
+  name: `Qahramon ${idx + 1}`,
+}));
+
+const DEFAULT_AVATAR = AVATAR_URLS[0];
 
 import { joinByPin } from "../../api/quizApi.js";
 import { sfx } from "../../utils/soundEffects.js";
@@ -229,7 +218,7 @@ export default function LivePlayer() {
     if (saved && saved.profilePic) return saved.profilePic;
     const u = getStoredAuthUser(null);
     if (u && u.profilePic) return u.profilePic;
-    return quizAvatar1;
+    return DEFAULT_AVATAR;
   });
 
   const [socket, setSocket] = useState(null);
@@ -454,7 +443,7 @@ export default function LivePlayer() {
         socketRef.current = null;
       }
 
-      const activePic = profilePicToUse || quizAvatar1;
+      const activePic = profilePicToUse || DEFAULT_AVATAR;
 
       sessionInfoRef.current = {
         pin: pinToUse,
@@ -1024,7 +1013,7 @@ export default function LivePlayer() {
                 sessionIdToUse: res.sessionId,
                 playerIdToUse: null,
                 nameToUse: accountName,
-                profilePicToUse: loggedUser.profilePic || quizAvatar1,
+                profilePicToUse: loggedUser.profilePic || DEFAULT_AVATAR,
               });
             } else {
               setErrorMsg("Bunday o'yin topilmadi!");
@@ -1090,14 +1079,6 @@ export default function LivePlayer() {
         profilePic: avatarSrc,
       });
     }
-  };
-
-  const handleRandomAvatar = () => {
-    const available = QUIZ_AVATARS.filter((a) => a.src !== profilePic);
-    const pick =
-      available[Math.floor(Math.random() * available.length)] ||
-      QUIZ_AVATARS[0];
-    handleSelectAvatar(pick.src);
   };
 
   const handleSelectOption = (index) => {
@@ -1389,14 +1370,6 @@ export default function LivePlayer() {
             <div className="hatify-avatar-picker-box">
               <div className="picker-header">
                 <span className="picker-title">🎭 Avataringizni tanlang</span>
-                <button
-                  type="button"
-                  className="random-avatar-btn"
-                  onClick={handleRandomAvatar}
-                  title="Tasodifiy avatar"
-                >
-                  <FaDice /> Tasodifiy
-                </button>
               </div>
 
               <div className="hatify-avatar-grid">
@@ -1494,10 +1467,7 @@ export default function LivePlayer() {
                       className={`player-option-btn ${
                         isTrueFalseQ ? "true-false-btn" : ""
                       } ${isSelected ? "selected" : ""}`}
-                      style={{
-                        backgroundColor: color.bg,
-                        boxShadow: "rgba(0, 0, 0, 0.2) 0px -6px 0px 0px inset",
-                      }}
+                      style={{ backgroundColor: color.bg }}
                       disabled={selectedOption !== null || timeLeft <= 0}
                       onClick={() => handleSelectOption(idx)}
                       aria-label={hideTexts ? `${idx + 1}-variant (${color.name})` : undefined}
@@ -1574,7 +1544,7 @@ export default function LivePlayer() {
             <div className="my-rank-banner">
               <div className="my-rank-avatar-wrapper">
                 <img
-                  src={profilePic || quizAvatar1}
+                  src={profilePic || DEFAULT_AVATAR}
                   alt={name}
                   className="my-rank-avatar-img"
                 />
@@ -1716,10 +1686,10 @@ export default function LivePlayer() {
                           </span>
                         )}
                         <span className="top3-player-name">
-                          <StreakBadge streak={p.streak} />
-                          {p.name}{" "}
-                          {isCurrent && <span className="me-label">(Siz)</span>}
+                          {p.name}
+                          {isCurrent && <span className="me-label"> (Siz)</span>}
                         </span>
+                        <StreakBadge streak={p.streak} />
                       </div>
                       <div className="top3-item-right">
                         <strong>{p.score} ball</strong>
