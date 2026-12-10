@@ -49,7 +49,6 @@ import {
   deleteQuizGame,
   toggleQuizVisibility,
   getPublicQuizGames,
-  getActiveHostSession,
 } from "../../api/quizApi.js";
 import {
   getAuthToken,
@@ -63,10 +62,7 @@ import {
 import { DEFAULT_AVATAR_IMAGES } from "../../utils/defaultAvatars.js";
 import { findCenteredChildIndex } from "../../utils/carousel.js";
 import { getGameModeMeta } from "../quiz/gameModeMeta.js";
-import {
-  ACTIVE_HOST_SESSION_KEY,
-  rememberActiveHostSession,
-} from "../quiz/activeHostSession.js";
+import { useActiveHostSession } from "../quiz/activeHostSession.js";
 import {
   ACTIVE_BARABAN_KEY,
   BARABAN_LIST_KEY,
@@ -312,16 +308,8 @@ function Profil() {
 
   const myQuizzes = isMe ? myQuizzesResponse?.games || [] : [];
 
-  // Boshlab, lekin yakunlamay chiqib ketilgan o'yin — o'sha viktorinada "Davom etish" chiqadi.
-  // Har safar yangilanadi: o'yin boshqa oyna yoki qurilmada tugagan bo'lishi mumkin.
-  const { data: activeSessionResponse } = useQuery({
-    queryKey: [ACTIVE_HOST_SESSION_KEY],
-    queryFn: getActiveHostSession,
-    enabled: canLoadMyGames,
-    staleTime: 0,
-    refetchOnWindowFocus: true,
-  });
-  const activeSession = isMe ? activeSessionResponse?.session || null : null;
+  // Boshlab, lekin yakunlamay chiqib ketilgan o'yin — o'sha viktorinada "Davom etish" chiqadi
+  const activeSession = useActiveHostSession(canLoadMyGames);
 
   // Boshqa foydalanuvchining faqat OMMAVIY viktorinalari (shaxsiylari server tomonidan chiqarilmaydi)
   const otherUserId = !isMe && u?._id ? String(u._id) : "";
@@ -400,8 +388,6 @@ function Profil() {
     try {
       const res = await createGameSession(quizId);
       if (res?.sessionId) {
-        // Server hostning avvalgi faol o'yinini yopadi — kesh ham yangi o'yinga o'tadi
-        rememberActiveHostSession(queryClient, res.sessionId, quizId);
         navigate(`/quiz/host/${res.sessionId}`);
       }
     } catch (err) {

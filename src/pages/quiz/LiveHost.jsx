@@ -54,7 +54,10 @@ import lobbyStatsAudio from "../../assets/Video Project 4.m4a";
 
 import LiveReactions from "./LiveReactions.jsx";
 import StreakBadge from "./StreakBadge.jsx";
-import { forgetActiveHostSession } from "./activeHostSession.js";
+import {
+  forgetActiveHostSession,
+  rememberActiveHostSession,
+} from "./activeHostSession.js";
 import {
   DEFAULT_COUNTDOWN_MS,
   COUNTDOWN_RESYNC_DELAY_MS,
@@ -476,6 +479,14 @@ export default function LiveHost() {
       syncServerClock(data.serverTime);
       setPin(data.pin || "");
       setQuizTitle(data.quizTitle || "");
+      // Chiqib ketilsa, profil va Ommaviy sahifa shu o'yinga darhol "Davom etish" taklif qiladi
+      if (data.status !== "ended" && data.quizId) {
+        rememberActiveHostSession(queryClient, {
+          sessionId,
+          quizId: data.quizId,
+          quizTitle: data.quizTitle,
+        });
+      }
       if (data.creatorId || data.hostId) {
         setCreatorId(String(data.creatorId || data.hostId));
       }
@@ -654,6 +665,7 @@ export default function LiveHost() {
     };
   }, [
     sessionId,
+    queryClient,
     syncServerClock,
     clearQuestionTimer,
     startSyncedTimer,

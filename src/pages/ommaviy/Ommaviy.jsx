@@ -6,6 +6,7 @@ import {
   Calendar,
   Eye,
   Globe,
+  Hourglass,
   ListChecks,
   Loader2,
   Play,
@@ -18,7 +19,9 @@ import {
 } from "lucide-react";
 import { createGameSession, getPublicQuizGames } from "../../api/quizApi.js";
 import { getAuthToken } from "../../utils/authSession.js";
+import { useAuthToken } from "../../hooks/useAuth.js";
 import { getGameModeMeta } from "../quiz/gameModeMeta.js";
+import { useActiveHostSession } from "../quiz/activeHostSession.js";
 import "./ommaviy.css";
 import ProBadge from "../../components/ProBadge/ProBadge.jsx";
 
@@ -38,6 +41,27 @@ function formatSafeAvatar(pic) {
   if (typeof pic !== "string") return "";
   const trimmed = pic.trim();
   return SAFE_MEDIA_URL_RE.test(trimmed) ? trimmed : "";
+}
+
+/**
+ * Boshlab, lekin yakunlamay chiqib ketilgan o'yin. Ommaviy viktorina profilda yo'q va
+ * ro'yxatdan topish qiyin bo'lishi mumkin — banner bir bosishda o'yinga qaytaradi.
+ */
+function ResumeGameBanner({ quizTitle, onResume }) {
+  return (
+    <section className="ommaviy-resume-banner" aria-label="Tugallanmagan o'yin">
+      <span className="ommaviy-resume-icon" aria-hidden="true">
+        <Hourglass size={19} strokeWidth={2.1} />
+      </span>
+      <p className="ommaviy-resume-text">
+        <strong>{quizTitle}</strong> o'yini tugallanmagan
+      </p>
+      <button type="button" className="ommaviy-resume-btn" onClick={onResume}>
+        <Play size={15} strokeWidth={2.2} aria-hidden="true" />
+        <span>Davom etish</span>
+      </button>
+    </section>
+  );
 }
 
 /** Bitta ommaviy viktorina kartochkasi: format, muallif va "Boshlash" tugmasi. */
@@ -170,6 +194,9 @@ function PublicQuizCard({ quiz, isStarting, onStart }) {
 
 function Ommaviy() {
   const navigate = useNavigate();
+  // Sahifa mehmonlarga ham ochiq — tugallanmagan o'yin faqat tizimga kirganlarda so'raladi
+  const token = useAuthToken();
+  const activeSession = useActiveHostSession(Boolean(token));
   const [searchText, setSearchText] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedMode, setSelectedMode] = useState("all");
@@ -231,6 +258,13 @@ function Ommaviy() {
 
   return (
     <div className="ommaviy-page">
+      {activeSession && (
+        <ResumeGameBanner
+          quizTitle={activeSession.quizTitle}
+          onResume={() => navigate(`/quiz/host/${activeSession.sessionId}`)}
+        />
+      )}
+
       <header className="ommaviy-hero-card">
         <div className="ommaviy-header-row">
           <div className="ommaviy-title-group">

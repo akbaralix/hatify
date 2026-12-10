@@ -550,6 +550,7 @@ export function initSocketIO(io) {
 
           const baseData = {
             sessionId: String(sessionId),
+            quizId: String(session.quiz._id),
             pin: session.pin,
             quizTitle: session.quiz.title,
             questionsCount: session.quiz.questions.length,
