@@ -514,85 +514,6 @@
   justify-content: center;
 }
 
-.lobby-players-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.lobby-player-chip {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 100%;
-  padding: 6px 18px 6px 6px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  box-shadow: 0 6px 18px rgba(6, 6, 20, 0.18);
-  color: var(--text-primary);
-}
-
-.player-avatar-circle {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--tile-violet);
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 15px;
-  font-weight: 600;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.player-avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.player-chip-name {
-  min-width: 0;
-  font-size: 15px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.lobby-no-players {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 36px 20px;
-  border-radius: var(--host-card-radius);
-  border: 1.5px dashed rgba(255, 255, 255, 0.24);
-  background: rgba(15, 15, 15, 0.3);
-  color: var(--stage-text-soft);
-  font-size: 14px;
-  text-align: center;
-}
-
-.lobby-no-players strong {
-  color: #ffffff;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.lobby-waiting-dot {
-  width: 12px;
-  height: 12px;
-  margin-bottom: 8px;
-  border-radius: 50%;
-  background: #00c875;
-  animation: host-ping 1.6s ease-out infinite;
-}
-
 /* ==================== SAVOL ==================== */
 .host-question-view {
   flex: 1;
@@ -1987,5 +1908,201 @@
     width: 100%;
     margin-left: 0;
     justify-content: center;
+  }
+}
+
+/* ==================== Ishtirokchi kartochkalari (Kahoot uslubida) ====================
+   Har o'yinchi — katta jonli qahramon va ostida ismi. Hatify qahramonlari doiraga
+   qirqilmaydi (.is-hero); profil surati yoki avatarsizlar uchun doira saqlanadi. */
+.lobby-players-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 12px;
+}
+
+.lobby-player-chip {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px 12px;
+  border-radius: 22px;
+  border: 1px solid var(--stage-line);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+}
+
+.player-avatar-circle {
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--tile-violet);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 600;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+}
+
+.player-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lobby-player-chip.is-hero .player-avatar-circle {
+  width: 104px;
+  height: 104px;
+  margin: -6px 0 -4px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+}
+
+.lobby-player-chip.is-hero .player-avatar-img {
+  object-fit: contain;
+  filter: drop-shadow(0 10px 14px rgba(6, 6, 20, 0.35));
+}
+
+.player-chip-name {
+  max-width: 100%;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Podium: qahramon zinapoyada "tik turadi" — doira va halqa o'rniga katta personaj */
+.pillar-avatar.is-hero {
+  width: clamp(92px, 12vw, 130px);
+  height: clamp(92px, 12vw, 130px);
+  border: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.podium-pillar.pillar-1 .pillar-avatar.is-hero {
+  width: clamp(112px, 15vw, 160px);
+  height: clamp(112px, 15vw, 160px);
+}
+
+.pillar-avatar.is-hero .pillar-avatar-img {
+  object-fit: contain;
+  filter: drop-shadow(0 14px 18px rgba(6, 6, 20, 0.45));
+}
+
+/* Ro'yxatlarda ham qirqilmagan personaj */
+.lb-avatar.is-hero,
+.ranking-table-avatar.is-hero {
+  width: 46px;
+  height: 46px;
+  margin: -4px 0;
+  border: none;
+  border-radius: 0;
+  object-fit: contain;
+}
+
+/* ==================== Bo'sh kutish zali ==================== */
+.lobby-no-players {
+  /* Kartochkalar to'rining butun kengligini egallaydi */
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 28px 20px 32px;
+  border-radius: var(--host-card-radius);
+  border: 1.5px dashed rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--stage-text-soft);
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.lobby-waiting-heroes {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.lobby-waiting-heroes img {
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  opacity: 0.55;
+  filter: saturate(0.7) drop-shadow(0 10px 14px rgba(6, 6, 20, 0.35));
+}
+
+/* O'rtadagisi kattaroq — "sahna markazi" */
+.lobby-waiting-heroes img:nth-child(2) {
+  width: 120px;
+  height: 120px;
+  opacity: 0.75;
+}
+
+/* Matn qatorlarga bo'linsa ham nuqta birinchi so'z yonida qoladi */
+.lobby-no-players strong {
+  display: block;
+  color: #ffffff;
+  font-size: clamp(18px, 1.8vw, 22px);
+  font-weight: 600;
+  letter-spacing: var(--tracking-heading);
+}
+
+.lobby-waiting-dot {
+  display: inline-block;
+  margin-right: 10px;
+  vertical-align: 0.12em;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #00c875;
+  flex-shrink: 0;
+  animation: host-ping 1.6s ease-out infinite;
+}
+
+.lobby-waiting-pin {
+  display: inline-block;
+  margin: 0 2px;
+  padding: 1px 10px;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  color: var(--text-primary);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+  .lobby-waiting-heroes img {
+    width: 72px;
+    height: 72px;
+  }
+  .lobby-waiting-heroes img:nth-child(2) {
+    width: 92px;
+    height: 92px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-waiting-dot {
+    animation: none;
   }
 }

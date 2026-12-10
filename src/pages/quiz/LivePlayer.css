@@ -469,7 +469,8 @@
   outline: none !important;
   width: auto;
   min-width: 140px;
-  max-width: 280px;
+  /* max-width: 200 */
+  width: fit-content;
   padding: 0 4px !important;
   display: inline-block;
 }
@@ -518,87 +519,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-/* Avatar tanlash — sayt uslubidagi oq karta */
-.hatify-avatar-picker-box {
-  width: 100%;
-  margin-top: 8px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 24px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  box-sizing: border-box;
-  box-shadow: var(--player-card-shadow);
-}
-
-.picker-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-
-.picker-title {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: var(--tracking-heading);
-  color: var(--text-primary);
-}
-
-.hatify-avatar-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  justify-items: center;
-}
-
-.hatify-avatar-item {
-  width: 100%;
-  max-width: 76px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 3px solid transparent;
-  padding: 0;
-  background: var(--bg-subtle);
-  cursor: pointer;
-  position: relative;
-  overflow: visible;
-  box-sizing: border-box;
-  transition: border-color 0.15s ease;
-}
-
-.hatify-avatar-item.selected {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 4px var(--pastel-lavender);
-}
-
-.hatify-avatar-img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-  display: block;
-}
-
-.avatar-check-badge {
-  position: absolute;
-  bottom: -2px;
-  right: -2px;
-  width: 22px;
-  height: 22px;
-  background: var(--primary);
-  color: #fff;
-  border: 2px solid #ffffff;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 10px;
-  z-index: 2;
 }
 
 .lobby-waiting-card h2 {
@@ -1659,24 +1579,6 @@
   filter: drop-shadow(0 14px 22px rgba(6, 6, 20, 0.35));
 }
 
-.hatify-avatar-item {
-  max-width: 84px;
-  border-radius: 22px;
-  border-width: 2px;
-  background: var(--bg-subtle);
-}
-
-.hatify-avatar-item.selected {
-  background: var(--pastel-lavender);
-}
-
-.hatify-avatar-img {
-  border-radius: 0;
-  object-fit: contain;
-  padding: 4px;
-  box-sizing: border-box;
-}
-
 .my-rank-avatar-wrapper {
   width: 104px;
   height: 104px;
@@ -1688,4 +1590,46 @@
   object-fit: contain;
   box-shadow: none;
   filter: drop-shadow(0 10px 16px rgba(6, 6, 20, 0.2));
+}
+
+/* Katta avatar va "Avatarni o'zgartirish" — ikkalasi ham studiyani ochadi */
+button.pulse-avatar-circle {
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+button.pulse-avatar-circle:hover {
+  transform: scale(1.04);
+}
+
+.open-studio-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 28px;
+  margin-top: 6px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(6, 6, 20, 0.35);
+  transition: transform 0.15s ease;
+}
+
+.open-studio-btn:hover {
+  transform: translateY(-2px);
+}
+
+.open-studio-btn:focus-visible,
+button.pulse-avatar-circle:focus-visible {
+  outline: 2px solid #8a8aff;
+  outline-offset: 4px;
 }
