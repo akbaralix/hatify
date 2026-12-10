@@ -1,0 +1,321 @@
+/* ==========================================================================
+   Avatar studiyasi — telefonda to'liq ekran, kompyuterda markazdagi oyna.
+   Tepada sahna (katta jonli avatar), pastda oq panel: bo'limlar, katakchalar, "Tayyor".
+   ========================================================================== */
+
+.avatar-studio-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 8, 30, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.avatar-studio {
+  width: min(100%, 520px);
+  height: min(100dvh, 880px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 28px;
+  background:
+    radial-gradient(90% 60% at 50% 18%, #4b3bc7 0%, rgba(75, 59, 199, 0) 70%),
+    #1c1640;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  color: #ffffff;
+}
+
+/* ---------- Sarlavha ---------- */
+.studio-header {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  padding: 14px 14px 0;
+}
+
+.studio-header h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-heading);
+}
+
+.studio-icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.studio-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ---------- Sahna: katta avatar va strelkalar ---------- */
+.studio-stage {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 14px 30px;
+}
+
+.studio-preview {
+  width: min(58vw, 240px);
+  height: min(58vw, 240px);
+  object-fit: contain;
+  filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.35));
+}
+
+.studio-arrow {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: none;
+  background: #ffffff;
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s ease;
+}
+
+.studio-arrow:hover {
+  transform: scale(1.06);
+}
+
+.studio-arrow:active {
+  transform: scale(0.94);
+}
+
+/* Qahramon ismi va tartib raqami */
+.studio-counter {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 13px;
+  white-space: nowrap;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Oq panel ---------- */
+.studio-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-radius: 28px 28px 0 0;
+}
+
+.studio-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 14px 14px 4px;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--bg-subtle);
+}
+
+.studio-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.studio-tab.active {
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 6px 16px rgba(var(--primary-rgb), 0.35);
+}
+
+.studio-tab-emoji {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.studio-tab-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Katakchalar — panel ichida aylanadi */
+.studio-grid {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  gap: 10px;
+  padding: 10px 14px 14px;
+  scrollbar-width: thin;
+}
+
+.studio-tile {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 6px 6px 18px;
+  border-radius: 20px;
+  border: 2px solid transparent;
+  background: var(--bg-subtle);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.studio-tile:hover {
+  transform: translateY(-2px);
+}
+
+.studio-tile:active {
+  transform: scale(0.95);
+}
+
+.studio-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.studio-tile.selected {
+  border-color: var(--primary);
+  background: var(--pastel-lavender);
+}
+
+.studio-tile-label {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.studio-none-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 2px dashed var(--border-hover);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.studio-tile-check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.studio-tile:focus-visible,
+.studio-tab:focus-visible,
+.studio-arrow:focus-visible,
+.studio-save-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.studio-footer {
+  padding: 10px 14px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border-subtle);
+}
+
+.studio-save-btn {
+  width: 100%;
+  height: 54px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(var(--primary-rgb), 0.4);
+  transition: background-color 0.15s ease;
+}
+
+.studio-save-btn:hover {
+  background: var(--primary-hover);
+}
+
+/* Telefon: butun ekran, burchaklarsiz */
+@media (max-width: 560px) {
+  .avatar-studio {
+    width: 100%;
+    height: 100dvh;
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-tile,
+  .studio-arrow {
+    transition: none;
+  }
+}
+
+.studio-counter strong {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-heading);
+}

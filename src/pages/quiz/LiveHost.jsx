@@ -56,6 +56,7 @@ import lobbyStatsAudio from "../../assets/Video Project 4.m4a";
 
 import LiveReactions from "./LiveReactions.jsx";
 import StreakBadge from "./StreakBadge.jsx";
+import { avatarImageSrc, buildAvatarId, parseAvatar } from "./hatifyAvatar.js";
 import {
   forgetActiveHostSession,
   rememberActiveHostSession,
@@ -110,6 +111,12 @@ function readSavedBackgroundId(backgrounds) {
   return "default";
 }
 
+/** Hatify qahramoni bo'lsa doiraga qirqilmaydi — personaj butunligicha ko'rinadi. */
+const heroClass = (pic) => (parseAvatar(pic) ? "is-hero" : "");
+
+/** Bo'sh kutish zalida ko'rinadigan qahramonlar (Robotjon, markazda maskot Hatifyjon, Shoxvoy). */
+const WAITING_HEROES = [3, 17, 1];
+
 /** G'oliblar podiumidagi bitta ustun. */
 function PodiumPillar({ player, pillar }) {
   const { place, tone, fallback, motion: anim } = pillar;
@@ -121,10 +128,10 @@ function PodiumPillar({ player, pillar }) {
       transition={{ delay: anim.delay, duration: anim.duration, type: "spring" }}
     >
       <div className="pillar-player-info">
-        <div className={`pillar-avatar ${tone}`}>
+        <div className={`pillar-avatar ${tone} ${heroClass(player.profilePic)}`}>
           {player.profilePic ? (
             <img
-              src={player.profilePic}
+              src={avatarImageSrc(player.profilePic)}
               alt={player.name}
               className="pillar-avatar-img"
             />
@@ -1290,12 +1297,12 @@ export default function LiveHost() {
                     initial={{ scale: 0, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: 0, opacity: 0 }}
-                    className="lobby-player-chip"
+                    className={`lobby-player-chip ${heroClass(p.profilePic)}`}
                   >
                     <span className="player-avatar-circle">
                       {p.profilePic ? (
                         <img
-                          src={p.profilePic}
+                          src={avatarImageSrc(p.profilePic)}
                           alt={p.name}
                           className="player-avatar-img"
                         />
@@ -1310,9 +1317,19 @@ export default function LiveHost() {
 
               {players.length === 0 && (
                 <div className="lobby-no-players">
-                  <span className="lobby-waiting-dot" aria-hidden="true" />
-                  <strong>Ishtirokchilar ulanishi kutilmoqda...</strong>
-                  <span>PIN kod yoki QR orqali kiring!</span>
+                  {/* Bo'sh "sahna": yarim shaffof qahramonlar o'yinchilarni kutib turadi */}
+                  <div className="lobby-waiting-heroes" aria-hidden="true">
+                    {WAITING_HEROES.map((hero) => (
+                      <img key={hero} src={avatarImageSrc(buildAvatarId({ hero }))} alt="" />
+                    ))}
+                  </div>
+                  <strong>
+                    <span className="lobby-waiting-dot" aria-hidden="true" />
+                    Ishtirokchilar ulanishi kutilmoqda...
+                  </strong>
+                  <span>
+                    PIN kod <b className="lobby-waiting-pin">{pin || "......"}</b> yoki QR orqali kiring!
+                  </span>
                 </div>
               )}
             </div>
@@ -1446,9 +1463,9 @@ export default function LiveHost() {
                       <div className="lb-player-cell">
                         {item.profilePic ? (
                           <img
-                            src={item.profilePic}
+                            src={avatarImageSrc(item.profilePic)}
                             alt={item.name}
-                            className="lb-avatar"
+                            className={`lb-avatar ${heroClass(item.profilePic)}`}
                           />
                         ) : (
                           <span className="lb-avatar-fallback">
@@ -1498,9 +1515,9 @@ export default function LiveHost() {
                     <div className="ranking-player-cell">
                       {player.profilePic ? (
                         <img
-                          src={player.profilePic}
+                          src={avatarImageSrc(player.profilePic)}
                           alt={player.name}
-                          className="ranking-table-avatar"
+                          className={`ranking-table-avatar ${heroClass(player.profilePic)}`}
                         />
                       ) : (
                         <span className="ranking-table-avatar-fallback">

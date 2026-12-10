@@ -10,7 +10,6 @@ import {
   FaClock,
   FaBookOpen,
   FaListOl,
-  FaCheck,
   FaPen,
   FaBolt,
   FaShieldAlt,
@@ -26,25 +25,10 @@ import {
   removeStorageKeys,
 } from "../../utils/storageMigration.js";
 
-// Hatify'ning o'z animatsiyali avatarlari (SVG ichida CSS animatsiya: sakrash, ko'z yumish).
-// ?no-inline — kichik fayllar data: URL bo'lib qolmasin: server faqat yo'l yoki png/jpeg data URL qabul qiladi
-const AVATAR_URLS = Object.values(
-  import.meta.glob("../../assets/hatify-avatars/*.svg", {
-    eager: true,
-    query: "?no-inline",
-    import: "default",
-  }),
-);
-
 import hatifyLogo from "../../assets/hatify_white_logo.png";
+import { DEFAULT_AVATAR, avatarImageSrc } from "./hatifyAvatar.js";
+import AvatarStudio from "./AvatarStudio.jsx";
 
-const QUIZ_AVATARS = AVATAR_URLS.map((src, idx) => ({
-  id: idx + 1,
-  src,
-  name: `Qahramon ${idx + 1}`,
-}));
-
-const DEFAULT_AVATAR = AVATAR_URLS[0];
 
 import { joinByPin } from "../../api/quizApi.js";
 import { sfx } from "../../utils/soundEffects.js";
@@ -246,6 +230,8 @@ export default function LivePlayer() {
 
   // Lobby ism tahrirlash
   const [isEditingName, setIsEditingName] = useState(false);
+  const [isStudioOpen, setIsStudioOpen] = useState(false);
+  const closeStudio = useCallback(() => setIsStudioOpen(false), []);
   const [editingNameVal, setEditingNameVal] = useState("");
   const nameInputRef = useRef(null);
 
@@ -301,7 +287,6 @@ export default function LivePlayer() {
   const hasAwardedXpRef = useRef(false);
 
   const socketRef = useRef(null);
-  const hasAutoJoinedUrlPinRef = useRef(false);
   const sessionInfoRef = useRef({
     pin: "",
     sessionId: "",
@@ -999,51 +984,27 @@ export default function LivePlayer() {
         ? `${loggedUser.firstName || ""}`.trim()
         : loggedUser?.name || "";
 
-      if (loggedUser && accountName && !hasAutoJoinedUrlPinRef.current) {
-        hasAutoJoinedUrlPinRef.current = true;
+      // Ro'yxatdan o'tgan bo'lsa ham avtomatik kirib ketmaydi: ism oldindan yoziladi,
+      // o'yinchi uni o'zgartirishi va o'zi "Qo'shilish"ni bosishi mumkin
+      if (loggedUser && accountName) {
         setName(accountName);
-        setIsJoining(true);
-
-        joinByPin(cleanPin)
-          .then((res) => {
-            if (res && res.sessionId) {
-              applyPinLookup(res);
-              connectToGame({
-                pinToUse: cleanPin,
-                sessionIdToUse: res.sessionId,
-                playerIdToUse: null,
-                nameToUse: accountName,
-                profilePicToUse: loggedUser.profilePic || DEFAULT_AVATAR,
-              });
-            } else {
-              setErrorMsg("Bunday o'yin topilmadi!");
-              setIsJoining(false);
-              setJoinStep("name");
-            }
-          })
-          .catch((err) => {
-            setErrorMsg(err.message || "Ulanishda xatolik yuz berdi");
-            setIsJoining(false);
-            setJoinStep("name");
-          });
-      } else {
-        setJoinStep("name");
-        joinByPin(cleanPin)
-          .then((res) => {
-            if (cancelled) return;
-            if (res && res.sessionId) {
-              applyPinLookup(res);
-            } else {
-              setErrorMsg("Bunday kodli faol o'yin topilmadi!");
-              setJoinStep("pin");
-            }
-          })
-          .catch((err) => {
-            if (cancelled) return;
-            setErrorMsg(err.message || "Bunday kodli faol o'yin topilmadi!");
-            setJoinStep("pin");
-          });
       }
+      setJoinStep("name");
+      joinByPin(cleanPin)
+        .then((res) => {
+          if (cancelled) return;
+          if (res && res.sessionId) {
+            applyPinLookup(res);
+          } else {
+            setErrorMsg("Bunday kodli faol o'yin topilmadi!");
+            setJoinStep("pin");
+          }
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setErrorMsg(err.message || "Bunday kodli faol o'yin topilmadi!");
+          setJoinStep("pin");
+        });
     } else {
       setJoinStep("pin");
     }
@@ -1141,7 +1102,7 @@ export default function LivePlayer() {
             <span className="player-badge-avatar-wrap">
               {profilePic ? (
                 <img
-                  src={profilePic}
+                  src={avatarImageSrc(profilePic)}
                   alt={name}
                   className="player-badge-avatar"
                 />
@@ -1232,7 +1193,6 @@ export default function LivePlayer() {
                   <span className="join-pin-chip">
                     PIN: {pin.replace(/(\d{3})(?=\d)/g, "$1 ")}
                   </span>
-                  {quizTitle && <p className="join-quiz-title">{quizTitle}</p>}
                 </div>
 
                 <div className="join-input-group">
@@ -1301,13 +1261,18 @@ export default function LivePlayer() {
             initial={{ scale: 0.8, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
           >
-            <div className="pulse-avatar-circle">
+            <button
+              type="button"
+              className="pulse-avatar-circle"
+              onClick={() => setIsStudioOpen(true)}
+              aria-label="Avatarni o'zgartirish"
+            >
               {profilePic ? (
-                <img src={profilePic} alt={name} className="pulse-avatar-img" />
+                <img src={avatarImageSrc(profilePic)} alt={name} className="pulse-avatar-img" />
               ) : (
                 name.charAt(0).toUpperCase()
               )}
-            </div>
+            </button>
 
             <h2>
               Siz o'yindasiz,{" "}
@@ -1367,42 +1332,25 @@ export default function LivePlayer() {
             <p className="lobby-wait-text">
               Boshlovchi o'yinni boshlashini kuting...
             </p>
-            <div className="hatify-avatar-picker-box">
-              <div className="picker-header">
-                <span className="picker-title">🎭 Avataringizni tanlang</span>
-              </div>
-
-              <div className="hatify-avatar-grid">
-                {QUIZ_AVATARS.map((av) => {
-                  const isSelected = profilePic === av.src;
-                  return (
-                    <motion.button
-                      key={av.id}
-                      type="button"
-                      whileHover={{ scale: 1.1 }}
-                      whileTap={{ scale: 0.95 }}
-                      className={`hatify-avatar-item ${
-                        isSelected ? "selected" : ""
-                      }`}
-                      onClick={() => handleSelectAvatar(av.src)}
-                      title={av.name}
-                    >
-                      <img
-                        src={av.src}
-                        alt={av.name}
-                        className="hatify-avatar-img"
-                      />
-                      {isSelected && (
-                        <div className="avatar-check-badge">
-                          <FaCheck />
-                        </div>
-                      )}
-                    </motion.button>
-                  );
-                })}
-              </div>
-            </div>
+            <button
+              type="button"
+              className="open-studio-btn"
+              onClick={() => setIsStudioOpen(true)}
+            >
+              🎨 Avatarni o'zgartirish
+            </button>
           </motion.div>
+
+          {isStudioOpen && (
+            <AvatarStudio
+              value={profilePic || DEFAULT_AVATAR}
+              onClose={closeStudio}
+              onSave={(avatarSrc) => {
+                handleSelectAvatar(avatarSrc);
+                setIsStudioOpen(false);
+              }}
+            />
+          )}
         </div>
       )}
 
@@ -1544,7 +1492,7 @@ export default function LivePlayer() {
             <div className="my-rank-banner">
               <div className="my-rank-avatar-wrapper">
                 <img
-                  src={profilePic || DEFAULT_AVATAR}
+                  src={avatarImageSrc(profilePic || DEFAULT_AVATAR)}
                   alt={name}
                   className="my-rank-avatar-img"
                 />
@@ -1676,7 +1624,7 @@ export default function LivePlayer() {
                         </span>
                         {pAvatar ? (
                           <img
-                            src={pAvatar}
+                            src={avatarImageSrc(pAvatar)}
                             alt={p.name}
                             className="top3-player-avatar"
                           />
@@ -1761,7 +1709,8 @@ export default function LivePlayer() {
           socket={socket}
           sessionId={sessionId}
           senderName={name || "O'yinchi"}
-          showTrigger={reactionsEnabled}
+          // Studiya ochiq bo'lsa tugma "Tayyor" ustiga chiqib qolmasin
+          showTrigger={reactionsEnabled && !isStudioOpen}
           enabled={reactionsEnabled}
         />
       )}
