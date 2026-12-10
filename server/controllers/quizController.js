@@ -7,6 +7,7 @@ import {
   createMemoryQuiz,
   deleteMemoryQuizByIdAndHost,
   endMemorySessionsForHost,
+  findActiveMemorySessionForHost,
   findMemoryQuizById,
   findMemoryQuizByIdAndHost,
   findMemoryQuizzesByHost,
@@ -522,6 +523,33 @@ export async function createGameSession(req, res) {
     });
   } catch (err) {
     console.error("createGameSession error:", err);
+    res.status(500).json({ error: SERVER_ERROR });
+  }
+}
+
+/**
+ * Hostning yakunlanmagan jonli o'yini. Host sahifadan chiqib ketsa sessiya serverda
+ * yopilmaydi (host:join holatni tiklaydi), shuning uchun profil unga "Davom etish" taklif qiladi.
+ */
+export async function getActiveHostSession(req, res) {
+  try {
+    const session = isDbConnected()
+      ? await GameSession.findOne({
+          host: req.user._id,
+          status: { $in: ACTIVE_SESSION_STATUSES },
+        })
+          .sort({ createdAt: -1 })
+          .select("quiz")
+          .lean()
+      : findActiveMemorySessionForHost(req.user._id);
+
+    return res.json({
+      session: session
+        ? { sessionId: String(session._id), quizId: String(session.quiz) }
+        : null,
+    });
+  } catch (err) {
+    console.error("getActiveHostSession error:", err);
     res.status(500).json({ error: SERVER_ERROR });
   }
 }

@@ -3,10 +3,10 @@ import { useTheme } from "../../theme/theme.js";
 import "./NewYear.css";
 
 const MAX_DPR = 2;
-const AREA_PER_FLAKE = 26000; // px² — qor siyrak bo'lishi uchun
-const MAX_FLAKES = 70;
+const AREA_PER_FLAKE = 13000; // px² — qor siyrak bo'lishi uchun
+const MAX_FLAKES = 150;
 const MIN_FLAKES = 18;
-const CRYSTAL_RATIO = 0.14; // katta, aylanib tushadigan qor parchalari ulushi
+const CRYSTAL_RATIO = 0.25; // katta, aylanib tushadigan qor parchalari ulushi
 
 function random(min, max) {
   return min + Math.random() * (max - min);
@@ -85,8 +85,10 @@ function Snowfall({ tone = "auto", density = 1, className = "" }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const target = Math.round(
-        Math.min(MAX_FLAKES, Math.max(MIN_FLAKES, (width * height) / AREA_PER_FLAKE)) *
-          density,
+        Math.min(
+          MAX_FLAKES,
+          Math.max(MIN_FLAKES, (width * height) / AREA_PER_FLAKE),
+        ) * density,
       );
       if (flakes.length > target) flakes.length = target;
       while (flakes.length < target) flakes.push(createFlake(width, height));
@@ -103,7 +105,8 @@ function Snowfall({ tone = "auto", density = 1, className = "" }) {
         flake.y += flake.speed * dt;
         flake.rotation += flake.spin * dt;
         flake.drawX =
-          flake.x + Math.sin(elapsed * flake.swayFreq + flake.phase) * flake.swayAmp;
+          flake.x +
+          Math.sin(elapsed * flake.swayFreq + flake.phase) * flake.swayAmp;
 
         if (flake.y - flake.radius > height) {
           Object.assign(flake, createFlake(width, height, true));

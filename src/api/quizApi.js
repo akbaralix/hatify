@@ -64,6 +64,11 @@ export async function createGameSession(quizId) {
   return apiClient(`/api/quiz/${quizId}/session`, { method: "POST" });
 }
 
+/** Hostning yakunlanmagan o'yini: { session: { sessionId, quizId } | null }. */
+export async function getActiveHostSession() {
+  return apiClient("/api/quiz/session/active");
+}
+
 export async function joinByPin(pin) {
   return apiClient(`/api/quiz/join/${encodeURIComponent(pin)}`);
 }

@@ -10,6 +10,7 @@ import { getMe } from "./api/authApi.js";
 import { getAuthToken, setAuthSession } from "./utils/authSession.js";
 import { usePresenceSocket } from "./hooks/usePresenceSocket.js";
 import { useAuthToken } from "./hooks/useAuth.js";
+import { ACTIVE_HOST_SESSION_KEY } from "./pages/quiz/activeHostSession.js";
 import {
   isFullscreenRoute,
   isLandingRoute,
@@ -23,6 +24,7 @@ const USER_SCOPED_QUERY_KEYS = [
   "myQuizGames",
   "otherUserProfile",
   "siteNotifications", // o'qilgan holati foydalanuvchiga bog'liq
+  ACTIVE_HOST_SESSION_KEY, // boshqa foydalanuvchiga "Davom etish" ko'rinmasin
 ];
 const SIDEBAR_STATE_KEY = "hatify_sidebar_collapsed";
 

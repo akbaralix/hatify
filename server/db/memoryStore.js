@@ -365,6 +365,22 @@ export function endMemorySessionsForHost(hostId) {
   return endedIds;
 }
 
+/** Hostning eng so'nggi yakunlanmagan sessiyasi (bo'lmasa null). */
+export function findActiveMemorySessionForHost(hostId) {
+  const target = String(hostId);
+  let latest = null;
+  for (const s of gameSessions.values()) {
+    if (
+      String(s.host) === target &&
+      ACTIVE_SESSION_STATUSES.includes(s.status) &&
+      (!latest || s.createdAt > latest.createdAt)
+    ) {
+      latest = s;
+    }
+  }
+  return latest;
+}
+
 export function findMemorySessionByPin(pin) {
   for (const s of gameSessions.values()) {
     if (s.pin === pin && s.status !== "ended") {
