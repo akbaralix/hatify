@@ -1160,19 +1160,73 @@
   height: clamp(80px, 13vh, 108px);
 }
 
+/*
+ * O'rin raqami — beshburchak nishon (oltin / kumush / bronza).
+ * ::before — tashqi qirra (to'qroq rang), ::after — ichki yuz (yorug' gradient).
+ * clip-path faqat soxta elementlarda: soya (drop-shadow) asosiy elementda qirqilmasdan qoladi.
+ */
 .rank-num {
+  /* 3-o'rin bloki eng past — nishon uning ichiga sig'ishi kerak */
+  --rank-size: clamp(48px, 6vw, 66px);
+  --rank-edge: #c9952a;
+  --rank-face-top: #ffe27a;
+  --rank-face-bottom: #f2b318;
+  --rank-ink: #6b4300;
   position: relative;
   z-index: 1;
-  font-size: clamp(40px, 7vw, 68px);
-  font-weight: 600;
+  width: var(--rank-size);
+  height: calc(var(--rank-size) * 0.96);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: calc(var(--rank-size) * 0.1);
+  box-sizing: border-box;
+  font-size: calc(var(--rank-size) * 0.46);
+  font-weight: 700;
   line-height: 1;
-  color: #ffffff;
-  text-shadow: 0 4px 14px rgba(6, 6, 20, 0.3);
+  color: var(--rank-ink);
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+  filter: drop-shadow(0 6px 14px rgba(6, 6, 20, 0.35));
 }
 
+.rank-num::before,
+.rank-num::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  clip-path: polygon(50% 0%, 100% 38%, 81% 100%, 19% 100%, 0% 38%);
+}
+
+.rank-num::before {
+  inset: 0;
+  background: var(--rank-edge);
+}
+
+.rank-num::after {
+  inset: calc(var(--rank-size) * 0.075);
+  background: linear-gradient(180deg, var(--rank-face-top) 0%, var(--rank-face-bottom) 100%);
+}
+
+/* 1-o'rin — oltin, kattaroq */
 .block-1 .rank-num {
-  font-size: clamp(48px, 9vw, 84px);
+  --rank-size: clamp(60px, 8vw, 86px);
+}
+
+/* 2-o'rin — kumush */
+.block-2 .rank-num {
+  --rank-edge: #8e99ab;
+  --rank-face-top: #f4f7fb;
+  --rank-face-bottom: #c3ccd9;
+  --rank-ink: #3a4456;
+}
+
+/* 3-o'rin — bronza */
+.block-3 .rank-num {
+  --rank-edge: #a85a24;
+  --rank-face-top: #f7c08f;
+  --rank-face-bottom: #d9844a;
+  --rank-ink: #5a2a08;
 }
 
 /* Qolgan ishtirokchilar kartasi */

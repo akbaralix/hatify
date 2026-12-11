@@ -19,7 +19,8 @@ import { getUserIdFromToken } from "../utils/jwtUser.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 import { clampQuestionPoints, clampTimeLimitSec } from "../utils/quizRules.js";
 
-const COUNTDOWN_MS = 3500;
+// 3 → 2 → 1 va Hatify logosi animatsiyasi (countdown.jsx) shu vaqtga moslangan
+const COUNTDOWN_MS = 5000;
 /** Countdown tugash vaqti saqlanmagan (eski) sessiyalar uchun taxminiy qoldiq. */
 const COUNTDOWN_FALLBACK_MS = 1500;
 const MIN_TIMER_DELAY_MS = 200;

@@ -19,7 +19,11 @@ import "./login.css";
 import ModalOverlay from "../../components/ModalOverlay/ModalOverlay.jsx";
 import { getAuthToken, setAuthSession } from "../../utils/authSession.js";
 import { DEFAULT_AVATAR_IMAGES } from "../../utils/defaultAvatars.js";
-import { findCenteredChildIndex } from "../../utils/carousel.js";
+import defaultUserPic from "../../assets/user.jpg";
+import AvatarPicker from "./AvatarPicker.jsx";
+
+// Ro'yxatdan o'tishda boshlang'ich rasm — neytral siluet; karuselda birinchi turadi
+const AVATAR_CHOICES = [defaultUserPic, ...DEFAULT_AVATAR_IMAGES];
 
 
 const POLL_FIRST_DELAY_MS = 1500;
@@ -110,8 +114,6 @@ function Login() {
   const [isWaitingTg, setIsWaitingTg] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const containerRef = useRef(null);
   const [telegramInfo, setTelegramInfo] = useState(() => ({
     telegramId: webAppRegistration?.telegramData?.telegramId || "",
     username: webAppRegistration?.telegramData?.username || "",
@@ -124,7 +126,7 @@ function Login() {
     lastName: normalizeTelegramText(
       webAppRegistration?.telegramData?.lastName || "",
     ),
-    profilePic: DEFAULT_AVATAR_IMAGES[0] || "", // Agar rasmlar bo'lsa, birinchisini default qilib qo'yish xavfsizroq
+    profilePic: defaultUserPic,
     studyPlace: "", // "institut" | "maktab" | "ustoz"
     course: "", // "1-kurs", "9-sinf" va h.k.
   }));
@@ -282,8 +284,7 @@ function Login() {
               profilePic:
                 res.telegramData.profilePic ||
                 prev.profilePic ||
-                DEFAULT_AVATAR_IMAGES[0] ||
-                "",
+                defaultUserPic,
             }));
             setStepTelegram(false);
             setLoginStep(1); // Ism-familiya to'ldirish bosqichiga o'tish
@@ -402,20 +403,6 @@ function Login() {
     }
   };
 
-  // Scroll qilinganda qoq markazdagi rasmni aniqlash
-  const handleScroll = () => {
-    if (!containerRef.current) return;
-    setActiveIndex(findCenteredChildIndex(containerRef.current, ".profile-img-btn"));
-  };
-
-  // Modal ochilganda birinchi marta o'rtadagi elementni aniqlab olish
-  useEffect(() => {
-    if (showSuccessModal) {
-      requestAnimationFrame(() => {
-        handleScroll();
-      });
-    }
-  }, [showSuccessModal]);
   // Agar allaqachon login qilingan bo'lsa, home sahifasiga o'tkazish
   if (token) {
     return <Navigate to="/" replace />;
@@ -672,37 +659,17 @@ function Login() {
         isOpen={showSuccessModal}
         onClose={() => setShowSuccessModal(false)}
       >
-        <div className="profile-carousel-container">
-          <h3>Profil rasmini tanlang</h3>
-
-          <div className="profile-carousel-wrapper">
-            <div
-              className="profile-all-img"
-              ref={containerRef}
-              onScroll={handleScroll}
-            >
-              {DEFAULT_AVATAR_IMAGES.map((image, index) => {
-                const isActive = index === activeIndex;
-                return (
-                  <button
-                    key={image}
-                    type="button"
-                    className={`profile-img-btn ${isActive ? "active-profile" : ""}`}
-                    onClick={() => {
-                      setUserData({
-                        ...userData,
-                        profilePic: image,
-                      });
-                      setShowSuccessModal(false);
-                    }}
-                  >
-                    <img src={image} alt={`Profil rasmi ${index + 1}`} />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        {showSuccessModal && (
+          <AvatarPicker
+            images={AVATAR_CHOICES}
+            value={userData.profilePic}
+            onSelect={(image) => {
+              setUserData((prev) => ({ ...prev, profilePic: image }));
+              setShowSuccessModal(false);
+            }}
+            onClose={() => setShowSuccessModal(false)}
+          />
+        )}
       </ModalOverlay>
     </div>
   );

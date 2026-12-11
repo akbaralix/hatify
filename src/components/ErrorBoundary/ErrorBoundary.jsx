@@ -1,6 +1,32 @@
 import { Component } from "react";
 import "./ErrorBoundary.css";
 
+const CHUNK_ERROR_RE = /Loading chunk|dynamically imported module|Importing a module script/i;
+const CHUNK_RELOAD_KEY = "hatify_chunk_reload_at";
+// Shu vaqt ichida ikkinchi marta avtomatik yangilanmaydi — cheksiz aylanib qolmaslik uchun
+const CHUNK_RELOAD_GUARD_MS = 30 * 1000;
+
+function isChunkLoadError(error) {
+  return CHUNK_ERROR_RE.test(String(error?.message || ""));
+}
+
+/**
+ * Yangi deploydan keyin eski sahifa o'chirilgan faylni so'rasa (yoki dev serverda Vite
+ * paketlarni qayta tayyorlasa) — sahifa bir marta o'zi yangilanadi.
+ * Yangilangan bo'lsa true qaytaradi.
+ */
+function reloadOnceForChunkError() {
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY)) || 0;
+    if (Date.now() - last < CHUNK_RELOAD_GUARD_MS) return false;
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
 /**
  * Render jarayonidagi kutilmagan xatolarni ushlab, butun ilova "oq ekran" bo'lib
  * qolishining oldini oladi. `resetKey` o'zgarganda (masalan, sahifa almashganda) qayta tiklanadi.
@@ -20,6 +46,7 @@ class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
+    if (isChunkLoadError(error) && reloadOnceForChunkError()) return;
     console.error("UI xatosi:", error, info?.componentStack);
   }
 
@@ -35,9 +62,7 @@ class ErrorBoundary extends Component {
     if (!this.state.error) return this.props.children;
 
     // Lazy-chunk yangi deploydan keyin topilmasa — sahifani yangilash yordam beradi
-    const isChunkError = /Loading chunk|dynamically imported module|Importing a module script/i.test(
-      String(this.state.error?.message || ""),
-    );
+    const isChunkError = isChunkLoadError(this.state.error);
 
     return (
       <div className="error-boundary" role="alert">

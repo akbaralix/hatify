@@ -264,76 +264,267 @@
   background-color: var(--primary-hover);
 }
 
-/* --- Profile Picture Selection Modal --- */
+/* --- Profil rasmini tanlash oynasi --- */
 .profile-carousel-container {
   background: var(--bg-card);
-  padding: 30px 20px;
+  border: 1px solid var(--border-color);
+  padding: 20px 20px 18px;
   border-radius: var(--radius-2xl);
-  max-width: 420px;
-  width: 90%;
-  text-align: center;
+  max-width: 440px;
+  width: calc(100% - 32px);
   box-shadow: var(--shadow-xl);
+  box-sizing: border-box;
 }
 
-.profile-carousel-container h3 {
-  margin-bottom: 25px;
-  font-size: var(--font-xl);
+.profile-carousel-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+}
+
+.profile-carousel-header h3 {
+  margin: 0;
+  font-size: var(--font-lg);
   color: var(--text-primary);
   font-weight: 600;
+}
+
+.profile-carousel-header p {
+  margin: 4px 0 0;
+  font-size: var(--font-xs);
+  color: var(--text-muted);
+}
+
+.profile-carousel-close {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.profile-carousel-close:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .profile-carousel-wrapper {
   position: relative;
   width: 100%;
+  margin-top: 8px;
 }
 
 .profile-all-img {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 14px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  padding: 20px calc(50% - 40px);
+  padding: 22px calc(50% - 48px);
   scrollbar-width: none;
-  scroll-behavior: smooth;
+  cursor: grab;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  /* Chetlardagi rasmlar sekin so'nib boradi */
+  mask-image: linear-gradient(to right, transparent 0, #000 22%, #000 78%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22%, #000 78%, transparent 100%);
 }
 
 .profile-all-img::-webkit-scrollbar {
   display: none;
 }
 
+/* Sudrash paytida "yopishish" o'chadi — rasm sichqoncha ortidan silliq yuradi */
+.profile-all-img.dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+
+.profile-all-img:focus-visible {
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 2px var(--primary-border);
+}
+
 .profile-img-btn {
+  position: relative;
   background: none;
   border: none;
   padding: 0;
   cursor: pointer;
   flex: 0 0 auto;
   scroll-snap-align: center;
+  border-radius: var(--radius-full);
   transition:
     transform var(--transition-normal),
     opacity var(--transition-normal);
-  opacity: 0.55;
-  transform: scale(0.75);
+  opacity: 0.5;
+  transform: scale(0.72);
+}
+
+.profile-all-img.dragging .profile-img-btn {
+  cursor: grabbing;
 }
 
 .profile-img-btn img {
-  width: 80px;
-  height: 80px;
+  display: block;
+  width: 96px;
+  height: 96px;
   border-radius: var(--radius-full);
   object-fit: cover;
-  border: 3px solid transparent;
-  transition: all var(--transition-normal);
+  border: 3px solid var(--bg-card);
+  box-shadow: 0 0 0 2px var(--border-color);
+  pointer-events: none;
+  transition: box-shadow var(--transition-normal);
+}
+
+.profile-img-btn:hover:not(.active-profile) {
+  opacity: 0.75;
 }
 
 .profile-img-btn.active-profile {
-  opacity: 1 !important;
-  transform: scale(1) !important;
-  z-index: 10;
+  opacity: 1;
+  transform: scale(1.08);
+  z-index: 1;
 }
 
 .profile-img-btn.active-profile img {
+  box-shadow:
+    0 0 0 3px var(--primary),
+    0 12px 28px rgba(var(--primary-rgb), 0.35);
+}
+
+.profile-img-current {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  color: #ffffff;
+  border: 2px solid var(--bg-card);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-carousel-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(0, 0, 0, 0.08));
+  transition:
+    opacity var(--transition-fast),
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.profile-carousel-arrow.prev {
+  left: 0;
+}
+
+.profile-carousel-arrow.next {
+  right: 0;
+}
+
+.profile-carousel-arrow:hover:not(:disabled) {
+  background: var(--primary);
   border-color: var(--primary);
-  box-shadow: 0 10px 25px rgba(var(--primary-rgb), 0.3);
+  color: #ffffff;
+}
+
+.profile-carousel-arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.profile-carousel-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.profile-carousel-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--border-color);
+  transition: width var(--transition-normal), background-color var(--transition-normal);
+}
+
+.profile-carousel-dots span.active {
+  width: 18px;
+  background: var(--primary);
+}
+
+.profile-carousel-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.profile-carousel-actions button {
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--font-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--transition-fast);
+}
+
+.profile-carousel-cancel {
+  border: 1px solid var(--border-color);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+.profile-carousel-cancel:hover {
+  background: var(--bg-hover);
+}
+
+.profile-carousel-select {
+  border: none;
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.profile-carousel-select:hover {
+  background: var(--primary-hover);
+}
+
+/* Telefonda strelkalar kerak emas — barmoq bilan suriladi */
+@media (hover: none) {
+  .profile-carousel-arrow {
+    display: none;
+  }
 }
 
 /* --- Floating Label Inputs --- */

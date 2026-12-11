@@ -16,7 +16,7 @@ export const STREAK_BADGE_MIN = 3;
 export const COUNTDOWN_RESYNC_DELAY_MS = 2000;
 /** Serverda countdown tugash vaqti bo'lmasa (eski sessiya) taxminiy davomiylik. */
 export const RESUMED_COUNTDOWN_FALLBACK_MS = 2000;
-export const DEFAULT_COUNTDOWN_MS = 3400;
+export const DEFAULT_COUNTDOWN_MS = 4900;
 
 const TIMER_REFRESH_MS = 200;
 

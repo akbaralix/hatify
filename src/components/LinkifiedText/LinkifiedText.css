@@ -1,0 +1,21 @@
+.linkified-link {
+  color: var(--primary);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  border-radius: 4px;
+  transition: color var(--transition-fast);
+}
+
+.linkified-link:hover {
+  color: var(--primary-hover);
+  text-decoration-thickness: 2px;
+}
+
+.linkified-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

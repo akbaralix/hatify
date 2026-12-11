@@ -21,6 +21,7 @@ import hatifyLogoDark from "../../assets/hatify_black_logo.png";
 import hatifyLogoLight from "../../assets/hatify_white_logo.png";
 import { useTheme } from "../../theme/theme.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
+import LinkifiedText from "../../components/LinkifiedText/LinkifiedText.jsx";
 import {
   Garland,
   SantaHat,
@@ -205,10 +206,16 @@ function NotificationMenu() {
                     </span>
                     <div className="notif-entry-body">
                       <div className="notif-entry-top">
-                        <span className="notif-item-title">{n.title}</span>
+                        <span className="notif-item-title">
+                          <LinkifiedText text={n.title} onNavigate={() => setOpen(false)} />
+                        </span>
                         {isNew && <span className="notif-new-dot" aria-label="Yangi" />}
                       </div>
-                      {n.text && <p className="notif-entry-text">{n.text}</p>}
+                      {n.text && (
+                        <p className="notif-entry-text">
+                          <LinkifiedText text={n.text} onNavigate={() => setOpen(false)} />
+                        </p>
+                      )}
                       <span className="notif-entry-time">
                         {formatNotifTime(n.createdAt)}
                       </span>
