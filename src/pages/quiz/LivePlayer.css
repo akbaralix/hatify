@@ -1633,3 +1633,37 @@ button.pulse-avatar-circle:focus-visible {
   outline: 2px solid #8a8aff;
   outline-offset: 4px;
 }
+
+/* --- Tugallanmagan o'yinga qaytish ("Davom etish") --- */
+.join-resume-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 16px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  animation: join-fade-up 0.3s var(--ease-out) both;
+}
+
+.join-resume-text {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--join-muted);
+  font-size: var(--font-sm);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.join-resume-text strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.join-resume-card .player-enter-btn {
+  margin-top: 0;
+}

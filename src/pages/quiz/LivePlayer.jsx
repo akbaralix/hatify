@@ -20,10 +20,13 @@ import {
   getStoredAuthUser,
   updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
+import { parseStoredJson } from "../../utils/storageMigration.js";
 import {
-  parseStoredJson,
-  removeStorageKeys,
-} from "../../utils/storageMigration.js";
+  LIVE_PLAYER_STORAGE_KEY,
+  clearResumableLivePlayer,
+  readResumableLivePlayer,
+  saveResumableLivePlayer,
+} from "./livePlayerResume.js";
 
 import hatifyLogo from "../../assets/hatify_white_logo.png";
 import { DEFAULT_AVATAR, avatarImageSrc } from "./hatifyAvatar.js";
@@ -34,6 +37,7 @@ import { joinByPin } from "../../api/quizApi.js";
 import { sfx } from "../../utils/soundEffects.js";
 import { toast } from "../../components/Toast/toast.js";
 import LiveCountdown from "./countdown.jsx";
+import { useTelegramBackGuard } from "../../hooks/useTelegramBackGuard.js";
 import LiveReactions from "./LiveReactions.jsx";
 import StreakBadge from "./StreakBadge.jsx";
 import {
@@ -73,7 +77,6 @@ function calculateQuizXp(score = 0, rank = null) {
   };
 }
 
-const LIVE_PLAYER_STORAGE_KEY = "hatify_live_player";
 const AWARDED_SESSIONS_KEY = "hatify_awarded_quiz_sessions";
 const MAX_AWARDED_SESSIONS = 50;
 const LEADERBOARD_PREVIEW_SIZE = 5;
@@ -102,6 +105,8 @@ function writeSavedLivePlayer(data) {
   } catch {
     // sessionStorage yopiq bo'lsa qayta ulanishda sessiya tiklanmaydi
   }
+  // Telegram yoki tab yopilsa ham "Davom etish" uchun nusxa
+  saveResumableLivePlayer(data);
 }
 
 /** Saqlangan o'yinchi ma'lumotining bir qismini yangilaydi (masalan, ism yoki avatar). */
@@ -115,11 +120,10 @@ function updateSavedLivePlayer(patch) {
 function clearSavedLivePlayer() {
   try {
     sessionStorage.removeItem(LIVE_PLAYER_STORAGE_KEY);
-    // Eski versiyalar localStorage'da saqlagan
-    removeStorageKeys([LIVE_PLAYER_STORAGE_KEY]);
   } catch {
     // storage yopiq bo'lsa tozalash shart emas
   }
+  clearResumableLivePlayer();
 }
 
 function readAwardedSessions() {
@@ -226,6 +230,10 @@ export default function LivePlayer() {
 
   // 'pin' | 'name'
   const [joinStep, setJoinStep] = useState(() => (urlPin ? "name" : "pin"));
+  // Oldin chiqib ketilgan, hali tugamagan o'yin ("Davom etish" kartochkasi)
+  const [resumeOffer, setResumeOffer] = useState(() =>
+    urlPin ? null : readResumableLivePlayer(),
+  );
   const [isVerifyingPin, setIsVerifyingPin] = useState(false);
 
   // Lobby ism tahrirlash
@@ -562,6 +570,7 @@ export default function LivePlayer() {
           if (data.myRank) setCurrentRank(data.myRank);
           if (data.totalPlayers) setTotalPlayersCount(data.totalPlayers);
         } else if (data.status === "ended") {
+          clearResumableLivePlayer(); // tugagan o'yinga "Davom etish" kerak emas
           stopCountdown();
           clearQuestionTimer();
           setPlayerState("ended");
@@ -724,6 +733,7 @@ export default function LivePlayer() {
         clearQuestionTimer();
         resetCountdown();
         pendingAnswerFeedbackRef.current = null;
+        clearResumableLivePlayer(); // tugagan o'yinga "Davom etish" kerak emas
         setPlayerState("ended");
         setFinalLeaderboard(data.leaderboard || []);
         if (data.questionsReview) {
@@ -938,17 +948,21 @@ export default function LivePlayer() {
   // URL orqali kirilganda va sessiyani qayta tiklash
   useEffect(() => {
     let cancelled = false;
-    const saved = readSavedLivePlayer();
+    const isSameGame = (data) =>
+      Boolean(
+        data &&
+          data.sessionId &&
+          data.playerId &&
+          data.playerToken &&
+          data.pin &&
+          urlPin &&
+          urlPin.trim() === data.pin,
+      );
+    // Shu tabdagi sessiya, bo'lmasa (Telegram/tab yopilgan bo'lsa) saqlangan nusxa
+    const tabSaved = readSavedLivePlayer();
+    const saved = isSameGame(tabSaved) ? tabSaved : readResumableLivePlayer();
 
-    if (
-      saved &&
-      saved.sessionId &&
-      saved.playerId &&
-      saved.playerToken &&
-      saved.pin &&
-      urlPin &&
-      urlPin.trim() === saved.pin
-    ) {
+    if (isSameGame(saved)) {
       setPin(saved.pin);
       if (saved.name) setName(saved.name);
       if (saved.profilePic) setProfilePic(saved.profilePic);
@@ -1071,8 +1085,9 @@ export default function LivePlayer() {
     });
   };
 
-  const handleExitGame = () => {
-    clearSavedLivePlayer();
+  // keepResume: o'yin o'rtasida chiqilganda keyin "Davom etish" mumkin bo'lsin
+  const handleExitGame = (options) => {
+    if (!options?.keepResume) clearSavedLivePlayer();
     hasAwardedXpRef.current = false;
     setXpReward(null);
     clearQuestionTimer();
@@ -1081,6 +1096,27 @@ export default function LivePlayer() {
       socketRef.current = null;
     }
     navigate("/");
+  };
+
+  // Telegram'da o'yin davomida orqaga bosilsa — avval tasdiqlash so'raladi
+  useTelegramBackGuard(
+    ["lobby", "question", "answered", "answer_result"].includes(playerState),
+    {
+      message:
+        "O'yindan chiqmoqchimisiz? Keyinroq qaytib, joyingizdan davom etishingiz mumkin.",
+      onConfirm: () => handleExitGame({ keepResume: true }),
+    },
+  );
+
+  const handleResumeGame = () => {
+    if (!resumeOffer) return;
+    // /live/:pin sahifasi saqlangan sessiya bilan avtomatik qayta ulanadi
+    navigate(`/live/${resumeOffer.pin}`, { replace: true });
+  };
+
+  const handleDismissResume = () => {
+    clearSavedLivePlayer();
+    setResumeOffer(null);
   };
 
   return (
@@ -1128,6 +1164,31 @@ export default function LivePlayer() {
         <div className="player-join-container">
           <div className="player-join-card" key={joinStep}>
             <img src={hatifyLogo} alt="Hatify" />
+            {joinStep === "pin" && resumeOffer && (
+              <div className="join-resume-card" role="region" aria-label="Tugallanmagan o'yin">
+                <p className="join-resume-text">
+                  Siz <strong>{resumeOffer.name || "o'yinchi"}</strong> sifatida o'yinda
+                  qatnashayotgan edingiz
+                  <span className="join-pin-chip">
+                    PIN: {resumeOffer.pin.replace(/(\d{3})(?=\d)/g, "$1 ")}
+                  </span>
+                </p>
+                <button
+                  type="button"
+                  className="player-enter-btn"
+                  onClick={handleResumeGame}
+                >
+                  Davom etish
+                </button>
+                <button
+                  type="button"
+                  className="join-secondary-btn no-glass"
+                  onClick={handleDismissResume}
+                >
+                  Yangi o'yinga kirish
+                </button>
+              </div>
+            )}
             {joinStep === "pin" ? (
               <form
                 onSubmit={handlePinSubmit}

@@ -1,0 +1,102 @@
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useTheme } from "../theme/theme.js";
+import {
+  getTelegramBackGuard,
+  subscribeTelegramBackGuard,
+  supportsVersion,
+  whenTelegramWebApp,
+} from "../telegram/telegramWebApp.js";
+
+const THEME_COLORS = {
+  light: { header: "#ffffff", background: "#ffffff" },
+  dark: { header: "#212121", background: "#212121" },
+};
+
+/** Ilova ichida orqaga qaytish mumkinmi (React Router har bir yozuvga idx qo'yadi). */
+function hasInAppHistory() {
+  return (window.history.state?.idx ?? 0) > 0;
+}
+
+/**
+ * Telegram Mini App integratsiyasi:
+ * - ready() + expand(): ilova to'liq balandlikda ochiladi
+ * - BackButton: sarlavhadagi "orqaga" tugmasi va Android'dagi tizim
+ *   "orqaga" tugmasi bitta sahifa orqaga qaytaradi. Qaytadigan joy qolmaganda
+ *   tugma yashiriladi — shunda Telegram odatdagidek ilovani yopadi.
+ * - Sarlavha va fon ranglari sayt mavzusiga moslashadi.
+ */
+export function useTelegramWebApp() {
+  const [webApp, setWebApp] = useState(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { theme } = useTheme();
+
+  useEffect(() => {
+    let cancelled = false;
+    whenTelegramWebApp().then((app) => {
+      if (cancelled || !app) return;
+      app.ready();
+      app.expand();
+      setWebApp(app);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Orqaga tugmasi bosilganda: tarixda bo'lsa bitta orqaga, bo'lmasa bosh sahifaga
+  useEffect(() => {
+    if (!webApp || !supportsVersion(webApp, "6.1")) return;
+    const goBack = () => {
+      if (hasInAppHistory()) navigate(-1);
+      else if (window.location.pathname !== "/") navigate("/", { replace: true });
+      else webApp.close();
+    };
+    const handleBack = () => {
+      const guard = getTelegramBackGuard();
+      if (!guard) return goBack();
+      // Jonli o'yin kabi sahifalarda avval Telegram'ning o'z tasdiqlash oynasi
+      const onAnswer = (ok) => {
+        if (ok && !guard.onConfirm?.()) goBack();
+      };
+      if (supportsVersion(webApp, "6.2")) webApp.showConfirm(guard.message, onAnswer);
+      else onAnswer(window.confirm(guard.message));
+    };
+    webApp.BackButton.onClick(handleBack);
+    return () => webApp.BackButton.offClick(handleBack);
+  }, [webApp, navigate]);
+
+  // Har bir sahifa almashganda tugmani ko'rsatish / yashirish
+  useEffect(() => {
+    if (!webApp || !supportsVersion(webApp, "6.1")) return;
+    if (hasInAppHistory() || location.pathname !== "/") webApp.BackButton.show();
+    else webApp.BackButton.hide();
+  }, [webApp, location.key, location.pathname]);
+
+  // Tasdiqlash faol bo'lsa, mini ilovani yopishda (pastga surish, ✕) ham so'ralsin
+  useEffect(() => {
+    if (!webApp || !supportsVersion(webApp, "6.2")) return;
+    const sync = (guard) => {
+      if (guard) webApp.enableClosingConfirmation();
+      else webApp.disableClosingConfirmation();
+    };
+    sync(getTelegramBackGuard());
+    return subscribeTelegramBackGuard(sync);
+  }, [webApp]);
+
+  // Telegram sarlavhasi va foni sayt mavzusiga mos bo'lsin
+  useEffect(() => {
+    if (!webApp || !supportsVersion(webApp, "6.1")) return;
+    const colors = THEME_COLORS[theme] || THEME_COLORS.light;
+    try {
+      webApp.setHeaderColor(colors.header);
+      webApp.setBackgroundColor(colors.background);
+      if (supportsVersion(webApp, "7.10")) webApp.setBottomBarColor(colors.background);
+    } catch {
+      // eski klientlar ba'zi ranglarni qo'llab-quvvatlamaydi
+    }
+  }, [webApp, theme]);
+
+  return webApp;
+}

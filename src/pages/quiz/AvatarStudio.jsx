@@ -67,6 +67,8 @@ export default function AvatarStudio({ value, onSave, onClose }) {
         label: HERO_NAMES[hero - 1],
         selected: draft.hero === hero,
         next: { ...draft, hero },
+        // Ro'yxatda qahramonlar kiyimsiz: kiyim faqat tanlangan qahramonda ko'rinadi
+        preview: buildAvatarId({ hero }),
       }));
 
   return (
@@ -141,7 +143,7 @@ export default function AvatarStudio({ value, onSave, onClose }) {
                     <X size={26} strokeWidth={2.6} />
                   </span>
                 ) : (
-                  <img src={avatarImageSrc(buildAvatarId(tile.next))} alt="" loading="lazy" />
+                  <img src={avatarImageSrc(tile.preview || buildAvatarId(tile.next))} alt="" loading="lazy" />
                 )}
                 <span className="studio-tile-label">{tile.label}</span>
                 {tile.selected && (

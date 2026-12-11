@@ -10,6 +10,8 @@ import { removeStorageKeys } from "../../utils/storageMigration.js";
 import { GoTrophy } from "react-icons/go";
 import { IoGameControllerOutline, IoArrowForward } from "react-icons/io5";
 import { useAuthUser } from "../../hooks/useAuth.js";
+import { Hourglass, Play } from "lucide-react";
+import { useResumableLivePlayer } from "../quiz/livePlayerResume.js";
 
 import hatifyLogoDark from "../../assets/hatify_black_logo.png";
 import hatifyLogoLight from "../../assets/hatify_white_logo.png";
@@ -236,6 +238,29 @@ function NotificationMenu() {
   );
 }
 
+/**
+ * O'yinchi jonli o'yin o'rtasida chiqib ketgan bo'lsa (masalan, Telegram mini
+ * ilovasini yopgan bo'lsa) — bir bosishda o'sha joyiga qaytaradi.
+ */
+function LiveResumeBanner() {
+  const saved = useResumableLivePlayer();
+  if (!saved) return null;
+  return (
+    <section className="home-resume-banner" aria-label="Tugallanmagan jonli o'yin">
+      <span className="home-resume-icon" aria-hidden="true">
+        <Hourglass size={19} strokeWidth={2.1} />
+      </span>
+      <p className="home-resume-text">
+        Jonli o'yin tugamagan — <strong>PIN {saved.pin}</strong>
+      </p>
+      <Link to={`/live/${saved.pin}`} className="home-resume-btn">
+        <Play size={15} strokeWidth={2.2} aria-hidden="true" />
+        <span>Davom etish</span>
+      </Link>
+    </section>
+  );
+}
+
 function Home() {
   const { isDark } = useTheme();
   const hatifyLogo = isDark ? hatifyLogoLight : hatifyLogoDark;
@@ -271,6 +296,8 @@ function Home() {
 
       {/* Sahifa sarlavhasi faqat ekran o'quvchilar uchun (vizual ko'rinmaydi) */}
       <h1 className="sr-only">Hatify — bosh sahifa</h1>
+
+      <LiveResumeBanner />
 
       <section className="toolbar-for-business" aria-labelledby="toolbar-title">
         <h2 id="toolbar-title" className="toolbar-section-title">
