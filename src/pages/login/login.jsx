@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import { FaTelegram, FaSpinner } from "react-icons/fa";
 import { MdAddAPhoto } from "react-icons/md";
 import { FcGoogle } from "react-icons/fc";
@@ -87,32 +87,47 @@ function Login() {
   const navigate = useNavigate();
   const token = getAuthToken();
 
+  // Telegram Mini App'dan kelgan, Telegram tasdiqlagan yangi foydalanuvchi
+  // (useTelegramWebApp): darhol ism-familiya bosqichidan boshlanadi
+  const location = useLocation();
+  const [webAppRegistration] = useState(
+    () => location.state?.telegramRegistration || null,
+  );
+
   // Step holatlari: 0 = tanlov, 1 = ism/familiya, 2 = maktab/institut, 3 = kurs/sinf
   const [stepTelegram, setStepTelegram] = useState(false);
-  const [loginStep, setLoginStep] = useState(0);
+  const [loginStep, setLoginStep] = useState(() => (webAppRegistration ? 1 : 0));
 
   // Sessiya va Telegram ma'lumotlari
-  const [sessionToken, setSessionToken] = useState("");
+  const [sessionToken, setSessionToken] = useState(
+    () => webAppRegistration?.token || "",
+  );
   // Login sessiyasining maxfiy kaliti: faqat shu brauzerda, xotirada saqlanadi
-  const [sessionSecret, setSessionSecret] = useState("");
+  const [sessionSecret, setSessionSecret] = useState(
+    () => webAppRegistration?.secret || "",
+  );
   const [botUrl, setBotUrl] = useState("");
   const [isWaitingTg, setIsWaitingTg] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const containerRef = useRef(null);
-  const [telegramInfo, setTelegramInfo] = useState({
-    telegramId: "",
-    username: "",
-  });
+  const [telegramInfo, setTelegramInfo] = useState(() => ({
+    telegramId: webAppRegistration?.telegramData?.telegramId || "",
+    username: webAppRegistration?.telegramData?.username || "",
+  }));
 
-  const [userData, setUserData] = useState({
-    firstName: "",
-    lastName: "",
+  const [userData, setUserData] = useState(() => ({
+    firstName: normalizeTelegramText(
+      webAppRegistration?.telegramData?.firstName || "",
+    ),
+    lastName: normalizeTelegramText(
+      webAppRegistration?.telegramData?.lastName || "",
+    ),
     profilePic: DEFAULT_AVATAR_IMAGES[0] || "", // Agar rasmlar bo'lsa, birinchisini default qilib qo'yish xavfsizroq
     studyPlace: "", // "institut" | "maktab" | "ustoz"
     course: "", // "1-kurs", "9-sinf" va h.k.
-  });
+  }));
 
   const pollingRef = useRef(null);
   const navTimerRef = useRef(null);

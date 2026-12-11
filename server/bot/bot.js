@@ -131,9 +131,16 @@ async function rejectLoginSession(sessionId, telegramId) {
   }
 }
 
-async function safeEditLoginMessage(ctx, text) {
+/** Mini ilovani ochuvchi tugma (Telegram faqat https manzilni qabul qiladi). */
+function getWebAppKeyboard() {
+  const { appUrl } = env;
+  if (!appUrl || !appUrl.startsWith("https://")) return {};
+  return Markup.inlineKeyboard([[Markup.button.webApp("🚀 Hatify'ni ochish", appUrl)]]);
+}
+
+async function safeEditLoginMessage(ctx, text, extra = {}) {
   try {
-    await ctx.editMessageText(text, { parse_mode: "HTML" });
+    await ctx.editMessageText(text, { parse_mode: "HTML", ...extra });
   } catch {
     // Xabar o'chirilgan yoki o'zgarmagan bo'lishi mumkin
   }
@@ -353,11 +360,11 @@ export default function startBot() {
 
         let replyText = `✅ <b>Kirish tasdiqlandi!</b>\n\n`;
         replyText += existingUser
-          ? `🎉 Brauzeringizga qayting — siz tizimga kirdingiz.`
-          : `🎓 Hatify platformasiga xush kelibsiz!\nSaytga qayting va ism-familiya hamda ta'lim ma'lumotlaringizni to‘ldirib ro‘yxatdan o‘tishni yakunlang.`;
+          ? `🎉 Brauzeringizga qayting — siz tizimga kirdingiz.\n\nYoki platformani shu yerning o‘zida oching 👇`
+          : `🎓 Hatify platformasiga xush kelibsiz!\nSaytga qayting va ism-familiya hamda ta'lim ma'lumotlaringizni to‘ldirib ro‘yxatdan o‘tishni yakunlang.\n\nYoki shu yerning o‘zida davom eting 👇`;
 
         await ctx.answerCbQuery("Tasdiqlandi");
-        await safeEditLoginMessage(ctx, replyText);
+        await safeEditLoginMessage(ctx, replyText, getWebAppKeyboard());
 
         // Adminga xabar yuborish
         const targetAdminChatId = getAdminChatId();

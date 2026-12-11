@@ -9,7 +9,7 @@
     "start": "node server/server.js",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node --test server/config/env.test.js src/pages/oyinlar/baraban/barabanUtils.test.js"
+    "test": "node --test server/config/env.test.js server/utils/telegramInitData.test.js src/pages/oyinlar/baraban/barabanUtils.test.js"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
