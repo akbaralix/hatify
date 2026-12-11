@@ -93,6 +93,8 @@ function Login() {
 
   // Sessiya va Telegram ma'lumotlari
   const [sessionToken, setSessionToken] = useState("");
+  // Login sessiyasining maxfiy kaliti: faqat shu brauzerda, xotirada saqlanadi
+  const [sessionSecret, setSessionSecret] = useState("");
   const [botUrl, setBotUrl] = useState("");
   const [isWaitingTg, setIsWaitingTg] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -167,16 +169,18 @@ function Login() {
     if (loading) return;
     stopPolling();
     setSessionToken("");
+    setSessionSecret("");
     setBotUrl("");
     setLoading(true);
 
     try {
       const res = await initTelegramSession();
-      if (res?.success && res?.token && res?.botUrl) {
+      if (res?.success && res?.token && res?.secret && res?.botUrl) {
         setSessionToken(res.token);
+        setSessionSecret(res.secret);
         setBotUrl(res.botUrl);
         setStepTelegram(true);
-        startPolling(res.token);
+        startPolling(res.token, res.secret);
       } else {
         toast.error(res?.message || "Telegram sessiyasini boshlab bo'lmadi.");
       }
@@ -190,7 +194,7 @@ function Login() {
   };
 
   // Backenddan Telegram tasdiqlanganini navbatma-navbat tekshirib turish
-  const startPolling = (currentToken) => {
+  const startPolling = (currentToken, currentSecret) => {
     stopPolling();
     activeTokenRef.current = currentToken;
     setIsWaitingTg(true);
@@ -220,7 +224,7 @@ function Login() {
       let shouldContinue = true;
 
       try {
-        const res = await checkTelegramSession(currentToken);
+        const res = await checkTelegramSession(currentToken, currentSecret);
         if (activeTokenRef.current !== currentToken) return;
 
         if (res.expired || res.notFound) {
@@ -352,6 +356,7 @@ function Login() {
     try {
       const res = await registerTelegramUser({
         token: sessionToken,
+        secret: sessionSecret,
         telegramId: telegramInfo.telegramId,
         firstName: userData.firstName,
         lastName: userData.lastName,
@@ -446,8 +451,9 @@ function Login() {
           <h2>Telegram orqali kirish</h2>
 
           <p>
-            Quyidagi tugmani bosing va Telegram botimizda <b>Start</b> tugmasini
-            bosing. Shunda akkauntingiz avtomatik tarzda tizimga ulanadi.
+            Quyidagi tugmani bosing, Telegram botimizda <b>Start</b> ni, so'ng
+            <b>“✅ Ha, bu men”</b> tugmasini bosing. Shunda akkauntingiz tizimga
+            ulanadi.
           </p>
 
           <a
@@ -473,7 +479,7 @@ function Login() {
           {isWaitingTg && (
             <div className="waiting-status-box">
               <FaSpinner className="spinner-icon" />
-              <span>Botga /start bosishingiz kutilmoqda...</span>
+              <span>Botda kirishni tasdiqlashingiz kutilmoqda...</span>
             </div>
           )}
 

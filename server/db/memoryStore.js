@@ -26,10 +26,19 @@ setInterval(() => {
 
 // ===================== OTP SESSIONS =====================
 
-export function createMemoryOtpSession({ token, expiresAt }) {
+export function createMemoryOtpSession({
+  token,
+  secretHash = "",
+  requestDevice = "",
+  expiresAt,
+}) {
   const session = {
+    _id: generateMemoryId(),
     token,
     tokenHash: null,
+    secretHash,
+    pendingTelegramId: null,
+    requestDevice,
     expiresAt: new Date(expiresAt),
     telegramId: null,
     telegramUsername: "",
@@ -47,6 +56,14 @@ export function createMemoryOtpSession({ token, expiresAt }) {
 export function findMemoryOtpByToken(token) {
   if (!token) return null;
   return otpSessions.get(token) || null;
+}
+
+export function findMemoryOtpById(id) {
+  if (!id) return null;
+  for (const session of otpSessions.values()) {
+    if (session._id === id) return session;
+  }
+  return null;
 }
 
 export function findMemoryOtpByTokenOrHash(param) {

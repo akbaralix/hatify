@@ -4,6 +4,7 @@ import OTP from "../db/OTP/otp.js";
 import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import {
+  findMemoryOtpById,
   findMemoryOtpByTokenOrHash,
   findMemoryUserByTelegramId,
 } from "../db/memoryStore.js";
@@ -45,6 +46,97 @@ function findUserByTelegramId(telegramId, dbOnline) {
   return dbOnline
     ? User.findOne({ telegramId })
     : findMemoryUserByTelegramId(telegramId);
+}
+
+const LOGIN_LINK_USED_TEXT =
+  "⚠️ <b>Bu login havolasi allaqachon ishlatilgan.</b> Saytdan qaytadan kiring.";
+const LOGIN_CALLBACK_RE = /^login_(ok|no):([a-f0-9]{24})$/;
+
+function formatTashkentTime(value) {
+  const date = value ? new Date(value) : new Date();
+  try {
+    return new Intl.DateTimeFormat("uz-UZ", {
+      timeZone: "Asia/Tashkent",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(11, 16);
+  }
+}
+
+/** Tasdiqlash xabari: qaysi qurilma va qachon kirish so'raganini ko'rsatadi. */
+function buildLoginConfirmText(session) {
+  return (
+    `🔐 <b>Hatify saytiga kirish so‘rovi</b>\n\n` +
+    `💻 Qurilma: <b>${escapeHtml(session.requestDevice || "Noma'lum qurilma")}</b>\n` +
+    `🕒 So‘ralgan vaqt: <b>${formatTashkentTime(session.createdAt)}</b>\n\n` +
+    `Agar hozir <b>o‘zingiz</b> saytda “Telegram orqali kirish” tugmasini bosgan bo‘lsangiz — tasdiqlang.\n\n` +
+    `⚠️ Agar bu havolani sizga <b>kimdir yuborgan</b> bo‘lsa, tasdiqlamang: u sizning akkauntingizga kirib oladi.`
+  );
+}
+
+/** Login sessiyasini id bo'yicha topadi (avval bazadan, bo'lmasa xotiradan). */
+async function findLoginSessionById(sessionId) {
+  if (isDbConnected()) {
+    const session = await OTP.findById(sessionId);
+    if (session) return { session, isDbSession: true };
+  }
+  const memSession = findMemoryOtpById(sessionId);
+  return memSession ? { session: memSession, isDbSession: false } : null;
+}
+
+/** "Ha, bu men": faqat havolani ochgan hisob, muddati o'tmagan va hali tasdiqlanmagan sessiyani tasdiqlaydi. */
+async function confirmLoginSession(sessionId, telegramId) {
+  const found = await findLoginSessionById(sessionId);
+  if (!found) return false;
+  const now = new Date();
+  if (found.isDbSession) {
+    const updated = await OTP.findOneAndUpdate(
+      {
+        _id: found.session._id,
+        pendingTelegramId: telegramId,
+        verified: { $ne: true },
+        expiresAt: { $gt: now },
+      },
+      { $set: { telegramId, verified: true, verifiedAt: now } },
+      { returnDocument: "after" }
+    );
+    return Boolean(updated);
+  }
+  const s = found.session;
+  if (s.pendingTelegramId !== telegramId || s.verified || new Date(s.expiresAt) <= now) {
+    return false;
+  }
+  Object.assign(s, { telegramId, verified: true, verifiedAt: now });
+  return true;
+}
+
+/** "Yo'q, men emas": sessiya darhol yaroqsiz qilinadi — brauzer endi uni tasdiqlay olmaydi. */
+async function rejectLoginSession(sessionId, telegramId) {
+  const found = await findLoginSessionById(sessionId);
+  if (!found) return;
+  // Biroz o'tmishga qo'yiladi: shu millisekundda tekshirilsa ham muddati o'tgan hisoblansin
+  const now = new Date(Date.now() - 1000);
+  if (found.isDbSession) {
+    await OTP.updateOne(
+      { _id: found.session._id, pendingTelegramId: telegramId, verified: { $ne: true } },
+      { $set: { expiresAt: now } }
+    );
+    return;
+  }
+  const s = found.session;
+  if (s.pendingTelegramId === telegramId && !s.verified) {
+    s.expiresAt = now;
+  }
+}
+
+async function safeEditLoginMessage(ctx, text) {
+  try {
+    await ctx.editMessageText(text, { parse_mode: "HTML" });
+  } catch {
+    // Xabar o'chirilgan yoki o'zgarmagan bo'lishi mumkin
+  }
 }
 
 const MAX_LAUNCH_RETRIES = 12;
@@ -130,7 +222,7 @@ export default function startBot() {
           return;
         }
 
-        // Token mavjud bo'lgan holat (Saytdan kirish OTP)
+        // Token mavjud bo'lgan holat (saytdan kirish so'rovi)
         let session = null;
         let isDbSession = false;
 
@@ -163,37 +255,109 @@ export default function startBot() {
           return;
         }
 
-        const verifiedUpdate = {
-          telegramId,
+        if (session.verified) {
+          await ctx.reply(LOGIN_LINK_USED_TEXT, { parse_mode: "HTML" });
+          return;
+        }
+
+        // Havola shu Telegram hisobga biriktiriladi: uni boshqa hisob ochib tasdiqlay olmaydi.
+        // Kirish faqat quyidagi "Ha, bu men" tugmasi bosilgandagina tasdiqlanadi.
+        const pendingUpdate = {
+          pendingTelegramId: telegramId,
           telegramUsername: username,
           telegramFirstName: firstName,
           telegramLastName: lastName,
-          verified: true,
-          verifiedAt: new Date(),
         };
 
+        let reserved = false;
         if (isDbSession) {
-          await OTP.findOneAndUpdate(
-            { _id: session._id },
-            { $set: verifiedUpdate },
-            { returnDocument: "after" }
+          reserved = Boolean(
+            await OTP.findOneAndUpdate(
+              {
+                _id: session._id,
+                verified: { $ne: true },
+                expiresAt: { $gt: new Date() },
+                pendingTelegramId: { $in: [null, telegramId] },
+              },
+              { $set: pendingUpdate },
+              { returnDocument: "after" }
+            )
           );
-        } else {
-          Object.assign(session, verifiedUpdate);
+        } else if (
+          !session.verified &&
+          (!session.pendingTelegramId || session.pendingTelegramId === telegramId)
+        ) {
+          Object.assign(session, pendingUpdate);
+          reserved = true;
         }
 
-        const existingUser = await findUserByTelegramId(telegramId, dbOnline);
-
-        let replyText = `✅ <b>Telegram hisobingiz muvaffaqiyatli tasdiqlandi!</b>\n\n`;
-        replyText += `Salom, <b>${escapeHtml(firstName)}</b> 👋\n\n`;
-
-        if (existingUser) {
-          replyText += `🎉 Siz muvaffaqiyatli tizimga kirdingiz! Brauzeringizga qaytib ishlashni davom ettirishingiz mumkin.`;
-        } else {
-          replyText += `🎓 Hatify platformasiga xush kelibsiz!\nSaytga qayting va ism-familiya hamda ta'lim ma'lumotlaringizni to‘ldirib ro‘yxatdan o‘tishni yakunlang.`;
+        if (!reserved) {
+          await ctx.reply(
+            "⛔ <b>Bu login havolasi boshqa Telegram hisobda ochilgan.</b>\n\nSaytga qayting va yangi havola oling.",
+            { parse_mode: "HTML" }
+          );
+          return;
         }
 
-        await ctx.reply(replyText, { parse_mode: "HTML" });
+        const sessionId = String(session._id);
+        await ctx.reply(buildLoginConfirmText(session), {
+          parse_mode: "HTML",
+          ...Markup.inlineKeyboard([
+            [
+              Markup.button.callback("✅ Ha, bu men", `login_ok:${sessionId}`),
+              Markup.button.callback("❌ Yo‘q, men emas", `login_no:${sessionId}`),
+            ],
+          ]),
+        });
+      } catch (err) {
+        console.error("Bot start xatosi:", err);
+        await ctx.reply(
+          "❌ Xatolik yuz berdi. Iltimos, sayt orqali qaytadan urinib ko‘ring."
+        );
+      }
+    });
+
+    // Saytga kirishni tasdiqlash / rad etish tugmalari
+    bot.action(LOGIN_CALLBACK_RE, async (ctx) => {
+      const [, decision, sessionId] = ctx.match;
+      const telegramId = String(ctx.from?.id || "");
+      if (!telegramId) return;
+
+      try {
+        if (decision === "no") {
+          await rejectLoginSession(sessionId, telegramId);
+          await ctx.answerCbQuery("Rad etildi");
+          await safeEditLoginMessage(
+            ctx,
+            "❌ <b>Kirish rad etildi.</b>\n\nAkkauntingiz xavfsiz — bu havola orqali hech kim kira olmaydi. " +
+              "Agar havolani sizga kimdir yuborgan bo‘lsa, unga ehtiyot bo‘ling."
+          );
+          return;
+        }
+
+        const confirmed = await confirmLoginSession(sessionId, telegramId);
+        if (!confirmed) {
+          await ctx.answerCbQuery("Havola eskirgan yoki allaqachon ishlatilgan", {
+            show_alert: true,
+          });
+          await safeEditLoginMessage(
+            ctx,
+            "⏰ <b>Bu login havolasi endi yaroqsiz.</b> Saytdan qaytadan kiring."
+          );
+          return;
+        }
+
+        const firstName = ctx.from?.first_name || "";
+        const username = ctx.from?.username || "";
+        const existingUser = await findUserByTelegramId(telegramId, isDbConnected());
+
+        let replyText = `✅ <b>Kirish tasdiqlandi!</b>\n\n`;
+        replyText += existingUser
+          ? `🎉 Brauzeringizga qayting — siz tizimga kirdingiz.`
+          : `🎓 Hatify platformasiga xush kelibsiz!\nSaytga qayting va ism-familiya hamda ta'lim ma'lumotlaringizni to‘ldirib ro‘yxatdan o‘tishni yakunlang.`;
+
+        await ctx.answerCbQuery("Tasdiqlandi");
+        await safeEditLoginMessage(ctx, replyText);
 
         // Adminga xabar yuborish
         const targetAdminChatId = getAdminChatId();
@@ -209,10 +373,12 @@ export default function startBot() {
           }
         }
       } catch (err) {
-        console.error("Bot start xatosi:", err);
-        await ctx.reply(
-          "❌ Xatolik yuz berdi. Iltimos, sayt orqali qaytadan urinib ko‘ring."
-        );
+        console.error("Login tasdiqlash xatosi:", err);
+        await ctx
+          .answerCbQuery("Xatolik yuz berdi. Saytdan qaytadan urinib ko‘ring.", {
+            show_alert: true,
+          })
+          .catch(() => {});
       }
     });
 

@@ -12,6 +12,22 @@ const loginSessionSchema = new mongoose.Schema(
       type: String,
       index: true,
     },
+    // Brauzerdagi maxfiy kalitning SHA-256 xeshi. Havoladagi token yolg'iz o'zi
+    // login natijasini olish uchun yetmaydi — kalit faqat sessiyani boshlagan brauzerda bo'ladi.
+    secretHash: {
+      type: String,
+      default: "",
+    },
+    // Botda havolani ochgan (lekin hali tasdiqlamagan) Telegram hisob — boshqasi ishlata olmaydi
+    pendingTelegramId: {
+      type: String,
+      default: null,
+    },
+    // Botdagi tasdiqlash xabarida ko'rsatiladi: "Windows · Chrome"
+    requestDevice: {
+      type: String,
+      default: "",
+    },
     expiresAt: {
       type: Date,
       required: true,
