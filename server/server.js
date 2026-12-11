@@ -12,7 +12,7 @@ import visitorTracker from "./middleware/visitorTracker.js";
 import securityHeaders from "./middleware/securityHeaders.js";
 import { apiNotFound, errorHandler } from "./middleware/errorHandler.js";
 import authRoutes from "./routes/authRoutes.js";
-import quizRoutes from "./routes/quizRoutes.js";
+import quizRoutes, { AI_QUIZ_GENERATE_PATH } from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import slideRoutes from "./routes/slideRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
@@ -95,7 +95,12 @@ app.use(
   }),
 );
 
-app.use(express.json({ limit: "1mb" }));
+// AI viktorina yo'li o'z tanasini o'zi o'qiydi: unga slayd PDF'i yuboriladi va kattaroq
+// limit faqat foydalanuvchi tekshirilgandan keyin qo'llanadi (quizRoutes.js)
+const jsonParser = express.json({ limit: "1mb" });
+app.use((req, res, next) =>
+  req.method === "POST" && req.path === AI_QUIZ_GENERATE_PATH ? next() : jsonParser(req, res, next),
+);
 app.use(visitorTracker);
 
 // Marshrutlar

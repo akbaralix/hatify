@@ -8,7 +8,11 @@ import {
 } from "../../api/notificationApi.js";
 import { removeStorageKeys } from "../../utils/storageMigration.js";
 import { GoTrophy } from "react-icons/go";
-import { IoGameControllerOutline, IoArrowForward } from "react-icons/io5";
+import {
+  IoGameControllerOutline,
+  IoArrowForward,
+  IoDocumentTextOutline,
+} from "react-icons/io5";
 import { useAuthUser } from "../../hooks/useAuth.js";
 import { Hourglass, Play } from "lucide-react";
 import { useResumableLivePlayer } from "../quiz/livePlayerResume.js";
@@ -323,6 +327,22 @@ function Home() {
             </Link>
           ))}
         </div>
+
+        {/* AI: slayd yoki PDF'dan viktorina — QuizBuilder "Slayddan" oynasi ochiq holda ochiladi */}
+        <Link to="/quiz/builder?ai=slides" className="home-ai-slides">
+          <span className="home-ai-slides-icon" aria-hidden="true">
+            <IoDocumentTextOutline />
+          </span>
+          <span className="home-ai-slides-text">
+            <strong>
+              Slayddan viktorina <span className="home-ai-slides-badge">✨ Yangi</span>
+            </strong>
+            <span>PowerPoint yoki PDF yuklang — AI undan savollar tuzib beradi</span>
+          </span>
+          <span className="home-ai-slides-btn">
+            Boshlash <IoArrowForward aria-hidden="true" />
+          </span>
+        </Link>
       </section>
 
       <nav className="home-sections-grid" aria-label="Tezkor bo'limlar">

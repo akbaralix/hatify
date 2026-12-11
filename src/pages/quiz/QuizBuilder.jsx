@@ -20,6 +20,9 @@ import {
   IoCopyOutline,
   IoCheckmark,
   IoFlash,
+  IoDocumentTextOutline,
+  IoCloudUploadOutline,
+  IoAlbumsOutline,
 } from "react-icons/io5";
 
 import { OPTION_COLORS, TRUE_FALSE_COLORS } from "./optionColors.jsx";
@@ -31,6 +34,14 @@ import {
   getQuizGameById,
   updateQuizGame,
 } from "../../api/quizApi.js";
+import { getMySlideDecks, getSlideDeckById } from "../../api/slideApi.js";
+import {
+  SOURCE_FILE_ACCEPT,
+  baseFileName,
+  isSourceError,
+  prepareSourceFromDeck,
+  prepareSourceFromFile,
+} from "./quizSourceExtract.js";
 
 import {
   AI_FORMATS,
@@ -69,8 +80,10 @@ export default function QuizBuilder() {
       createDefaultQuestion(initialModeParam),
     ),
   );
-  const [aiQuizOpen, setAiQuizOpen] = useState(false);
-  const [aiMode, setAiMode] = useState("quick"); // 'quick' | 'manual'
+  // Bosh sahifadagi "Slayddan viktorina" banneri: /quiz/builder?ai=slides
+  const openSlidesOnStart = !isEditing && searchParams.get("ai") === "slides";
+  const [aiQuizOpen, setAiQuizOpen] = useState(openSlidesOnStart);
+  const [aiMode, setAiMode] = useState(openSlidesOnStart ? "slides" : "quick"); // 'quick' | 'slides' | 'manual'
   const [aiTopic, setAiTopic] = useState("");
   const [aiCount, setAiCount] = useState(
     initialModeParam === "true_false" ? 6 : 8,
@@ -80,6 +93,14 @@ export default function QuizBuilder() {
   const [aiFormat, setAiFormat] = useState(initialModeParam); // 'quiz' | 'true_false' | 'mixed'
   const [aiJsonInput, setAiJsonInput] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  // "Slayddan" rejimi: yuklangan fayl (.pptx / .pdf) yoki Hatify'dagi taqdimot
+  const [aiSourceKind, setAiSourceKind] = useState("file"); // 'file' | 'deck'
+  const [aiSourceFile, setAiSourceFile] = useState(null);
+  const [aiSourceDeckId, setAiSourceDeckId] = useState("");
+  const [isDraggingSource, setIsDraggingSource] = useState(false);
+  const [slideDecks, setSlideDecks] = useState(null); // null = hali yuklanmagan
+  const [slideDecksError, setSlideDecksError] = useState(false);
+  const sourceInputRef = useRef(null);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
@@ -182,6 +203,108 @@ export default function QuizBuilder() {
     } catch (err) {
       console.error("AI quiz generation error:", err);
       toast.error(`Xatolik: ${err.message || "Savollarni yaratib bo'lmadi"}`);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // "Mening slaydlarim" birinchi marta ochilganda taqdimotlar ro'yxati yuklanadi
+  const needDecks =
+    aiQuizOpen && aiMode === "slides" && aiSourceKind === "deck" && slideDecks === null;
+  useEffect(() => {
+    if (!needDecks) return;
+    let cancelled = false;
+    getMySlideDecks()
+      .then((res) => {
+        if (!cancelled) setSlideDecks(Array.isArray(res?.decks) ? res.decks : []);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSlideDecksError(true);
+          setSlideDecks([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [needDecks]);
+
+  const reloadSlideDecks = () => {
+    setSlideDecksError(false);
+    setSlideDecks(null);
+  };
+
+  const pickSourceFile = (file) => {
+    if (!file) return;
+    setAiSourceFile(file);
+  };
+
+  // Slayd fayli yoki Hatify taqdimotidan AI orqali savollar yaratish
+  const handleGenerateFromSource = async () => {
+    if (aiSourceKind === "file" && !aiSourceFile) {
+      toast.warning("Iltimos, slayd faylini tanlang (.pptx yoki .pdf)");
+      return;
+    }
+    if (aiSourceKind === "deck" && !aiSourceDeckId) {
+      toast.warning("Iltimos, taqdimotlardan birini tanlang");
+      return;
+    }
+
+    const count = clampQuestionCount(aiCount);
+    setIsGenerating(true);
+
+    try {
+      let source;
+      let sourceName;
+      if (aiSourceKind === "file") {
+        source = await prepareSourceFromFile(aiSourceFile);
+        sourceName = baseFileName(aiSourceFile.name);
+      } else {
+        const res = await getSlideDeckById(aiSourceDeckId);
+        const deck = res?.deck;
+        if (!deck) throw new Error("Taqdimot topilmadi");
+        source = prepareSourceFromDeck(deck);
+        sourceName = deck.title || "";
+      }
+
+      const res = await generateAiQuizQuestions({
+        sourceText: source.sourceText,
+        sourceFile: source.sourceFile,
+        sourceName,
+        count,
+        difficulty: aiDifficulty,
+        timeLimit: aiTimeLimit,
+        questionFormat: aiFormat,
+      });
+
+      const generated = Array.isArray(res?.questions) ? res.questions : [];
+      if (generated.length === 0) {
+        throw new Error("AI savollar yaratmadi, qayta urinib ko'ring");
+      }
+
+      const validated = parseAndValidateQuestions(generated, {
+        defaultFormat: aiFormat,
+        defaultTimeLimit: aiTimeLimit,
+      });
+
+      if (!title.trim() && sourceName) {
+        setTitle(`${sourceName} — viktorina`.slice(0, 120));
+      }
+
+      setQuestions(validated);
+      setCurrentIndex(0);
+      setAiQuizOpen(false);
+      toast.success(`Slaydlardan ${validated.length} ta savol yaratildi! 🎉`);
+      if (source.truncated) {
+        toast.info("Material juda katta edi — savollar uning boshlang'ich qismidan tuzildi.");
+      }
+    } catch (err) {
+      console.error("AI source quiz error:", err);
+      toast.error(
+        isSourceError(err)
+          ? err.message
+          : `Xatolik: ${err.message || "Savollarni yaratib bo'lmadi"}`,
+      );
     } finally {
       setIsGenerating(false);
     }
@@ -374,6 +497,63 @@ export default function QuizBuilder() {
     // Generatsiya davomida modal yopilmaydi (natija yo'qolib qolmasligi uchun)
     if (!isGenerating) setAiQuizOpen(false);
   };
+
+  // Savollar soni / qiyinlik / vaqt va kutish belgisi — "Tez" va "Slayddan" rejimlari uchun umumiy
+  const aiSettingsRow = (
+    <>
+      <div className="ai-inputs-row">
+        <div className="ai-input-field flex-1">
+          <label>Savollar soni</label>
+          <input
+            type="number"
+            min={MIN_QUESTIONS}
+            max={MAX_QUESTIONS}
+            value={aiCount}
+            onChange={(e) => setAiCount(Number(e.target.value))}
+            disabled={isGenerating}
+          />
+        </div>
+
+        <div className="ai-input-field flex-1">
+          <label>Qiyinlik darajasi</label>
+          <select
+            className="ai-select-field"
+            value={aiDifficulty}
+            onChange={(e) => setAiDifficulty(e.target.value)}
+            disabled={isGenerating}
+          >
+            <option value="o'rtacha">O'rtacha</option>
+            <option value="oson">Oson</option>
+            <option value="qiyin">Qiyin</option>
+            <option value="aralash">Aralash</option>
+          </select>
+        </div>
+
+        <div className="ai-input-field flex-1">
+          <label>Vaqt (har bir savolga)</label>
+          <select
+            className="ai-select-field"
+            value={aiTimeLimit}
+            onChange={(e) => setAiTimeLimit(Number(e.target.value))}
+            disabled={isGenerating}
+          >
+            {TIME_LIMIT_OPTIONS.map((sec) => (
+              <option key={sec} value={sec}>
+                {sec} soniya
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {isGenerating && (
+        <div className="ai-generating-indicator">
+          <div className="ai-spinner" />
+          <span>AI savollarni tuzmoqda, iltimos kuting...</span>
+        </div>
+      )}
+    </>
+  );
 
   return (
     <div className="quiz-builder-layout">
@@ -786,6 +966,13 @@ export default function QuizBuilder() {
               </button>
               <button
                 type="button"
+                className={`aiQuiz-tab-btn ${aiMode === "slides" ? "active" : ""}`}
+                onClick={() => setAiMode("slides")}
+              >
+                <IoDocumentTextOutline /> Slayddan
+              </button>
+              <button
+                type="button"
                 className={`aiQuiz-tab-btn ${aiMode === "manual" ? "active" : ""}`}
                 onClick={() => setAiMode("manual")}
               >
@@ -837,58 +1024,133 @@ export default function QuizBuilder() {
                   />
                 </div>
 
-                <div className="ai-inputs-row">
-                  <div className="ai-input-field flex-1">
-                    <label>Savollar soni</label>
-                    <input
-                      type="number"
-                      min={MIN_QUESTIONS}
-                      max={MAX_QUESTIONS}
-                      value={aiCount}
-                      onChange={(e) => setAiCount(Number(e.target.value))}
-                      disabled={isGenerating}
-                    />
-                  </div>
-
-                  <div className="ai-input-field flex-1">
-                    <label>Qiyinlik darajasi</label>
-                    <select
-                      className="ai-select-field"
-                      value={aiDifficulty}
-                      onChange={(e) => setAiDifficulty(e.target.value)}
+                {aiSettingsRow}
+              </div>
+            ) : aiMode === "slides" ? (
+              <>
+                <div className="ai-step-card">
+                  <div className="ai-source-switch">
+                    <button
+                      type="button"
+                      className={`ai-format-btn ${aiSourceKind === "file" ? "active" : ""}`}
+                      onClick={() => setAiSourceKind("file")}
                       disabled={isGenerating}
                     >
-                      <option value="o'rtacha">O'rtacha</option>
-                      <option value="oson">Oson</option>
-                      <option value="qiyin">Qiyin</option>
-                      <option value="aralash">Aralash</option>
-                    </select>
-                  </div>
-
-                  <div className="ai-input-field flex-1">
-                    <label>Vaqt (har bir savolga)</label>
-                    <select
-                      className="ai-select-field"
-                      value={aiTimeLimit}
-                      onChange={(e) => setAiTimeLimit(Number(e.target.value))}
+                      <IoCloudUploadOutline /> Fayl yuklash
+                    </button>
+                    <button
+                      type="button"
+                      className={`ai-format-btn ${aiSourceKind === "deck" ? "active" : ""}`}
+                      onClick={() => setAiSourceKind("deck")}
                       disabled={isGenerating}
                     >
-                      {TIME_LIMIT_OPTIONS.map((sec) => (
-                        <option key={sec} value={sec}>
-                          {sec} soniya
-                        </option>
-                      ))}
-                    </select>
+                      <IoAlbumsOutline /> Mening slaydlarim
+                    </button>
                   </div>
+
+                  {aiSourceKind === "file" ? (
+                    <div
+                      className={`ai-source-drop${isDraggingSource ? " dragging" : ""}${aiSourceFile ? " has-file" : ""}`}
+                      role="button"
+                      tabIndex={0}
+                      aria-disabled={isGenerating}
+                      onClick={() => !isGenerating && sourceInputRef.current?.click()}
+                      onKeyDown={(e) => {
+                        if ((e.key === "Enter" || e.key === " ") && !isGenerating) {
+                          e.preventDefault();
+                          sourceInputRef.current?.click();
+                        }
+                      }}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (!isGenerating) setIsDraggingSource(true);
+                      }}
+                      onDragLeave={() => setIsDraggingSource(false)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        setIsDraggingSource(false);
+                        if (!isGenerating) pickSourceFile(e.dataTransfer.files?.[0]);
+                      }}
+                    >
+                      <input
+                        ref={sourceInputRef}
+                        type="file"
+                        accept={SOURCE_FILE_ACCEPT}
+                        hidden
+                        onChange={(e) => {
+                          pickSourceFile(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                      {aiSourceFile ? (
+                        <>
+                          <IoDocumentTextOutline className="ai-source-drop-icon" />
+                          <strong className="ai-source-drop-name">{aiSourceFile.name}</strong>
+                          <span>
+                            {(aiSourceFile.size / (1024 * 1024)).toFixed(1)} MB · boshqa fayl
+                            tanlash uchun bosing
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <IoCloudUploadOutline className="ai-source-drop-icon" />
+                          <strong>Faylni shu yerga tashlang yoki tanlang</strong>
+                          <span>PowerPoint (.pptx) yoki PDF · PDF 8 MB gacha</span>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="ai-deck-list">
+                      {slideDecks === null ? (
+                        <div className="ai-deck-empty">
+                          <div className="ai-spinner" /> Taqdimotlar yuklanmoqda...
+                        </div>
+                      ) : slideDecksError ? (
+                        <div className="ai-deck-empty">
+                          Taqdimotlarni yuklab bo'lmadi.
+                          <button type="button" className="ai-deck-link" onClick={reloadSlideDecks}>
+                            Qayta urinish
+                          </button>
+                        </div>
+                      ) : slideDecks.length === 0 ? (
+                        <div className="ai-deck-empty">
+                          Hali taqdimot yaratmagansiz.
+                          <button
+                            type="button"
+                            className="ai-deck-link"
+                            onClick={() => navigate("/slayd")}
+                          >
+                            Slayd yaratish
+                          </button>
+                        </div>
+                      ) : (
+                        slideDecks.map((deck) => (
+                          <button
+                            key={deck._id}
+                            type="button"
+                            className={`ai-deck-item${aiSourceDeckId === deck._id ? " active" : ""}`}
+                            onClick={() => setAiSourceDeckId(deck._id)}
+                            disabled={isGenerating}
+                          >
+                            <IoAlbumsOutline className="ai-deck-item-icon" />
+                            <span className="ai-deck-item-text">
+                              <strong>{deck.title || "Nomsiz taqdimot"}</strong>
+                              <span>{deck.slideCount || 0} ta slayd</span>
+                            </span>
+                            {aiSourceDeckId === deck._id && <IoCheckmark className="ai-deck-item-check" />}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+
+                  <p className="ai-step-desc">
+                    AI savollarni faqat slayddagi ma'lumotlar asosida tuzadi.
+                  </p>
                 </div>
 
-                {isGenerating && (
-                  <div className="ai-generating-indicator">
-                    <div className="ai-spinner" />
-                    <span>AI savollarni tuzmoqda, iltimos kuting...</span>
-                  </div>
-                )}
-              </div>
+                {aiSettingsRow}
+              </>
             ) : (
               <>
                 {/* 1-Qadam: Prompt */}
@@ -961,11 +1223,13 @@ export default function QuizBuilder() {
               Bekor qilish
             </button>
 
-            {aiMode === "quick" ? (
+            {aiMode === "quick" || aiMode === "slides" ? (
               <button
                 type="button"
                 className="aiQuiz-submit-btn"
-                onClick={handleGenerateWithGemini}
+                onClick={
+                  aiMode === "slides" ? handleGenerateFromSource : handleGenerateWithGemini
+                }
                 disabled={isGenerating}
               >
                 {isGenerating ? (
