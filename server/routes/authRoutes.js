@@ -18,10 +18,13 @@ const router = Router();
 const loginInitLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 30 });
 const registerLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 20 });
 const usernameCheckLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 60 });
+// Brauzer ~2 soniyada bir tekshiradi; bu chegara oddiy foydalanishga yetarli
+const loginCheckLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 90 });
 
 // Ochiq yo'llar (Public)
 router.post("/telegram/init", loginInitLimiter, initTelegramSession);
-router.get("/telegram/check/:token", checkTelegramSession);
+// POST: token va brauzer maxfiy kaliti URL va loglarga tushmasligi uchun tanada yuboriladi
+router.post("/telegram/check", loginCheckLimiter, checkTelegramSession);
 router.post("/telegram/register", registerLimiter, registerTelegramUser);
 router.post("/logout", logoutSession);
 router.get(

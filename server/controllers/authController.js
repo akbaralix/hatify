@@ -16,6 +16,7 @@ import {
 import { env, JWT_SECRET } from "../config/env.js";
 import { getBotUsername } from "../bot/bot.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
+import { describeLoginDevice } from "../utils/loginDevice.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
 import {
   ensureUsername,
@@ -108,6 +109,24 @@ function clearAuthCookie(req, res) {
   res.clearCookie(AUTH_COOKIE_NAME, getAuthCookieOptions(req));
 }
 
+/** Brauzer maxfiy kaliti bazada ochiq holda saqlanmaydi — faqat SHA-256 xeshi. */
+function hashLoginSecret(secret) {
+  return crypto.createHash("sha256").update(secret).digest("hex");
+}
+
+/**
+ * So'rov login sessiyasini boshlagan brauzerdan kelganini tekshiradi.
+ * Havoladagi token ochiq (botga yuboriladi), kalit esa faqat o'sha brauzerda bo'ladi —
+ * havolani ko'rgan yoki qo'lga kiritgan boshqa odam login natijasini ololmaydi.
+ */
+function isLoginSecretValid(session, secret) {
+  if (typeof secret !== "string" || !secret || secret.length > 128) return false;
+  if (typeof session?.secretHash !== "string" || !session.secretHash) return false;
+  const expected = Buffer.from(session.secretHash, "hex");
+  const actual = Buffer.from(hashLoginSecret(secret), "hex");
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+}
+
 function sendAlreadyRegistered(res) {
   return res.status(409).json({ success: false, message: ALREADY_REGISTERED_MSG });
 }
@@ -126,19 +145,19 @@ export const initTelegramSession = async (req, res) => {
   try {
     res.set("Cache-Control", "no-store");
     const rawToken = crypto.randomBytes(20).toString("hex");
+    const loginSecret = crypto.randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + LOGIN_SESSION_TTL_MS);
+    const sessionData = {
+      token: rawToken,
+      secretHash: hashLoginSecret(loginSecret),
+      requestDevice: describeLoginDevice(req.headers["user-agent"]),
+      expiresAt,
+    };
 
     if (isDbConnected()) {
-      const session = new OTP({
-        token: rawToken,
-        expiresAt,
-      });
-      await session.save();
+      await new OTP(sessionData).save();
     } else {
-      createMemoryOtpSession({
-        token: rawToken,
-        expiresAt,
-      });
+      createMemoryOtpSession(sessionData);
     }
 
     const botUsername = getBotUsername();
@@ -153,6 +172,8 @@ export const initTelegramSession = async (req, res) => {
     return res.status(201).json({
       success: true,
       token: rawToken,
+      // Faqat shu brauzerga beriladi: tekshirish va ro'yxatdan o'tishda talab qilinadi
+      secret: loginSecret,
       botUrl,
       expiresAt,
     });
@@ -169,7 +190,7 @@ export const initTelegramSession = async (req, res) => {
 export const checkTelegramSession = async (req, res) => {
   try {
     res.set("Cache-Control", "no-store");
-    const { token } = req.params;
+    const { token, secret } = req.body || {};
 
     if (!token || typeof token !== "string" || token.length > 128) {
       return res.status(400).json({
@@ -192,7 +213,8 @@ export const checkTelegramSession = async (req, res) => {
       session = findMemoryOtpByToken(token);
     }
 
-    if (!session) {
+    // Kalit mos kelmasa — sessiya umuman yo'qdek javob (mavjudligini ham oshkor qilmaymiz)
+    if (!session || !isLoginSecretValid(session, secret)) {
       return res.json({
         success: false,
         verified: false,
@@ -281,6 +303,7 @@ export const registerTelegramUser = async (req, res) => {
   try {
     const {
       token,
+      secret,
       telegramId,
       firstName,
       lastName,
@@ -329,6 +352,13 @@ export const registerTelegramUser = async (req, res) => {
       });
     }
 
+    if (typeof secret !== "string" || !secret || secret.length > 128) {
+      return res.status(400).json({
+        success: false,
+        message: "Tasdiqlangan va faol Telegram sessiyasi topilmadi.",
+      });
+    }
+
     const cleanToken = token.trim();
     const dbOnline = isDbConnected();
     let session = null;
@@ -337,6 +367,7 @@ export const registerTelegramUser = async (req, res) => {
       session = await OTP.findOneAndUpdate(
         {
           token: cleanToken,
+          secretHash: hashLoginSecret(secret),
           telegramId: cleanTelegramId,
           verified: true,
           isClaimed: { $ne: true },
@@ -351,6 +382,7 @@ export const registerTelegramUser = async (req, res) => {
       const memSession = findMemoryOtpByToken(cleanToken);
       if (
         memSession &&
+        isLoginSecretValid(memSession, secret) &&
         memSession.verified &&
         !memSession.isClaimed &&
         new Date(memSession.expiresAt) > new Date() &&

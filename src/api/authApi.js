@@ -13,12 +13,14 @@ export async function initTelegramSession() {
 }
 
 /**
- * 2. Telegram sessiyasini tekshirish (Botda start bosilganmi yoki yo'q)
+ * 2. Telegram sessiyasini tekshirish (botda kirish tasdiqlanganmi yoki yo'q).
+ * secret — init javobidagi, faqat shu brauzerga berilgan maxfiy kalit.
  */
-export async function checkTelegramSession(token) {
-  return await apiClient(`/api/auth/telegram/check/${encodeURIComponent(token)}`, {
-    method: "GET",
+export async function checkTelegramSession(token, secret) {
+  return await apiClient("/api/auth/telegram/check", {
+    method: "POST",
     cache: "no-store",
+    body: JSON.stringify({ token, secret }),
   });
 }
 
@@ -27,6 +29,7 @@ export async function checkTelegramSession(token) {
  */
 export async function registerTelegramUser({
   token,
+  secret,
   telegramId,
   firstName,
   profilePic,
@@ -38,6 +41,7 @@ export async function registerTelegramUser({
     method: "POST",
     body: JSON.stringify({
       token,
+      secret,
       telegramId,
       profilePic,
       firstName,
