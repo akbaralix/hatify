@@ -11,6 +11,7 @@ import {
 } from "../controllers/authController.js";
 import { authMiddleware, optionalAuthMiddleware } from "../middleware/authMiddleware.js";
 import { createRateLimiter } from "../middleware/rateLimit.js";
+import { extractRequestToken } from "../utils/tokenExtractor.js";
 
 const router = Router();
 
@@ -36,7 +37,19 @@ router.get(
 router.get("/user/:idOrUsername", optionalAuthMiddleware, getUserProfileById);
 
 // Himoyalangan yo'llar (JWT orqali)
-router.get("/me", authMiddleware, getMe);
+/**
+ * Token umuman yo'q bo'lsa (mehmon yoki tizimdan chiqqan foydalanuvchi) — bu xato emas:
+ * 401 o'rniga oddiy "kirilmagan" javobi qaytadi, brauzer konsolida qizil xato chiqmaydi.
+ * Token bor, lekin yaroqsiz bo'lsa — avvalgidek authMiddleware 401 qaytaradi va
+ * frontend sessiyani tozalaydi.
+ */
+function requireTokenOrGuest(req, res, next) {
+  if (extractRequestToken(req)) return authMiddleware(req, res, next);
+  res.set("Cache-Control", "no-store");
+  return res.json({ success: false, guest: true, user: null });
+}
+
+router.get("/me", requireTokenOrGuest, getMe);
 router.put("/profile", authMiddleware, updateProfile);
 
 export default router;
