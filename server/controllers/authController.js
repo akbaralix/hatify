@@ -17,6 +17,7 @@ import { env, JWT_SECRET } from "../config/env.js";
 import { getBotUsername } from "../bot/bot.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 import { describeLoginDevice } from "../utils/loginDevice.js";
+import { verifyTelegramInitData } from "../utils/telegramInitData.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
 import {
   ensureUsername,
@@ -294,6 +295,75 @@ export const checkTelegramSession = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Sessiyani tekshirishda xatolik.",
+    });
+  }
+};
+
+// 2.1 Telegram Mini App orqali kirish: Telegram imzolagan initData bilan
+export const loginWithTelegramWebApp = async (req, res) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    const verified = verifyTelegramInitData(req.body?.initData, env.telegram.botToken);
+    if (!verified) {
+      return res.status(401).json({
+        success: false,
+        message: "Telegram ma'lumotlari tasdiqlanmadi. Ilovani qaytadan oching.",
+      });
+    }
+
+    const tgUser = verified.user;
+    const telegramId = String(tgUser.id);
+    const dbOnline = isDbConnected();
+    const user = dbOnline
+      ? await User.findOne({ telegramId })
+      : findMemoryUserByTelegramId(telegramId);
+
+    if (user) {
+      const login = await issueLoginForUser(req, res, user);
+      return res.json({ success: true, isNewUser: false, ...login });
+    }
+
+    // Yangi foydalanuvchi: Telegram allaqachon tasdiqlagan — tayyor (tasdiqlangan) login
+    // sessiyasi ochiladi va oddiy ro'yxatdan o'tish bosqichlari shu bilan yakunlanadi.
+    const rawToken = crypto.randomBytes(20).toString("hex");
+    const loginSecret = crypto.randomBytes(32).toString("base64url");
+    const now = new Date();
+    const sessionData = {
+      token: rawToken,
+      secretHash: hashLoginSecret(loginSecret),
+      requestDevice: "Telegram Mini App",
+      expiresAt: new Date(now.getTime() + LOGIN_SESSION_TTL_MS),
+      telegramId,
+      pendingTelegramId: telegramId,
+      telegramUsername: typeof tgUser.username === "string" ? tgUser.username : "",
+      telegramFirstName: typeof tgUser.first_name === "string" ? tgUser.first_name : "",
+      telegramLastName: typeof tgUser.last_name === "string" ? tgUser.last_name : "",
+      verified: true,
+      verifiedAt: now,
+    };
+    if (dbOnline) {
+      await new OTP(sessionData).save();
+    } else {
+      Object.assign(createMemoryOtpSession(sessionData), sessionData);
+    }
+
+    return res.json({
+      success: true,
+      isNewUser: true,
+      token: rawToken,
+      secret: loginSecret,
+      telegramData: {
+        telegramId,
+        firstName: sessionData.telegramFirstName,
+        lastName: sessionData.telegramLastName,
+        username: sessionData.telegramUsername,
+      },
+    });
+  } catch (error) {
+    console.error("Telegram Web App login xatosi:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Telegram orqali kirishda xatolik yuz berdi.",
     });
   }
 };

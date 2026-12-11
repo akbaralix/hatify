@@ -25,6 +25,18 @@ export async function checkTelegramSession(token, secret) {
 }
 
 /**
+ * 2.1 Telegram Mini App ichida avtomatik kirish. initData — Telegram imzolagan qator,
+ * server uni bot tokeni bilan tekshiradi.
+ */
+export async function loginWithTelegramWebApp(initData) {
+  return await apiClient("/api/auth/telegram/webapp", {
+    method: "POST",
+    cache: "no-store",
+    body: JSON.stringify({ initData }),
+  });
+}
+
+/**
  * 3. Yangi foydalanuvchini ro'yxatdan o'tkazish (Steplar to'ldirilgach)
  */
 export async function registerTelegramUser({

@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { loginWithTelegramWebApp } from "../api/authApi.js";
+import {
+  getAuthToken,
+  getStoredAuthUser,
+  setAuthSession,
+} from "../utils/authSession.js";
 import { useTheme } from "../theme/theme.js";
 import {
   getTelegramBackGuard,
@@ -30,6 +37,7 @@ export function useTelegramWebApp() {
   const [webApp, setWebApp] = useState(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { theme } = useTheme();
 
   useEffect(() => {
@@ -44,6 +52,48 @@ export function useTelegramWebApp() {
       cancelled = true;
     };
   }, []);
+
+  // Mini ilova ochilganda foydalanuvchi o'zining Telegram akkaunti bilan avtomatik kiradi.
+  // initData'ni Telegram imzolaydi, server uni tekshiradi — soxtalashtirib bo'lmaydi.
+  useEffect(() => {
+    if (!webApp?.initData) return;
+    const telegramId = String(webApp.initDataUnsafe?.user?.id || "");
+    if (!telegramId) return;
+    const storedUser = getStoredAuthUser(null);
+    // Allaqachon aynan shu Telegram akkaunti bilan kirilgan — hech narsa qilinmaydi
+    if (getAuthToken() && String(storedUser?.telegramId || "") === telegramId) return;
+
+    let cancelled = false;
+    loginWithTelegramWebApp(webApp.initData)
+      .then((res) => {
+        if (cancelled || !res?.success) return;
+        if (!res.isNewUser && res.token) {
+          setAuthSession(res.token, res.user);
+          // Boshqa akkauntdan o'tilgan bo'lishi mumkin — eski ma'lumotlar qayta yuklansin
+          queryClient.invalidateQueries();
+          return;
+        }
+        if (res.isNewUser && res.token && res.secret) {
+          // Ro'yxatdan o'tmagan: Telegram tasdiqlagan, faqat ism va ta'lim bosqichlari qoladi
+          navigate("/login", {
+            replace: true,
+            state: {
+              telegramRegistration: {
+                token: res.token,
+                secret: res.secret,
+                telegramData: res.telegramData,
+              },
+            },
+          });
+        }
+      })
+      .catch(() => {
+        // Tasdiqlanmasa foydalanuvchi odatdagidek saytdan kiradi
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [webApp, navigate, queryClient]);
 
   // Orqaga tugmasi bosilganda: tarixda bo'lsa bitta orqaga, bo'lmasa bosh sahifaga
   useEffect(() => {
