@@ -27,8 +27,14 @@ const aiLimiter = createRateLimiter({
   message: "AI so'rovlari limiti tugadi. Iltimos, bir necha daqiqadan so'ng qayta urinib ko'ring.",
 });
 
+// server.js bu yo'l uchun umumiy 1 MB JSON o'quvchisini o'tkazib yuboradi
+export const AI_QUIZ_GENERATE_PATH = "/api/quiz/ai/generate";
+// Slayd PDF'i base64 ko'rinishida keladi (8 MB fayl ≈ 10.7 MB) — limit faqat
+// tizimga kirgan va AI limiti tugamagan foydalanuvchi uchun qo'llanadi
+const aiSourceJsonParser = express.json({ limit: "12mb" });
+
 // AI yordamida test / True-False va slayd generatsiya (himoyalangan)
-router.post("/ai/generate", authMiddleware, aiLimiter, generateAiQuiz);
+router.post("/ai/generate", authMiddleware, aiLimiter, aiSourceJsonParser, generateAiQuiz);
 router.post("/ai/slides", authMiddleware, aiLimiter, generateAiSlides);
 
 // Ommaviy viktorinalar (/:id dan oldin bo'lishi shart)

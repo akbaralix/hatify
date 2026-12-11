@@ -653,3 +653,133 @@
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
+
+/* --- AI: slayddan viktorina banneri --- */
+.home-ai-slides {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: var(--space-4);
+  padding: 12px 12px 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--pastel-mist);
+  border: 1px solid var(--pastel-lavender);
+  text-decoration: none;
+  transition:
+    border-color var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.home-ai-slides:hover {
+  border-color: var(--primary-border);
+  transform: translateY(-1px);
+}
+
+.home-ai-slides:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.home-ai-slides-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.home-ai-slides-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-ai-slides-text strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.home-ai-slides-text > span {
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.home-ai-slides-badge {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.home-ai-slides-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 9px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color var(--transition-fast);
+}
+
+.home-ai-slides:hover .home-ai-slides-btn {
+  background: var(--primary-hover);
+}
+
+/* Telefonda yuqoridagi kartochkalar bilan bir xil o'lcham va tuzilish */
+@media (max-width: 768px) {
+  .home-ai-slides {
+    margin-top: 10px;
+    gap: 12px;
+    padding: 10px;
+  }
+  .home-ai-slides-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: var(--radius-md);
+    font-size: 24px;
+  }
+  .home-ai-slides-text strong {
+    gap: 6px;
+    font-size: 13.5px;
+  }
+  .home-ai-slides-badge {
+    padding: 1px 7px;
+    font-size: 10.5px;
+  }
+  .home-ai-slides-text > span {
+    font-size: 12px;
+  }
+  .home-ai-slides-btn {
+    width: 32px;
+    height: 32px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+    font-size: 0;
+  }
+  .home-ai-slides-btn svg {
+    font-size: 15px;
+  }
+}
