@@ -10,6 +10,7 @@ import { getMe } from "./api/authApi.js";
 import { getAuthToken, setAuthSession } from "./utils/authSession.js";
 import { usePresenceSocket } from "./hooks/usePresenceSocket.js";
 import { useAuthToken } from "./hooks/useAuth.js";
+import { useTelegramWebApp } from "./hooks/useTelegramWebApp.js";
 import { ACTIVE_HOST_SESSION_KEY } from "./pages/quiz/activeHostSession.js";
 import {
   isFullscreenRoute,
@@ -46,6 +47,8 @@ function App() {
   const snowEnabled = useSnowEnabled();
 
   usePresenceSocket(location.pathname);
+  // Telegram Mini App: orqaga tugmasi, to'liq ekran va mavzu ranglari
+  useTelegramWebApp();
 
   // Logout bo'lganda oldingi foydalanuvchiga tegishli keshni tozalash
   // (aks holda keyingi login qilgan foydalanuvchi eski profil ma'lumotlarini ko'rib qolishi mumkin)

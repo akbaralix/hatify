@@ -36,6 +36,7 @@ import { sfx } from "../../utils/soundEffects.js";
 import { getCurrentUserId } from "../../utils/authSession.js";
 import { endGameSession } from "../../api/quizApi.js";
 import LiveCountdown from "./countdown.jsx";
+import { useTelegramBackGuard } from "../../hooks/useTelegramBackGuard.js";
 import backgroundImage from "../../assets/game/live-game-bg.jpg";
 import quizBgMath from "../../assets/images/quiz_bg_math_1795793371507.jpg";
 import quizBgAstronomy from "../../assets/images/quiz_bg_astronomy_1795793371984.jpg";
@@ -814,6 +815,13 @@ export default function LiveHost() {
     },
     [clearQuestionTimer, triggerConfetti, resetCountdown],
   );
+
+  // Telegram'da o'yin tugamaguncha orqaga bosilsa — avval tasdiqlash so'raladi.
+  // O'yin to'xtamaydi: keyin "Davom etish" orqali qaytish mumkin.
+  useTelegramBackGuard(gameState !== "ended", {
+    message:
+      "O'yin sahifasidan chiqmoqchimisiz? O'yin davom etadi, keyinroq \"Davom etish\" orqali qaytishingiz mumkin.",
+  });
 
   const handleConfirmEndGame = useCallback(async () => {
     if (isEnding || gameState === "ended") return;

@@ -13,23 +13,23 @@ const AVATAR_PREFIX = "/hatify-avatar/";
 
 /** Qahramonlar ismi — har biri ko'rinishiga mos (tartib: 1..16). */
 export const HERO_NAMES = [
-  "Shoxvoy", // ko'k, kichik shoxchalar
-  "Boltavoy", // yashil, qora kepka
-  "Robotjon", // to'q sariq robotcha, antenna
-  "Pushtigul", // pushti qizcha, bantik
-  "Ko'zbek", // bitta katta ko'z, toj
-  "Polvon", // binafsha ayiqcha, quyosh ko'zoynagi
-  "Jo'jaxon", // sariq, boshida tutam
-  "Lolaxon", // lila qizcha, kokilchalar
-  "Bilimdon", // ko'zoynakli ayiqcha
-  "Shumtaka", // yashil, bitta ko'z, til chiqargan
-  "Quyonbek", // quyon quloqli, ko'zoynakli
-  "Gulnoza", // gul tojli qizcha
-  "Qishvoy", // qishki qalpoqcha
-  "Dasturchi", // antennali, ko'zoynakli robotcha
-  "Quyoshjon", // sariq, bitta ko'z
-  "Gupchapchap", // havorang qizcha, uzun soch
-  "Hatifyjon", // logodagi maskot
+  "Shoxvoy",
+  "Boltavoy",
+  "Robotjon",
+  "Pushtioy",
+  "Ko'zbek",
+  "Polvon",
+  "Jo'jaxon",
+  "Mimi",
+  "Bilimdon",
+  "Shumtaka",
+  "Quyonbek",
+  "Gulnoza",
+  "Qishvoy",
+  "Dasturchi",
+  "Quyoshjon",
+  "Gulchapchap",
+  "Hatifyjon",
 ];
 export const HERO_COUNT = HERO_NAMES.length;
 const MASCOT_HERO = 17;
@@ -280,7 +280,8 @@ function heroParts(i) {
   }
   const [color, shade] = PALETTES[i % PALETTES.length];
   // Faqat 4 ta oddiy shakl orasidan (5-shakl — maskotniki; aks holda qahramonlar shakli o'zgarib ketadi)
-  const body = (i * 3 + Math.floor(i / REGULAR_BODY_COUNT)) % REGULAR_BODY_COUNT;
+  const body =
+    (i * 3 + Math.floor(i / REGULAR_BODY_COUNT)) % REGULAR_BODY_COUNT;
   // 2-qahramon: qalpoqcha o'rniga qora kepka
   const builtIn =
     i === 1

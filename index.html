@@ -107,6 +107,25 @@
         }
       })();
     </script>
+
+    <!-- Telegram Mini App SDK: faqat sayt Telegram ichida ochilganda yuklanadi
+         (oddiy brauzerda ortiqcha tashqi so'rov bo'lmasin). Mantiq
+         src/telegram/telegramWebApp.js dagi isTelegramEnvironment bilan bir xil. -->
+    <script>
+      (function () {
+        var inTelegram = false;
+        try {
+          inTelegram =
+            location.hash.indexOf("tgWebApp") !== -1 ||
+            !!sessionStorage.getItem("__telegram__initParams");
+        } catch (e) {}
+        if (!inTelegram && !window.TelegramWebviewProxy) return;
+        var s = document.createElement("script");
+        s.id = "telegram-web-app-sdk";
+        s.src = "https://telegram.org/js/telegram-web-app.js";
+        document.head.appendChild(s);
+      })();
+    </script>
   </head>
 
   <body>
