@@ -13,7 +13,7 @@ const AVATAR_PREFIX = "/hatify-avatar/";
 
 /** Qahramonlar ismi — har biri ko'rinishiga mos (tartib: 1..16). */
 export const HERO_NAMES = [
-  "Shoxvoy",
+  "Shumtaka",
   "Boltavoy",
   "Robotjon",
   "Pushtioy",
@@ -24,8 +24,8 @@ export const HERO_NAMES = [
   "Bilimdon",
   "Shumtaka",
   "Quyonbek",
-  "Gulnoza",
-  "Qishvoy",
+  "Oypopuk",
+  "Qaytmas",
   "Dasturchi",
   "Quyoshjon",
   "Gulchapchap",

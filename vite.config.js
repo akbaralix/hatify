@@ -5,6 +5,22 @@ const proxyTarget = process.env.VITE_API_PROXY_TARGET || "http://localhost:3001"
 
 export default defineConfig({
   plugins: [react()],
+  // Faqat lazy sahifalar (LiveHost, slayd, viktorina) ichida ishlatiladigan paketlar
+  // dev server ishga tushganda oldindan tayyorlanadi. Aks holda Vite ularni sahifa
+  // birinchi ochilganda topib, paketlarni qayta optimallashtiradi va brauzerdagi eski
+  // havolalar "504 Outdated Optimize Dep" / "Failed to fetch dynamically imported module"
+  // xatosini beradi.
+  optimizeDeps: {
+    include: [
+      "qrcode",
+      "jszip",
+      "pptxgenjs",
+      "canvas-confetti",
+      "socket.io-client",
+      "framer-motion",
+      "lucide-react",
+    ],
+  },
   server: {
     host: "0.0.0.0",
     port: 3000,
