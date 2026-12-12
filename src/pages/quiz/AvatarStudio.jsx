@@ -23,7 +23,13 @@ const TABS = [
  * Avatar studiyasi: katta jonli ko'rinish, ◀ ▶ bilan qahramon almashtirish va bo'limlar bo'yicha kiyintirish.
  * O'zgarishlar "Tayyor" bosilgandagina saqlanadi — oraliq tanlovlar serverga yuborilmaydi.
  */
-export default function AvatarStudio({ value, onSave, onClose }) {
+export default function AvatarStudio({
+  value,
+  onSave,
+  onClose,
+  title = "Avatar studiyasi",
+  saveLabel = "Tayyor",
+}) {
   const [draft, setDraft] = useState(() => parseAvatar(value) || parseAvatar(DEFAULT_AVATAR));
   const [activeTab, setActiveTab] = useState("hero");
   const draftId = buildAvatarId(draft);
@@ -83,7 +89,7 @@ export default function AvatarStudio({ value, onSave, onClose }) {
           <button type="button" className="studio-icon-btn" onClick={onClose} aria-label="Bekor qilish">
             <X size={20} strokeWidth={2.4} />
           </button>
-          <h2>Avatar studiyasi</h2>
+          <h2>{title}</h2>
           <span className="studio-header-spacer" aria-hidden="true" />
         </header>
 
@@ -157,7 +163,7 @@ export default function AvatarStudio({ value, onSave, onClose }) {
 
           <div className="studio-footer">
             <button type="button" className="studio-save-btn" onClick={() => onSave(draftId)}>
-              <Check size={19} strokeWidth={2.8} /> Tayyor
+              <Check size={19} strokeWidth={2.8} /> {saveLabel}
             </button>
           </div>
         </div>

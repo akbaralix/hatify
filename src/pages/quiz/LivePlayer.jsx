@@ -240,6 +240,9 @@ export default function LivePlayer() {
   // Lobby ism tahrirlash
   const [isEditingName, setIsEditingName] = useState(false);
   const [isStudioOpen, setIsStudioOpen] = useState(false);
+  // O'yin boshlangandan keyin qo'shilayotgan o'yinchi: lobbi bo'lmaydi, shuning uchun
+  // avatar ulanishdan oldin tanlanadi. Qiymati — qo'shiladigan sessiya ID si.
+  const [lateJoinSessionId, setLateJoinSessionId] = useState(null);
   const closeStudio = useCallback(() => setIsStudioOpen(false), []);
   const [editingNameVal, setEditingNameVal] = useState("");
   const nameInputRef = useRef(null);
@@ -917,16 +920,29 @@ export default function LivePlayer() {
 
     setIsJoining(true);
     try {
+      // Holat har safar yangidan so'raladi: o'yinchi ism yozayotganda o'yin boshlanib qolishi mumkin
       let targetSessionId = sessionId;
+      let lookup = null;
+      try {
+        lookup = await joinByPin(pin.trim());
+      } catch (lookupErr) {
+        if (!targetSessionId) throw lookupErr;
+      }
+      if (lookup?.sessionId) {
+        targetSessionId = lookup.sessionId;
+        applyPinLookup(lookup);
+      }
       if (!targetSessionId) {
-        const res = await joinByPin(pin.trim());
-        if (!res || !res.sessionId) {
-          setErrorMsg("Bunday o'yin topilmadi!");
-          setIsJoining(false);
-          return;
-        }
-        targetSessionId = res.sessionId;
-        applyPinLookup(res);
+        setErrorMsg("Bunday o'yin topilmadi!");
+        setIsJoining(false);
+        return;
+      }
+
+      // O'yin boshlangan — lobbi bo'lmaydi, avval avatar tanlansin
+      if (lookup?.status && lookup.status !== "waiting") {
+        setIsJoining(false);
+        setLateJoinSessionId(targetSessionId);
+        return;
       }
 
       connectToGame({
@@ -941,6 +957,24 @@ export default function LivePlayer() {
       setErrorMsg(err.message || "Ulanishda xatolik yuz berdi");
       setIsJoining(false);
     }
+  };
+
+  // Kech qo'shilish: avatar tanlangach (yoki oyna yopilgach joriy avatar bilan) ulanadi
+  const finishLateJoin = (avatarSrc) => {
+    const targetSessionId = lateJoinSessionId;
+    setLateJoinSessionId(null);
+    if (!targetSessionId) return;
+    const pic = avatarSrc || profilePic;
+    if (avatarSrc) setProfilePic(avatarSrc);
+    setIsJoining(true);
+    connectToGame({
+      pinToUse: pin.trim(),
+      sessionIdToUse: targetSessionId,
+      playerIdToUse: null,
+      playerTokenToUse: null,
+      nameToUse: name.trim(),
+      profilePicToUse: pic,
+    });
   };
 
   // Lobbyda ismni ruchka orqali tahrirlash
@@ -1382,6 +1416,16 @@ export default function LivePlayer() {
                   Kodni o'zgartirish
                 </button>
               </form>
+            )}
+
+            {lateJoinSessionId && (
+              <AvatarStudio
+                value={profilePic || DEFAULT_AVATAR}
+                title="O'yin boshlangan — avatar tanlang"
+                saveLabel="Tayyor, o'yinga kirish"
+                onClose={() => finishLateJoin(null)}
+                onSave={(avatarSrc) => finishLateJoin(avatarSrc)}
+              />
             )}
           </div>
         </div>
