@@ -28,7 +28,7 @@ import {
   saveResumableLivePlayer,
 } from "./livePlayerResume.js";
 
-import hatifyLogo from "../../assets/hatify_white_logo.png";
+import hatifyLogo from "../../assets/images/logo/hatify_white_logo.png";
 import { DEFAULT_AVATAR, avatarImageSrc } from "./hatifyAvatar.js";
 import AvatarStudio from "./AvatarStudio.jsx";
 

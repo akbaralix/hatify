@@ -15,8 +15,8 @@ import {
   TbTrophy,
   TbWheel,
 } from "react-icons/tb";
-import hatifyLogoDark from "../../assets/hatify_black_logo.png";
-import hatifyLogoLight from "../../assets/hatify_white_logo.png";
+import hatifyLogoDark from "../../assets/images/logo/hatify_black_logo.png";
+import hatifyLogoLight from "../../assets/images/logo/hatify_white_logo.png";
 import { useTheme } from "../../theme/theme.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
 import { joinByPin } from "../../api/quizApi.js";

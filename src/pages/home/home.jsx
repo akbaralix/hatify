@@ -17,8 +17,8 @@ import { useAuthUser } from "../../hooks/useAuth.js";
 import { Hourglass, Play } from "lucide-react";
 import { useResumableLivePlayer } from "../quiz/livePlayerResume.js";
 
-import hatifyLogoDark from "../../assets/hatify_black_logo.png";
-import hatifyLogoLight from "../../assets/hatify_white_logo.png";
+import hatifyLogoDark from "../../assets/images/logo/hatify_black_logo.png";
+import hatifyLogoLight from "../../assets/images/logo/hatify_white_logo.png";
 import { useTheme } from "../../theme/theme.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
 import LinkifiedText from "../../components/LinkifiedText/LinkifiedText.jsx";
@@ -27,9 +27,9 @@ import {
   SantaHat,
   SnowToggle,
 } from "../../components/NewYear/NewYearDecor.jsx";
-import liveJoin from "../../assets/rasmlar/live-join.svg";
-import liveGame from "../../assets/rasmlar/livi-game.svg";
-import slaydCreate from "../../assets/rasmlar/slayd-create.svg";
+import liveJoin from "../../assets/images/illustrations/live-join.svg";
+import liveGame from "../../assets/images/illustrations/livi-game.svg";
+import slaydCreate from "../../assets/images/illustrations/slayd-create.svg";
 
 import "./home.css";
 

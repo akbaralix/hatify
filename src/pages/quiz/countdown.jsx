@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { sfx } from "../../utils/soundEffects.js";
-import hatifyLogo from "../../assets/hatify_white_logo.png";
+import hatifyLogo from "../../assets/images/logo/hatify_white_logo.png";
 import "./countdown.css";
 
 const DEFAULT_COUNTDOWN_MS = 5000;

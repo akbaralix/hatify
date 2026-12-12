@@ -1,12 +1,12 @@
 // Slayd studiyasi: mavzular, tayyor rasmlar va slayd ma'lumotlarini tayyorlovchi sof funksiyalar
-import slideTechImg from "../../assets/images/slide_tech_innovation_1795968808009.jpg";
-import slideStrategyImg from "../../assets/images/slide_strategy_growth_1795968807755.jpg";
-import slideScienceImg from "../../assets/images/slide_science_research_1795968810312.jpg";
-import slideEducationImg from "../../assets/images/slide_education_clarity_1795968807899.jpg";
-import coverIndigoImg from "../../assets/images/cover_indigo_peaks_1795791496631.jpg";
-import coverStudioImg from "../../assets/images/cover_studio_prisms_1795791497263.jpg";
-import coverCosmicImg from "../../assets/images/cover_cosmic_waves_1795791495161.jpg";
-import coverLibraryImg from "../../assets/images/cover_library_dusk_1795791495760.jpg";
+import slideTechImg from "../../assets/images/slides/slide_tech_innovation_1795968808009.jpg";
+import slideStrategyImg from "../../assets/images/slides/slide_strategy_growth_1795968807755.jpg";
+import slideScienceImg from "../../assets/images/slides/slide_science_research_1795968810312.jpg";
+import slideEducationImg from "../../assets/images/slides/slide_education_clarity_1795968807899.jpg";
+import coverIndigoImg from "../../assets/images/slides/cover_indigo_peaks_1795791496631.jpg";
+import coverStudioImg from "../../assets/images/slides/cover_studio_prisms_1795791497263.jpg";
+import coverCosmicImg from "../../assets/images/slides/cover_cosmic_waves_1795791495161.jpg";
+import coverLibraryImg from "../../assets/images/slides/cover_library_dusk_1795791495760.jpg";
 
 export const DRAFT_KEY = "hatify_slayd_draft";
 

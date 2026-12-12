@@ -9,7 +9,7 @@ import {
   IoCloudOfflineOutline,
 } from "react-icons/io5";
 import { FaCrown } from "react-icons/fa";
-import userPic from "../../assets/user.jpg";
+import userPic from "../../assets/images/avatars/user.jpg";
 import { getRatings } from "../../api/ratingApi.js";
 import { useAuthUser } from "../../hooks/useAuth.js";
 import EmptyState from "../../components/EmptyState/EmptyState.jsx";

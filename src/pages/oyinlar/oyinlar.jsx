@@ -8,10 +8,10 @@ import {
   TbWheel,
 } from "react-icons/tb";
 import { toast } from "../../components/Toast/toast.js";
-import quiz from "../../assets/game/quiz.jpg";
-import baraban from "../../assets/game/baraban.jpg";
-import arvoh from "../../assets/game/arvoh.jpg";
-import trueFalseImg from "../../assets/images/true_false_uz_1795882501921.jpg";
+import quiz from "../../assets/images/game/quiz.jpg";
+import baraban from "../../assets/images/game/baraban.jpg";
+import arvoh from "../../assets/images/game/arvoh.jpg";
+import trueFalseImg from "../../assets/images/quiz/true_false_uz_1795882501921.jpg";
 
 import "./oyinlar.css";
 
