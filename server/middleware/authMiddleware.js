@@ -5,7 +5,11 @@ import { findMemoryUserById, saveMemoryUser } from "../db/memoryStore.js";
 import { JWT_SECRET } from "../config/env.js";
 import { extractRequestTokenWithSource } from "../utils/tokenExtractor.js";
 
-async function resolveUserFromToken(decoded) {
+/**
+ * Token payloadidan foydalanuvchini topadi (userId, bo'lmasa telegramId bo'yicha).
+ * HTTP va socket bir xil foydalanuvchini aniqlashi uchun umumiy.
+ */
+export async function resolveUserFromToken(decoded) {
   if (!decoded?.userId && !decoded?.telegramId) return null;
 
   if (isDbConnected()) {
@@ -97,3 +101,25 @@ export const optionalAuthMiddleware = async (req, res, next) => {
   }
   next();
 };
+
+/**
+ * Tokenni tekshirib, HTTP so'rovlardagidek foydalanuvchi ID sini qaytaradi.
+ * Token yaroqsiz yoki foydalanuvchi topilmasa — null.
+ */
+export async function resolveUserIdFromToken(token) {
+  if (typeof token !== "string" || !token.trim()) return null;
+  let decoded;
+  try {
+    decoded = jwt.verify(token.trim(), JWT_SECRET);
+  } catch {
+    return null;
+  }
+  try {
+    const user = await resolveUserFromToken(decoded);
+    if (user?._id) return String(user._id);
+  } catch {
+    // Baza vaqtincha ishlamasa — tokendagi ID bilan davom etamiz
+  }
+  const uid = decoded?.userId || decoded?.id || decoded?._id;
+  return uid ? String(uid) : null;
+}
