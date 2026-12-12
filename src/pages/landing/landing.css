@@ -148,7 +148,7 @@
 /* ---------- Header ---------- */
 .landing-header {
   position: sticky;
-  top: 0;
+  top: var(--tg-top-inset, 0px);
   z-index: 100;
   background: var(--surface-glass);
   backdrop-filter: blur(14px);

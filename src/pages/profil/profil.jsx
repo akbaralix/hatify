@@ -70,7 +70,7 @@ import {
   getBarabanStorageKey,
 } from "../oyinlar/baraban/barabanUtils.js";
 
-import userPic from "../../assets/user.jpg";
+import userPic from "../../assets/images/avatars/user.jpg";
 
 const SAFE_IMAGE_DATA_URL_RE =
   /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;

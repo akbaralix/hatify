@@ -10,16 +10,20 @@ import {
   checkTelegramSession,
   registerTelegramUser,
 } from "../../api/authApi.js";
-import logoDark from "../../assets/hatify_black_logo.png";
-import logoLight from "../../assets/hatify_white_logo.png";
+import logoDark from "../../assets/images/logo/hatify_black_logo.png";
+import logoLight from "../../assets/images/logo/hatify_white_logo.png";
 import { SantaHat } from "../../components/NewYear/NewYearDecor.jsx";
 import { useTheme } from "../../theme/theme.js";
-import telegramImg from "../../assets/telegram.png";
+import telegramImg from "../../assets/images/icons/telegram.png";
 import "./login.css";
 import ModalOverlay from "../../components/ModalOverlay/ModalOverlay.jsx";
 import { getAuthToken, setAuthSession } from "../../utils/authSession.js";
+import {
+  clearPendingTelegramRegistration,
+  readPendingTelegramRegistration,
+} from "../../telegram/pendingRegistration.js";
 import { DEFAULT_AVATAR_IMAGES } from "../../utils/defaultAvatars.js";
-import defaultUserPic from "../../assets/user.jpg";
+import defaultUserPic from "../../assets/images/avatars/user.jpg";
 import AvatarPicker from "./AvatarPicker.jsx";
 
 // Ro'yxatdan o'tishda boshlang'ich rasm — neytral siluet; karuselda birinchi turadi
@@ -95,7 +99,8 @@ function Login() {
   // (useTelegramWebApp): darhol ism-familiya bosqichidan boshlanadi
   const location = useLocation();
   const [webAppRegistration] = useState(
-    () => location.state?.telegramRegistration || null,
+    () =>
+      location.state?.telegramRegistration || readPendingTelegramRegistration(),
   );
 
   // Step holatlari: 0 = tanlov, 1 = ism/familiya, 2 = maktab/institut, 3 = kurs/sinf
@@ -382,6 +387,7 @@ function Login() {
       });
 
       if (res.success && res.token) {
+        clearPendingTelegramRegistration();
         setAuthSession(
           res.token,
           res.user

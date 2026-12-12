@@ -799,3 +799,8 @@ img {
   }
 }
 
+
+/* Telegram mini ilovasi kompyuterda to'liq ekranda: tepada Telegram tugmalari uchun joy */
+html.tg-fullscreen body {
+  padding-top: var(--tg-top-inset, 0px);
+}

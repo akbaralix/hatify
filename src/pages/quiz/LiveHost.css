@@ -107,7 +107,7 @@
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   border-bottom: 1px solid var(--stage-line);
   position: sticky;
-  top: 0;
+  top: var(--tg-top-inset, 0px);
   z-index: 50;
 }
 
@@ -612,21 +612,40 @@
   stroke: #ff4a3d;
 }
 
-/* Savol kartasi — bo'sh joyni egallaydi, matn markazda */
+/*
+ * Savol paneli — viktorina-shou uslubida: oq plitka, kichik burchak, pastki
+ * qirra (javob plitkalari bilan bir xil) va qalin to'q matn. Har savolda
+ * tepadan tushib keladi (key — savol raqami).
+ */
 .host-question-banner {
+  --banner-edge: 6px;
   flex: 1 1 auto;
-  min-height: clamp(120px, 20vh, 260px);
+  min-height: clamp(110px, 18vh, 230px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
-  padding: clamp(18px, 3vw, 36px) clamp(18px, 3vw, 44px);
+  padding: clamp(16px, 2.6vw, 32px) clamp(18px, 3vw, 44px);
+  padding-bottom: calc(clamp(16px, 2.6vw, 32px) + var(--banner-edge));
   text-align: center;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--host-card-radius);
-  box-shadow: var(--host-card-shadow);
+  background: #ffffff;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 calc(var(--banner-edge) * -1) 0 rgba(30, 22, 70, 0.12),
+    0 10px 28px rgba(6, 6, 20, 0.3);
+  animation: question-banner-in 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+
+@keyframes question-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .host-tf-type-tag {
@@ -646,11 +665,11 @@
 .host-question-banner h1 {
   margin: 0;
   max-width: 1000px;
-  font-size: clamp(21px, 2.7vw, 40px);
-  font-weight: 600;
-  letter-spacing: var(--tracking-heading);
-  line-height: 1.28;
-  color: var(--text-primary);
+  font-size: clamp(20px, 2.5vw, 36px);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+  color: #1c1630;
   overflow-wrap: anywhere;
 }
 
@@ -666,45 +685,70 @@
   grid-auto-rows: clamp(120px, 24vh, 260px);
 }
 
+/*
+ * Viktorina-shou uslubidagi javob plitkasi: to'q rang (inline), kichik burchak,
+ * pastki "3D" qirra va oq qalin matn — proyektorda uzoqdan ham aniq o'qiladi.
+ */
 .host-option-card {
+  --tile-edge: 6px;
   position: relative;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: clamp(12px, 1.4vw, 18px);
-  padding: clamp(14px, 1.8vw, 24px);
-  border-radius: 20px;
-  /* Saytdagi ikon plitkalaridek yengil yorug'lik gradienti (rang inline beriladi) */
-  background-image: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.16) 0%,
-    rgba(255, 255, 255, 0) 60%
-  );
+  gap: clamp(14px, 1.6vw, 22px);
+  padding: clamp(14px, 1.8vw, 24px) clamp(16px, 2vw, 28px);
+  padding-bottom: calc(clamp(14px, 1.8vw, 24px) + var(--tile-edge));
+  border-radius: 8px;
   box-shadow:
-    0 10px 26px rgba(6, 6, 20, 0.24),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+    inset 0 calc(var(--tile-edge) * -1) 0 rgba(0, 0, 0, 0.24),
+    0 8px 22px rgba(6, 6, 20, 0.28);
   color: #ffffff;
-  font-size: clamp(17px, 1.9vw, 28px);
-  font-weight: 600;
+  font-size: clamp(16px, 1.55vw, 23px);
+  font-weight: 500;
   letter-spacing: -0.01em;
-  line-height: 1.25;
+  line-height: 1.22;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.28);
   overflow: hidden;
   overflow-wrap: anywhere;
+  animation: option-tile-in 0.42s cubic-bezier(0.2, 1.4, 0.4, 1) backwards;
   transition:
-    opacity var(--transition-normal),
-    filter var(--transition-normal);
+    opacity 0.35s ease,
+    filter 0.35s ease,
+    transform 0.35s ease;
 }
 
+/* Plitkalar navbatma-navbat sakrab chiqadi */
+.host-option-card:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.host-option-card:nth-child(3) {
+  animation-delay: 0.14s;
+}
+.host-option-card:nth-child(4) {
+  animation-delay: 0.21s;
+}
+
+@keyframes option-tile-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Shakl — qutichasiz, katta va oq */
 .option-shape-icon {
-  width: clamp(44px, 4vw, 60px);
-  height: clamp(44px, 4vw, 60px);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  font-size: clamp(22px, 2.2vw, 30px);
+  color: #ffffff;
+  font-size: clamp(28px, 2.7vw, 40px);
+  line-height: 1;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.25));
 }
 
 .option-text-label {
@@ -730,7 +774,11 @@
 
 .host-option-card.true-false-card {
   justify-content: center;
-  font-size: clamp(22px, 3vw, 40px);
+  font-size: clamp(20px, 2.4vw, 32px);
+}
+
+.host-option-card.true-false-card .option-shape-icon {
+  font-size: clamp(36px, 3.6vw, 54px);
 }
 
 .host-option-card.true-false-card .option-text-label {
@@ -831,29 +879,42 @@
 }
 
 .host-options-grid.small .host-option-card {
+  --tile-edge: 5px;
   min-height: 66px;
-  padding: 11px 14px 11px 11px;
-  border-radius: 18px;
+  padding: 11px 14px;
+  padding-bottom: calc(11px + var(--tile-edge));
+  border-radius: 8px;
   font-size: clamp(15px, 1.35vw, 19px);
 }
 
 .host-options-grid.small .option-shape-icon {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  font-size: 20px;
+  font-size: 24px;
 }
 
+/* Javob ochilganda: noto'g'rilar so'nadi, to'g'ri javob ajralib turadi */
 .host-option-card.dimmed {
-  opacity: 0.38;
-  filter: saturate(0.35);
-  box-shadow: none;
+  opacity: 0.6;
+  filter: saturate(0.5);
+  transform: scale(0.98);
 }
 
 .host-option-card.correct-highlight {
   box-shadow:
+    inset 0 calc(var(--tile-edge) * -1) 0 rgba(0, 0, 0, 0.24),
     0 0 0 3px #ffffff,
-    0 14px 30px rgba(6, 6, 20, 0.32);
+    0 12px 30px rgba(6, 6, 20, 0.35);
+}
+
+.wrong-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .correct-badge {
@@ -986,6 +1047,7 @@
 
 /* ==================== G'OLIBLAR (PODIUM) ==================== */
 .host-podium-view {
+  position: relative;
   flex: 1;
   width: 100%;
   max-width: 1000px;
@@ -999,6 +1061,8 @@
 }
 
 .podium-title-box {
+  position: relative;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1221,7 +1285,11 @@
 
 .rank-num::after {
   inset: calc(var(--rank-size) * 0.075);
-  background: linear-gradient(180deg, var(--rank-face-top) 0%, var(--rank-face-bottom) 100%);
+  background: linear-gradient(
+    180deg,
+    var(--rank-face-top) 0%,
+    var(--rank-face-bottom) 100%
+  );
 }
 
 /* 1-o'rin — oltin, kattaroq */
@@ -1243,6 +1311,214 @@
   --rank-face-top: #f7c08f;
   --rank-face-bottom: #d9844a;
   --rank-ink: #5a2a08;
+}
+
+/* ==================== G'OLIBLARNI E'LON QILISH ==================== */
+
+/* "O'tkazib yuborish" — e'lon davomida yuqori o'ng burchakda */
+.podium-skip-btn {
+  position: absolute;
+  top: clamp(10px, 2vw, 20px);
+  right: clamp(10px, 2vw, 24px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--stage-line);
+  background: var(--stage-chip);
+  backdrop-filter: blur(10px);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+/* Tor ekranda sarlavha ustiga tushmasligi uchun alohida qatorda */
+@media (max-width: 720px) {
+  .podium-skip-btn {
+    position: static;
+    align-self: flex-end;
+    margin-bottom: -8px;
+  }
+}
+
+.podium-skip-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.podium-skip-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* "Natijalar e'lon qilinmoqda..." nuqtalari */
+.podium-dots span {
+  display: inline-block;
+  animation: podium-dot 1.2s ease-in-out infinite;
+}
+
+.podium-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.podium-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes podium-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-6px);
+  }
+}
+
+/* O'yinchi joyi: balandligi oldindan band — e'lon paytida ustunlar sakramaydi */
+.pillar-player-slot {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-height: clamp(150px, 22vh, 190px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* 1-o'rin kattaroq avatar bilan chiqadi — joyi oldindan band, aks holda podium pastga siljiydi */
+.podium-pillar.pillar-1 .pillar-player-slot {
+  min-height: clamp(196px, 28vh, 232px);
+}
+
+.pillar-player-info {
+  position: relative;
+  isolation: isolate;
+}
+
+.pillar-block {
+  z-index: 1;
+}
+
+/* Hali e'lon qilinmagan o'rin */
+.pillar-mystery {
+  width: clamp(52px, 9vw, 76px);
+  height: clamp(52px, 9vw, 76px);
+  margin-bottom: 14px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: clamp(24px, 4vw, 34px);
+  font-weight: 700;
+  animation: podium-mystery-pulse 1.4s ease-in-out infinite;
+}
+
+.podium-pillar.pillar-1 .pillar-mystery {
+  width: clamp(62px, 11vw, 92px);
+  height: clamp(62px, 11vw, 92px);
+}
+
+@keyframes podium-mystery-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.25);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 10px rgba(255, 255, 255, 0);
+  }
+}
+
+/* 1-o'rin: tepadan tushadigan yorug'lik konusi */
+.podium-spotlight {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 0;
+  width: 260%;
+  height: calc(100% + 34vh);
+  margin-left: -130%;
+  transform-origin: 50% 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 233, 170, 0) 0%,
+    rgba(255, 233, 170, 0.42) 38%,
+    rgba(255, 233, 170, 0.14) 78%,
+    rgba(255, 233, 170, 0) 100%
+  );
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  filter: blur(3px);
+  mix-blend-mode: screen;
+}
+
+/* 1-o'rin: avatar orqasida aylanuvchi oltin nurlar */
+.podium-winner-rays {
+  position: absolute;
+  top: clamp(31px, 5.5vw, 46px);
+  left: 50%;
+  z-index: -1;
+  width: clamp(220px, 32vw, 340px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(255, 214, 102, 0.5) 0deg 9deg,
+    rgba(255, 214, 102, 0) 9deg 22.5deg
+  );
+  -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 18%, transparent 68%);
+  transform: translate(-50%, -50%);
+  animation: podium-rays-spin 14s linear infinite;
+}
+
+@keyframes podium-rays-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.podium-pillar.pillar-1.is-revealed .pillar-avatar {
+  animation: podium-winner-glow 1.8s ease-in-out infinite;
+}
+
+@keyframes podium-winner-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 4px var(--medal, transparent),
+      0 0 24px 6px rgba(255, 196, 70, 0.45),
+      0 10px 24px rgba(6, 6, 20, 0.35);
+  }
+  50% {
+    box-shadow:
+      0 0 0 4px var(--medal, transparent),
+      0 0 44px 14px rgba(255, 196, 70, 0.7),
+      0 10px 24px rgba(6, 6, 20, 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .podium-dots span,
+  .pillar-mystery,
+  .podium-winner-rays,
+  .podium-pillar.pillar-1.is-revealed .pillar-avatar {
+    animation: none;
+  }
 }
 
 /* Qolgan ishtirokchilar kartasi */
@@ -1287,6 +1563,13 @@
   display: flex;
   justify-content: center;
   width: 100%;
+  transition: opacity 0.4s ease;
+}
+
+/* E'lon tugaguncha tugma joyini egallab turadi (sahifa sakramasligi uchun) */
+.podium-actions.is-hidden {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .finish-btn {
@@ -1944,8 +2227,9 @@
   }
 
   .host-option-card {
-    padding: 12px 14px 12px 12px;
-    border-radius: 18px;
+    padding: 12px 14px;
+    padding-bottom: calc(12px + var(--tile-edge));
+    border-radius: 8px;
   }
 
   .answer-header-box {

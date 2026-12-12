@@ -1,11 +1,22 @@
 // Web Audio API yordamida har qanday brauzerda to'g'ridan-to'g'ri chalinadigan tovush effektlari
 
+import gongSound from "../assets/sounds/gong.mp3";
+
 const SILENT_GAIN = 0.001;
 
 class SoundEffects {
   constructor() {
     this.ctx = null;
     this.isMuted = false;
+    this.gongAudio = null;
+  }
+
+  // gong.mp3 ni oldindan yuklab qo'yadi — birinchi savol tugaganda kechikmasin
+  preloadGong() {
+    if (this.gongAudio || typeof Audio === "undefined") return;
+    this.gongAudio = new Audio(gongSound);
+    this.gongAudio.preload = "auto";
+    this.gongAudio.volume = 0.8;
   }
 
   init() {
@@ -153,6 +164,52 @@ class SoundEffects {
         volume: 0.3,
       }),
     );
+  }
+
+  // Podiumda 3- va 2-o'rin e'lon qilinganda (qisqa "ta-da"; 2-o'rin biroz balandroq)
+  playPodiumReveal(place = 3) {
+    const base = place === 2 ? 587.33 : 523.25;
+    this.play((now) =>
+      this.arpeggio(now, {
+        type: "triangle",
+        frequencies: [base, base * 1.25, base * 1.5],
+        step: 0.07,
+        duration: 0.45,
+        volume: 0.24,
+      }),
+    );
+  }
+
+  // 1-o'rin oldidan baraban sadosi: tez zarblar tobora kuchayib boradi
+  playDrumroll(durationSec = 2) {
+    const step = 0.055;
+    const count = Math.max(1, Math.floor(durationSec / step));
+    this.play((now) => {
+      for (let i = 0; i < count; i++) {
+        const progress = i / count;
+        this.tone({
+          type: "triangle",
+          frequency: 96 + (i % 2) * 14,
+          endFrequency: 58,
+          startTime: now + i * step,
+          duration: 0.05,
+          volume: 0.07 + progress * 0.23,
+        });
+      }
+    });
+  }
+
+  // Savol yakunlandi (hamma javob berdi yoki vaqt tugadi) — gong.mp3
+  playGong() {
+    if (this.isMuted) return;
+    try {
+      this.preloadGong();
+      if (!this.gongAudio) return;
+      this.gongAudio.currentTime = 0;
+      this.gongAudio.play()?.catch(() => {});
+    } catch {
+      // Brauzer audio ijroni bloklagan bo'lishi mumkin
+    }
   }
 
   // G'oliblik / Podium Fanfarlari (Victory chord)

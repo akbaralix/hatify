@@ -23,6 +23,7 @@ import {
   Play,
   Power,
   Radio,
+  SkipForward,
   Smile,
   TriangleAlert,
   Trophy,
@@ -41,23 +42,23 @@ import {
 import { endGameSession } from "../../api/quizApi.js";
 import LiveCountdown from "./countdown.jsx";
 import { useTelegramBackGuard } from "../../hooks/useTelegramBackGuard.js";
-import backgroundImage from "../../assets/game/live-game-bg.jpg";
-import quizBgMath from "../../assets/images/quiz_bg_math_1795793371507.jpg";
-import quizBgAstronomy from "../../assets/images/quiz_bg_astronomy_1795793371984.jpg";
-import quizBgKnowledge from "../../assets/images/quiz_bg_knowledge_1795793372275.jpg";
-import quizBgLogic from "../../assets/images/quiz_bg_logic_1795793372533.jpg";
-import quizBgScience from "../../assets/images/quiz_bg_science_1795793372766.jpg";
-import quizBgWinter from "../../assets/images/quiz_bg_winter.svg";
+import backgroundImage from "../../assets/images/game/live-game-bg.jpg";
+import quizBgMath from "../../assets/images/quiz/quiz_bg_math_1795793371507.jpg";
+import quizBgAstronomy from "../../assets/images/quiz/quiz_bg_astronomy_1795793371984.jpg";
+import quizBgKnowledge from "../../assets/images/quiz/quiz_bg_knowledge_1795793372275.jpg";
+import quizBgLogic from "../../assets/images/quiz/quiz_bg_logic_1795793372533.jpg";
+import quizBgScience from "../../assets/images/quiz/quiz_bg_science_1795793372766.jpg";
+import quizBgWinter from "../../assets/images/quiz/quiz_bg_winter.svg";
 import Snowfall from "../../components/NewYear/Snowfall.jsx";
 import { NEW_YEAR_ACTIVE, getFestiveConfettiOptions } from "../../season/newYear.js";
-import hostnavlogo from "../../assets/hatify_white_logo.png";
-import lobbyAudio from "../../assets/hatify-lobby-music.mp3";
-import lobbyAudio1 from "../../assets/hatify-lobby-music1.mp3";
-import lobbyAudio2 from "../../assets/hatify-lobby-music2.mp3";
+import hostnavlogo from "../../assets/images/logo/hatify_white_logo.png";
+import lobbyAudio from "../../assets/sounds/hatify-lobby-music.mp3";
+import lobbyAudio1 from "../../assets/sounds/hatify-lobby-music1.mp3";
+import lobbyAudio2 from "../../assets/sounds/hatify-lobby-music2.mp3";
 
-import liveResponseWait from "../../assets/hatify-lobby-wait-music.mp3";
+import liveResponseWait from "../../assets/sounds/hatify-lobby-wait-music.mp3";
 
-import lobbyStatsAudio from "../../assets/Video Project 4.m4a";
+import lobbyStatsAudio from "../../assets/sounds/hatify-lobby-stats-music.m4a";
 
 import LiveReactions from "./LiveReactions.jsx";
 import StreakBadge from "./StreakBadge.jsx";
@@ -92,10 +93,24 @@ const LEADERBOARD_ROW_STAGGER_SEC = 0.1;
 
 /** Podium tartibi: 2-o'rin chapda, 1-o'rin markazda, 3-o'rin o'ngda. */
 const PODIUM_PILLARS = [
-  { place: 2, tone: "silver", fallback: "🥈", motion: { y: 200, delay: 0.6, duration: 0.7 } },
-  { place: 1, tone: "gold", fallback: "👑", motion: { y: 250, delay: 1.2, duration: 0.8 } },
-  { place: 3, tone: "bronze", fallback: "🥉", motion: { y: 150, delay: 0.2, duration: 0.6 } },
+  { place: 2, tone: "silver", fallback: "🥈", blockDelay: 0.15 },
+  { place: 1, tone: "gold", fallback: "👑", blockDelay: 0.3 },
+  { place: 3, tone: "bronze", fallback: "🥉", blockDelay: 0 },
 ];
+
+/*
+ * G'oliblarni e'lon qilish ketma-ketligi: avval ustunlar ko'tariladi, so'ng 3-o'rin,
+ * keyin 2-o'rin, baraban sadosidan keyin esa 1-o'rin nur ostida sakrab chiqadi.
+ * podiumStage: 0 — hech kim ko'rinmaydi, 1 — 3-o'rin, 2 — 2-o'rin, 3 — 1-o'rin, 4 — hammasi tayyor.
+ */
+const PODIUM_DONE_STAGE = 4;
+const PODIUM_FIRST_REVEAL_MS = 1300;
+const PODIUM_STEP_MS = 1900;
+const PODIUM_DRUMROLL_MS = 2300;
+const PODIUM_AFTER_WINNER_MS = 1800;
+
+/** O'rin shu bosqichda ochilganmi (3-o'rin 1-bosqichda, 1-o'rin 3-bosqichda). */
+const isPlaceRevealed = (place, stage) => stage >= 4 - place;
 
 function copyToClipboard(text, successMessage, errorMessage) {
   navigator.clipboard
@@ -122,38 +137,90 @@ const heroClass = (pic) => (parseAvatar(pic) ? "is-hero" : "");
 /** Bo'sh kutish zalida ko'rinadigan qahramonlar (Robotjon, markazda maskot Hatifyjon, Shoxvoy). */
 const WAITING_HEROES = [3, 17, 1];
 
-/** G'oliblar podiumidagi bitta ustun. */
-function PodiumPillar({ player, pillar }) {
-  const { place, tone, fallback, motion: anim } = pillar;
+/** G'oliblar podiumidagi bitta ustun: o'yinchi o'z navbati kelganda chiqadi. */
+// Kirish animatsiyalari bir martalik va qisqa, shuning uchun "harakatni kamaytirish" rejimida ham
+// ko'rsatiladi (aks holda Windows'da animatsiyalari o'chirilgan hostlar e'lonni ko'rmaydi).
+// Cheksiz aylanadigan nur va pulsatsiyalar esa bu rejimda CSS orqali to'xtatiladi.
+function PodiumPillar({ player, pillar, revealed }) {
+  const { place, tone, fallback, blockDelay } = pillar;
+  const isWinner = place === 1;
   return (
-    <motion.div
-      className={`podium-pillar pillar-${place}`}
-      initial={{ y: anim.y, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ delay: anim.delay, duration: anim.duration, type: "spring" }}
-    >
-      <div className="pillar-player-info">
-        <div className={`pillar-avatar ${tone} ${heroClass(player.profilePic)}`}>
-          {player.profilePic ? (
-            <img
-              src={avatarImageSrc(player.profilePic)}
-              alt={player.name}
-              className="pillar-avatar-img"
-            />
+    <div className={`podium-pillar pillar-${place} ${revealed ? "is-revealed" : ""}`}>
+      {/* 1-o'rin: tepadan tushadigan yorug'lik */}
+      <AnimatePresence>
+        {isWinner && revealed && (
+          <motion.span
+            key="spotlight"
+            className="podium-spotlight"
+            aria-hidden="true"
+            initial={{ opacity: 0, scaleX: 0.3 }}
+            animate={{ opacity: 1, scaleX: 1 }}
+            transition={{ duration: 0.7, ease: "easeOut" }}
+          />
+        )}
+      </AnimatePresence>
+
+      <div className="pillar-player-slot">
+        <AnimatePresence mode="wait">
+          {revealed ? (
+            <motion.div
+              key="player"
+              className="pillar-player-info"
+              initial={
+                isWinner
+                  ? { y: 150, scale: 0.35, opacity: 0 }
+                  : { y: 46, scale: 0.6, opacity: 0 }
+              }
+              animate={{ y: 0, scale: 1, opacity: 1 }}
+              transition={
+                isWinner
+                  ? { type: "spring", stiffness: 160, damping: 10, mass: 1.1 }
+                  : { type: "spring", stiffness: 260, damping: 17 }
+              }
+            >
+              {isWinner && <span className="podium-winner-rays" aria-hidden="true" />}
+              <div className={`pillar-avatar ${tone} ${heroClass(player.profilePic)}`}>
+                {player.profilePic ? (
+                  <img
+                    src={avatarImageSrc(player.profilePic)}
+                    alt={player.name}
+                    className="pillar-avatar-img"
+                  />
+                ) : (
+                  fallback
+                )}
+              </div>
+              <span className="pillar-player-name">
+                <span className="pillar-name-text">{player.name}</span>
+                <StreakBadge streak={player.streak} />
+              </span>
+              <span className="pillar-score">{player.score} ball</span>
+            </motion.div>
           ) : (
-            fallback
+            <motion.span
+              key="mystery"
+              className="pillar-mystery"
+              aria-label={`${place}-o'rin hali e'lon qilinmadi`}
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 1.4, transition: { duration: 0.18 } }}
+              transition={{ duration: 0.25, delay: blockDelay + 0.3 }}
+            >
+              ?
+            </motion.span>
           )}
-        </div>
-        <span className="pillar-player-name">
-          <span className="pillar-name-text">{player.name}</span>
-          <StreakBadge streak={player.streak} />
-        </span>
-        <span className="pillar-score">{player.score} ball</span>
+        </AnimatePresence>
       </div>
-      <div className={`pillar-block block-${place}`}>
+
+      <motion.div
+        className={`pillar-block block-${place}`}
+        initial={{ y: "100%", opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: blockDelay, duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
+      >
         <span className="rank-num">{place}</span>
-      </div>
-    </motion.div>
+      </motion.div>
+    </div>
   );
 }
 
@@ -260,6 +327,12 @@ export default function LiveHost() {
   // Answer / Leaderboard State
   const [correctIndex, setCorrectIndex] = useState(null);
   const [leaderboard, setLeaderboard] = useState([]);
+  // G'oliblarni bosqichma-bosqich e'lon qilish (sahifa qayta yuklansa — darhol hammasi)
+  const [podiumStage, setPodiumStage] = useState(PODIUM_DONE_STAGE);
+  const [podiumRun, setPodiumRun] = useState(0);
+  const podiumStartedRef = useRef(false);
+  const podiumTimersRef = useRef([]);
+  const winnerCelebratedRef = useRef(false);
   // Javob ochilganda har bir variantni nechta o'yinchi tanlagani
   const [optionCounts, setOptionCounts] = useState([]);
 
@@ -421,6 +494,15 @@ export default function LiveHost() {
     };
   }, []);
 
+  /** O'yin jonli tugaganda e'lonni bir marta boshlaydi (game:ended ikki marta kelishi mumkin). */
+  const startPodiumReveal = useCallback(() => {
+    if (podiumStartedRef.current) return;
+    podiumStartedRef.current = true;
+    winnerCelebratedRef.current = false;
+    setPodiumStage(0);
+    setPodiumRun((n) => n + 1);
+  }, []);
+
   const triggerConfetti = useCallback(() => {
     if (confettiRafRef.current) {
       cancelAnimationFrame(confettiRafRef.current);
@@ -457,6 +539,59 @@ export default function LiveHost() {
       }
     })();
   }, []);
+
+  /** 1-o'rin ochilgan payt: fanfara va konfetti (bir marta). */
+  const celebrateWinner = useCallback(() => {
+    if (winnerCelebratedRef.current) return;
+    winnerCelebratedRef.current = true;
+    sfx.playFanfare();
+    triggerConfetti();
+  }, [triggerConfetti]);
+
+  const podiumCount = Math.min(3, finalLeaderboard.length);
+
+  // G'oliblarni e'lon qilish: 3-o'rin → 2-o'rin → baraban sadosi → 1-o'rin
+  useEffect(() => {
+    if (podiumRun === 0) return undefined;
+    if (podiumCount === 0) {
+      setPodiumStage(PODIUM_DONE_STAGE);
+      return undefined;
+    }
+
+    setPodiumStage(0);
+    const timers = [];
+    const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+    let t = PODIUM_FIRST_REVEAL_MS;
+    for (const place of [3, 2, 1].filter((p) => p <= podiumCount)) {
+      if (place === 1) {
+        at(t, () => sfx.playDrumroll(PODIUM_DRUMROLL_MS / 1000));
+        t += PODIUM_DRUMROLL_MS;
+        at(t, () => {
+          setPodiumStage(3);
+          celebrateWinner();
+        });
+        t += PODIUM_AFTER_WINNER_MS;
+      } else {
+        at(t, () => {
+          setPodiumStage(4 - place);
+          sfx.playPodiumReveal(place);
+        });
+        t += PODIUM_STEP_MS;
+      }
+    }
+    at(t, () => setPodiumStage(PODIUM_DONE_STAGE));
+    podiumTimersRef.current = timers;
+
+    return () => timers.forEach(clearTimeout);
+  }, [podiumRun, podiumCount, celebrateWinner]);
+
+  /** Host kutishni xohlamasa — hammasini darhol ko'rsatadi. */
+  const skipPodiumReveal = useCallback(() => {
+    podiumTimersRef.current.forEach(clearTimeout);
+    podiumTimersRef.current = [];
+    setPodiumStage(PODIUM_DONE_STAGE);
+    celebrateWinner();
+  }, [celebrateWinner]);
 
   /** Countdown tugagach yoki darhol savolni ekranga chiqaradi. */
   const showQuestion = useCallback(
@@ -700,12 +835,16 @@ export default function LiveHost() {
       setAnsweredCount(data.answered);
     });
 
+    sfx.preloadGong();
+
     newSocket.on("question:ended", (data) => {
       syncServerClock(data?.serverTime);
       clearQuestionTimer();
       resetCountdown();
       setIsAdvancing(false);
       setGameState("answer");
+      // Hamma javob berdi yoki vaqt tugadi — "dong"
+      sfx.playGong();
       setCorrectIndex(data.correctIndex);
       setLeaderboard(data.leaderboard || []);
       setOptionCounts(Array.isArray(data.optionCounts) ? data.optionCounts : []);
@@ -723,8 +862,7 @@ export default function LiveHost() {
       toast.dismiss("end-confirm");
       setGameState("ended");
       setFinalLeaderboard(data.leaderboard || []);
-      sfx.playFanfare();
-      triggerConfetti();
+      startPodiumReveal();
     });
 
     return () => {
@@ -744,7 +882,7 @@ export default function LiveHost() {
     syncServerClock,
     clearQuestionTimer,
     startSyncedTimer,
-    triggerConfetti,
+    startPodiumReveal,
     showQuestion,
     resetCountdown,
     clearCountdownFallback,
@@ -839,18 +977,13 @@ export default function LiveHost() {
       setIsEnding(false);
       setConfirmEndStep(false);
       setIsMenuOpen(false);
-      setGameState((prev) => {
-        if (prev !== "ended") {
-          sfx.playFanfare();
-          triggerConfetti();
-        }
-        return "ended";
-      });
+      setGameState("ended");
       if (Array.isArray(data?.leaderboard)) {
         setFinalLeaderboard(data.leaderboard);
       }
+      startPodiumReveal();
     },
-    [clearQuestionTimer, triggerConfetti, resetCountdown],
+    [clearQuestionTimer, startPodiumReveal, resetCountdown],
   );
 
   // Telegram'da o'yin tugamaguncha orqaga bosilsa — avval tasdiqlash so'raladi.
@@ -1409,7 +1542,10 @@ export default function LiveHost() {
                 </span>
               </div>
 
-              <div className="host-question-banner">
+              <div
+                key={currentQuestion.questionIndex}
+                className="host-question-banner"
+              >
                 {isTrueFalseQ && (
                   <span className="host-tf-type-tag">To'g'ri / Noto'g'ri</span>
                 )}
@@ -1491,9 +1627,13 @@ export default function LiveHost() {
                         <Users size={14} strokeWidth={2.4} aria-hidden="true" />
                         {optionCounts[idx] || 0}
                       </span>
-                      {isCorrect && (
+                      {isCorrect ? (
                         <span className="correct-badge" aria-label="To'g'ri javob">
                           <Check size={18} strokeWidth={3} />
+                        </span>
+                      ) : (
+                        <span className="wrong-badge" aria-label="Noto'g'ri javob">
+                          <X size={16} strokeWidth={3} />
                         </span>
                       )}
                     </div>
@@ -1543,22 +1683,64 @@ export default function LiveHost() {
 
       {gameState === "ended" && (
         <div className="host-podium-view">
+          {podiumStage < PODIUM_DONE_STAGE && (
+            <button
+              type="button"
+              className="podium-skip-btn"
+              onClick={skipPodiumReveal}
+            >
+              O'tkazib yuborish
+              <SkipForward size={15} strokeWidth={2.4} aria-hidden="true" />
+            </button>
+          )}
+
           <div className="podium-title-box">
-            <h1>G'oliblarni tabriklaymiz! 🎉</h1>
+            <AnimatePresence mode="wait">
+              <motion.h1
+                key={podiumStage >= 3 ? "winner" : "pending"}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -12 }}
+                transition={{ duration: 0.3 }}
+              >
+                {podiumStage >= 3 ? (
+                  "G'oliblarni tabriklaymiz! 🎉"
+                ) : (
+                  <>
+                    Natijalar e'lon qilinmoqda
+                    <span className="podium-dots" aria-hidden="true">
+                      <span>.</span>
+                      <span>.</span>
+                      <span>.</span>
+                    </span>
+                  </>
+                )}
+              </motion.h1>
+            </AnimatePresence>
             {quizTitle && <p>{quizTitle}</p>}
           </div>
 
-          <div className="podium-container">
+          <div className="podium-container" aria-live="polite">
             {PODIUM_PILLARS.map((pillar) => {
               const player = finalLeaderboard[pillar.place - 1];
               return player ? (
-                <PodiumPillar key={pillar.place} player={player} pillar={pillar} />
+                <PodiumPillar
+                  key={pillar.place}
+                  player={player}
+                  pillar={pillar}
+                  revealed={isPlaceRevealed(pillar.place, podiumStage)}
+                />
               ) : null;
             })}
           </div>
 
-          {finalLeaderboard.length > 3 && (
-            <div className="podium-full-rankings">
+          {podiumStage >= PODIUM_DONE_STAGE && finalLeaderboard.length > 3 && (
+            <motion.div
+              className="podium-full-rankings"
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+            >
               <HostCardHeader icon={ListOrdered} tone="violet" title="Ishtirokchilar natijalari" />
               <div className="full-rankings-table">
                 {finalLeaderboard.slice(3).map((player, idx) => (
@@ -1588,10 +1770,12 @@ export default function LiveHost() {
                   </div>
                 ))}
               </div>
-            </div>
+            </motion.div>
           )}
 
-          <div className="podium-actions">
+          <div
+            className={`podium-actions ${podiumStage >= PODIUM_DONE_STAGE ? "" : "is-hidden"}`}
+          >
             <button
               type="button"
               className="finish-btn"

@@ -48,7 +48,8 @@ function LoginRoute() {
   if (token) {
     return <Navigate to={location.state?.from || "/"} replace />;
   }
-  return <Login />;
+  // key: login ochiq turganda Telegram ma'lumoti kelsa (navigate state bilan) sahifa yangilansin
+  return <Login key={location.key} />;
 }
 
 function Router() {

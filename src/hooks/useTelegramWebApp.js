@@ -14,6 +14,13 @@ import {
   supportsVersion,
   whenTelegramWebApp,
 } from "../telegram/telegramWebApp.js";
+import {
+  clearPendingTelegramRegistration,
+  savePendingTelegramRegistration,
+} from "../telegram/pendingRegistration.js";
+
+// Kompyuterdagi Telegram ilovalari — u yerda mini ilova to'liq ekranda ochiladi
+const DESKTOP_PLATFORMS = new Set(["tdesktop", "macos"]);
 
 const THEME_COLORS = {
   light: { header: "#ffffff", background: "#ffffff" },
@@ -68,23 +75,26 @@ export function useTelegramWebApp() {
       .then((res) => {
         if (cancelled || !res?.success) return;
         if (!res.isNewUser && res.token) {
+          clearPendingTelegramRegistration();
           setAuthSession(res.token, res.user);
           // Boshqa akkauntdan o'tilgan bo'lishi mumkin — eski ma'lumotlar qayta yuklansin
           queryClient.invalidateQueries();
           return;
         }
         if (res.isNewUser && res.token && res.secret) {
-          // Ro'yxatdan o'tmagan: Telegram tasdiqlagan, faqat ism va ta'lim bosqichlari qoladi
-          navigate("/login", {
-            replace: true,
-            state: {
-              telegramRegistration: {
-                token: res.token,
-                secret: res.secret,
-                telegramData: res.telegramData,
-              },
-            },
-          });
+          // Ro'yxatdan o'tmagan: Telegram tasdiqlagan, faqat ism va ta'lim bosqichlari qoladi.
+          // Foydalanuvchi turgan sahifadan (landing, /live) majburan olib ketilmaydi —
+          // ma'lumot saqlanadi va "Kirish" bosilganda login shu bosqichdan boshlanadi.
+          const telegramRegistration = {
+            token: res.token,
+            secret: res.secret,
+            telegramData: res.telegramData,
+          };
+          savePendingTelegramRegistration(telegramRegistration);
+          // Login sahifasi allaqachon ochiq bo'lsa — darhol ism bosqichiga o'tkaziladi
+          if (window.location.pathname === "/login") {
+            navigate("/login", { replace: true, state: { telegramRegistration } });
+          }
         }
       })
       .catch(() => {
@@ -133,6 +143,35 @@ export function useTelegramWebApp() {
     };
     sync(getTelegramBackGuard());
     return subscribeTelegramBackGuard(sync);
+  }, [webApp]);
+
+  // Kompyuterda to'liq ekran (Bot API 8.0+). To'liq ekranda Telegram tugmalari sahifa
+  // tepasiga tushadi — shu balandlik --tg-top-inset orqali CSS'ga beriladi.
+  useEffect(() => {
+    if (!webApp || !supportsVersion(webApp, "8.0")) return;
+    const root = document.documentElement;
+    const sync = () => {
+      const top = webApp.isFullscreen
+        ? (webApp.safeAreaInset?.top || 0) + (webApp.contentSafeAreaInset?.top || 0)
+        : 0;
+      root.style.setProperty("--tg-top-inset", `${top}px`);
+      root.classList.toggle("tg-fullscreen", Boolean(webApp.isFullscreen));
+    };
+    const events = ["fullscreenChanged", "safeAreaChanged", "contentSafeAreaChanged"];
+    sync();
+    events.forEach((name) => webApp.onEvent(name, sync));
+    if (DESKTOP_PLATFORMS.has(webApp.platform) && !webApp.isFullscreen) {
+      try {
+        webApp.requestFullscreen();
+      } catch {
+        // eski klient — oddiy oynada qoladi
+      }
+    }
+    return () => {
+      events.forEach((name) => webApp.offEvent(name, sync));
+      root.style.removeProperty("--tg-top-inset");
+      root.classList.remove("tg-fullscreen");
+    };
   }, [webApp]);
 
   // Telegram sarlavhasi va foni sayt mavzusiga mos bo'lsin
