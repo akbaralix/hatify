@@ -31,6 +31,9 @@ const gameSessionSchema = new mongoose.Schema(
       ref: "QuizGame",
       required: true,
     },
+    // O'yin boshlangan paytdagi viktorina nusxasi (title, host, questions).
+    // O'yin davomida viktorina tahrirlansa yoki o'chirilsa ham o'yin buzilmaydi.
+    quizSnapshot: { type: mongoose.Schema.Types.Mixed, default: null },
     host: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

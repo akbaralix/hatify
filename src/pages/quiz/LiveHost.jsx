@@ -260,6 +260,8 @@ export default function LiveHost() {
   // Answer / Leaderboard State
   const [correctIndex, setCorrectIndex] = useState(null);
   const [leaderboard, setLeaderboard] = useState([]);
+  // Javob ochilganda har bir variantni nechta o'yinchi tanlagani
+  const [optionCounts, setOptionCounts] = useState([]);
 
   // Final Ended State
   const [finalLeaderboard, setFinalLeaderboard] = useState([]);
@@ -605,6 +607,7 @@ export default function LiveHost() {
         setCurrentQuestion(data.currentQuestion);
         setCorrectIndex(data.correctIndex);
         setLeaderboard(data.leaderboard || []);
+        setOptionCounts(Array.isArray(data.optionCounts) ? data.optionCounts : []);
       } else if (data.status === "ended") {
         resetCountdown();
         clearQuestionTimer();
@@ -618,7 +621,8 @@ export default function LiveHost() {
     });
 
     newSocket.on("player:new", (player) => {
-      sfx.playJoin();
+      // Qayta ulangan (tabga qaytgan) o'yinchi uchun ovoz chalinmaydi
+      if (player?.isNew !== false) sfx.playJoin();
       setPlayers((prev) => {
         const playerId = getPlayerKey(player);
         const exists = prev.some((p) => getPlayerKey(p) === playerId);
@@ -633,6 +637,14 @@ export default function LiveHost() {
 
     newSocket.on("player:left", ({ playerId }) => {
       setPlayers((prev) => prev.filter((p) => getPlayerKey(p) !== playerId));
+    });
+
+    newSocket.on("player:connection", ({ playerId, connected }) => {
+      setPlayers((prev) =>
+        prev.map((p) =>
+          getPlayerKey(p) === playerId ? { ...p, connected: Boolean(connected) } : p,
+        ),
+      );
     });
 
     newSocket.on("player:avatar:updated", ({ playerId, profilePic }) => {
@@ -696,6 +708,7 @@ export default function LiveHost() {
       setGameState("answer");
       setCorrectIndex(data.correctIndex);
       setLeaderboard(data.leaderboard || []);
+      setOptionCounts(Array.isArray(data.optionCounts) ? data.optionCounts : []);
     });
 
     newSocket.on("game:ended", (data) => {
@@ -765,7 +778,13 @@ export default function LiveHost() {
     }
 
     setIsStarting(true);
-    socket.emit("host:start", { sessionId });
+    socket.emit("host:start", { sessionId }, (res) => {
+      if (res?.ok) return;
+      // Server rad etsa tugma "Boshlanmoqda..." holatida qotib qolmaydi
+      setIsStarting(false);
+      if (res?.msg) toast.error(res.msg);
+      if (res?.resync) socket.emit("host:join", { sessionId, token: getAuthToken() });
+    });
   }, [isStarting, isCountingDown, players.length, socket, sessionId]);
 
   const handleCountdownComplete = useCallback(() => {
@@ -803,7 +822,12 @@ export default function LiveHost() {
     }
     setIsAdvancing(true);
     audioStatsRef.current?.pause();
-    socket.emit("host:next", { sessionId });
+    socket.emit("host:next", { sessionId }, (res) => {
+      if (res?.ok) return;
+      setIsAdvancing(false);
+      if (res?.msg) toast.error(res.msg);
+      if (res?.resync) socket.emit("host:join", { sessionId, token: getAuthToken() });
+    });
   }, [isAdvancing, socket, sessionId]);
 
   const applyEndedState = useCallback(
@@ -1071,6 +1095,8 @@ export default function LiveHost() {
   }, [activeBackground]);
 
   const currentUserId = useMemo(() => getCurrentUserId(), []);
+  // Javoblar hisoblagichi uzilgan o'yinchilarni kutmaydi
+  const connectedPlayersCount = players.filter((p) => p.connected !== false).length;
   const isCreator =
     isServerAuthorizedHost ||
     !creatorId ||
@@ -1318,7 +1344,8 @@ export default function LiveHost() {
                     initial={{ scale: 0, opacity: 0 }}
                     animate={{ scale: 1, opacity: 1 }}
                     exit={{ scale: 0, opacity: 0 }}
-                    className={`lobby-player-chip ${heroClass(p.profilePic)}`}
+                    className={`lobby-player-chip ${heroClass(p.profilePic)} ${p.connected === false ? "is-offline" : ""}`}
+                    title={p.connected === false ? "Aloqa uzilgan" : undefined}
                   >
                     <span className="player-avatar-circle">
                       {p.profilePic ? (
@@ -1378,7 +1405,7 @@ export default function LiveHost() {
 
                 <span className="answers-counter">
                   <Users size={15} strokeWidth={2.2} aria-hidden="true" />
-                  {answeredCount} / {players.length} javob
+                  {answeredCount} / {connectedPlayersCount} javob
                 </span>
               </div>
 
@@ -1457,6 +1484,13 @@ export default function LiveHost() {
                         {optColor.shape}
                       </span>
                       <span className="option-text-label">{opt}</span>
+                      <span
+                        className="option-answer-count"
+                        aria-label={`${optionCounts[idx] || 0} ta o'yinchi tanladi`}
+                      >
+                        <Users size={14} strokeWidth={2.4} aria-hidden="true" />
+                        {optionCounts[idx] || 0}
+                      </span>
                       {isCorrect && (
                         <span className="correct-badge" aria-label="To'g'ri javob">
                           <Check size={18} strokeWidth={3} />

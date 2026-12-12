@@ -27,6 +27,7 @@ import {
   deriveGameMode,
 } from "../utils/quizRules.js";
 import { buildQuizAuthor } from "../utils/userFormat.js";
+import { buildQuizSnapshot } from "../utils/quizSnapshot.js";
 import {
   ACTIVE_SESSION_STATUSES,
   QUIZ_GAME_MODES,
@@ -479,6 +480,7 @@ async function createDbGameSession(quiz, hostId) {
     try {
       const session = await GameSession.create({
         quiz: quiz._id,
+        quizSnapshot: buildQuizSnapshot(quiz),
         host: hostId,
         pin,
         status: "waiting",
@@ -510,6 +512,7 @@ async function createMemoryGameSessionForHost(quiz, hostId) {
 
   const session = createMemoryGameSession({
     quiz: quiz._id,
+    quizSnapshot: buildQuizSnapshot(quiz),
     host: hostId,
     pin,
   });
@@ -551,8 +554,22 @@ export async function createGameSession(req, res) {
 }
 
 /**
- * Hostning yakunlanmagan sessiyasi va uning viktorinasi. Viktorina o'chirilgan bo'lsa
- * o'yinni davom ettirib bo'lmaydi (host:join rad etadi), shuning uchun null qaytadi.
+ * Sessiya viktorinasining ID si va nomi: avval o'yin boshlangandagi nusxadan,
+ * nusxa bo'lmasa (eski sessiyalar) — bazadagi viktorinadan.
+ * Nusxa ham, viktorina ham bo'lmasa o'yinni davom ettirib bo'lmaydi — null.
+ */
+function sessionQuizInfo(session, liveQuiz) {
+  const snapshot = session?.quizSnapshot;
+  if (snapshot?.title !== undefined) {
+    const quizId = liveQuiz?._id || snapshot._id || session.quiz;
+    return { _id: quizId, title: snapshot.title || liveQuiz?.title || "" };
+  }
+  return liveQuiz ? { _id: liveQuiz._id, title: liveQuiz.title } : null;
+}
+
+/**
+ * Hostning yakunlanmagan sessiyasi va uning viktorinasi. O'yin boshlangandagi nusxa
+ * saqlangani uchun viktorina keyin o'chirilgan bo'lsa ham o'yinni davom ettirish mumkin.
  */
 async function findResumableHostSession(hostId) {
   if (isDbConnected()) {
@@ -561,13 +578,16 @@ async function findResumableHostSession(hostId) {
       status: { $in: ACTIVE_SESSION_STATUSES },
     })
       .sort({ createdAt: -1 })
-      .select("quiz")
+      .select("quiz quizSnapshot._id quizSnapshot.title")
       .populate("quiz", "title")
       .lean();
-    return session?.quiz ? { sessionId: session._id, quiz: session.quiz } : null;
+    const quiz = session ? sessionQuizInfo(session, session.quiz) : null;
+    return quiz ? { sessionId: session._id, quiz } : null;
   }
   const session = findActiveMemorySessionForHost(hostId);
-  const quiz = session ? findMemoryQuizById(session.quiz) : null;
+  const quiz = session
+    ? sessionQuizInfo(session, findMemoryQuizById(session.quiz))
+    : null;
   return quiz ? { sessionId: session._id, quiz } : null;
 }
 
@@ -633,7 +653,9 @@ export async function joinByPin(req, res) {
         pin: cleanPin,
         status: { $ne: "ended" },
       })
-        .select("quiz status isLocked reactionsEnabled players._id")
+        .select(
+          "quiz quizSnapshot.title quizSnapshot.questions._id status isLocked reactionsEnabled players._id",
+        )
         .populate("quiz", "title questionCount questions._id")
         .lean();
 
@@ -641,11 +663,16 @@ export async function joinByPin(req, res) {
         return res.status(404).json({ error: PIN_NOT_FOUND });
       }
 
+      // O'yin boshlangandagi nusxa ustun: viktorina keyin o'zgargan/o'chirilgan bo'lishi mumkin
+      const snapshot = session.quizSnapshot;
       return res.json(
         toJoinInfo(
           session,
-          session.quiz,
-          session.quiz?.questionCount || session.quiz?.questions?.length || 0,
+          snapshot?.title !== undefined ? snapshot : session.quiz,
+          snapshot?.questions?.length ||
+            session.quiz?.questionCount ||
+            session.quiz?.questions?.length ||
+            0,
         ),
       );
     }
@@ -654,7 +681,7 @@ export async function joinByPin(req, res) {
     if (!memSession) {
       return res.status(404).json({ error: PIN_NOT_FOUND });
     }
-    const memQuiz = findMemoryQuizById(memSession.quiz);
+    const memQuiz = memSession.quizSnapshot || findMemoryQuizById(memSession.quiz);
     return res.json(
       toJoinInfo(memSession, memQuiz, memQuiz?.questions?.length || 0),
     );
@@ -665,6 +692,18 @@ export async function joinByPin(req, res) {
 }
 
 // O'yin natijalarini olish
+/** Natijalarni faqat o'yin boshlovchisi va unda ro'yxatdan o'tib qatnashganlar ko'ra oladi. */
+function canViewSessionResults(session, userId) {
+  if (!session || !userId) return false;
+  const uid = String(userId);
+  const hostId = session.host?._id || session.host;
+  if (hostId && String(hostId) === uid) return true;
+  return (session.players || []).some((p) => {
+    const playerUserId = p.userId?._id || p.userId;
+    return Boolean(playerUserId) && String(playerUserId) === uid;
+  });
+}
+
 export async function getSessionResults(req, res) {
   try {
     const dbOnline = isDbConnected();
@@ -676,16 +715,23 @@ export async function getSessionResults(req, res) {
         .populate("quiz", "title")
         .populate("players.userId", "firstName lastName");
 
-      if (!session) return res.status(404).json({ error: SESSION_NOT_FOUND });
+      if (!session || !canViewSessionResults(session, req.user?._id)) {
+        return res.status(404).json({ error: SESSION_NOT_FOUND });
+      }
 
       const leaderboard = buildResultsLeaderboard(session.players, (p) => p.name);
 
-      return res.json({ leaderboard, quizTitle: session.quiz?.title });
+      return res.json({
+        leaderboard,
+        quizTitle: session.quizSnapshot?.title || session.quiz?.title,
+      });
     }
 
     const memSession = findMemorySessionById(req.params.sessionId);
-    if (!memSession) return res.status(404).json({ error: SESSION_NOT_FOUND });
-    const memQuiz = findMemoryQuizById(memSession.quiz);
+    if (!memSession || !canViewSessionResults(memSession, req.user?._id)) {
+      return res.status(404).json({ error: SESSION_NOT_FOUND });
+    }
+    const memQuiz = memSession.quizSnapshot || findMemoryQuizById(memSession.quiz);
 
     const leaderboard = buildResultsLeaderboard(memSession.players, (p) => {
       if (p.name) return p.name;

@@ -341,12 +341,13 @@ export function listMemoryQuizzes() {
 
 // ===================== GAME SESSIONS =====================
 
-export function createMemoryGameSession({ quiz, host, pin }) {
+export function createMemoryGameSession({ quiz, host, pin, quizSnapshot = null }) {
   const _id = generateMemoryId();
   const now = new Date();
   const session = {
     _id,
     quiz: String(quiz),
+    quizSnapshot,
     host: String(host),
     pin,
     status: "waiting",

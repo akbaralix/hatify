@@ -1,7 +1,12 @@
 import crypto from "node:crypto";
 import GameSession from "../db/Quiz/GameSession.js";
+import QuizGame from "../db/Quiz/QuizGame.js";
 import User from "../db/User/User.js";
-import { isDbConnected } from "../db/db.js";
+import {
+  hasDbEverConnected,
+  isDbConnected,
+  waitForDbConnection,
+} from "../db/db.js";
 import {
   findMemoryQuizById,
   findMemorySessionById,
@@ -18,18 +23,24 @@ import { extractSocketToken } from "../utils/tokenExtractor.js";
 import { resolveUserIdFromToken } from "../middleware/authMiddleware.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 import { clampQuestionPoints, clampTimeLimitSec } from "../utils/quizRules.js";
+import { hasQuizSnapshot } from "../utils/quizSnapshot.js";
 
 // 3 → 2 → 1 va Hatify logosi animatsiyasi (countdown.jsx) shu vaqtga moslangan
 const COUNTDOWN_MS = 5000;
 /** Countdown tugash vaqti saqlanmagan (eski) sessiyalar uchun taxminiy qoldiq. */
 const COUNTDOWN_FALLBACK_MS = 1500;
 const MIN_TIMER_DELAY_MS = 200;
+/** Lobbida uzilgan o'yinchi shuncha vaqtdan keyin ro'yxatdan olinadi (qaytsa joyi tiklanadi). */
 const LOBBY_DISCONNECT_GRACE_MS = 45000;
-const QUESTION_TIMER_BUFFER_MS = 250;
+/** O'yin davomida uzilgan o'yinchi shuncha vaqtdan keyin "uzilgan" deb belgilanadi. */
+const IN_GAME_DISCONNECT_GRACE_MS = 8000;
 /** Birinchi savolni countdown tugashidan biroz oldinroq yuborish (tarmoq kechikishini qoplash). */
 const FIRST_QUESTION_LEAD_MS = 250;
-/** Tarmoq kechikishi sababli kech kelgan javoblar uchun qo'shimcha muhlat. */
-const ANSWER_GRACE_MS = 2000;
+/**
+ * Vaqt tugagach javoblar yana shuncha qabul qilinadi (tarmoq kechikishi), so'ng savol yopiladi.
+ * O'yinchi ekranida vaqt qolgan paytda bosilgan javob sekin internetda ham hisoblanadi.
+ */
+const LATE_ANSWER_WINDOW_MS = 1000;
 /** Eng tez javob bazaviy ballning (1 + 5) baravarini oladi, vaqt o'tgan sari kamayadi. */
 const SPEED_BONUS_MULTIPLIER = 5;
 const LEADERBOARD_PREVIEW_SIZE = 5;
@@ -54,6 +65,34 @@ const sessionTimers = new Map();
 const sessionLocks = new Map();
 const sessionReactionsDisabled = new Set();
 const reactionQueues = new Map();
+/**
+ * Lobbida uzilib ro'yxatdan olingan o'yinchilar: sessionId -> Map(playerId -> player).
+ * O'yinchi o'z playerToken'i bilan qaytsa (o'yin boshlangan bo'lsa ham) joyi tiklanadi.
+ */
+const departedLobbyPlayers = new Map();
+
+function rememberDepartedPlayer(sessionId, player) {
+  const key = String(sessionId);
+  const plain =
+    typeof player?.toObject === "function" ? player.toObject() : { ...player };
+  if (!plain?._id || !plain.playerToken) return;
+  let byPlayer = departedLobbyPlayers.get(key);
+  if (!byPlayer) {
+    byPlayer = new Map();
+    departedLobbyPlayers.set(key, byPlayer);
+  }
+  byPlayer.set(String(plain._id), plain);
+}
+
+function takeDepartedPlayer(sessionId, playerId, playerToken) {
+  const key = String(sessionId);
+  const byPlayer = departedLobbyPlayers.get(key);
+  const saved = byPlayer?.get(String(playerId));
+  if (!saved || saved.playerToken !== playerToken) return null;
+  byPlayer.delete(String(playerId));
+  if (byPlayer.size === 0) departedLobbyPlayers.delete(key);
+  return saved;
+}
 
 function clearReactionQueue(sessionId) {
   const key = String(sessionId || "");
@@ -116,6 +155,7 @@ export function clearSessionTimers(sessionId) {
   const key = String(sessionId || "");
   if (!key) return;
   clearReactionQueue(key);
+  departedLobbyPlayers.delete(key);
   const bucket = sessionTimers.get(key);
   if (!bucket) return;
   if (bucket.startTimer) clearTimeout(bucket.startTimer);
@@ -265,7 +305,7 @@ function ensureRoundTimers(io, session, sessionId) {
       withSessionLock(sessionId, () =>
         showAnswerLocked(io, sessionId, qIdx),
       ).catch((err) => console.error("recovered questionTimer error:", err));
-    }, Math.max(0, endsAtMs - now) + QUESTION_TIMER_BUFFER_MS);
+    }, Math.max(0, endsAtMs - now) + LATE_ANSWER_WINDOW_MS);
   } else {
     pruneTimerBucket(sessionId);
   }
@@ -288,19 +328,54 @@ function isAuthorizedHost(session, socket) {
   return isUserSessionCreator(session, socket?.userId);
 }
 
+/**
+ * Sessiya qayerda saqlanganini aniqlaydi. Xotiradagi sessiya — xotiradan;
+ * aks holda bazadan. Baza bir lahzaga uzilgan bo'lsa, xotiradan qidirib "topilmadi"
+ * demasdan, qayta ulanishini qisqa kutamiz (ulanmasa so'rov xato beradi).
+ */
+async function shouldUseDb(sessionId) {
+  if (findMemorySessionById(sessionId)) return false;
+  if (isDbConnected()) return true;
+  if (!hasDbEverConnected()) return false;
+  await waitForDbConnection();
+  return true;
+}
+
+/** Noto'g'ri ID — "topilmadi"; baza xatolari esa yuqoriga uzatiladi ("Server xatosi"). */
+async function findDbSession(sessionId) {
+  try {
+    return await GameSession.findById(sessionId);
+  } catch (err) {
+    if (err?.name === "CastError") return null;
+    throw err;
+  }
+}
+
+/**
+ * Sessiyaga viktorinani biriktiradi: avval o'yin boshlangandagi nusxadan,
+ * nusxa bo'lmasa (eski sessiyalar) — bazadagi viktorinadan.
+ */
+async function attachQuizToDbSession(session) {
+  if (!session) return null;
+  if (hasQuizSnapshot(session.quizSnapshot)) {
+    const quizId = session.quiz?._id || session.quiz;
+    session.quiz = QuizGame.hydrate({ ...session.quizSnapshot, _id: quizId });
+    return session;
+  }
+  await session.populate("quiz");
+  return session;
+}
+
 async function loadSessionWithQuiz(sessionId) {
   if (!sessionId) return null;
-  if (isDbConnected()) {
-    try {
-      return await GameSession.findById(sessionId).populate("quiz");
-    } catch {
-      return null;
-    }
+  if (await shouldUseDb(sessionId)) {
+    return attachQuizToDbSession(await findDbSession(sessionId));
   }
   const memSession = findMemorySessionById(sessionId);
   if (!memSession) return null;
-  const quizObj =
-    typeof memSession.quiz === "object"
+  const quizObj = hasQuizSnapshot(memSession.quizSnapshot)
+    ? memSession.quizSnapshot
+    : typeof memSession.quiz === "object"
       ? memSession.quiz
       : findMemoryQuizById(memSession.quiz);
   if (!quizObj) return null;
@@ -314,12 +389,8 @@ async function loadSessionWithQuiz(sessionId) {
 
 async function loadSessionRaw(sessionId) {
   if (!sessionId) return null;
-  if (isDbConnected()) {
-    try {
-      return await GameSession.findById(sessionId);
-    } catch {
-      return null;
-    }
+  if (await shouldUseDb(sessionId)) {
+    return findDbSession(sessionId);
   }
   return findMemorySessionById(sessionId);
 }
@@ -471,7 +542,7 @@ function getRevealedQuestionState(session) {
       type: resolveQuestionType(currentQ),
       text: currentQ.text,
       options: currentQ.options,
-      timeLimit: currentQ.timeLimit || 20,
+      timeLimit: clampTimeLimitSec(currentQ?.timeLimit),
       points: currentQ.points || 100,
     },
   };
@@ -486,7 +557,7 @@ async function revealIfQuestionExpired(io, session, sessionId) {
     return session;
   }
   const currentQ = session.quiz.questions[session.currentQuestion];
-  if (Date.now() < getQuestionEndsAtMs(session, currentQ)) {
+  if (Date.now() < getQuestionEndsAtMs(session, currentQ) + LATE_ANSWER_WINDOW_MS) {
     return session;
   }
   clearRoundTimers(sessionId);
@@ -665,6 +736,7 @@ export function initSocketIO(io) {
             // Bir xil ism yoki bir xil akkaunt bilan boshqa qurilma/tabdan kirganda ham
             // ular alohida o'yinchi bo'lib qo'shiladi.
             let player = null;
+            let isNewPlayer = false;
             if (playerId && playerToken) {
               const candidate = findPlayer(session.players, playerId);
               if (
@@ -673,209 +745,181 @@ export function initSocketIO(io) {
                 candidate.playerToken === playerToken
               ) {
                 player = candidate;
+              } else if (session.status !== "ended") {
+                // Lobbida uzoq uzilib ro'yxatdan olingan o'yinchi qaytdi — joyini tiklaymiz
+                const departed = takeDepartedPlayer(sessionId, playerId, playerToken);
+                if (departed) {
+                  session.players.push({
+                    ...departed,
+                    socketId: socket.id,
+                    connected: true,
+                  });
+                  player = session.players[session.players.length - 1];
+                }
               }
             }
 
-            if (player) {
-              // Kutilayotgan lobby disconnect taymerini bekor qilish
-              const pidStr = player._id.toString();
-              const bucket = sessionTimers.get(String(sessionId));
-              if (bucket?.disconnectTimers.has(pidStr)) {
-                clearTimeout(bucket.disconnectTimers.get(pidStr));
-                bucket.disconnectTimers.delete(pidStr);
+            if (!player) {
+              // Yangi o'yinchi: o'yin boshlangan bo'lsa ham qo'shilishi mumkin
+              // (xonani qulflab, kechikib qo'shilishni host to'xtata oladi)
+              if (session.status === "ended") {
+                return socket.emit("player:join:error", {
+                  msg: "Bu o'yin allaqachon yakunlangan!",
+                });
+              }
+              if (session.isLocked) {
+                return socket.emit("player:join:error", {
+                  msg: "Xona boshlovchi tomonidan qulflangan!",
+                });
+              }
+              if (!cleanName) {
+                return socket.emit("player:join:error", {
+                  msg: "Iltimos, ismingizni kiriting!",
+                });
               }
 
-              player.socketId = socket.id;
-              player.connected = true;
-              player.lastSeenAt = new Date();
-              if (sanitizedAvatarInput !== null) {
-                player.profilePic = sanitizedAvatarInput;
-              }
-              await persistSession(session);
-
-              socket.playerId = pidStr;
-              socket.sessionId = String(sessionId);
-              socket.playerName = player.name;
-              socket.role = "player";
-              socket.join(sessionRoom(sessionId));
-
-              io.to(sessionRoom(sessionId)).emit("player:new", {
-                id: pidStr,
-                name: player.name,
-                profilePic: player.profilePic || "",
-                score: player.score || 0,
+              session.players.push({
+                _id: session._isMemory ? generateMemoryId() : undefined,
+                socketId: socket.id,
+                userId: effectiveUserId,
+                playerToken: generatePlayerToken(),
+                name: cleanName,
+                profilePic: sanitizedAvatarInput ?? "",
+                score: 0,
+                streak: 0,
                 connected: true,
-                totalPlayers: session.players.length,
+                lastSeenAt: new Date(),
+                answers: [],
               });
-
-              const sessionBeforeReveal = session;
-              session = await revealIfQuestionExpired(io, session, sessionId);
-              if (session !== sessionBeforeReveal) {
-                player = findPlayer(session.players, pidStr);
-              }
-
-              ensureRoundTimers(io, session, sessionId);
-
-              const now = Date.now();
-              const myAnswer =
-                session.currentQuestion >= 0
-                  ? findAnswer(player, session.currentQuestion)
-                  : null;
-
-              const reactionsEnabled = session.reactionsEnabled !== false;
-              syncReactionGate(sessionId, reactionsEnabled);
-
-              const responseData = {
-                playerId: pidStr,
-                playerToken: player.playerToken || "",
-                name: player.name,
-                score: player.score || 0,
-                profilePic: player.profilePic || "",
-                status: session.status,
-                quizTitle: session.quiz?.title,
-                reactionsEnabled,
-                isLocked: Boolean(session.isLocked),
-                hideTextOnPlayers: Boolean(session.hideTextOnPlayers),
-                myAnswerHistory: player.answers || [],
-                serverTime: now,
-              };
-
-              if (session.status === "active") {
-                Object.assign(responseData, getCountdownState(session, now));
-              } else if (isQuestionInProgress(session)) {
-                const live = getLiveQuestionState(session, now);
-                responseData.currentQuestion = live.currentQuestion;
-                responseData.timeLeft = live.timeLeft;
-                responseData.questionStartedAt = live.questionStartedAt;
-                responseData.questionEndsAt = live.questionEndsAt;
-                responseData.hasAnswered = !!myAnswer;
-                responseData.chosenIndex = myAnswer
-                  ? myAnswer.chosenIndex
-                  : null;
-                responseData.myAnswer = myAnswer
-                  ? {
-                      questionIndex: session.currentQuestion,
-                      isCorrect: myAnswer.isCorrect,
-                      pointsEarned: myAnswer.pointsEarned,
-                      score: player.score || 0,
-                    }
-                  : null;
-              } else if (isAnswerRevealed(session)) {
-                const { currentQ, allLeaderboard, currentQuestion } =
-                  getRevealedQuestionState(session);
-                const myRank =
-                  allLeaderboard.findIndex((p) => p.id === pidStr) + 1;
-
-                responseData.currentQuestion = currentQuestion;
-                responseData.correctIndex = currentQ.correctIndex;
-                responseData.myAnswer = myAnswer
-                  ? {
-                      isCorrect: myAnswer.isCorrect,
-                      pointsEarned: myAnswer.pointsEarned,
-                      score: player.score || 0,
-                    }
-                  : { isCorrect: false, pointsEarned: 0, noAnswer: true };
-                responseData.leaderboard = allLeaderboard.slice(
-                  0,
-                  LEADERBOARD_PREVIEW_SIZE,
-                );
-                responseData.allLeaderboard = allLeaderboard;
-                responseData.myRank = myRank;
-                responseData.totalPlayers = session.players.length;
-              } else if (session.status === "ended") {
-                const finalLeaderboard = buildLeaderboard(session.players);
-                const myRank =
-                  finalLeaderboard.findIndex((p) => p.id === pidStr) + 1;
-
-                responseData.status = "ended";
-                responseData.leaderboard = finalLeaderboard;
-                responseData.allLeaderboard = finalLeaderboard;
-                responseData.myRank = myRank;
-                responseData.questionsReview = buildQuestionsReview(
-                  session.quiz,
-                );
-              }
-
-              socket.emit("player:joined", responseData);
-              return;
+              await persistSession(session);
+              player = session.players[session.players.length - 1];
+              isNewPlayer = true;
             }
 
-            // Yangi o'yinchi: faqat waiting holatida qo'shiladi
-            if (session.status === "ended") {
-              return socket.emit("player:join:error", {
-                msg: "Bu o'yin allaqachon yakunlangan!",
-              });
-            }
-            if (session.status !== "waiting") {
-              return socket.emit("player:join:error", {
-                msg: "O'yin allaqachon boshlangan!",
-              });
-            }
-            if (session.isLocked) {
-              return socket.emit("player:join:error", {
-                msg: "Xona boshlovchi tomonidan qulflangan!",
-              });
+            // Kutilayotgan disconnect taymerini bekor qilish
+            const pidStr = player._id.toString();
+            const bucket = sessionTimers.get(String(sessionId));
+            if (bucket?.disconnectTimers.has(pidStr)) {
+              clearTimeout(bucket.disconnectTimers.get(pidStr));
+              bucket.disconnectTimers.delete(pidStr);
             }
 
-            if (!cleanName) {
-              return socket.emit("player:join:error", {
-                msg: "Iltimos, ismingizni kiriting!",
-              });
+            player.socketId = socket.id;
+            player.connected = true;
+            player.lastSeenAt = new Date();
+            if (sanitizedAvatarInput !== null) {
+              player.profilePic = sanitizedAvatarInput;
+            }
+            if (!isNewPlayer) {
+              await persistSession(session);
             }
 
-            const generatedPlayerToken = generatePlayerToken();
-            const newPlayer = {
-              _id: session._isMemory ? generateMemoryId() : undefined,
-              socketId: socket.id,
-              userId: effectiveUserId,
-              playerToken: generatedPlayerToken,
-              name: cleanName,
-              profilePic: sanitizedAvatarInput ?? "",
-              score: 0,
-              streak: 0,
-              connected: true,
-              lastSeenAt: new Date(),
-              answers: [],
-            };
-
-            session.players.push(newPlayer);
-            await persistSession(session);
-
-            const savedPlayer = session.players[session.players.length - 1];
-            const savedPid = savedPlayer._id.toString();
-
-            socket.playerId = savedPid;
+            socket.playerId = pidStr;
             socket.sessionId = String(sessionId);
-            socket.playerName = savedPlayer.name;
+            socket.playerName = player.name;
             socket.role = "player";
             socket.join(sessionRoom(sessionId));
+
+            io.to(sessionRoom(sessionId)).emit("player:new", {
+              id: pidStr,
+              name: player.name,
+              profilePic: player.profilePic || "",
+              score: player.score || 0,
+              connected: true,
+              totalPlayers: session.players.length,
+              // Host faqat haqiqatan yangi o'yinchi uchun "qo'shildi" ovozini chaladi
+              isNew: isNewPlayer,
+            });
+
+            const sessionBeforeReveal = session;
+            session = await revealIfQuestionExpired(io, session, sessionId);
+            if (session !== sessionBeforeReveal) {
+              player = findPlayer(session.players, pidStr);
+            }
+
+            ensureRoundTimers(io, session, sessionId);
+
+            const now = Date.now();
+            const myAnswer =
+              session.currentQuestion >= 0
+                ? findAnswer(player, session.currentQuestion)
+                : null;
 
             const reactionsEnabled = session.reactionsEnabled !== false;
             syncReactionGate(sessionId, reactionsEnabled);
 
-            socket.emit("player:joined", {
-              playerId: savedPid,
-              playerToken: savedPlayer.playerToken || generatedPlayerToken,
-              name: savedPlayer.name,
-              score: 0,
-              profilePic: savedPlayer.profilePic,
-              status: "lobby",
+            const responseData = {
+              playerId: pidStr,
+              playerToken: player.playerToken || "",
+              name: player.name,
+              score: player.score || 0,
+              profilePic: player.profilePic || "",
+              status: session.status,
               quizTitle: session.quiz?.title,
               reactionsEnabled,
               isLocked: Boolean(session.isLocked),
               hideTextOnPlayers: Boolean(session.hideTextOnPlayers),
-              myAnswerHistory: [],
-              serverTime: Date.now(),
-            });
+              myAnswerHistory: player.answers || [],
+              serverTime: now,
+            };
 
-            io.to(sessionRoom(sessionId)).emit("player:new", {
-              id: savedPid,
-              name: savedPlayer.name,
-              profilePic: savedPlayer.profilePic,
-              score: 0,
-              connected: true,
-              totalPlayers: session.players.length,
-            });
+            if (session.status === "active") {
+              Object.assign(responseData, getCountdownState(session, now));
+            } else if (isQuestionInProgress(session)) {
+              const live = getLiveQuestionState(session, now);
+              responseData.currentQuestion = live.currentQuestion;
+              responseData.timeLeft = live.timeLeft;
+              responseData.questionStartedAt = live.questionStartedAt;
+              responseData.questionEndsAt = live.questionEndsAt;
+              responseData.hasAnswered = !!myAnswer;
+              responseData.chosenIndex = myAnswer
+                ? myAnswer.chosenIndex
+                : null;
+              responseData.myAnswer = myAnswer
+                ? {
+                    questionIndex: session.currentQuestion,
+                    isCorrect: myAnswer.isCorrect,
+                    pointsEarned: myAnswer.pointsEarned,
+                    score: player.score || 0,
+                  }
+                : null;
+            } else if (isAnswerRevealed(session)) {
+              const { currentQ, allLeaderboard, currentQuestion } =
+                getRevealedQuestionState(session);
+              const myRank =
+                allLeaderboard.findIndex((p) => p.id === pidStr) + 1;
+
+              responseData.currentQuestion = currentQuestion;
+              responseData.correctIndex = currentQ.correctIndex;
+              responseData.myAnswer = myAnswer
+                ? {
+                    isCorrect: myAnswer.isCorrect,
+                    pointsEarned: myAnswer.pointsEarned,
+                    score: player.score || 0,
+                  }
+                : { isCorrect: false, pointsEarned: 0, noAnswer: true };
+              responseData.leaderboard = allLeaderboard.slice(
+                0,
+                LEADERBOARD_PREVIEW_SIZE,
+              );
+              responseData.allLeaderboard = allLeaderboard;
+              responseData.myRank = myRank;
+              responseData.totalPlayers = session.players.length;
+            } else if (session.status === "ended") {
+              const finalLeaderboard = buildLeaderboard(session.players);
+              const myRank =
+                finalLeaderboard.findIndex((p) => p.id === pidStr) + 1;
+
+              responseData.status = "ended";
+              responseData.leaderboard = finalLeaderboard;
+              responseData.allLeaderboard = finalLeaderboard;
+              responseData.myRank = myRank;
+              responseData.questionsReview = buildQuestionsReview(
+                session.quiz,
+              );
+            }
+
+            socket.emit("player:joined", responseData);
           });
         } catch (err) {
           console.error("player:join error:", err);
@@ -1000,50 +1044,60 @@ export function initSocketIO(io) {
     });
 
     // ===================== O'YINNI BOSHLASH (HOST) =====================
-    socket.on("host:start", async ({ sessionId } = {}) => {
-      if (!sessionId) return;
+    // ack: { ok } — host tugmasi "Boshlanmoqda..." holatida qotib qolmasligi uchun
+    // har qanday natijada javob qaytariladi; resync: true bo'lsa host holatni qayta so'raydi.
+    socket.on("host:start", async ({ sessionId } = {}, callback) => {
+      const ack = typeof callback === "function" ? callback : () => {};
+      if (!sessionId) return ack({ ok: false, msg: "Sessiya topilmadi" });
       try {
         await withSessionLock(sessionId, async () => {
           const session = await loadSessionWithQuiz(sessionId);
-          if (!session || !session.quiz) return;
+          if (!session || !session.quiz) {
+            return ack({ ok: false, msg: "O'yin sessiyasi topilmadi" });
+          }
           if (!isAuthorizedHost(session, socket)) {
-            return socket.emit("error", {
+            socket.emit("error", {
               msg: "Faqat o'yinni yaratgan boshlovchi o'yinni boshlashi mumkin!",
             });
+            return ack({ ok: false });
           }
-          if (session.status !== "waiting") return;
+          if (session.status !== "waiting") {
+            return ack({ ok: false, resync: true });
+          }
           if (!session.players || session.players.length === 0) {
-            return socket.emit("error", {
+            socket.emit("error", {
               msg: "O'yinni boshlash uchun kamida 1 ta o'yinchi kerak!",
             });
+            return ack({ ok: false });
           }
 
           clearRoundTimers(sessionId);
 
+          // Bazaga yozilgan va o'yinchilarga yuborilgan tugash vaqti bir xil bo'ladi —
+          // countdown paytida qayta ulanganlarda ham sanoq bir paytda tugaydi
+          const countdownEndsAt = Date.now() + COUNTDOWN_MS;
           session.status = "active";
           session.startedAt = new Date();
           session.currentQuestion = -1;
-          const emitNow = Date.now();
-          const countdownEndsAt = emitNow + COUNTDOWN_MS;
           session.countdownEndsAt = new Date(countdownEndsAt);
           await persistSession(session);
 
           const postSaveNow = Date.now();
-          const finalStartsAt = Math.max(countdownEndsAt, postSaveNow + COUNTDOWN_MS - 300);
-
           io.to(sessionRoom(sessionId)).emit("game:started", {
             totalQuestions: session.quiz.questions.length,
-            countdownMs: Math.max(500, finalStartsAt - postSaveNow),
-            startsAt: finalStartsAt,
+            countdownMs: Math.max(0, countdownEndsAt - postSaveNow),
+            startsAt: countdownEndsAt,
             serverTime: postSaveNow,
           });
+          ack({ ok: true });
 
           const triggerDelayMs = Math.max(
             MIN_TIMER_DELAY_MS,
-            finalStartsAt - Date.now() - FIRST_QUESTION_LEAD_MS,
+            countdownEndsAt - Date.now() - FIRST_QUESTION_LEAD_MS,
           );
           const bucket = getTimerBucket(sessionId);
           bucket.startTimer = setTimeout(() => {
+            bucket.startTimer = null;
             withSessionLock(sessionId, () =>
               sendNextQuestionLocked(io, sessionId, 0),
             ).catch((err) => {
@@ -1056,6 +1110,7 @@ export function initSocketIO(io) {
         });
       } catch (err) {
         console.error("host:start error:", err);
+        ack({ ok: false, msg: "O'yinni boshlashda xatolik yuz berdi" });
       }
     });
 
@@ -1063,6 +1118,9 @@ export function initSocketIO(io) {
     socket.on(
       "player:answer",
       async ({ sessionId, questionIndex, chosenIndex } = {}) => {
+        // Javob vaqti navbat (qulf) emas, serverga yetib kelgan paytdan o'lchanadi:
+        // ko'p o'yinchi bir vaqtda bossa ham navbat oxiridagilar ball yo'qotmaydi.
+        const receivedAt = Date.now();
         const joined = getJoinedPlayer(socket, sessionId);
         if (!joined) {
           return socket.emit("player:answer:error", {
@@ -1127,14 +1185,17 @@ export function initSocketIO(io) {
               });
             }
 
-            const now = Date.now();
             const startedAtMs = session.questionStartedAt
               ? new Date(session.questionStartedAt).getTime()
-              : now;
+              : receivedAt;
             const timeLimitMs = clampTimeLimitSec(question.timeLimit) * 1000;
-            const timeMs = Math.max(0, now - startedAtMs);
+            const endsAtMs = getQuestionEndsAtMs(session, question, receivedAt);
+            const timeMs = Math.min(
+              timeLimitMs,
+              Math.max(0, receivedAt - startedAtMs),
+            );
 
-            if (timeMs > timeLimitMs + ANSWER_GRACE_MS) {
+            if (receivedAt > endsAtMs + LATE_ANSWER_WINDOW_MS) {
               socket.emit("player:answer:error", {
                 questionIndex,
                 msg: "Vaqt tugadi!",
@@ -1158,7 +1219,7 @@ export function initSocketIO(io) {
             }
 
             player.connected = true;
-            player.lastSeenAt = new Date(now);
+            player.lastSeenAt = new Date(receivedAt);
             player.answers.push({
               questionIndex,
               chosenIndex,
@@ -1204,29 +1265,38 @@ export function initSocketIO(io) {
     );
 
     // ===================== KEYINGI SAVOL (HOST) =====================
-    socket.on("host:next", async ({ sessionId } = {}) => {
-      if (!sessionId) return;
+    socket.on("host:next", async ({ sessionId } = {}, callback) => {
+      const ack = typeof callback === "function" ? callback : () => {};
+      if (!sessionId) return ack({ ok: false, msg: "Sessiya topilmadi" });
       try {
         await withSessionLock(sessionId, async () => {
           const session = await loadSessionWithQuiz(sessionId);
-          if (!session || !session.quiz) return;
+          if (!session || !session.quiz) {
+            return ack({ ok: false, msg: "O'yin sessiyasi topilmadi" });
+          }
           if (!isAuthorizedHost(session, socket)) {
-            return socket.emit("error", {
+            socket.emit("error", {
               msg: "Faqat boshlovchi keyingi savolga o'tishi mumkin!",
             });
+            return ack({ ok: false });
           }
 
-          if (session.status === "answer") {
-            const nextIndex = session.currentQuestion + 1;
-            if (nextIndex < session.quiz.questions.length) {
-              await sendNextQuestionLocked(io, sessionId, nextIndex);
-            } else {
-              await endGameLocked(io, sessionId);
-            }
+          if (session.status !== "answer") {
+            // Masalan, ikki marta bosilgan yoki boshqa oynada allaqachon o'tilgan
+            return ack({ ok: false, resync: true });
           }
+
+          const nextIndex = session.currentQuestion + 1;
+          if (nextIndex < session.quiz.questions.length) {
+            await sendNextQuestionLocked(io, sessionId, nextIndex);
+          } else {
+            await endGameLocked(io, sessionId);
+          }
+          ack({ ok: true });
         });
       } catch (err) {
         console.error("host:next error:", err);
+        ack({ ok: false, msg: "Keyingi savolga o'tishda xatolik yuz berdi" });
       }
     });
 
@@ -1393,66 +1463,87 @@ export function initSocketIO(io) {
       const sId = socket.sessionId;
       const pId = socket.playerId;
       const disconnectedSocketId = socket.id;
+      const disconnectedAt = Date.now();
 
-      const bucket = getTimerBucket(sId);
-      if (bucket.disconnectTimers.has(pId)) {
-        clearTimeout(bucket.disconnectTimers.get(pId));
-      }
+      // Avval qisqa muddat kutiladi: o'yin ketayotgan bo'lsa o'yinchi "uzilgan" deb
+      // belgilanadi (host ko'radi, qolganlar uni kutmaydi). Lobbida esa to'liq
+      // LOBBY_DISCONNECT_GRACE_MS kutiladi, so'ng ro'yxatdan olinadi — qaytsa joyi tiklanadi.
+      const scheduleCheck = (delayMs) => {
+        const bucket = getTimerBucket(sId);
+        if (bucket.disconnectTimers.has(pId)) {
+          clearTimeout(bucket.disconnectTimers.get(pId));
+        }
+        const timer = setTimeout(() => {
+          bucket.disconnectTimers.delete(pId);
+          withSessionLock(sId, () => handleDisconnectTimeout())
+            .catch((err) => console.error("disconnect cleanup error:", err))
+            .finally(() => pruneTimerBucket(sId));
+        }, delayMs);
+        bucket.disconnectTimers.set(pId, timer);
+      };
 
-      const timer = setTimeout(() => {
-        bucket.disconnectTimers.delete(pId);
-        pruneTimerBucket(sId);
-        withSessionLock(sId, async () => {
-          const session = await loadSessionWithQuiz(sId);
-          if (!session || session.status === "ended") return;
+      const handleDisconnectTimeout = async () => {
+        const session = await loadSessionWithQuiz(sId);
+        if (!session || session.status === "ended") return;
 
-          const idx = (session.players || []).findIndex(
-            (p) => p._id?.toString() === pId,
-          );
-          if (idx === -1) return;
+        const idx = (session.players || []).findIndex(
+          (p) => p._id?.toString() === pId,
+        );
+        if (idx === -1) return;
 
-          const player = session.players[idx];
-          // Agar o'yinchi allaqachon yangi socket bilan qaytgan bo'lsa, tegmaymiz
-          if (player.socketId && player.socketId !== disconnectedSocketId) {
+        const player = session.players[idx];
+        // Agar o'yinchi allaqachon yangi socket bilan qaytgan bo'lsa, tegmaymiz
+        if (player.socketId && player.socketId !== disconnectedSocketId) {
+          return;
+        }
+
+        if (session.status === "waiting") {
+          const remainingMs =
+            LOBBY_DISCONNECT_GRACE_MS - (Date.now() - disconnectedAt);
+          if (remainingMs > 0) {
+            scheduleCheck(remainingMs);
             return;
           }
+          rememberDepartedPlayer(sId, player);
+          session.players.splice(idx, 1);
+          await persistSession(session);
+          io.to(sessionRoom(sId)).emit("player:left", {
+            playerId: pId,
+            totalPlayers: session.players.length,
+          });
+        } else {
+          if (player.connected === false) return;
+          player.connected = false;
+          await persistSession(session);
+          io.to(sessionRoom(sId)).emit("player:connection", {
+            playerId: pId,
+            connected: false,
+          });
 
-          if (session.status === "waiting") {
-            session.players.splice(idx, 1);
-            await persistSession(session);
-            io.to(sessionRoom(sId)).emit("player:left", {
-              playerId: pId,
-              totalPlayers: session.players.length,
+          if (
+            session.status === "question" &&
+            session.currentQuestion >= 0
+          ) {
+            const qIdx = session.currentQuestion;
+            const { answeredCount, connectedCount, allConnectedAnswered } =
+              getAnswerProgress(session.players, qIdx);
+
+            io.to(sessionRoom(sId)).emit("answer:progress", {
+              questionIndex: qIdx,
+              answered: answeredCount,
+              total: session.players.length,
+              connectedTotal: connectedCount,
             });
-          } else {
-            player.connected = false;
-            await persistSession(session);
 
-            if (
-              session.status === "question" &&
-              session.currentQuestion >= 0
-            ) {
-              const qIdx = session.currentQuestion;
-              const { answeredCount, connectedCount, allConnectedAnswered } =
-                getAnswerProgress(session.players, qIdx);
-
-              io.to(sessionRoom(sId)).emit("answer:progress", {
-                questionIndex: qIdx,
-                answered: answeredCount,
-                total: session.players.length,
-                connectedTotal: connectedCount,
-              });
-
-              if (allConnectedAnswered) {
-                clearRoundTimers(sId);
-                await showAnswerLocked(io, sId, qIdx);
-              }
+            if (allConnectedAnswered) {
+              clearRoundTimers(sId);
+              await showAnswerLocked(io, sId, qIdx);
             }
           }
-        }).catch((err) => console.error("disconnect cleanup error:", err));
-      }, LOBBY_DISCONNECT_GRACE_MS);
+        }
+      };
 
-      bucket.disconnectTimers.set(pId, timer);
+      scheduleCheck(IN_GAME_DISCONNECT_GRACE_MS);
     });
   });
 }
@@ -1500,10 +1591,11 @@ async function sendNextQuestionLocked(io, sessionId, forceIndex) {
 
   const bucket = getTimerBucket(sessionId);
   bucket.questionTimer = setTimeout(() => {
+    bucket.questionTimer = null;
     withSessionLock(sessionId, () =>
       showAnswerLocked(io, sessionId, nextIndex),
     ).catch((err) => console.error("questionTimer error:", err));
-  }, timeLimit * 1000 + QUESTION_TIMER_BUFFER_MS);
+  }, timeLimit * 1000 + LATE_ANSWER_WINDOW_MS);
 }
 
 async function showAnswerLocked(io, sessionId, questionIndex) {
@@ -1682,12 +1774,14 @@ async function endGameLocked(io, sessionId) {
   sessionReactionsDisabled.delete(String(sessionId));
 
   let session;
-  if (isDbConnected()) {
-    session = await GameSession.findOneAndUpdate(
-      { _id: sessionId, status: { $ne: "ended" } },
-      { status: "ended", endedAt: new Date() },
-      { returnDocument: "after" },
-    ).populate("quiz");
+  if (await shouldUseDb(sessionId)) {
+    session = await attachQuizToDbSession(
+      await GameSession.findOneAndUpdate(
+        { _id: sessionId, status: { $ne: "ended" } },
+        { status: "ended", endedAt: new Date() },
+        { returnDocument: "after" },
+      ),
+    );
   } else {
     let loaded = await loadSessionWithQuiz(sessionId);
     if (!loaded) {

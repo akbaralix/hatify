@@ -54,6 +54,6 @@ router.post("/:quizId/session", authMiddleware, createGameSession);
 router.get("/session/active", authMiddleware, getActiveHostSession);
 router.post("/session/:sessionId/end", authMiddleware, endGameSession);
 router.get("/join/:pin", joinByPin);
-router.get("/session/:sessionId/results", getSessionResults);
+router.get("/session/:sessionId/results", authMiddleware, getSessionResults);
 
 export default router;
