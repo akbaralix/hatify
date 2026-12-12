@@ -62,6 +62,7 @@ import lobbyStatsAudio from "../../assets/sounds/hatify-lobby-stats-music.m4a";
 
 import LiveReactions from "./LiveReactions.jsx";
 import StreakBadge from "./StreakBadge.jsx";
+import RankChangeBadge from "./RankChangeBadge.jsx";
 import { avatarImageSrc, buildAvatarId, parseAvatar } from "./hatifyAvatar.js";
 import {
   forgetActiveHostSession,
@@ -1670,6 +1671,10 @@ export default function LiveHost() {
                         <span className="lb-name">{item.name}</span>
                         <StreakBadge streak={item.streak} />
                       </div>
+                      <RankChangeBadge
+                        change={item.rankChange}
+                        delay={idx * LEADERBOARD_ROW_STAGGER_SEC + 0.35}
+                      />
                       <span className="lb-score">
                         {item.score.toLocaleString()} <small>ball</small>
                       </span>

@@ -962,6 +962,36 @@
   font-size: clamp(14px, 1.2vw, 16px);
 }
 
+/* O'rin o'zgarishi: ko'tarildi — yashil, tushdi — qizil */
+.rank-change-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  height: 26px;
+  padding: 0 9px 0 6px;
+  border-radius: var(--radius-pill);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.rank-change-badge.is-up {
+  background: linear-gradient(180deg, #34d27b 0%, #1fa75c 100%);
+  box-shadow:
+    0 3px 10px rgba(31, 167, 92, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.rank-change-badge.is-down {
+  background: linear-gradient(180deg, #ff6b6b 0%, #e03a3a 100%);
+  box-shadow:
+    0 3px 10px rgba(224, 58, 58, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
 .leaderboard-row.top-1 {
   background: var(--pastel-lavender);
 }

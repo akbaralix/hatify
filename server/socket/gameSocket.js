@@ -421,6 +421,29 @@ async function persistSession(session) {
   }
 }
 
+/**
+ * Har bir yozuvga rankChange qo'shadi: shu savoldan oldingi o'rin minus hozirgi o'rin
+ * (+ — ko'tarildi, − — tushdi, 0 — joyida). Oldingi ball = joriy ball − shu savolda
+ * olingan ball. Birinchi savolda hamma 0 dan boshlagani uchun o'zgarish ko'rsatilmaydi.
+ */
+function attachRankChanges(leaderboard, players, questionIndex) {
+  if (!(questionIndex > 0)) {
+    return leaderboard.map((entry) => ({ ...entry, rankChange: 0 }));
+  }
+  const earned = (p) =>
+    (p.answers || []).find((a) => a.questionIndex === questionIndex)?.pointsEarned || 0;
+  const previousOrder = [...(players || [])].sort(
+    (a, b) => (b.score || 0) - earned(b) - ((a.score || 0) - earned(a)),
+  );
+  const previousRank = new Map(
+    previousOrder.map((p, i) => [p._id?.toString(), i + 1]),
+  );
+  return leaderboard.map((entry) => ({
+    ...entry,
+    rankChange: (previousRank.get(entry.id) ?? entry.rank) - entry.rank,
+  }));
+}
+
 function buildLeaderboard(players, includeAnswers = false) {
   return [...(players || [])]
     .sort((a, b) => (b.score || 0) - (a.score || 0))
@@ -532,7 +555,11 @@ function getLiveQuestionState(session, now) {
 /** Javobi ochilgan savol holati va natijalar jadvali. */
 function getRevealedQuestionState(session) {
   const currentQ = session.quiz.questions[session.currentQuestion];
-  const allLeaderboard = buildLeaderboard(session.players);
+  const allLeaderboard = attachRankChanges(
+    buildLeaderboard(session.players),
+    session.players,
+    session.currentQuestion,
+  );
   return {
     currentQ,
     allLeaderboard,
@@ -1622,7 +1649,11 @@ async function showAnswerLocked(io, sessionId, questionIndex) {
   }
   await persistSession(session);
 
-  const allLeaderboard = buildLeaderboard(session.players);
+  const allLeaderboard = attachRankChanges(
+    buildLeaderboard(session.players),
+    session.players,
+    questionIndex,
+  );
   const leaderboard = allLeaderboard.slice(0, LEADERBOARD_PREVIEW_SIZE);
   const optionCounts = computeOptionCounts(
     session.players,
