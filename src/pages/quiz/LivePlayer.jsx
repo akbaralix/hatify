@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import NextGameOffer from "./NextGameOffer.jsx";
 import confetti from "canvas-confetti";
 import { getFestiveConfettiOptions } from "../../season/newYear.js";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   FaCheckCircle,
   FaTimesCircle,
@@ -292,6 +293,9 @@ export default function LivePlayer() {
   // Host yoqsa: savol va variant matnlari yashiriladi, faqat rangli shakllar qoladi
   const [hideTexts, setHideTexts] = useState(false);
   const [xpReward, setXpReward] = useState(null);
+  // Host tugagan o'yindan keyin boshlagan yangi o'yin: { sessionId, pin, quizTitle }
+  const [nextGameOffer, setNextGameOffer] = useState(null);
+  const [isNextGameDismissed, setIsNextGameDismissed] = useState(false);
   const hasAwardedXpRef = useRef(false);
 
   const socketRef = useRef(null);
@@ -430,6 +434,7 @@ export default function LivePlayer() {
       playerTokenToUse,
       nameToUse,
       profilePicToUse,
+      carryFromToUse = null,
     }) => {
       if (socketRef.current) {
         socketRef.current.disconnect();
@@ -445,6 +450,8 @@ export default function LivePlayer() {
         playerToken: playerTokenToUse || null,
         name: nameToUse,
         profilePic: activePic,
+        // Oldingi o'yindan o'tayotganda: { sessionId, playerId, playerToken }
+        carryFrom: carryFromToUse,
       };
 
       const newSocket = createLiveSocket();
@@ -480,11 +487,13 @@ export default function LivePlayer() {
           name: currentName,
           profilePic: currentPic,
           userId: curUid,
+          ...(s.carryFrom && !currentPid ? { carryFrom: s.carryFrom } : {}),
         });
       });
 
       newSocket.on("player:joined", (data) => {
         syncServerClock(data.serverTime);
+        sessionInfoRef.current.carryFrom = null;
         setPlayerId(data.playerId);
         sessionInfoRef.current.playerId = data.playerId;
         if (data.playerToken) {
@@ -578,6 +587,7 @@ export default function LivePlayer() {
           if (data.leaderboard) setFinalLeaderboard(data.leaderboard);
           if (data.questionsReview) setQuestionsReview(data.questionsReview);
           if (data.myRank) setMyRank(data.myRank);
+          if (data.nextSession?.sessionId) setNextGameOffer(data.nextSession);
         } else {
           stopCountdown();
           clearQuestionTimer();
@@ -620,6 +630,13 @@ export default function LivePlayer() {
         setErrorMsg(msg);
         toast.error(msg);
         setIsJoining(false);
+        if (sessionInfoRef.current.carryFrom) {
+          // Yangi o'yinga avtomatik o'tib bo'lmadi — ism kiritib odatdagidek qo'shilsin
+          sessionInfoRef.current.carryFrom = null;
+          setPlayerState("join");
+          setJoinStep("name");
+          return;
+        }
         if (STALE_SESSION_ERROR_MARKERS.some((marker) => msg.includes(marker))) {
           clearSavedLivePlayer();
           sessionInfoRef.current.playerId = null;
@@ -726,6 +743,13 @@ export default function LivePlayer() {
         }
 
         setPlayerState("answer_result");
+      });
+
+      newSocket.on("game:next", (data) => {
+        if (data?.sessionId && data?.pin) {
+          setNextGameOffer(data);
+          setIsNextGameDismissed(false);
+        }
       });
 
       newSocket.on("game:ended", (data) => {
@@ -1083,6 +1107,55 @@ export default function LivePlayer() {
       questionIndex: qIdx,
       chosenIndex: index,
     });
+  };
+
+  // Host boshlagan keyingi o'yinga o'tish: PIN va ism so'ralmaydi, eski o'yindagi
+  // playerId + playerToken server uchun "shu o'yinda bo'lgan" isboti bo'ladi
+  const handleJoinNextGame = () => {
+    const offer = nextGameOffer;
+    if (!offer?.sessionId || !offer?.pin) return;
+    const s = sessionInfoRef.current;
+    const carryFrom =
+      s.sessionId && s.playerId && s.playerToken
+        ? { sessionId: s.sessionId, playerId: s.playerId, playerToken: s.playerToken }
+        : null;
+
+    setNextGameOffer(null);
+    setIsNextGameDismissed(false);
+    hasAwardedXpRef.current = false;
+    setXpReward(null);
+    setFinalLeaderboard([]);
+    setQuestionsReview([]);
+    setMyRank(null);
+    setEndViewTab("leaderboard");
+    setMyAnswerHistory([]);
+    setTotalScore(0);
+    setCurrentRank(null);
+    setCurrentQuestion(null);
+    currentQuestionRef.current = null;
+    setSelectedOption(null);
+    setAnswerFeedback(null);
+    pendingAnswerFeedbackRef.current = null;
+    setQuizTitle(offer.quizTitle || "");
+    setPin(offer.pin);
+    setSessionId(offer.sessionId);
+    setPlayerId(null);
+    setErrorMsg("");
+    setIsJoining(true);
+    setPlayerState("lobby");
+
+    connectToGame({
+      pinToUse: offer.pin,
+      sessionIdToUse: offer.sessionId,
+      playerIdToUse: null,
+      playerTokenToUse: null,
+      nameToUse: s.name || name,
+      profilePicToUse: s.profilePic || profilePic,
+      carryFromToUse: carryFrom,
+    });
+    // Manzil yangi PIN'ga almashadi (sahifa yangilansa shu o'yinga qaytadi),
+    // routerni qayta ishga tushirmaslik uchun history orqali
+    window.history.replaceState(window.history.state, "", `/live/${offer.pin}`);
   };
 
   // keepResume: o'yin o'rtasida chiqilganda keyin "Davom etish" mumkin bo'lsin
@@ -1754,6 +1827,16 @@ export default function LivePlayer() {
               </div>
             )}
 
+            {nextGameOffer && isNextGameDismissed && (
+              <button
+                type="button"
+                className="exit-game-btn next-game-rejoin-btn"
+                onClick={handleJoinNextGame}
+              >
+                🎮 Yangi o'yinga qo'shilish
+              </button>
+            )}
+
             <button
               type="button"
               className="exit-game-btn"
@@ -1764,6 +1847,17 @@ export default function LivePlayer() {
           </motion.div>
         </div>
       )}
+
+      <AnimatePresence>
+        {playerState === "ended" && nextGameOffer && !isNextGameDismissed && (
+          <NextGameOffer
+            key={nextGameOffer.sessionId}
+            offer={nextGameOffer}
+            onJoin={handleJoinNextGame}
+            onDismiss={() => setIsNextGameDismissed(true)}
+          />
+        )}
+      </AnimatePresence>
 
       {playerState !== "join" && sessionId && socket && (
         <LiveReactions

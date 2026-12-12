@@ -1513,12 +1513,21 @@
   -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%);
   mask-image: radial-gradient(circle, #000 18%, transparent 68%);
   transform: translate(-50%, -50%);
-  animation: podium-rays-spin 14s linear infinite;
+  /* G'olib chiqayotganda tez aylanadi, sekinlashib chiqib bo'lgach to'xtaydi */
+  animation: podium-rays-spin 2.8s cubic-bezier(0.12, 0.65, 0.25, 1) both;
 }
 
 @keyframes podium-rays-spin {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(0deg) scale(0.35);
+  }
+  18% {
+    opacity: 1;
+  }
   to {
-    transform: translate(-50%, -50%) rotate(360deg);
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(540deg) scale(1);
   }
 }
 
@@ -1545,7 +1554,6 @@
 @media (prefers-reduced-motion: reduce) {
   .podium-dots span,
   .pillar-mystery,
-  .podium-winner-rays,
   .podium-pillar.pillar-1.is-revealed .pillar-avatar {
     animation: none;
   }
@@ -1591,7 +1599,9 @@
 
 .podium-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 12px;
   width: 100%;
   transition: opacity 0.4s ease;
 }
@@ -1624,6 +1634,198 @@
 
 .finish-btn:hover {
   background: var(--primary-hover);
+}
+
+.finish-btn.is-secondary {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+}
+
+.finish-btn.is-secondary:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* ==================== KEYINGI O'YIN TANLASH ==================== */
+.next-game-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 10, 16, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.next-game-card {
+  width: min(100%, 520px);
+  max-height: min(86vh, 680px);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(18px, 2.4vw, 26px);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-radius: 24px;
+  box-shadow: var(--shadow-modal);
+  box-sizing: border-box;
+}
+
+.next-game-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.next-game-head h2 {
+  margin: 0;
+  font-size: clamp(19px, 2vw, 23px);
+  font-weight: 700;
+  letter-spacing: var(--tracking-heading);
+}
+
+.next-game-sub {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+
+.next-game-close {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.next-game-list-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.next-game-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 60px;
+  overflow-y: auto;
+}
+
+.next-game-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.next-game-item:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--pastel-lavender);
+}
+
+.next-game-item:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.next-game-item > svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+.next-game-item.is-replay {
+  border-color: transparent;
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.next-game-item.is-replay:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.next-game-item.is-replay > svg {
+  color: #ffffff;
+}
+
+.next-game-item-icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.next-game-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.next-game-item-text strong {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next-game-item-text small {
+  font-size: 12.5px;
+  opacity: 0.85;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.next-game-empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.next-game-spin {
+  animation: next-game-spin 0.9s linear infinite;
+}
+
+@keyframes next-game-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* ==================== XATO EKRANI ==================== */

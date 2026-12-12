@@ -361,6 +361,7 @@ export function createMemoryGameSession({ quiz, host, pin, quizSnapshot = null }
     isLocked: false,
     hideTextOnPlayers: false,
     backgroundTheme: "default",
+    nextSession: null,
     players: [],
     createdAt: now,
     updatedAt: now,

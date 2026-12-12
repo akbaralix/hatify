@@ -734,6 +734,7 @@ export function initSocketIO(io) {
         playerToken,
         name,
         profilePic,
+        carryFrom,
       } = {}) => {
         if (!sessionId) {
           return socket.emit("player:join:error", {
@@ -786,6 +787,18 @@ export function initSocketIO(io) {
               }
             }
 
+            // Oldingi o'yindan "keyingi o'yin" orqali o'tayotgan o'yinchi (eski token bilan isbotlanadi)
+            const carried = player
+              ? null
+              : await findCarriedPlayer(carryFrom, sessionId);
+            if (carried && !player) {
+              // Ikki marta bosilgan yoki ikkinchi tab — bitta o'yinchi bo'lib qoladi
+              const existing = (session.players || []).find(
+                (p) => p.carriedFrom && p.carriedFrom === carried.key,
+              );
+              if (existing) player = existing;
+            }
+
             if (!player) {
               // Yangi o'yinchi: o'yin boshlangan bo'lsa ham qo'shilishi mumkin
               // (xonani qulflab, kechikib qo'shilishni host to'xtata oladi)
@@ -794,12 +807,14 @@ export function initSocketIO(io) {
                   msg: "Bu o'yin allaqachon yakunlangan!",
                 });
               }
-              if (session.isLocked) {
+              // Oldingi o'yindagilar qulflangan xonaga ham o'tadi — ularni host o'zi olib kelgan
+              if (session.isLocked && !carried) {
                 return socket.emit("player:join:error", {
                   msg: "Xona boshlovchi tomonidan qulflangan!",
                 });
               }
-              if (!cleanName) {
+              const playerName = carried ? carried.player.name : cleanName;
+              if (!playerName) {
                 return socket.emit("player:join:error", {
                   msg: "Iltimos, ismingizni kiriting!",
                 });
@@ -808,10 +823,11 @@ export function initSocketIO(io) {
               session.players.push({
                 _id: session._isMemory ? generateMemoryId() : undefined,
                 socketId: socket.id,
-                userId: effectiveUserId,
+                userId: effectiveUserId || carried?.player.userId || null,
                 playerToken: generatePlayerToken(),
-                name: cleanName,
-                profilePic: sanitizedAvatarInput ?? "",
+                carriedFrom: carried ? carried.key : "",
+                name: playerName,
+                profilePic: sanitizedAvatarInput ?? carried?.player.profilePic ?? "",
                 score: 0,
                 streak: 0,
                 connected: true,
@@ -944,6 +960,7 @@ export function initSocketIO(io) {
               responseData.questionsReview = buildQuestionsReview(
                 session.quiz,
               );
+              responseData.nextSession = getLinkedNextSession(session);
             }
 
             socket.emit("player:joined", responseData);
@@ -1724,6 +1741,85 @@ export async function endGameByHost(sessionId, userId, targetSocket = null) {
     }
     return { ok: true, ...endedPayload };
   });
+}
+
+// ===================== KEYINGI O'YIN =====================
+// Host o'yin tugagach yangi viktorina boshlasa, oldingi o'yindagilar unga o'tadi.
+
+// Shundan keyin eski o'yin o'yinchilarni yangisiga yo'naltirmaydi
+const NEXT_GAME_LINK_TTL_MS = 30 * 60 * 1000;
+
+/** Sessiyaga bog'langan, hali eskirmagan keyingi o'yin yoki null. */
+function getLinkedNextSession(session) {
+  const next = session?.nextSession;
+  if (!next?.sessionId || !next.pin) return null;
+  const linkedAt = next.linkedAt ? new Date(next.linkedAt).getTime() : 0;
+  if (!linkedAt || Date.now() - linkedAt > NEXT_GAME_LINK_TTL_MS) return null;
+  return {
+    sessionId: String(next.sessionId),
+    pin: String(next.pin),
+    quizTitle: next.quizTitle || "",
+  };
+}
+
+/**
+ * carryFrom = { sessionId, playerId, playerToken } — o'yinchining oldingi o'yindagi
+ * ma'lumoti. Oldingi o'yin haqiqatan targetSessionId ga bog'langan va token to'g'ri
+ * bo'lsa — { player, key } (eski o'yinchi), aks holda null.
+ */
+async function findCarriedPlayer(carryFrom, targetSessionId) {
+  if (!carryFrom || typeof carryFrom !== "object") return null;
+  const fromSessionId = carryFrom.sessionId ? String(carryFrom.sessionId) : "";
+  const fromPlayerId = carryFrom.playerId ? String(carryFrom.playerId) : "";
+  const fromToken =
+    typeof carryFrom.playerToken === "string" ? carryFrom.playerToken : "";
+  if (!fromSessionId || !fromPlayerId || !fromToken) return null;
+  if (fromSessionId === String(targetSessionId)) return null;
+
+  const previous = await loadSessionRaw(fromSessionId);
+  const next = getLinkedNextSession(previous);
+  if (!next || next.sessionId !== String(targetSessionId)) return null;
+
+  const oldPlayer = findPlayer(previous.players, fromPlayerId);
+  if (!oldPlayer?.playerToken || oldPlayer.playerToken !== fromToken) return null;
+  return { player: oldPlayer, key: `${fromSessionId}:${fromPlayerId}` };
+}
+
+/**
+ * Tugagan o'yinni host boshlagan yangi o'yinga bog'laydi va eski o'yin xonasidagi
+ * o'yinchilarga "game:next" yuboradi. Faqat o'yin egasi va faqat tugagan o'yin uchun.
+ */
+export async function linkNextGameSession(previousSessionId, hostUserId, next) {
+  if (!previousSessionId || !next?.sessionId || !next?.pin) return false;
+  try {
+    return await withSessionLock(previousSessionId, async () => {
+      const previous = await loadSessionRaw(previousSessionId);
+      if (!previous || previous.status !== "ended") return false;
+      if (!isUserSessionCreator(previous, hostUserId)) return false;
+      if (String(previous._id) === String(next.sessionId)) return false;
+
+      previous.nextSession = {
+        sessionId: String(next.sessionId),
+        pin: String(next.pin),
+        quizTitle: next.quizTitle || "",
+        linkedAt: new Date(),
+      };
+      if (typeof previous.save === "function") {
+        await previous.save();
+      } else {
+        previous.updatedAt = new Date();
+      }
+
+      const payload = getLinkedNextSession(previous);
+      if (activeIo && payload) {
+        activeIo.to(sessionRoom(previousSessionId)).emit("game:next", payload);
+      }
+      return true;
+    });
+  } catch (err) {
+    console.error("linkNextGameSession error:", err);
+    return false;
+  }
 }
 
 /** O'yindagi o'rni va ballidan kelib chiqib beriladigan XP tafsiloti. */

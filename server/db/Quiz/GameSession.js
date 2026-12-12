@@ -22,6 +22,8 @@ const playerSchema = new mongoose.Schema({
     },
   ],
   joinedAt: { type: Date, default: Date.now },
+  // Oldingi o'yindan "keyingi o'yin" orqali o'tgan bo'lsa: "<eskiSessionId>:<eskiPlayerId>"
+  carriedFrom: { type: String, default: "" },
 });
 
 const gameSessionSchema = new mongoose.Schema(
@@ -57,6 +59,14 @@ const gameSessionSchema = new mongoose.Schema(
     backgroundTheme: { type: String, default: "default" },
     startedAt: { type: Date, default: null },
     endedAt: { type: Date, default: null },
+    // Host shu o'yin tugagach boshlagan keyingi o'yin — o'yinchilar unga avtomatik o'tadi
+    nextSession: {
+      type: new mongoose.Schema(
+        { sessionId: String, pin: String, quizTitle: String, linkedAt: Date },
+        { _id: false },
+      ),
+      default: null,
+    },
   },
   { timestamps: true },
 );
