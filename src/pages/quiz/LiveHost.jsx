@@ -33,7 +33,11 @@ import {
 } from "lucide-react";
 import { toast } from "../../components/Toast/toast.js";
 import { sfx } from "../../utils/soundEffects.js";
-import { getCurrentUserId } from "../../utils/authSession.js";
+import {
+  getAuthToken,
+  getCurrentUserId,
+  subscribeAuthToken,
+} from "../../utils/authSession.js";
 import { endGameSession } from "../../api/quizApi.js";
 import LiveCountdown from "./countdown.jsx";
 import { useTelegramBackGuard } from "../../hooks/useTelegramBackGuard.js";
@@ -480,7 +484,7 @@ export default function LiveHost() {
       if (!newSocket.connected) {
         newSocket.connect();
       } else {
-        newSocket.emit("host:join", { sessionId });
+        newSocket.emit("host:join", { sessionId, token: getAuthToken() });
       }
     };
 
@@ -495,7 +499,7 @@ export default function LiveHost() {
         if (!newSocket.connected) {
           newSocket.connect();
         } else {
-          newSocket.emit("host:join", { sessionId });
+          newSocket.emit("host:join", { sessionId, token: getAuthToken() });
         }
       }
     };
@@ -505,7 +509,15 @@ export default function LiveHost() {
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     newSocket.on("connect", () => {
-      newSocket.emit("host:join", { sessionId });
+      newSocket.emit("host:join", { sessionId, token: getAuthToken() });
+    });
+
+    // Sahifa ochilgandan keyin kirish/akkaunt almashsa (masalan, Telegram Mini App),
+    // server boshlovchini yangi token bilan qayta tekshiradi.
+    const unsubscribeAuthToken = subscribeAuthToken((nextToken) => {
+      if (nextToken && newSocket.connected) {
+        newSocket.emit("host:join", { sessionId, token: nextToken });
+      }
     });
 
     newSocket.on("host:error", (data) => {
@@ -704,6 +716,7 @@ export default function LiveHost() {
 
     return () => {
       toast.dismiss("end-confirm");
+      unsubscribeAuthToken();
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
@@ -768,7 +781,7 @@ export default function LiveHost() {
       }
       countdownFallbackTimerRef.current = setTimeout(() => {
         if (countdownFinishedRef.current) {
-          socketRef.current?.emit("host:join", { sessionId });
+          socketRef.current?.emit("host:join", { sessionId, token: getAuthToken() });
         }
       }, COUNTDOWN_RESYNC_DELAY_MS);
     }

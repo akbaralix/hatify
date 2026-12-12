@@ -15,7 +15,7 @@ import {
   MINUTE_MS,
 } from "../config/constants.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
-import { getUserIdFromToken } from "../utils/jwtUser.js";
+import { resolveUserIdFromToken } from "../middleware/authMiddleware.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 import { clampQuestionPoints, clampTimeLimitSec } from "../utils/quizRules.js";
 
@@ -504,17 +504,24 @@ function isAnswerRevealed(session) {
 
 export function initSocketIO(io) {
   activeIo = io;
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = extractSocketToken(socket);
     if (token) {
-      socket.userId = getUserIdFromToken(token);
+      // HTTP bilan bir xil usulda: tokendagi userId topilmasa telegramId bo'yicha
+      socket.userId = await resolveUserIdFromToken(token);
     }
     next();
   });
 
   io.on("connection", (socket) => {
     // ===================== HOST ULANISHI =====================
-    socket.on("host:join", async ({ sessionId } = {}) => {
+    socket.on("host:join", async ({ sessionId, token } = {}) => {
+      // Socket ochilgandan keyin akkaunt almashgan bo'lishi mumkin (masalan, Telegram
+      // Mini App avtomatik kirishi) — mijoz yuborgan joriy token bilan foydalanuvchini yangilaymiz.
+      if (typeof token === "string" && token.trim()) {
+        const freshUserId = await resolveUserIdFromToken(token);
+        if (freshUserId) socket.userId = freshUserId;
+      }
       if (!sessionId) {
         socket.emit("host:error", {
           msg: "Sessiya identifikatori topilmadi",
