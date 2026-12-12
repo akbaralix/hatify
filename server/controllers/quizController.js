@@ -19,7 +19,11 @@ import {
   toggleMemoryQuizVisibility,
   updateMemoryQuizByIdAndHost,
 } from "../db/memoryStore.js";
-import { clearSessionTimers, endGameByHost } from "../socket/gameSocket.js";
+import {
+  clearSessionTimers,
+  endGameByHost,
+  linkNextGameSession,
+} from "../socket/gameSocket.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
 import {
   clampQuestionPoints,
@@ -540,12 +544,26 @@ export async function createGameSession(req, res) {
         .json({ error: "Noyob o'yin kodi yaratib bo'lmadi, qayta urining" });
     }
 
+    // Tugagan o'yin ekranidan boshlangan bo'lsa — oldingi o'yinchilar yangi o'yinga o'tadi
+    const previousSessionId =
+      typeof req.body?.previousSessionId === "string"
+        ? req.body.previousSessionId.trim()
+        : "";
+    const playersInvited = previousSessionId
+      ? await linkNextGameSession(previousSessionId, req.user._id, {
+          sessionId: session._id,
+          pin: session.pin,
+          quizTitle: quiz.title,
+        })
+      : false;
+
     return res.status(201).json({
       success: true,
       sessionId: session._id,
       pin: session.pin,
       quizTitle: quiz.title,
       questionsCount: quiz.questions.length,
+      playersInvited,
     });
   } catch (err) {
     console.error("createGameSession error:", err);

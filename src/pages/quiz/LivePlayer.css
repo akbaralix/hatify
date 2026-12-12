@@ -1723,3 +1723,145 @@ button.pulse-avatar-circle:focus-visible {
 .join-resume-card .player-enter-btn {
   margin-top: 0;
 }
+
+/* ==================== KEYINGI O'YIN TAKLIFI ==================== */
+.next-game-offer-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 10, 20, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.next-game-offer-card {
+  width: min(100%, 380px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 26px 22px 20px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border-radius: 26px;
+  box-shadow: var(--shadow-modal);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.next-game-offer-emoji {
+  font-size: 44px;
+  line-height: 1;
+  animation: player-bounce 1.2s ease-in-out infinite;
+}
+
+.next-game-offer-card h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.next-game-offer-title {
+  margin: -4px 0 0;
+  max-width: 100%;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--pastel-lavender);
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+.next-game-offer-timer {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  margin: 4px 0;
+}
+
+.next-game-offer-timer svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.next-game-offer-timer circle {
+  fill: none;
+  stroke-width: 4;
+}
+
+.next-game-offer-timer .track {
+  stroke: var(--border-color);
+}
+
+.next-game-offer-timer .progress {
+  stroke: var(--primary);
+  stroke-linecap: round;
+  stroke-dasharray: 119.4;
+  stroke-dashoffset: 0;
+  animation: next-game-offer-countdown linear forwards;
+}
+
+@keyframes next-game-offer-countdown {
+  to {
+    stroke-dashoffset: 119.4;
+  }
+}
+
+.next-game-offer-timer span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.next-game-offer-join,
+.next-game-offer-skip {
+  width: 100%;
+  min-height: 48px;
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.next-game-offer-join {
+  border: none;
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 8px 22px rgba(var(--primary-rgb), 0.35);
+}
+
+.next-game-offer-join:hover {
+  background: var(--primary-hover);
+}
+
+.next-game-offer-skip {
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.next-game-rejoin-btn {
+  background: var(--color-success, #22a861);
+  border-color: var(--color-success, #22a861);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .next-game-offer-emoji {
+    animation: none;
+  }
+}

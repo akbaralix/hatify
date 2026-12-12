@@ -60,8 +60,17 @@ export async function deleteQuizGame(id) {
 
 // ===================== GAME SESSION =====================
 
-export async function createGameSession(quizId) {
-  return apiClient(`/api/quiz/${quizId}/session`, { method: "POST" });
+/**
+ * previousSessionId — tugagan o'yin ekranidan boshlanganda: oldingi o'yinchilar
+ * PIN kiritmasdan yangi o'yinga o'tadi.
+ */
+export async function createGameSession(quizId, { previousSessionId } = {}) {
+  return apiClient(`/api/quiz/${quizId}/session`, {
+    method: "POST",
+    ...(previousSessionId
+      ? { body: JSON.stringify({ previousSessionId: String(previousSessionId) }) }
+      : {}),
+  });
 }
 
 /** Hostning yakunlanmagan o'yini: { session: { sessionId, quizId } | null }. */

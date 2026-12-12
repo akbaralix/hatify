@@ -63,6 +63,7 @@ import lobbyStatsAudio from "../../assets/sounds/hatify-lobby-stats-music.m4a";
 import LiveReactions from "./LiveReactions.jsx";
 import StreakBadge from "./StreakBadge.jsx";
 import RankChangeBadge from "./RankChangeBadge.jsx";
+import NextGamePicker from "./NextGamePicker.jsx";
 import { avatarImageSrc, buildAvatarId, parseAvatar } from "./hatifyAvatar.js";
 import {
   forgetActiveHostSession,
@@ -280,7 +281,16 @@ const QUIZ_BACKGROUNDS = [
   { id: "science", label: "Fizika & Kimyo", src: quizBgScience },
 ];
 
+/**
+ * Keyingi o'yinga o'tilganda (/quiz/host/:sessionId o'zgaradi) sahifa holati
+ * to'liq yangidan boshlanishi uchun har bir sessiya alohida komponent nusxasi.
+ */
 export default function LiveHost() {
+  const { sessionId } = useParams();
+  return <LiveHostScreen key={sessionId} />;
+}
+
+function LiveHostScreen() {
   const { sessionId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -290,6 +300,8 @@ export default function LiveHost() {
   const [sessionError, setSessionError] = useState("");
   const [pin, setPin] = useState("");
   const [quizTitle, setQuizTitle] = useState("");
+  const [quizId, setQuizId] = useState("");
+  const [isNextGameOpen, setIsNextGameOpen] = useState(false);
   const [creatorId, setCreatorId] = useState(null);
   const [players, setPlayers] = useState([]);
   const [qrDataUrl, setQrDataUrl] = useState("");
@@ -678,6 +690,7 @@ export default function LiveHost() {
       syncServerClock(data.serverTime);
       setPin(data.pin || "");
       setQuizTitle(data.quizTitle || "");
+      if (data.quizId) setQuizId(String(data.quizId));
       // Chiqib ketilsa, profil va Ommaviy sahifa shu o'yinga darhol "Davom etish" taklif qiladi
       if (data.status !== "ended" && data.quizId) {
         rememberActiveHostSession(queryClient, {
@@ -1784,11 +1797,27 @@ export default function LiveHost() {
             <button
               type="button"
               className="finish-btn"
+              onClick={() => setIsNextGameOpen(true)}
+            >
+              <Play size={17} strokeWidth={2.4} /> Yangi o'yin boshlash
+            </button>
+            <button
+              type="button"
+              className="finish-btn is-secondary"
               onClick={() => navigate("/profil")}
             >
               <ArrowLeft size={17} strokeWidth={2.2} /> Profilga qaytish
             </button>
           </div>
+
+          <NextGamePicker
+            open={isNextGameOpen}
+            onClose={() => setIsNextGameOpen(false)}
+            previousSessionId={sessionId}
+            currentQuizId={quizId}
+            currentQuizTitle={quizTitle}
+            playersCount={players.filter((p) => p.connected !== false).length}
+          />
         </div>
       )}
 
