@@ -112,6 +112,8 @@ export function parseEnvConfig(rawEnv = process.env) {
   const jwtSecret = rawJwtSecret || crypto.randomBytes(32).toString("hex");
 
   const geminiApiKey = cleanString(rawEnv.GEMINI_API_KEY);
+  // Ixtiyoriy: bo'sh bo'lsa "Google orqali kirish" o'chiq turadi
+  const googleClientId = cleanString(rawEnv.GOOGLE_CLIENT_ID);
   const botToken = cleanString(rawEnv.TELEGRAM_BOT_TOKEN);
   const botUsername = cleanString(rawEnv.TELEGRAM_BOT_USERNAME).replace(
     /^@/,
@@ -146,6 +148,9 @@ export function parseEnvConfig(rawEnv = process.env) {
     dbUrl,
     jwtSecret,
     geminiApiKey,
+    google: Object.freeze({
+      clientId: googleClientId,
+    }),
     telegram: Object.freeze({
       botToken,
       botUsername,

@@ -200,7 +200,7 @@ async function resolveUserSummary(userId) {
     if (isDbConnected() && mongoose.Types.ObjectId.isValid(uid)) {
       userDoc = await User.findById(
         uid,
-        "firstName lastName username telegramUsername",
+        "firstName lastName username",
       ).lean();
     } else {
       userDoc = findMemoryUserById(uid);
@@ -764,11 +764,11 @@ export async function getUserStats() {
         },
       },
     ]),
-    User.find({}, "firstName lastName username telegramUsername xp rank studyPlace isPro proUntil")
+    User.find({}, "firstName lastName username xp rank studyPlace isPro proUntil")
       .sort({ xp: -1 })
       .limit(TOP_LIST_SIZE)
       .lean(),
-    User.find({}, "firstName lastName username telegramUsername studyPlace createdAt isPro proUntil")
+    User.find({}, "firstName lastName username studyPlace createdAt isPro proUntil")
       .sort({ createdAt: -1 })
       .limit(TOP_LIST_SIZE)
       .lean(),

@@ -65,6 +65,54 @@ export async function registerTelegramUser({
 }
 
 /**
+ * Google: server sozlagan Client ID (bo'sh bo'lsa Google orqali kirish o'chiq)
+ */
+export async function getGoogleAuthConfig() {
+  return await apiClient("/api/auth/google/config", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+/**
+ * Google orqali kirish. credential — Google bergan ID token, server uni tekshiradi.
+ * Yangi foydalanuvchi bo'lsa { isNewUser, token, secret, googleData } qaytadi.
+ */
+export async function loginWithGoogle(credential) {
+  return await apiClient("/api/auth/google", {
+    method: "POST",
+    cache: "no-store",
+    body: JSON.stringify({ credential }),
+  });
+}
+
+/**
+ * Google bilan kelgan yangi foydalanuvchini ro'yxatdan o'tkazish
+ */
+export async function registerGoogleUser({
+  token,
+  secret,
+  firstName,
+  lastName,
+  profilePic,
+  studyPlace,
+  course,
+}) {
+  return await apiClient("/api/auth/google/register", {
+    method: "POST",
+    body: JSON.stringify({
+      token,
+      secret,
+      firstName,
+      lastName,
+      profilePic,
+      studyPlace,
+      course,
+    }),
+  });
+}
+
+/**
  * 4. Tizimdagi foydalanuvchi ma'lumotlarini olish (JWT token orqali)
  */
 export async function getMe() {

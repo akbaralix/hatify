@@ -3,11 +3,19 @@ import { STUDY_PLACES } from "../../config/constants.js";
 
 const userSchema = new mongoose.Schema(
   {
+    // Kirish usullari: Telegram va/yoki Google. Hisobda kamida bittasi bo'ladi;
+    // bo'lmaganini maydon umuman yozilmaydi (null emas) — noyob indekslar sparse.
     telegramId: {
       type: String,
-      required: true,
-      unique: true,
-      index: true,
+    },
+    googleId: {
+      type: String,
+    },
+    // Google tasdiqlagan pochta (faqat Google bilan kirganlarda)
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
     },
     username: {
       type: String,
@@ -15,10 +23,6 @@ const userSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
       lowercase: true,
-    },
-    telegramUsername: {
-      type: String,
-      default: "",
     },
     firstName: {
       type: String,
@@ -85,8 +89,13 @@ const userSchema = new mongoose.Schema(
     },
   },
 
-  { timestamps: true },
+  // Indekslar ulanishda migrateUserIndexes (db.js) orqali yaratiladi: eski sparse bo'lmagan
+  // telegramId indeksini avval almashtirish kerak, aks holda avtomatik yaratish to'qnashadi
+  { timestamps: true, autoIndex: false },
 );
+
+userSchema.index({ telegramId: 1 }, { unique: true, sparse: true });
+userSchema.index({ googleId: 1 }, { unique: true, sparse: true });
 
 export function hasActivePro(user) {
   if (!user || user.isPro !== true) return false;

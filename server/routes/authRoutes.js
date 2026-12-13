@@ -4,6 +4,9 @@ import {
   checkTelegramSession,
   loginWithTelegramWebApp,
   registerTelegramUser,
+  getGoogleAuthConfig,
+  loginWithGoogle,
+  registerGoogleUser,
   getMe,
   logoutSession,
   updateProfile,
@@ -23,6 +26,7 @@ const usernameCheckLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 60 })
 // Brauzer ~2 soniyada bir tekshiradi; bu chegara oddiy foydalanishga yetarli
 const loginCheckLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 90 });
 const webAppLoginLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 30 });
+const googleLoginLimiter = createRateLimiter({ windowMs: 10 * 60 * 1000, max: 30 });
 
 // Ochiq yo'llar (Public)
 router.post("/telegram/init", loginInitLimiter, initTelegramSession);
@@ -31,6 +35,10 @@ router.post("/telegram/check", loginCheckLimiter, checkTelegramSession);
 // Telegram Mini App ichida: Telegram imzolagan initData bilan avtomatik kirish
 router.post("/telegram/webapp", webAppLoginLimiter, loginWithTelegramWebApp);
 router.post("/telegram/register", registerLimiter, registerTelegramUser);
+// Google: tugma uchun Client ID, Google ID token bilan kirish va yangi hisobni ro'yxatdan o'tkazish
+router.get("/google/config", getGoogleAuthConfig);
+router.post("/google", googleLoginLimiter, loginWithGoogle);
+router.post("/google/register", registerLimiter, registerGoogleUser);
 router.post("/logout", logoutSession);
 router.get(
   "/check-username/:username",

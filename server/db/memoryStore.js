@@ -44,6 +44,8 @@ export function createMemoryOtpSession({
     telegramUsername: "",
     telegramFirstName: "",
     telegramLastName: "",
+    googleId: null,
+    googleEmail: "",
     verifiedAt: null,
     verified: false,
     isClaimed: false,
@@ -135,6 +137,17 @@ export function findMemoryUserByTelegramId(telegramId) {
   return null;
 }
 
+export function findMemoryUserByGoogleId(googleId) {
+  if (!googleId) return null;
+  const target = String(googleId);
+  for (const user of users.values()) {
+    if (user.googleId && String(user.googleId) === target) {
+      return user;
+    }
+  }
+  return null;
+}
+
 export function findMemoryUserByIdentifier(identifier) {
   if (!identifier) return null;
   const clean = String(identifier).replace(/^@/, "").trim();
@@ -145,8 +158,6 @@ export function findMemoryUserByIdentifier(identifier) {
   for (const user of users.values()) {
     if (
       (user.username && user.username.toLowerCase() === lower) ||
-      (user.telegramUsername &&
-        user.telegramUsername.toLowerCase() === lower) ||
       (user.telegramId && String(user.telegramId) === clean)
     ) {
       return user;
@@ -161,10 +172,7 @@ export function findMemoryUsernameConflict(cleanUsername, excludeUserId) {
     if (excludeUserId && String(user._id) === String(excludeUserId)) {
       continue;
     }
-    if (
-      (user.username && user.username.toLowerCase() === lower) ||
-      (user.telegramUsername && user.telegramUsername.toLowerCase() === lower)
-    ) {
+    if (user.username && user.username.toLowerCase() === lower) {
       return user;
     }
   }
@@ -180,7 +188,6 @@ export function saveMemoryUser(userData) {
     solvedQuizzes: 0,
     bio: "",
     username: "",
-    telegramUsername: "",
     profilePic: "",
     isPro: false,
     proUntil: null,

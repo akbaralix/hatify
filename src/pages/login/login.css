@@ -100,6 +100,26 @@
   background-color: var(--bg-hover);
 }
 
+/* Google'ning rasmiy tugmasi (GIS iframe) — joy oldindan ajratiladi, sakrash bo'lmaydi */
+.google-signin-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  transition: opacity var(--transition-fast);
+}
+
+.google-signin-slot.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.google-signin-button {
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  justify-content: center;
+}
+
 .login-action button svg {
   font-size: 20px;
 }
