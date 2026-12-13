@@ -7,7 +7,7 @@
  */
 
 /** Sayt Telegram Mini App ichida ochilganmi (skript yuklanishidan oldin ham ishlaydi). */
-export function isTelegramEnvironment() {
+function isTelegramEnvironment() {
   if (typeof window === "undefined") return false;
   try {
     if (window.location.hash.includes("tgWebApp")) return true;

@@ -11,31 +11,31 @@ const shapeProps = {
   style: { filter: "drop-shadow(0 2px 0 rgba(0, 0, 0, 0.15))" },
 };
 
-export const TriangleShape = () => (
+const TriangleShape = () => (
   <svg {...shapeProps}>
     <path d="M16 3.5 30 28.5H2z" />
   </svg>
 );
 
-export const DiamondShape = () => (
+const DiamondShape = () => (
   <svg {...shapeProps}>
     <path d="M16 1.5 30.5 16 16 30.5 1.5 16z" />
   </svg>
 );
 
-export const CircleShape = () => (
+const CircleShape = () => (
   <svg {...shapeProps}>
     <circle cx="16" cy="16" r="14" />
   </svg>
 );
 
-export const SquareShape = () => (
+const SquareShape = () => (
   <svg {...shapeProps}>
     <rect x="3" y="3" width="26" height="26" />
   </svg>
 );
 
-export const KAHOOT = {
+const KAHOOT = {
   red: "#e21b3c",
   blue: "#1368ce",
   yellow: "#d89e00",

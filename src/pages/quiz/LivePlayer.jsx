@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import NextGameOffer from "./NextGameOffer.jsx";
 import confetti from "canvas-confetti";
 import { getFestiveConfettiOptions } from "../../season/newYear.js";
@@ -19,9 +20,7 @@ import {
 import {
   getAuthToken,
   getStoredAuthUser,
-  updateStoredAuthUserFields,
 } from "../../utils/authSession.js";
-import { parseStoredJson } from "../../utils/storageMigration.js";
 import {
   LIVE_PLAYER_STORAGE_KEY,
   clearResumableLivePlayer,
@@ -55,41 +54,18 @@ import {
 } from "./liveGameShared.js";
 import "./LivePlayer.css";
 
-// Serverdagi XP formulasi bilan bir xil — server xpEarned yubormaganda zaxira sifatida hisoblanadi
-const XP_CONFIG = {
-  PARTICIPATION_XP: 10,
-  SCORE_XP_PERCENT: 0.03,
-  RANK_BONUS: { 1: 20, 2: 10 },
-  MAX_XP_PER_GAME: 200,
-};
-
-function calculateQuizXp(score = 0, rank = null) {
-  const numScore = Math.max(0, Number(score) || 0);
-  const scoreXp = Math.floor(numScore * XP_CONFIG.SCORE_XP_PERCENT);
-  const rankBonus = XP_CONFIG.RANK_BONUS[rank] || 0;
-  const rawTotal = XP_CONFIG.PARTICIPATION_XP + scoreXp + rankBonus;
-  const total = Math.min(rawTotal, XP_CONFIG.MAX_XP_PER_GAME);
-
-  return {
-    participation: XP_CONFIG.PARTICIPATION_XP,
-    scoreXp,
-    rankBonus,
-    total,
-  };
-}
-
-const AWARDED_SESSIONS_KEY = "hatify_awarded_quiz_sessions";
-const MAX_AWARDED_SESSIONS = 50;
 const LEADERBOARD_PREVIEW_SIZE = 5;
 const PODIUM_SIZE = 3;
+// Server xato kodlari (gameSocket.js dagi JOIN_ERROR / ANSWER_ERROR). Matn emas, kod
+// solishtiriladi — xabar matni o'zgarsa ham mantiq buzilmaydi.
 // Bunday xatoda saqlangan o'yinchi sessiyasi yaroqsiz — qayta qo'shilish kerak
-const STALE_SESSION_ERROR_MARKERS = [
-  "topilmadi",
-  "yakunlangan",
-  "boshlangan",
-  "qulflangan",
-  "allaqachon band",
-];
+const STALE_SESSION_ERROR_CODES = new Set([
+  "SESSION_NOT_FOUND",
+  "GAME_ENDED",
+  "ROOM_LOCKED",
+]);
+/** Savol yopilgan: javobni qayta yuborib bo'lmaydi, tanlov ekranga qaytarilmaydi. */
+const QUESTION_CLOSED_ERROR_CODE = "QUESTION_CLOSED";
 
 function readSavedLivePlayer() {
   try {
@@ -125,20 +101,6 @@ function clearSavedLivePlayer() {
     // storage yopiq bo'lsa tozalash shart emas
   }
   clearResumableLivePlayer();
-}
-
-function readAwardedSessions() {
-  const parsed = parseStoredJson(localStorage.getItem(AWARDED_SESSIONS_KEY), []);
-  return Array.isArray(parsed) ? parsed : [];
-}
-
-/** Anti-farm: XP berilgan sessiyalar ro'yxatiga qo'shadi (eng yangisi boshida). */
-function markSessionAwarded(sid) {
-  const updated = [sid, ...readAwardedSessions().filter((s) => s !== sid)].slice(
-    0,
-    MAX_AWARDED_SESSIONS,
-  );
-  localStorage.setItem(AWARDED_SESSIONS_KEY, JSON.stringify(updated));
 }
 
 /** Natijalar jadvalida o'yinchining o'rni: avval ID bo'yicha, ID bo'lmasa ism bo'yicha. */
@@ -180,6 +142,7 @@ function FeedbackRankBox({ rank, totalPlayers, label }) {
 export default function LivePlayer() {
   const { pin: urlPin } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   // Join form state
   const [pin, setPin] = useState(() => {
@@ -640,7 +603,7 @@ export default function LivePlayer() {
           setJoinStep("name");
           return;
         }
-        if (STALE_SESSION_ERROR_MARKERS.some((marker) => msg.includes(marker))) {
+        if (STALE_SESSION_ERROR_CODES.has(data?.code)) {
           clearSavedLivePlayer();
           sessionInfoRef.current.playerId = null;
           sessionInfoRef.current.playerToken = null;
@@ -683,7 +646,7 @@ export default function LivePlayer() {
         if (data?.msg) {
           toast.warning(data.msg);
         }
-        if (!data?.msg?.includes("tugagan") && !data?.msg?.includes("Vaqt")) {
+        if (data?.code !== QUESTION_CLOSED_ERROR_CODE) {
           setSelectedOption(null);
           setPlayerState("question");
         }
@@ -791,59 +754,20 @@ export default function LivePlayer() {
             });
           }
 
-          // ===== XP TIZIMI & ANTI-FARM =====
-          // XP faqat yakunlangan o'yin uchun beriladi
-          const sid = String(
-            sessionInfoRef.current?.sessionId || sessionIdToUse || "",
-          );
-
-          // Anti-farm: sessiya ID bo'yicha takroriy XP olishdan himoyalash
-          let isAlreadyClaimed = false;
-          try {
-            isAlreadyClaimed = Boolean(sid) && readAwardedSessions().includes(sid);
-          } catch {
-            isAlreadyClaimed = false;
-          }
-
-          // Serverdan kelgan xpEarned ma'lumotini tekshirish
-          let xpData = me?.xpEarned;
-          if (xpData?.duplicate) {
-            isAlreadyClaimed = true;
-          }
-
-          if (!xpData || isAlreadyClaimed) {
-            const calculated = calculateQuizXp(finalScore, rank);
-            xpData = {
-              ...calculated,
-              total: isAlreadyClaimed ? 0 : calculated.total,
-              duplicate: isAlreadyClaimed,
-            };
-          }
-
-          setXpReward(xpData);
-
-          // Agar bu sessiyada hali XP berilmagan bo'lsa va takroriy bo'lmasa:
-          if (
-            !isAlreadyClaimed &&
-            !hasAwardedXpRef.current &&
-            xpData.total > 0
-          ) {
-            hasAwardedXpRef.current = true;
-            try {
-              // 1. Sessiyani saqlab qo'yish (Anti-farm ro'yxati)
-              if (sid) {
-                markSessionAwarded(sid);
-              }
-
-              // 2. Foydalanuvchi profiliga XP qo'shish
-              updateStoredAuthUserFields((parsedUser) => ({
-                ...parsedUser,
-                xp: (Number(parsedUser.xp) || 0) + xpData.total,
-                solvedQuizzes: (Number(parsedUser.solvedQuizzes) || 0) + 1,
-              }));
-            } catch (err) {
-              console.error("Foydalanuvchiga XP yozishda xatolik:", err);
+          // ===== XP =====
+          // XP ni faqat server hisoblaydi va beradi (anti-farm ham serverda). Mehmon o'yinchiga
+          // (guest) XP yozilmaydi — unga XP kartochkasi ko'rsatilmaydi.
+          const xpData = me?.xpEarned;
+          if (xpData && !xpData.guest) {
+            setXpReward(xpData);
+            if (!xpData.duplicate && xpData.total > 0 && !hasAwardedXpRef.current) {
+              hasAwardedXpRef.current = true;
+              // Profildagi XP va reyting serverdan qayta yuklansin
+              queryClient.invalidateQueries({ queryKey: ["userProfile"] });
+              queryClient.invalidateQueries({ queryKey: ["ratings"] });
             }
+          } else {
+            setXpReward(null);
           }
         }
       });
@@ -853,6 +777,7 @@ export default function LivePlayer() {
       clearQuestionTimer,
       startSyncedTimer,
       getLoggedInUser,
+      queryClient,
       showQuestion,
       resetCountdown,
       stopCountdown,

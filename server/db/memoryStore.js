@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { deriveGameMode } from "../utils/quizRules.js";
 import { buildQuizAuthor } from "../utils/userFormat.js";
 import { ACTIVE_SESSION_STATUSES, DAY_MS, MINUTE_MS } from "../config/constants.js";
+import { OTP_RETENTION_SEC } from "./OTP/otp.js";
 
 // In-memory fallback store used only when MongoDB is disconnected (readyState !== 1)
 const otpSessions = new Map();
@@ -14,11 +15,16 @@ export function generateMemoryId() {
   return crypto.randomBytes(12).toString("hex");
 }
 
-// Periodically purge expired in-memory OTP sessions
+// Muddati o'tgan OTP sessiyalari bazadagidek saqlash muddatidan keyin o'chiriladi
+// (aks holda admin statistikasi faqat oxirgi daqiqalarni ko'rsatadi)
+const OTP_RETENTION_MS = OTP_RETENTION_SEC * 1000;
 setInterval(() => {
   const now = Date.now();
   for (const [token, session] of otpSessions.entries()) {
-    if (session.expiresAt && new Date(session.expiresAt).getTime() <= now) {
+    if (
+      session.expiresAt &&
+      new Date(session.expiresAt).getTime() + OTP_RETENTION_MS <= now
+    ) {
       otpSessions.delete(token);
     }
   }
@@ -35,7 +41,6 @@ export function createMemoryOtpSession({
   const session = {
     _id: generateMemoryId(),
     token,
-    tokenHash: null,
     secretHash,
     pendingTelegramId: null,
     requestDevice,
@@ -64,18 +69,6 @@ export function findMemoryOtpById(id) {
   if (!id) return null;
   for (const session of otpSessions.values()) {
     if (session._id === id) return session;
-  }
-  return null;
-}
-
-export function findMemoryOtpByTokenOrHash(param) {
-  if (!param) return null;
-  const direct = otpSessions.get(param);
-  if (direct) return direct;
-  for (const session of otpSessions.values()) {
-    if (session.tokenHash && session.tokenHash === param) {
-      return session;
-    }
   }
   return null;
 }
@@ -259,7 +252,6 @@ export function createMemoryQuiz({
     gameMode: derivedMode,
     questionCount: questionCount ?? mappedQuestions.length,
     questions: mappedQuestions,
-    isOfficial: false,
     isPublic: isPublic !== false,
     playCount: 0,
     createdAt: now,
@@ -272,7 +264,7 @@ export function createMemoryQuiz({
 export function findMemoryQuizzesByHost(hostId) {
   const target = String(hostId);
   return Array.from(quizzes.values())
-    .filter((q) => String(q.host) === target && !q.isOfficial)
+    .filter((q) => String(q.host) === target)
     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
     .map(({ questions: _q, ...rest }) => ({
       ...rest,
@@ -310,7 +302,7 @@ export function updateMemoryQuizByIdAndHost(id, hostId, updates) {
 
 export function toggleMemoryQuizVisibility(id, hostId, nextPublic) {
   const q = findMemoryQuizByIdAndHost(id, hostId);
-  if (!q || q.isOfficial) return null;
+  if (!q) return null;
   q.isPublic =
     typeof nextPublic === "boolean" ? nextPublic : q.isPublic === false;
   q.updatedAt = new Date();
@@ -319,7 +311,7 @@ export function toggleMemoryQuizVisibility(id, hostId, nextPublic) {
 
 export function listPublicMemoryQuizzes() {
   return Array.from(quizzes.values())
-    .filter((q) => q.isPublic !== false && !q.isOfficial)
+    .filter((q) => q.isPublic !== false)
     .sort((a, b) => {
       const playDiff = (b.playCount || 0) - (a.playCount || 0);
       if (playDiff !== 0) return playDiff;
@@ -328,7 +320,6 @@ export function listPublicMemoryQuizzes() {
     .map(({ questions: _q, ...rest }) => ({
       ...rest,
       isPublic: true,
-      isOfficial: false,
       gameMode: rest.gameMode || "quiz",
       questionCount: rest.questionCount ?? (_q ? _q.length : 0),
       author: buildQuizAuthor(findMemoryUserById(rest.host), rest.host),

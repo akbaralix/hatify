@@ -72,18 +72,11 @@ import {
 
 import userPic from "../../assets/images/avatars/user.jpg";
 
-const SAFE_IMAGE_DATA_URL_RE =
-  /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
-
 const formatAvatarUrl = (pic) => {
   if (!pic || typeof pic !== "string") return userPic;
   const trimmed = pic.trim();
   if (!trimmed) return userPic;
-  if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
-    SAFE_IMAGE_DATA_URL_RE.test(trimmed)
-  ) {
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
     return trimmed;
   }
   if (trimmed.startsWith("/") && !trimmed.startsWith("//")) {
@@ -106,12 +99,12 @@ const formatShortDate = (date) => new Date(date).toLocaleDateString("uz-UZ");
 /** Saqlangan Baraban o'yinlari ro'yxati (eski versiyalarda faqat faol o'yin saqlangan). */
 function loadSavedBarabanGames() {
   try {
-    const parsedList = parseStoredJson(
-      localStorage.getItem(BARABAN_LIST_KEY),
-      [],
-    );
+    const rawList = localStorage.getItem(BARABAN_LIST_KEY);
+    const parsedList = parseStoredJson(rawList, []);
     const savedList = Array.isArray(parsedList) ? parsedList : [];
-    if (savedList.length === 0) {
+    // Ro'yxat kaliti umuman yo'q bo'lsagina (ro'yxat bo'lmagan eski versiya) faol o'yindan tiklanadi.
+    // Bo'sh ro'yxat — foydalanuvchi hammasini o'chirgan, o'chirilgan o'yin qaytib chiqmasin.
+    if (rawList === null) {
       const parsed = parseStoredJson(
         localStorage.getItem(ACTIVE_BARABAN_KEY),
         null,
@@ -408,6 +401,11 @@ function Profil() {
     if (type === "baraban") {
       try {
         removeStorageKeys([getBarabanStorageKey(id)]);
+        // Faol (oxirgi ochilgan) o'yin shu bo'lsa — u ham o'chiriladi, aks holda qayta ko'rinadi
+        const active = parseStoredJson(localStorage.getItem(ACTIVE_BARABAN_KEY), null);
+        if (active && String(active.id) === String(id)) {
+          removeStorageKeys([ACTIVE_BARABAN_KEY]);
+        }
         const updated = barabanGames.filter((g) => g.id !== id);
         localStorage.setItem(BARABAN_LIST_KEY, JSON.stringify(updated));
         setBarabanGames(updated);

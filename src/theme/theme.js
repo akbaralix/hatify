@@ -13,8 +13,8 @@ import { prefersReducedMotion } from "../utils/motion.js";
  * skript data-theme atributini React yuklanishidan oldin o'rnatadi.
  */
 
-export const THEME_STORAGE_KEY = "hatify_theme";
-export const THEME_PREFERENCES = ["system", "light", "dark"];
+const THEME_STORAGE_KEY = "hatify_theme";
+const THEME_PREFERENCES = ["system", "light", "dark"];
 
 const META_THEME_COLORS = { light: "#ffffff", dark: "#212121" };
 const DARK_QUERY = "(prefers-color-scheme: dark)";
@@ -93,7 +93,7 @@ function withThemeTransition(fn) {
   fn();
 }
 
-export function setThemePreference(preference) {
+function setThemePreference(preference) {
   withThemeTransition(() => applyPreference(preference));
 }
 
@@ -109,7 +109,7 @@ function applyPreference(preference) {
 }
 
 /** system → light → dark → system ketma-ketligida almashtiradi. */
-export function cycleThemePreference() {
+function cycleThemePreference() {
   const idx = THEME_PREFERENCES.indexOf(state.preference);
   setThemePreference(THEME_PREFERENCES[(idx + 1) % THEME_PREFERENCES.length]);
 }

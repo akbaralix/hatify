@@ -44,6 +44,7 @@ import {
 } from "../../api/slideApi.js";
 import {
   getAuthToken,
+  getCurrentUserId,
   getStoredAuthUser,
   subscribeAuthToken,
   updateStoredAuthUserFields,
@@ -234,7 +235,8 @@ const SLIDE_COUNT_OPTIONS = [
 
 function SlaydYaratish() {
   const navigate = useNavigate();
-  const [initialDraft] = useState(() => readSavedSlideDraft());
+  // Qoralama faqat uni yaratgan foydalanuvchiga tiklanadi (umumiy qurilmada boshqa akkaunt ko'rmasin)
+  const [initialDraft] = useState(() => readSavedSlideDraft(getCurrentUserId()));
   const [slaydText, setSlaydText] = useState(
     () => initialDraft?.slaydText || "",
   );
@@ -284,6 +286,9 @@ function SlaydYaratish() {
       : null,
   );
   const saveTimerRef = useRef(null);
+  // Yangi taqdimotning birinchi saqlanishi (create) davom etayotgan bo'lsa — uning natijasi (ID).
+  // Shu vaqtda kelgan keyingi autosave ikkinchi nusxa yaratmasdan, shu ID ni yangilaydi.
+  const pendingCreateRef = useRef(null);
   const imageSearchCacheRef = useRef(new Map());
 
   useEffect(() => {
@@ -371,6 +376,7 @@ function SlaydYaratish() {
       localStorage.setItem(
         DRAFT_KEY,
         JSON.stringify({
+          ownerId: getCurrentUserId(),
           deckId: activeDeckId,
           slides,
           slaydText,
@@ -406,16 +412,28 @@ function SlaydYaratish() {
           themeId: themeIdToSave || DEFAULT_THEME_ID,
           slides: serialized,
         };
-        if (deckIdToUpdate) {
-          const res = await updateSlideDeck(deckIdToUpdate, payload);
+        let targetId = deckIdToUpdate;
+        if (!targetId && pendingCreateRef.current) {
+          targetId = await pendingCreateRef.current;
+        }
+        if (targetId) {
+          const res = await updateSlideDeck(targetId, payload);
           lastSyncedSignatureRef.current = nextSignature;
           setSaveStatus("saved");
-          return res?.deck?._id || deckIdToUpdate;
+          return res?.deck?._id || targetId;
         }
-        const res = await createSlideDeck(payload);
-        const createdId = res?.deck?._id || null;
-        if (createdId) {
-          setActiveDeckId(createdId);
+        const createPromise = createSlideDeck(payload).then(
+          (res) => res?.deck?._id || null,
+        );
+        pendingCreateRef.current = createPromise;
+        let createdId = null;
+        try {
+          createdId = await createPromise;
+        } finally {
+          // Kutish davomida foydalanuvchi boshqa taqdimotga o'tgan bo'lsa, ID unga yozilmaydi
+          const stillCurrent = pendingCreateRef.current === createPromise;
+          if (stillCurrent) pendingCreateRef.current = null;
+          if (stillCurrent && createdId) setActiveDeckId(createdId);
         }
         lastSyncedSignatureRef.current = nextSignature;
         setSaveStatus("saved");
@@ -515,6 +533,7 @@ function SlaydYaratish() {
           currentTheme.id,
           serializeSlidesForDb(normalized),
         );
+        pendingCreateRef.current = null;
         setActiveDeckId(null);
         setSlides(normalized);
         setActiveSlideIndex(0);
@@ -752,6 +771,7 @@ function SlaydYaratish() {
     }
     removeStorageKeys([DRAFT_KEY]);
     lastSyncedSignatureRef.current = null;
+    pendingCreateRef.current = null;
     setActiveDeckId(null);
     setSaveStatus("idle");
     setSlides(null);
@@ -777,6 +797,7 @@ function SlaydYaratish() {
         theme.id,
         serializeSlidesForDb(hydrated),
       );
+      pendingCreateRef.current = null;
       setActiveDeckId(deck._id);
       setSlaydText(deck.title || "");
       setCurrentTheme(theme);

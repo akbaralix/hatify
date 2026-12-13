@@ -1,7 +1,7 @@
 const NETWORK_ERROR_MSG_RE =
   /failed to fetch|networkerror|load failed|fetch failed|network request failed|err_connection|econnrefused/i;
 
-export function isOfflineOrNetworkError(error) {
+function isOfflineOrNetworkError(error) {
   if (!error) return false;
   if (error.offline || error?.data?.offline) return true;
   if (error.status === 503) return true;

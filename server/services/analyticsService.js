@@ -104,6 +104,10 @@ const cleanupInterval = setInterval(() => {
     }
   }
 
+  for (const [uid, writtenAt] of lastActiveWrittenAt) {
+    if (now - writtenAt > LAST_ACTIVE_WRITE_INTERVAL_MS) lastActiveWrittenAt.delete(uid);
+  }
+
   for (const [uid, cached] of userSummaryCache.entries()) {
     if (now - (cached?.fetchedAt || 0) > USER_SUMMARY_MAX_AGE_MS) {
       userSummaryCache.delete(uid);
@@ -148,9 +152,20 @@ function canUpdateUserInDb(userId) {
   return Boolean(userId) && isDbConnected() && mongoose.Types.ObjectId.isValid(userId);
 }
 
-/** Foydalanuvchining oxirgi faollik vaqtini fonda yangilaydi (javobni kutmaydi). */
+/** Bir foydalanuvchining oxirgi faolligi shundan tez-tez bazaga yozilmaydi. */
+const LAST_ACTIVE_WRITE_INTERVAL_MS = MINUTE_MS;
+const lastActiveWrittenAt = new Map();
+
+/**
+ * Foydalanuvchining oxirgi faollik vaqtini fonda yangilaydi (javobni kutmaydi).
+ * Har so'rov/ulanishda emas — foydalanuvchi boshiga daqiqasiga ko'pi bilan bir marta.
+ */
 function touchUserLastActive(userId, at = new Date()) {
   if (!canUpdateUserInDb(userId)) return;
+  const key = String(userId);
+  const nowMs = at.getTime();
+  if (nowMs - (lastActiveWrittenAt.get(key) || 0) < LAST_ACTIVE_WRITE_INTERVAL_MS) return;
+  lastActiveWrittenAt.set(key, nowMs);
   User.updateOne({ _id: userId }, { lastActiveAt: at }).catch(() => {});
 }
 
@@ -171,7 +186,7 @@ function sanitizePath(raw) {
   return trimmed.slice(0, 120);
 }
 
-export function getPageLabel(path = "/") {
+function getPageLabel(path = "/") {
   const p = String(path || "/").toLowerCase();
   if (p === "/" || p === "") return "Asosiy sahifa";
   if (p.startsWith("/ommaviy")) return "Ommaviy viktorinalar";
@@ -384,7 +399,13 @@ export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
     // In-memory active tracker yangilash
     touchRecentClient({ userId, ipHash });
 
-    // In-memory visit log (MongoDB offline bo'lganda ham aniq hisob yuritish uchun)
+    if (isDbConnected()) {
+      touchUserLastActive(userId, now);
+      recordVisitInDb({ todayStr, ipHash, device, path, userId, now });
+      return;
+    }
+
+    // Baza ulanmagan holat uchun xotiradagi tashriflar jurnali (statistika shundan hisoblanadi)
     let dayMap = memoryVisitsByDate.get(todayStr);
     if (!dayMap) {
       dayMap = new Map();
@@ -401,35 +422,64 @@ export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
       device,
       lastSeenAt: now,
     });
-
-    if (!isDbConnected()) {
-      return;
-    }
-
-    touchUserLastActive(userId, now);
-
-    // Bazaga asinxron upsert (kutmasdan orqa fonda bajariladi)
-    VisitLog.findOneAndUpdate(
-      { date: todayStr, ipHash },
-      {
-        $inc: { hits: 1 },
-        $set: {
-          lastSeenAt: now,
-          device,
-          path,
-          ...(canUpdateUserInDb(userId) ? { userId } : {}),
-        },
-      },
-      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
-    ).catch((err) => {
-      if (err.code !== 11000) {
-        console.error("VisitLog upsert xatosi:", err.message);
-      }
-    });
   } catch {
     // Analytics xatosi asosiy so'rovga xalal bermasligi kerak
   }
 }
+
+/**
+ * Tashriflar har so'rovda emas, xotirada yig'ilib VISIT_FLUSH_INTERVAL_MS da bir marta
+ * bitta bulkWrite bilan yoziladi (yuklama ostida har so'rovga upsert CPU va bazani band qilardi).
+ * Kalit: "kun|ipHash" — natija avvalgidek: kun/IP boshiga bitta yozuv, hits yig'indisi.
+ */
+const VISIT_FLUSH_INTERVAL_MS = 10 * 1000;
+const pendingVisits = new Map();
+
+function recordVisitInDb({ todayStr, ipHash, device, path, userId, now }) {
+  const key = `${todayStr}|${ipHash}`;
+  const prev = pendingVisits.get(key);
+  pendingVisits.set(key, {
+    date: todayStr,
+    ipHash,
+    hits: (prev?.hits || 0) + 1,
+    device,
+    path,
+    userId: canUpdateUserInDb(userId) ? userId : prev?.userId || null,
+    lastSeenAt: now,
+  });
+}
+
+/** Yig'ilgan tashriflarni bazaga yozadi (server to'xtashida ham chaqiriladi). */
+export async function flushPendingVisits() {
+  if (pendingVisits.size === 0 || !isDbConnected()) return;
+  const batch = [...pendingVisits.values()];
+  pendingVisits.clear();
+  const ops = batch.map((v) => ({
+    updateOne: {
+      filter: { date: v.date, ipHash: v.ipHash },
+      update: {
+        $inc: { hits: v.hits },
+        $set: {
+          lastSeenAt: v.lastSeenAt,
+          device: v.device,
+          path: v.path,
+          ...(v.userId ? { userId: v.userId } : {}),
+        },
+      },
+      upsert: true,
+    },
+  }));
+  try {
+    await VisitLog.bulkWrite(ops, { ordered: false });
+  } catch (err) {
+    if (err?.code !== 11000) console.error("VisitLog bulkWrite xatosi:", err.message);
+  }
+}
+
+const visitFlushTimer = setInterval(() => {
+  flushPendingVisits().catch(() => {});
+}, VISIT_FLUSH_INTERVAL_MS);
+visitFlushTimer.unref?.();
 
 // Real-vaqt onlayn statistikasi
 export function getOnlineStats() {
@@ -764,7 +814,7 @@ export async function getUserStats() {
         },
       },
     ]),
-    User.find({}, "firstName lastName username xp rank studyPlace isPro proUntil")
+    User.find({}, "firstName lastName username xp studyPlace isPro proUntil")
       .sort({ xp: -1 })
       .limit(TOP_LIST_SIZE)
       .lean(),
@@ -885,7 +935,6 @@ export async function getQuizStats() {
       topQuizzes: [...allQuizzes]
         .sort((a, b) => (b.playCount || 0) - (a.playCount || 0))
         .slice(0, TOP_LIST_SIZE),
-      recentQuizzes: allQuizzes.slice(0, 3),
     };
   }
 
@@ -897,7 +946,6 @@ export async function getQuizStats() {
     totalSessions,
     activeSessions,
     topQuizzes,
-    recentQuizzes,
   ] = await Promise.all([
     QuizGame.countDocuments(),
     QuizGame.countDocuments({ isPublic: true }),
@@ -919,11 +967,6 @@ export async function getQuizStats() {
       .sort({ playCount: -1 })
       .limit(TOP_LIST_SIZE)
       .lean(),
-    QuizGame.find({}, "title host createdAt")
-      .populate("host", "firstName lastName")
-      .sort({ createdAt: -1 })
-      .limit(3)
-      .lean(),
   ]);
 
   return {
@@ -935,7 +978,6 @@ export async function getQuizStats() {
     totalSessions,
     activeSessions,
     topQuizzes,
-    recentQuizzes,
   };
 }
 

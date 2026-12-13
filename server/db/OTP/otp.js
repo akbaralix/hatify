@@ -8,10 +8,6 @@ const loginSessionSchema = new mongoose.Schema(
       unique: true,
       index: true,
     },
-    tokenHash: {
-      type: String,
-      index: true,
-    },
     // Brauzerdagi maxfiy kalitning SHA-256 xeshi. Havoladagi token yolg'iz o'zi
     // login natijasini olish uchun yetmaydi — kalit faqat sessiyani boshlagan brauzerda bo'ladi.
     secretHash: {
@@ -72,11 +68,20 @@ const loginSessionSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    // Indekslar db.js dagi migrateOtpIndexes orqali yaratiladi: eski TTL indeksini
+    // (expireAfterSeconds: 0) avval o'zgartirish kerak, aks holda avtomatik yaratish to'qnashadi
+    autoIndex: false,
   },
 );
 
-// Auto-delete expired sessions from MongoDB
-loginSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+/**
+ * Muddati o'tgan login sessiyalari darhol emas, shuncha vaqtdan keyin o'chiriladi —
+ * admin paneldagi OTP statistikasi (jami, muddati o'tgan, 30 kunlik) shu davr uchun hisoblanadi.
+ * Login mantiqi TTL ga tayanmaydi: har bir tekshiruv expiresAt ni o'zi solishtiradi.
+ */
+export const OTP_RETENTION_SEC = 30 * 24 * 60 * 60;
+
+loginSessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: OTP_RETENTION_SEC });
 
 const OTP = mongoose.model("OTP", loginSessionSchema);
 export default OTP;

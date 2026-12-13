@@ -59,7 +59,6 @@ const NOTIF_REFETCH_MS = 2 * 60 * 1000;
 const EMPTY_NOTIFICATIONS = { notifications: [], seenAt: null };
 
 // "O'qilgan" holati endi bazada saqlanadi — eski brauzer kaliti tozalanadi
-removeStorageKeys(["hatify_notif_seen_at"]);
 
 function toMs(iso) {
   const ms = Date.parse(iso || "");

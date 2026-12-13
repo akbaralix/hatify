@@ -232,7 +232,7 @@ export function getCurrentUserId() {
     const token = getAuthToken();
     if (token && token.includes(".")) {
       const payload = decodeJwtPayload(token);
-      const uid = payload?.userId || payload?.id || payload?._id;
+      const uid = payload?.userId;
       if (uid) return String(uid);
     }
     const u = getStoredAuthUser(null);

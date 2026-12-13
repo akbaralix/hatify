@@ -33,7 +33,7 @@ import {
   parseNotificationInput,
 } from "../services/notificationService.js";
 
-export const ADMIN_BUTTON_LABELS = {
+const ADMIN_BUTTON_LABELS = {
   OVERVIEW: "📊 Bosh Panel",
   TRAFFIC: "🟢 Onlayn & Tashrif",
   USERS: "👥 Foydalanuvchilar",
@@ -174,7 +174,7 @@ export async function renderOverviewMessage() {
 }
 
 // 2. Foydalanuvchilar batafsil tahlili
-export async function renderUsersMessage() {
+async function renderUsersMessage() {
   const users = await getUserStats();
   const time = formatTashkentTime();
 
@@ -218,7 +218,7 @@ export async function renderUsersMessage() {
 }
 
 // 3. Quizlar va o'yinlar batafsil tahlili
-export async function renderQuizzesMessage() {
+async function renderQuizzesMessage() {
   const [quizzes, activity] = await Promise.all([
     getQuizStats(),
     getGameActivityStats(),
@@ -266,14 +266,15 @@ export async function renderQuizzesMessage() {
 }
 
 // 4. OTP va Login batafsil tahlili
-export async function renderOtpMessage() {
+async function renderOtpMessage() {
   const otp = await getOtpStats();
   const time = formatTashkentTime();
 
   let text = `🔐 <b>OTP VA KIRISH SESSIYALARI</b>\n`;
   text += `${SECTION_DIVIDER}\n\n`;
 
-  text += `📊 <b>Sessiyalar tahlili</b>\n`;
+  // Login sessiyalari muddati o'tgach 30 kun saqlanadi, so'ng bazadan o'chiriladi
+  text += `📊 <b>Sessiyalar tahlili</b> <i>(oxirgi ~30 kun)</i>\n`;
   text += `├ 📬 <b>Jami login havolalari:</b> <code>${formatNum(otp.totalOtps)}</code> ta\n`;
   text += `├ ✅ <b>Telegramda tasdiqlangan:</b> <code>${formatNum(otp.verifiedOtps)}</code> ta\n`;
   text += `├ 🚀 <b>Saytga to'liq kirgan:</b> <code>${formatNum(otp.claimedOtps)}</code> ta\n`;
@@ -291,7 +292,7 @@ export async function renderOtpMessage() {
 }
 
 // 5. Tashriflar va Onlayn odamlar (Traffic & Online)
-export async function renderTrafficMessage() {
+async function renderTrafficMessage() {
   const [online, traffic] = await Promise.all([
     getOnlineStats(),
     getTrafficStats(),
@@ -347,7 +348,7 @@ export async function renderTrafficMessage() {
 }
 
 // 6. Server va texnik ko'rsatkichlar
-export async function renderServerMessage() {
+async function renderServerMessage() {
   const server = getServerStats();
 
   let text = `🖥 <b>SERVER VA TIZIM HOLATI</b>\n`;

@@ -86,9 +86,11 @@ import "./LiveHost.css";
 
 const HOST_BG_STORAGE_KEY = "hatify_host_bg_theme";
 const WAIT_MUSIC_TRACKS = 3;
-const AUTO_NEXT_DELAY_MS = 3000;
+// Tugmadagi sanoq va haqiqiy o'tish bitta qiymatdan olinadi — sanoq 0 ga yetganda o'tiladi
 const AUTO_NEXT_COUNTDOWN_SEC = 4;
+const AUTO_NEXT_DELAY_MS = AUTO_NEXT_COUNTDOWN_SEC * 1000;
 const END_GAME_SOCKET_TIMEOUT_MS = 1800;
+const LOCK_ACK_TIMEOUT_MS = 5000;
 const CONFETTI_DURATION_MS = 3500;
 const CONFETTI_COLORS = ["#6161ff", "#ffffff", "#fdab3d", "#ff7575", "#00c875"];
 const LEADERBOARD_ROW_STAGGER_SEC = 0.1;
@@ -1119,19 +1121,37 @@ function LiveHostScreen() {
     );
   }, [hideTextOnPlayers, socket, sessionId, gameState]);
 
+  // Boshqa sozlamalar kabi: UI darhol o'zgaradi, server rad etsa yoki javob bermasa qaytariladi
   const handleToggleRoomLock = useCallback(() => {
-    if (gameState === "ended") return;
-    const nextLocked = !isRoomLocked;
-    setIsRoomLocked(nextLocked);
-    if (socket?.connected && sessionId) {
-      socket.emit("host:toggle-lock", { sessionId, locked: nextLocked });
+    const activeSocket = socketRef.current || socket;
+    if (!sessionId || gameState === "ended") return;
+    if (!activeSocket?.connected) {
+      toast.warning("Server bilan aloqa tiklanmoqda, biroz kuting...");
+      activeSocket?.connect();
+      return;
     }
-    toast.info(
-      nextLocked
-        ? "Xona qulflandi — yangi o'yinchilar kira olmaydi"
-        : "Xona ochildi — yangi o'yinchilar qo'shila oladi",
-      { autoClose: 2200 },
-    );
+
+    const prevLocked = isRoomLocked;
+    const nextLocked = !prevLocked;
+    setIsRoomLocked(nextLocked);
+
+    activeSocket
+      .timeout(LOCK_ACK_TIMEOUT_MS)
+      .emit("host:toggle-lock", { sessionId, locked: nextLocked }, (err, ack) => {
+        if (err || !ack?.ok) {
+          setIsRoomLocked(prevLocked);
+          toast.error(ack?.msg || "Xona holatini o'zgartirib bo'lmadi.");
+          return;
+        }
+        const confirmed = typeof ack.isLocked === "boolean" ? ack.isLocked : nextLocked;
+        setIsRoomLocked(confirmed);
+        toast.info(
+          confirmed
+            ? "Xona qulflandi — yangi o'yinchilar kira olmaydi"
+            : "Xona ochildi — yangi o'yinchilar qo'shila oladi",
+          { autoClose: 2200 },
+        );
+      });
   }, [gameState, isRoomLocked, socket, sessionId]);
 
   const handleSelectBackground = useCallback(
