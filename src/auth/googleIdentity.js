@@ -1,16 +1,18 @@
 /**
- * Google Identity Services (GIS): "Google orqali kirish" tugmasi.
- * Skript faqat login sahifasi ochilganda va Client ID sozlangan bo'lsa yuklanadi.
+ * Google Identity Services (GIS): o'z dizaynimizdagi "Google orqali kirish" tugmasi uchun
+ * OAuth popup (token client). Tugma bosilganda Google oynasi ochiladi va access token
+ * qaytadi — server uni Google'da tekshiradi.
  */
 
 const GSI_SRC = "https://accounts.google.com/gsi/client";
 const LOAD_TIMEOUT_MS = 15000;
+const SCOPES = "openid email profile";
 
 let scriptPromise = null;
 
-/** GIS skriptini bir marta yuklaydi va window.google.accounts.id ni qaytaradi. */
-export function loadGoogleIdentity() {
-  if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
+/** GIS skriptini bir marta yuklaydi va window.google.accounts.oauth2 ni qaytaradi. */
+export function loadGoogleOAuth() {
+  if (window.google?.accounts?.oauth2) return Promise.resolve(window.google.accounts.oauth2);
   if (scriptPromise) return scriptPromise;
 
   scriptPromise = new Promise((resolve, reject) => {
@@ -29,7 +31,7 @@ export function loadGoogleIdentity() {
 
     script.onload = () => {
       clearTimeout(timer);
-      if (window.google?.accounts?.id) resolve(window.google.accounts.id);
+      if (window.google?.accounts?.oauth2) resolve(window.google.accounts.oauth2);
       else fail(new Error("Google skripti yuklanmadi"));
     };
     script.onerror = () => fail(new Error("Google skripti yuklanmadi"));
@@ -38,29 +40,18 @@ export function loadGoogleIdentity() {
   return scriptPromise;
 }
 
-let initializedClientId = "";
-let credentialListener = null;
-
 /**
- * GIS ni bir marta sozlaydi. Google sahifada faqat bitta callback saqlaydi,
- * shuning uchun javob joriy tinglovchiga (oxirgi ochilgan login sahifasi) uzatiladi.
+ * Token client yaratadi. onToken(accessToken) — foydalanuvchi ruxsat berganda,
+ * onError(type) — oyna yopilganda yoki ochilmaganda (popup_closed, popup_failed_to_open...).
  */
-export function initGoogleIdentity(gis, clientId, onCredential) {
-  credentialListener = onCredential;
-  if (initializedClientId === clientId) return;
-  gis.initialize({
+export function createGoogleTokenClient(oauth2, clientId, { onToken, onError }) {
+  return oauth2.initTokenClient({
     client_id: clientId,
+    scope: SCOPES,
     callback: (response) => {
-      if (response?.credential) credentialListener?.(response.credential);
+      if (response?.access_token) onToken(response.access_token);
+      else onError?.(response?.error || "unknown");
     },
-    ux_mode: "popup",
-    auto_select: false,
-    cancel_on_tap_outside: true,
-    itp_support: true,
+    error_callback: (err) => onError?.(err?.type || "unknown"),
   });
-  initializedClientId = clientId;
-}
-
-export function clearGoogleCredentialListener(listener) {
-  if (credentialListener === listener) credentialListener = null;
 }

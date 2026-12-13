@@ -65,7 +65,7 @@ export async function registerTelegramUser({
 }
 
 /**
- * Google: server sozlagan Client ID (bo'sh bo'lsa Google orqali kirish o'chiq)
+ * Google: server sozlagan Client ID (Google oynasini ochish uchun)
  */
 export async function getGoogleAuthConfig() {
   return await apiClient("/api/auth/google/config", {
@@ -75,14 +75,14 @@ export async function getGoogleAuthConfig() {
 }
 
 /**
- * Google orqali kirish. credential — Google bergan ID token, server uni tekshiradi.
+ * Google orqali kirish. accessToken — Google oynasi bergan token, server uni Google'da tekshiradi.
  * Yangi foydalanuvchi bo'lsa { isNewUser, token, secret, googleData } qaytadi.
  */
-export async function loginWithGoogle(credential) {
+export async function loginWithGoogle(accessToken) {
   return await apiClient("/api/auth/google", {
     method: "POST",
     cache: "no-store",
-    body: JSON.stringify({ credential }),
+    body: JSON.stringify({ accessToken }),
   });
 }
 

@@ -328,14 +328,14 @@ function Login() {
     scheduleNext(POLL_FIRST_DELAY_MS);
   };
 
-  // Google orqali kirish: Google bergan ID token serverda tekshiriladi
-  const handleGoogleCredential = async (credential) => {
+  // Google orqali kirish: Google oynasi bergan access token serverda tekshiriladi
+  const handleGoogleAccessToken = async (accessToken) => {
     if (loading) return;
     stopPolling();
     setStepTelegram(false);
     setLoading(true);
     try {
-      const res = await loginWithGoogle(credential);
+      const res = await loginWithGoogle(accessToken);
       if (res?.success && !res.isNewUser && res.token) {
         setAuthSession(res.token, res.user);
         toast.success(`Xush kelibsiz! ${res.user?.firstName || "Foydalanuvchi"} 🎉`);
@@ -484,8 +484,7 @@ function Login() {
           </button>
 
           <GoogleSignInButton
-            onCredential={handleGoogleCredential}
-            isDark={isDark}
+            onAccessToken={handleGoogleAccessToken}
             disabled={loading}
           />
         </div>
