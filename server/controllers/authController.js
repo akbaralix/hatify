@@ -723,13 +723,6 @@ export const calculateUserRank = async (user) => {
 export const getMe = async (req, res) => {
   try {
     const user = req.user;
-    if (!user) {
-      return res.status(401).json({
-        success: false,
-        message: "Avtorizatsiyadan o'tilmagan.",
-      });
-    }
-
     const rank = await calculateUserRank(user);
     const userObj = sanitizeSelfUser(user, rank);
 
@@ -854,7 +847,7 @@ export const updateProfile = async (req, res) => {
 // 5.1 Username mavjudligini real vaqtda tekshirish
 export const checkUsernameAvailability = async (req, res) => {
   try {
-    const rawUsername = req.params.username || req.query.username || "";
+    const rawUsername = req.params.username || "";
     if (typeof rawUsername !== "string") {
       return res.status(400).json({
         success: false,
@@ -962,7 +955,6 @@ export const getUserProfileById = async (req, res) => {
     userObj.createdGamesCount = isDbConnected()
       ? await QuizGame.countDocuments({
           host: user._id,
-          isOfficial: { $ne: true },
           ...(isOwner ? {} : { isPublic: true }),
         })
       : findMemoryQuizzesByHost(user._id).filter(

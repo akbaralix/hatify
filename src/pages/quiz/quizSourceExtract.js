@@ -9,7 +9,7 @@
  */
 
 export const MAX_SOURCE_TEXT_CHARS = 60000;
-export const MAX_PDF_BYTES = 8 * 1024 * 1024;
+const MAX_PDF_BYTES = 8 * 1024 * 1024;
 const MAX_PPTX_BYTES = 50 * 1024 * 1024;
 const MIN_SOURCE_TEXT_CHARS = 80;
 

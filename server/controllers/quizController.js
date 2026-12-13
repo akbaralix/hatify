@@ -24,6 +24,7 @@ import {
   endGameByHost,
   linkNextGameSession,
 } from "../socket/gameSocket.js";
+import { discardLiveSession } from "../socket/liveSessionStore.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
 import {
   clampQuestionPoints,
@@ -200,7 +201,7 @@ export async function createQuizGame(req, res) {
 export async function getMyQuizGames(req, res) {
   try {
     const games = isDbConnected()
-      ? await QuizGame.find({ host: req.user._id, isOfficial: { $ne: true } })
+      ? await QuizGame.find({ host: req.user._id })
           .sort({ createdAt: -1 })
           .select("-questions")
       : findMemoryQuizzesByHost(req.user._id);
@@ -270,7 +271,6 @@ export async function deleteQuizGame(req, res) {
       ? await QuizGame.findOneAndDelete({
           _id: req.params.id,
           host: req.user._id,
-          isOfficial: { $ne: true },
         })
       : deleteMemoryQuizByIdAndHost(req.params.id, req.user._id);
     if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
@@ -296,7 +296,6 @@ export async function toggleQuizVisibility(req, res) {
       const existing = await QuizGame.findOne({
         _id: req.params.id,
         host: req.user._id,
-        isOfficial: { $ne: true },
       }).select("_id isPublic");
       if (!existing) {
         return res.status(404).json({ error: QUIZ_NOT_FOUND });
@@ -306,7 +305,7 @@ export async function toggleQuizVisibility(req, res) {
           ? requestedPublic
           : existing.isPublic === false;
       const updated = await QuizGame.findOneAndUpdate(
-        { _id: req.params.id, host: req.user._id, isOfficial: { $ne: true } },
+        { _id: req.params.id, host: req.user._id },
         { isPublic: nextPublic },
         { returnDocument: "after" },
       ).select("-questions");
@@ -350,7 +349,7 @@ export async function getPublicQuizGames(req, res) {
       if (rawHost && !isValidObjectId(rawHost)) {
         return res.json({ games: [] });
       }
-      const filter = { isPublic: true, isOfficial: { $ne: true } };
+      const filter = { isPublic: true };
       if (rawHost) {
         filter.host = rawHost;
       }
@@ -409,19 +408,17 @@ export async function getPublicQuizGames(req, res) {
 
 // ===================== GAME SESSION =====================
 
-/** Host o'zining yoki istalgan ommaviy (rasmiy bo'lmagan) viktorinani o'ynatishi mumkin. */
+/** Host o'zining yoki istalgan ommaviy viktorinani o'ynatishi mumkin. */
 async function findPlayableQuiz(quizId, userId, dbOnline) {
   if (dbOnline) {
     return QuizGame.findOne({
       _id: quizId,
       $or: [{ host: userId }, { isPublic: true }],
-      isOfficial: { $ne: true },
     });
   }
   const memQuiz = findMemoryQuizById(quizId);
   if (
     memQuiz &&
-    !memQuiz.isOfficial &&
     (String(memQuiz.host) === String(userId) || memQuiz.isPublic === true)
   ) {
     return memQuiz;
@@ -471,6 +468,8 @@ async function createDbGameSession(quiz, hostId) {
       },
       { status: "ended", endedAt: new Date() },
     );
+    // Keshdagi eski holat bazadagi "ended" ustidan qayta yozilmasin
+    for (const s of activeSessions) discardLiveSession(String(s._id));
   }
 
   for (let attempt = 0; attempt < PIN_CREATE_ATTEMPTS; attempt++) {

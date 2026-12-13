@@ -7,6 +7,8 @@ export function createRateLimiter({
   max,
   keyFn = (req) => req.ip || "unknown",
   message = "Juda ko'p so'rov yuborildi. Birozdan so'ng qayta urinib ko'ring.",
+  // true bo'lsa faqat muvaffaqiyatsiz (status >= 400) so'rovlar hisoblanadi
+  skipSuccessfulRequests = false,
 }) {
   const hits = new Map();
 
@@ -32,6 +34,12 @@ export function createRateLimiter({
     if (entry.count > max) {
       res.set("Retry-After", String(Math.ceil((entry.resetAt - now) / 1000)));
       return res.status(429).json({ success: false, error: message, message });
+    }
+    if (skipSuccessfulRequests) {
+      const countedEntry = entry;
+      res.on("finish", () => {
+        if (res.statusCode < 400 && countedEntry.count > 0) countedEntry.count -= 1;
+      });
     }
     return next();
   };

@@ -15,7 +15,7 @@ const FREE_MAX_SLIDES = 12;
 
 // Slayd / hujjatdan viktorina: matn yoki PDF (Gemini PDF'ni o'zi o'qiydi — rasm va jadvallar bilan)
 export const MAX_SOURCE_TEXT_CHARS = 60000;
-export const MAX_SOURCE_PDF_BYTES = 8 * 1024 * 1024;
+const MAX_SOURCE_PDF_BYTES = 8 * 1024 * 1024;
 const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 // Slayddan tuzilgan savollar uzun chiqmasin: jonli o'yinda telefon ekranida o'qiladi
 const SOURCE_QUESTION_MAX_CHARS = 100;

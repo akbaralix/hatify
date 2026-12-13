@@ -1,6 +1,6 @@
 import { AUTH_COOKIE_NAME } from "../config/constants.js";
 
-export function extractCookieTokenFromHeader(rawCookie) {
+function extractCookieTokenFromHeader(rawCookie) {
   if (!rawCookie || typeof rawCookie !== "string") return null;
   for (const part of rawCookie.split(";")) {
     const idx = part.indexOf("=");

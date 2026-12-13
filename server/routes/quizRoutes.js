@@ -27,6 +27,15 @@ const aiLimiter = createRateLimiter({
   message: "AI so'rovlari limiti tugadi. Iltimos, bir necha daqiqadan so'ng qayta urinib ko'ring.",
 });
 
+// PIN'ni ketma-ket terib faol o'yinlarni topishdan himoya: faqat noto'g'ri PIN'lar sanaladi,
+// shuning uchun bitta IP ortidagi butun sinf (maktab NAT) to'g'ri PIN bilan bemalol kiradi
+const joinPinLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 40,
+  skipSuccessfulRequests: true,
+  message: "Noto'g'ri PIN juda ko'p kiritildi. Birozdan so'ng qayta urinib ko'ring.",
+});
+
 // server.js bu yo'l uchun umumiy 1 MB JSON o'quvchisini o'tkazib yuboradi
 export const AI_QUIZ_GENERATE_PATH = "/api/quiz/ai/generate";
 // Slayd PDF'i base64 ko'rinishida keladi (8 MB fayl ≈ 10.7 MB) — limit faqat
@@ -53,7 +62,7 @@ router.delete("/:id", authMiddleware, deleteQuizGame);
 router.post("/:quizId/session", authMiddleware, createGameSession);
 router.get("/session/active", authMiddleware, getActiveHostSession);
 router.post("/session/:sessionId/end", authMiddleware, endGameSession);
-router.get("/join/:pin", joinByPin);
+router.get("/join/:pin", joinPinLimiter, joinByPin);
 router.get("/session/:sessionId/results", authMiddleware, getSessionResults);
 
 export default router;

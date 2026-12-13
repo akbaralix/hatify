@@ -23,7 +23,7 @@ export const SLIDE_IMAGE_MAP = {
 
 export const SLIDE_IMAGE_KEYS = Object.keys(SLIDE_IMAGE_MAP);
 
-export const SLIDE_IMAGES = SLIDE_IMAGE_KEYS.map((k) => SLIDE_IMAGE_MAP[k]);
+const SLIDE_IMAGES = SLIDE_IMAGE_KEYS.map((k) => SLIDE_IMAGE_MAP[k]);
 
 export const THEMES = [
   {
@@ -310,11 +310,19 @@ export function getThemeVars(theme) {
   };
 }
 
-export function readSavedSlideDraft() {
+/**
+ * Saqlangan qoralama — faqat uni yaratgan foydalanuvchi uchun. Boshqa akkauntniki yoki
+ * egasi yozilmagan (eski formatdagi) qoralama tiklanmaydi va o'chiriladi.
+ */
+export function readSavedSlideDraft(currentUserId) {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
     if (!raw) return null;
     const draft = JSON.parse(raw);
+    if (!currentUserId || String(draft?.ownerId || "") !== String(currentUserId)) {
+      localStorage.removeItem(DRAFT_KEY);
+      return null;
+    }
     if (draft?.slides?.length > 0) {
       draft.slides = hydrateSlidesFromDb(draft.slides);
       return draft;

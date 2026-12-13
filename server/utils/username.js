@@ -7,7 +7,7 @@ import {
   saveMemoryUser,
 } from "../db/memoryStore.js";
 
-export const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
+const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
 
 // Frontend marshrutlari bilan to'qnashmasligi uchun (/:username profil yo'li)
 export const RESERVED_USERNAMES = new Set([
@@ -35,7 +35,7 @@ const CYRILLIC_MAP = {
 };
 
 /** Ixtiyoriy matnni username uchun yaroqli shaklga keltiradi (a-z, 0-9, _). */
-export function slugifyUsername(raw = "") {
+function slugifyUsername(raw = "") {
   return String(raw || "")
     .toLowerCase()
     .replace(/^@/, "")

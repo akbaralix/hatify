@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
 import User from "./User/User.js";
+import OTP, { OTP_RETENTION_SEC } from "./OTP/otp.js";
 
 /**
  * User indekslari. Avval telegramId majburiy edi va indeksi sparse emas edi — bunday indeks
@@ -27,6 +28,39 @@ export async function migrateUserIndexes() {
     await User.createIndexes();
   } catch (err) {
     console.error("User indekslarini yaratib bo'lmadi:", err.message);
+  }
+}
+
+/**
+ * OTP TTL indeksi. Avval muddati o'tgan sessiyalar darhol o'chirilardi (expireAfterSeconds: 0) —
+ * shu sababli admin statistikasi faqat oxirgi ~10 daqiqani ko'rsatardi. Mavjud indeksning
+ * muddati collMod bilan o'zgartiriladi (indeksni o'chirib qayta qurish shart emas).
+ */
+export async function migrateOtpIndexes() {
+  try {
+    const indexes = await OTP.collection.indexes();
+    // Ishlatilmaydigan tokenHash maydonining eski indeksi
+    if (indexes.some((index) => index.name === "tokenHash_1")) {
+      await OTP.collection.dropIndex("tokenHash_1");
+    }
+    const ttl = indexes.find((index) => index.name === "expiresAt_1");
+    if (ttl && ttl.expireAfterSeconds !== OTP_RETENTION_SEC) {
+      await mongoose.connection.db.command({
+        collMod: OTP.collection.collectionName,
+        index: { keyPattern: { expiresAt: 1 }, expireAfterSeconds: OTP_RETENTION_SEC },
+      });
+      console.log("🔧 otps.expiresAt TTL indeksi yangilandi");
+    }
+  } catch (err) {
+    if (err?.codeName !== "NamespaceNotFound") {
+      console.warn("OTP indekslarini tekshirib bo'lmadi:", err.message);
+    }
+  }
+
+  try {
+    await OTP.createIndexes();
+  } catch (err) {
+    console.error("OTP indekslarini yaratib bo'lmadi:", err.message);
   }
 }
 
@@ -130,6 +164,7 @@ export const connectDB = async () => {
     });
     console.log("✅ MongoDB ga muvaffaqiyatli ulandi");
     await migrateUserIndexes();
+    await migrateOtpIndexes();
     await migrateLegacyTelegramUsernames();
   } catch (err) {
     console.warn(

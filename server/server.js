@@ -16,8 +16,12 @@ import quizRoutes, { AI_QUIZ_GENERATE_PATH } from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import slideRoutes from "./routes/slideRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
-import { initSocketIO, startStaleSessionSweeper } from "./socket/gameSocket.js";
-import { initPresenceSocket } from "./services/analyticsService.js";
+import {
+  flushAllLiveSessions,
+  initSocketIO,
+  startStaleSessionSweeper,
+} from "./socket/gameSocket.js";
+import { flushPendingVisits, initPresenceSocket } from "./services/analyticsService.js";
 import env, { assertValidEnv } from "./config/env.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -165,6 +169,12 @@ async function shutdown(signal) {
     // bot ishga tushmagan bo'lishi mumkin
   }
   io.close(); // Socket.IO bilan birga asosiy HTTP serverni ham yopadi
+  try {
+    // Jonli o'yinlarning hali bazaga yozilmagan o'zgarishlari yo'qolmasin
+    await Promise.all([flushAllLiveSessions(), flushPendingVisits()]);
+  } catch (err) {
+    console.error("Jonli o'yinlarni saqlashda xatolik:", err?.message || err);
+  }
   try {
     await mongoose.connection.close();
   } catch {

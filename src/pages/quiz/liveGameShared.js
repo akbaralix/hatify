@@ -1,7 +1,7 @@
 // Jonli o'yin sahifalari (LiveHost va LivePlayer) uchun umumiy socket, taymer va countdown mantiqi.
 import { useCallback, useRef, useState } from "react";
 import { io } from "socket.io-client";
-import { getSocketUrl } from "../../config/env.js";
+import { SOCKET_TRANSPORT_OPTIONS, getSocketUrl } from "../../config/env.js";
 import { getAuthToken } from "../../utils/authSession.js";
 import { getVisitorId } from "../../utils/visitorId.js";
 import { sfx } from "../../utils/soundEffects.js";
@@ -30,6 +30,7 @@ export function createLiveSocket() {
         path: window.location.pathname,
       }),
     withCredentials: true,
+    ...SOCKET_TRANSPORT_OPTIONS,
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 1000,

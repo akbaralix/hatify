@@ -5,7 +5,7 @@ import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import {
   findMemoryOtpById,
-  findMemoryOtpByTokenOrHash,
+  findMemoryOtpByToken,
   findMemoryUserByTelegramId,
 } from "../db/memoryStore.js";
 import {
@@ -21,7 +21,7 @@ import { env } from "../config/env.js";
 let bot = null;
 let launchRetryTimer = null;
 
-export function getAdminChatId() {
+function getAdminChatId() {
   return env.telegram.primaryAdminId;
 }
 
@@ -234,16 +234,14 @@ export default function startBot() {
         let isDbSession = false;
 
         if (dbOnline) {
-          session = await OTP.findOne({
-            $or: [{ token: tokenParam }, { tokenHash: tokenParam }],
-          });
+          session = await OTP.findOne({ token: tokenParam });
           if (session) {
             isDbSession = true;
           }
         }
 
         if (!session) {
-          session = findMemoryOtpByTokenOrHash(tokenParam);
+          session = findMemoryOtpByToken(tokenParam);
         }
 
         if (!session) {

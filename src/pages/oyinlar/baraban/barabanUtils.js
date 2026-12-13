@@ -62,7 +62,7 @@ export function parseBulkNames(rawInput = "", existingNames = []) {
   return { added, skippedCount };
 }
 
-export function sanitizeBarabanQuestionOptions(options = [], correctAnswer = 0) {
+function sanitizeBarabanQuestionOptions(options = [], correctAnswer = 0) {
   const rawList = Array.isArray(options) ? options : [];
   const rawCorrect = Number(correctAnswer);
   const kept = [];

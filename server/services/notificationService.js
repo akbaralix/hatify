@@ -5,7 +5,7 @@ import { isValidObjectId } from "../utils/validators.js";
 
 export const NOTIFICATION_TITLE_MAX = 80;
 export const NOTIFICATION_TEXT_MAX = 600;
-export const PUBLIC_NOTIFICATIONS_LIMIT = 20;
+const PUBLIC_NOTIFICATIONS_LIMIT = 20;
 
 // MongoDB ulanmagan holat uchun zaxira (server qayta ishga tushsa tozalanadi)
 const memoryNotifications = [];

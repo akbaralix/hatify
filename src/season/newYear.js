@@ -11,7 +11,7 @@ import { prefersReducedMotion } from "../utils/motion.js";
 const SEASON_START = { month: 11, day: 1 }; // 1-dekabr (oylar 0 dan)
 const SEASON_END = { month: 0, day: 10 }; // 10-yanvar (shu kun ham kiradi)
 
-export function isNewYearSeason(date = new Date()) {
+function isNewYearSeason(date = new Date()) {
   const m = date.getMonth();
   const d = date.getDate();
   if (m === SEASON_START.month) return d >= SEASON_START.day;

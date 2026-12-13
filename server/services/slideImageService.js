@@ -1,6 +1,6 @@
 import net from "node:net";
 
-export const ALLOWED_IMAGE_HOSTS = new Set([
+const ALLOWED_IMAGE_HOSTS = new Set([
   "api.openverse.org",
   "live.staticflickr.com",
   "upload.wikimedia.org",
@@ -19,7 +19,7 @@ const searchCache = new Map();
 const imageByteCache = new Map();
 let currentImageCacheBytes = 0;
 
-export function isAllowedImageUrl(rawUrl) {
+function isAllowedImageUrl(rawUrl) {
   if (typeof rawUrl !== "string" || rawUrl.length === 0 || rawUrl.length > 900) {
     return false;
   }
@@ -36,7 +36,7 @@ export function isAllowedImageUrl(rawUrl) {
   }
 }
 
-export function toSlideImageProxyUrl(remoteUrl) {
+function toSlideImageProxyUrl(remoteUrl) {
   if (!isAllowedImageUrl(remoteUrl)) return "";
   return `/api/slides/images/proxy?url=${encodeURIComponent(remoteUrl)}`;
 }

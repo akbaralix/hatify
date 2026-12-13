@@ -194,6 +194,11 @@ export function assertValidEnv(
 const initialValidation = parseEnvConfig(process.env);
 
 export const env = initialValidation.config;
-export const JWT_SECRET = env.jwtSecret;
+/**
+ * JWT kaliti tayyor KeyObject sifatida. jsonwebtoken oddiy qator berilganda har bir
+ * tekshiruvda uni avval ochiq kalit sifatida o'qishga urinadi (createPublicKey) — bu
+ * yuklama ostida CPU ning ~10% ini olgan. Imzo aynan bir xil, eski tokenlar ishlaydi.
+ */
+export const JWT_SECRET = crypto.createSecretKey(Buffer.from(env.jwtSecret, "utf8"));
 
 export default env;

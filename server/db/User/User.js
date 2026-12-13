@@ -56,11 +56,6 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
-    rank: {
-      type: Number,
-      default: 1,
-    },
-
     solvedQuizzes: {
       type: Number,
       default: 0,

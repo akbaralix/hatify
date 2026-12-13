@@ -32,19 +32,15 @@ import "./BarabanPlay.css";
 
 const DEMO_GAME_ID = "demo";
 
-/** URL dagi o'yin, bo'lmasa oxirgi faol o'yin, u ham bo'lmasa bo'sh demo o'yin. */
-function loadInitialGame(id) {
-  let saved = null;
-  if (id) {
-    saved = localStorage.getItem(getBarabanStorageKey(id));
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
   }
-  if (!saved) {
-    saved = localStorage.getItem(ACTIVE_BARABAN_KEY);
-  }
+}
 
-  const parsed = parseStoredJson(saved, null);
-  if (parsed) return parsed;
-
+function createDemoGame() {
   return {
     id: DEMO_GAME_ID,
     title: DEFAULT_BARABAN_TITLE,
@@ -54,12 +50,31 @@ function loadInitialGame(id) {
   };
 }
 
+/**
+ * URL da id bo'lsa — faqat aynan o'sha o'yin (topilmasa bo'sh demo va notFound: true;
+ * boshqa o'yin jimgina ochilmaydi). id bo'lmasa — oxirgi faol o'yin, u ham bo'lmasa demo.
+ */
+function loadInitialGame(id) {
+  const saved = id
+    ? readStorage(getBarabanStorageKey(id))
+    : readStorage(ACTIVE_BARABAN_KEY);
+  const parsed = parseStoredJson(saved, null);
+  if (parsed) return { game: parsed, notFound: false };
+  return { game: createDemoGame(), notFound: Boolean(id) };
+}
+
 export default function BarabanPlay() {
   const { id } = useParams();
   const navigate = useNavigate();
   const wheelRef = useRef(null);
 
-  const [game] = useState(() => loadInitialGame(id));
+  const [{ game, notFound: gameNotFound }] = useState(() => loadInitialGame(id));
+
+  useEffect(() => {
+    if (gameNotFound) {
+      toast.error("Bu baraban o'yini topilmadi — u o'chirilgan yoki boshqa qurilmada yaratilgan.");
+    }
+  }, [gameNotFound]);
   const [activeNames, setActiveNames] = useState(() =>
     Array.isArray(game?.names) ? game.names : [],
   );

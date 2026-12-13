@@ -2,9 +2,9 @@ import { stripJsonCodeFence } from "../../utils/jsonText.js";
 
 export const MIN_QUESTIONS = 5;
 export const MAX_QUESTIONS = 25;
-export const DEFAULT_TIME_LIMIT = 20;
-export const DEFAULT_POINTS = 100;
-export const QUIZ_OPTION_COUNT = 4;
+const DEFAULT_TIME_LIMIT = 20;
+const DEFAULT_POINTS = 100;
+const QUIZ_OPTION_COUNT = 4;
 export const TRUE_FALSE_OPTIONS = ["To'g'ri", "Noto'g'ri"];
 
 export const TIME_LIMIT_OPTIONS = [10, 20, 30, 60];

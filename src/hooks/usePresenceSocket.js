@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { io } from "socket.io-client";
 import { getAuthToken, subscribeAuthToken } from "../utils/authSession.js";
 import { getVisitorId } from "../utils/visitorId.js";
-import { getSocketUrl } from "../config/env.js";
+import { SOCKET_TRANSPORT_OPTIONS, getSocketUrl } from "../config/env.js";
 
 const HEARTBEAT_INTERVAL_MS = 25000;
 
@@ -35,6 +35,7 @@ export function usePresenceSocket(pathname) {
           clientType: "presence",
         }),
       withCredentials: true,
+      ...SOCKET_TRANSPORT_OPTIONS,
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 2000,

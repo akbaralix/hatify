@@ -1,7 +1,13 @@
 import crypto from "node:crypto";
+import mongoose from "mongoose";
 import GameSession from "../db/Quiz/GameSession.js";
-import QuizGame from "../db/Quiz/QuizGame.js";
 import User from "../db/User/User.js";
+import {
+  flushAllLiveSessions,
+  getLiveSession,
+  hasLiveSession,
+  markLiveSessionDirty,
+} from "./liveSessionStore.js";
 import {
   hasDbEverConnected,
   isDbConnected,
@@ -46,6 +52,25 @@ const SPEED_BONUS_MULTIPLIER = 5;
 const LEADERBOARD_PREVIEW_SIZE = 5;
 const MAX_PLAYER_NAME_LENGTH = 30;
 const REACTION_FLUSH_INTERVAL_MS = 120;
+
+/**
+ * Mijozga yuboriladigan mashina o'qiydigan xato kodlari. Frontend matnga emas, shu kodlarga
+ * qarab qaror qiladi — xabar matni o'zgarsa ham mantiq buzilmaydi.
+ */
+const JOIN_ERROR = Object.freeze({
+  SESSION_NOT_FOUND: "SESSION_NOT_FOUND",
+  GAME_ENDED: "GAME_ENDED",
+  ROOM_LOCKED: "ROOM_LOCKED",
+  NAME_REQUIRED: "NAME_REQUIRED",
+  SERVER_ERROR: "SERVER_ERROR",
+});
+const ANSWER_ERROR = Object.freeze({
+  NOT_JOINED: "NOT_JOINED",
+  SESSION_NOT_FOUND: "SESSION_NOT_FOUND",
+  QUESTION_CLOSED: "QUESTION_CLOSED",
+  INVALID_OPTION: "INVALID_OPTION",
+  PLAYER_NOT_FOUND: "PLAYER_NOT_FOUND",
+});
 const MAX_REACTIONS_PER_BATCH = 12;
 const MAX_REACTION_QUEUE_SIZE = 36;
 const REACTION_RATE_WINDOW_MS = 3500;
@@ -226,6 +251,15 @@ function sessionRoom(sessionId) {
   return `session:${sessionId}`;
 }
 
+/**
+ * Faqat boshlovchi socketlari. player:new, player:left, player:connection va
+ * answer:progress ni faqat host ekrani ishlatadi — ularni butun xonaga yuborish har bir
+ * javobda o'yinchilar sonicha ortiqcha xabar degani edi.
+ */
+function hostRoom(sessionId) {
+  return `session:${sessionId}:host`;
+}
+
 function findPlayer(players, playerId) {
   return (players || []).find((p) => p._id?.toString() === String(playerId));
 }
@@ -311,11 +345,10 @@ function ensureRoundTimers(io, session, sessionId) {
   }
 }
 
-/** Sessiya egasi; eski sessiyalarda host bo'lmasa — viktorina muallifi. */
+/** Sessiya egasi (boshlovchi). */
 function getCreatorId(session) {
   const sessionHost = session?.host?._id || session?.host;
-  const quizHost = session?.quiz?.host?._id || session?.quiz?.host;
-  return sessionHost?.toString() || quizHost?.toString() || null;
+  return sessionHost ? sessionHost.toString() : null;
 }
 
 function isUserSessionCreator(session, userId) {
@@ -335,41 +368,23 @@ function isAuthorizedHost(session, socket) {
  */
 async function shouldUseDb(sessionId) {
   if (findMemorySessionById(sessionId)) return false;
+  // Keshdagi faol o'yin baza bir lahza uzilganda ham to'xtamasdan davom etadi
+  if (hasLiveSession(sessionId)) return true;
   if (isDbConnected()) return true;
   if (!hasDbEverConnected()) return false;
   await waitForDbConnection();
   return true;
 }
 
-/** Noto'g'ri ID — "topilmadi"; baza xatolari esa yuqoriga uzatiladi ("Server xatosi"). */
-async function findDbSession(sessionId) {
-  try {
-    return await GameSession.findById(sessionId);
-  } catch (err) {
-    if (err?.name === "CastError") return null;
-    throw err;
-  }
-}
-
 /**
- * Sessiyaga viktorinani biriktiradi: avval o'yin boshlangandagi nusxadan,
- * nusxa bo'lmasa (eski sessiyalar) — bazadagi viktorinadan.
+ * Bazadagi o'yin keshdan olinadi (liveSessionStore.js): har hodisada bazani o'qib-yozish
+ * o'rniga xotiradagi obyekt o'zgartiriladi, bazaga esa fonda yoziladi.
+ * Viktorina `quiz` maydonida (o'yin boshlangandagi nusxa) turadi.
  */
-async function attachQuizToDbSession(session) {
-  if (!session) return null;
-  if (hasQuizSnapshot(session.quizSnapshot)) {
-    const quizId = session.quiz?._id || session.quiz;
-    session.quiz = QuizGame.hydrate({ ...session.quizSnapshot, _id: quizId });
-    return session;
-  }
-  await session.populate("quiz");
-  return session;
-}
-
 async function loadSessionWithQuiz(sessionId) {
   if (!sessionId) return null;
   if (await shouldUseDb(sessionId)) {
-    return attachQuizToDbSession(await findDbSession(sessionId));
+    return getLiveSession(sessionId);
   }
   const memSession = findMemorySessionById(sessionId);
   if (!memSession) return null;
@@ -390,13 +405,18 @@ async function loadSessionWithQuiz(sessionId) {
 async function loadSessionRaw(sessionId) {
   if (!sessionId) return null;
   if (await shouldUseDb(sessionId)) {
-    return findDbSession(sessionId);
+    return getLiveSession(sessionId);
   }
   return findMemorySessionById(sessionId);
 }
 
-async function persistSession(session) {
+/** immediate: true — bazaga darhol yoziladi va kutiladi (faqat bazadagi o'yinlar uchun farqi bor). */
+async function persistSession(session, { immediate = false } = {}) {
   if (!session) return;
+  if (session._isLiveDb) {
+    await markLiveSessionDirty(session, { immediate });
+    return;
+  }
   if (session._isMemory && session._rawSession) {
     Object.assign(session._rawSession, {
       status: session.status,
@@ -415,9 +435,6 @@ async function persistSession(session) {
       updatedAt: new Date(),
     });
     return;
-  }
-  if (typeof session.save === "function") {
-    await session.save();
   }
 }
 
@@ -653,6 +670,7 @@ export function initSocketIO(io) {
           socket.role = "host";
           socket.playerName = "Boshlovchi";
           socket.join(sessionRoom(sessionId));
+          socket.join(hostRoom(sessionId));
 
           session = await revealIfQuestionExpired(io, session, sessionId);
           ensureRoundTimers(io, session, sessionId);
@@ -738,6 +756,7 @@ export function initSocketIO(io) {
       } = {}) => {
         if (!sessionId) {
           return socket.emit("player:join:error", {
+            code: JOIN_ERROR.SESSION_NOT_FOUND,
             msg: "O'yin topilmadi yoki tugagan",
           });
         }
@@ -755,6 +774,7 @@ export function initSocketIO(io) {
 
             if (!session || !session.quiz) {
               return socket.emit("player:join:error", {
+                code: JOIN_ERROR.SESSION_NOT_FOUND,
                 msg: "O'yin topilmadi yoki tugagan",
               });
             }
@@ -804,24 +824,30 @@ export function initSocketIO(io) {
               // (xonani qulflab, kechikib qo'shilishni host to'xtata oladi)
               if (session.status === "ended") {
                 return socket.emit("player:join:error", {
+                  code: JOIN_ERROR.GAME_ENDED,
                   msg: "Bu o'yin allaqachon yakunlangan!",
                 });
               }
               // Oldingi o'yindagilar qulflangan xonaga ham o'tadi — ularni host o'zi olib kelgan
               if (session.isLocked && !carried) {
                 return socket.emit("player:join:error", {
+                  code: JOIN_ERROR.ROOM_LOCKED,
                   msg: "Xona boshlovchi tomonidan qulflangan!",
                 });
               }
               const playerName = carried ? carried.player.name : cleanName;
               if (!playerName) {
                 return socket.emit("player:join:error", {
+                  code: JOIN_ERROR.NAME_REQUIRED,
                   msg: "Iltimos, ismingizni kiriting!",
                 });
               }
 
               session.players.push({
-                _id: session._isMemory ? generateMemoryId() : undefined,
+                _id: session._isMemory
+                  ? generateMemoryId()
+                  : new mongoose.Types.ObjectId(),
+                joinedAt: new Date(),
                 socketId: socket.id,
                 userId: effectiveUserId || carried?.player.userId || null,
                 playerToken: generatePlayerToken(),
@@ -863,7 +889,7 @@ export function initSocketIO(io) {
             socket.role = "player";
             socket.join(sessionRoom(sessionId));
 
-            io.to(sessionRoom(sessionId)).emit("player:new", {
+            io.to(hostRoom(sessionId)).emit("player:new", {
               id: pidStr,
               name: player.name,
               profilePic: player.profilePic || "",
@@ -967,7 +993,10 @@ export function initSocketIO(io) {
           });
         } catch (err) {
           console.error("player:join error:", err);
-          socket.emit("player:join:error", { msg: "Server xatosi" });
+          socket.emit("player:join:error", {
+            code: JOIN_ERROR.SERVER_ERROR,
+            msg: "Server xatosi",
+          });
         }
       },
     );
@@ -1169,6 +1198,7 @@ export function initSocketIO(io) {
         if (!joined) {
           return socket.emit("player:answer:error", {
             questionIndex,
+            code: ANSWER_ERROR.NOT_JOINED,
             msg: "Avval o'yinga qo'shiling",
           });
         }
@@ -1180,6 +1210,7 @@ export function initSocketIO(io) {
             if (!session || !session.quiz) {
               return socket.emit("player:answer:error", {
                 questionIndex,
+                code: ANSWER_ERROR.SESSION_NOT_FOUND,
                 msg: "O'yin sessiyasi topilmadi",
               });
             }
@@ -1190,6 +1221,7 @@ export function initSocketIO(io) {
             ) {
               return socket.emit("player:answer:error", {
                 questionIndex,
+                code: ANSWER_ERROR.QUESTION_CLOSED,
                 msg: "Savol vaqti tugagan",
               });
             }
@@ -1204,6 +1236,7 @@ export function initSocketIO(io) {
             ) {
               return socket.emit("player:answer:error", {
                 questionIndex,
+                code: ANSWER_ERROR.INVALID_OPTION,
                 msg: "Noto'g'ri javob varianti",
               });
             }
@@ -1212,6 +1245,7 @@ export function initSocketIO(io) {
             if (!player) {
               return socket.emit("player:answer:error", {
                 questionIndex,
+                code: ANSWER_ERROR.PLAYER_NOT_FOUND,
                 msg: "O'yinchi topilmadi",
               });
             }
@@ -1242,6 +1276,7 @@ export function initSocketIO(io) {
             if (receivedAt > endsAtMs + LATE_ANSWER_WINDOW_MS) {
               socket.emit("player:answer:error", {
                 questionIndex,
+                code: ANSWER_ERROR.QUESTION_CLOSED,
                 msg: "Vaqt tugadi!",
               });
               clearRoundTimers(sId);
@@ -1287,7 +1322,7 @@ export function initSocketIO(io) {
             const { answeredCount, connectedCount, allConnectedAnswered } =
               getAnswerProgress(session.players, questionIndex);
 
-            io.to(sessionRoom(sId)).emit("answer:progress", {
+            io.to(hostRoom(sId)).emit("answer:progress", {
               questionIndex,
               answered: answeredCount,
               total: session.players.length,
@@ -1413,17 +1448,21 @@ export function initSocketIO(io) {
     );
 
     // ===================== XONANI QULFLASH (HOST) =====================
-    socket.on("host:toggle-lock", async ({ sessionId, locked } = {}) => {
+    // ack: { ok, isLocked } — host UI holatni faqat server tasdiqlagandan keyin qoldiradi
+    socket.on("host:toggle-lock", async ({ sessionId, locked } = {}, callback) => {
+      const ack = typeof callback === "function" ? callback : () => {};
       const sId = sessionId || socket.sessionId;
-      if (!sId) return;
+      if (!sId) return ack({ ok: false, msg: "Sessiya topilmadi" });
       try {
         await withSessionLock(sId, async () => {
           const session = await loadSessionWithQuiz(sId);
-          if (!session || session.status === "ended") return;
+          if (!session || session.status === "ended") {
+            return ack({ ok: false, msg: "O'yin sessiyasi faol emas" });
+          }
           if (!isAuthorizedHost(session, socket)) {
-            return socket.emit("error", {
-              msg: "Faqat boshlovchi xonani qulflay oladi!",
-            });
+            const msg = "Faqat boshlovchi xonani qulflay oladi!";
+            socket.emit("error", { msg });
+            return ack({ ok: false, msg });
           }
 
           const nextLocked =
@@ -1434,9 +1473,11 @@ export function initSocketIO(io) {
           io.to(sessionRoom(sId)).emit("session:lock-toggled", {
             isLocked: nextLocked,
           });
+          ack({ ok: true, isLocked: nextLocked });
         });
       } catch (err) {
         console.error("host:toggle-lock error:", err);
+        ack({ ok: false, msg: "Xonani qulflashda xatolik" });
       }
     });
 
@@ -1551,7 +1592,7 @@ export function initSocketIO(io) {
           rememberDepartedPlayer(sId, player);
           session.players.splice(idx, 1);
           await persistSession(session);
-          io.to(sessionRoom(sId)).emit("player:left", {
+          io.to(hostRoom(sId)).emit("player:left", {
             playerId: pId,
             totalPlayers: session.players.length,
           });
@@ -1559,7 +1600,7 @@ export function initSocketIO(io) {
           if (player.connected === false) return;
           player.connected = false;
           await persistSession(session);
-          io.to(sessionRoom(sId)).emit("player:connection", {
+          io.to(hostRoom(sId)).emit("player:connection", {
             playerId: pId,
             connected: false,
           });
@@ -1572,7 +1613,7 @@ export function initSocketIO(io) {
             const { answeredCount, connectedCount, allConnectedAnswered } =
               getAnswerProgress(session.players, qIdx);
 
-            io.to(sessionRoom(sId)).emit("answer:progress", {
+            io.to(hostRoom(sId)).emit("answer:progress", {
               questionIndex: qIdx,
               answered: answeredCount,
               total: session.players.length,
@@ -1804,8 +1845,8 @@ export async function linkNextGameSession(previousSessionId, hostUserId, next) {
         quizTitle: next.quizTitle || "",
         linkedAt: new Date(),
       };
-      if (typeof previous.save === "function") {
-        await previous.save();
+      if (previous._isLiveDb) {
+        await markLiveSessionDirty(previous, { immediate: true });
       } else {
         previous.updatedAt = new Date();
       }
@@ -1840,20 +1881,25 @@ function calculateXpBreakdown(score, rank) {
  */
 async function grantUserXp(userId, sessionIdStr, xp) {
   if (isDbConnected()) {
-    const user = await User.findById(userId);
-    if (!user) return true;
-    const recentSessions = user.recentQuizSessions || [];
-    if (recentSessions.includes(sessionIdStr)) return false;
-    await User.findByIdAndUpdate(userId, {
-      $inc: { xp, solvedQuizzes: 1 },
-      $set: {
-        recentQuizSessions: [sessionIdStr, ...recentSessions].slice(
-          0,
-          RECENT_XP_SESSIONS_LIMIT,
-        ),
+    // Bitta atomik so'rov: shu sessiya uchun XP hali berilmagan bo'lsagina qo'shiladi
+    // (parallel yozuvlar bir-birining ro'yxatini o'chirib yubormaydi)
+    const res = await User.collection.updateOne(
+      {
+        _id: new mongoose.Types.ObjectId(String(userId)),
+        recentQuizSessions: { $ne: sessionIdStr },
       },
-    });
-    return true;
+      {
+        $inc: { xp, solvedQuizzes: 1 },
+        $push: {
+          recentQuizSessions: {
+            $each: [sessionIdStr],
+            $position: 0,
+            $slice: RECENT_XP_SESSIONS_LIMIT,
+          },
+        },
+      },
+    );
+    return res.modifiedCount > 0;
   }
 
   const memUser = findMemoryUserById(userId);
@@ -1875,24 +1921,30 @@ async function awardGameXp(players, sessionIdStr) {
     (a, b) => (b.score || 0) - (a.score || 0),
   );
   const playerXpMap = new Map();
+  const grants = [];
 
   for (let i = 0; i < sortedPlayers.length; i++) {
     const player = sortedPlayers[i];
     const breakdown = calculateXpBreakdown(player.score, i + 1);
     const pId = (player._id || player.id || "").toString();
+    // Tizimga kirmagan (mehmon) o'yinchiga XP yozilmaydi — unga "+X XP" ko'rsatilmasin
+    if (!player.userId) {
+      playerXpMap.set(pId, { ...breakdown, total: 0, guest: true });
+      continue;
+    }
     playerXpMap.set(pId, breakdown);
 
-    if (!player.userId) continue;
-
-    try {
-      const granted = await grantUserXp(player.userId, sessionIdStr, breakdown.total);
-      if (!granted) {
-        playerXpMap.set(pId, { ...breakdown, total: 0, duplicate: true });
-      }
-    } catch (err) {
-      console.error("XP qo'shishda xatolik:", err);
-    }
+    // Har bir o'yinchiga XP parallel yoziladi: ketma-ket kutish yuklama ostida
+    // o'yin yakunini soniyalab kechiktirardi (har bir await event loop navbatida turadi)
+    grants.push(
+      grantUserXp(player.userId, sessionIdStr, breakdown.total)
+        .then((granted) => {
+          if (!granted) playerXpMap.set(pId, { ...breakdown, total: 0, duplicate: true });
+        })
+        .catch((err) => console.error("XP qo'shishda xatolik:", err)),
+    );
   }
+  await Promise.all(grants);
   return playerXpMap;
 }
 
@@ -1902,13 +1954,12 @@ async function endGameLocked(io, sessionId) {
 
   let session;
   if (await shouldUseDb(sessionId)) {
-    session = await attachQuizToDbSession(
-      await GameSession.findOneAndUpdate(
-        { _id: sessionId, status: { $ne: "ended" } },
-        { status: "ended", endedAt: new Date() },
-        { returnDocument: "after" },
-      ),
-    );
+    const live = await getLiveSession(sessionId);
+    if (live && live.status !== "ended") {
+      live.status = "ended";
+      live.endedAt = new Date();
+      session = live;
+    }
   } else {
     let loaded = await loadSessionWithQuiz(sessionId);
     if (!loaded) {
@@ -1931,7 +1982,12 @@ async function endGameLocked(io, sessionId) {
   }
   if (!session) return null;
 
-  const playerXpMap = await awardGameXp(session.players, String(sessionId));
+  // Bazadagi sessiyada natija ("ended") va XP bir vaqtda (parallel) yoziladi —
+  // natija va "Davom etish" holati REST orqali ham darhol to'g'ri ko'rinadi
+  const [playerXpMap] = await Promise.all([
+    awardGameXp(session.players, String(sessionId)),
+    session._isLiveDb ? persistSession(session, { immediate: true }) : null,
+  ]);
 
   const finalLeaderboard = buildLeaderboard(session.players, true);
   const questionsReview = buildQuestionsReview(session.quiz);
@@ -1957,6 +2013,9 @@ async function endGameLocked(io, sessionId) {
 
   return endedPayload;
 }
+
+/** Server to'xtashidan oldin keshdagi o'yinlarni bazaga yozadi (server.js). */
+export { flushAllLiveSessions };
 
 // ===================== TASHLAB KETILGAN O'YINLARNI YOPISH =====================
 
@@ -1989,7 +2048,7 @@ async function findStaleSessionIds(cutoff) {
 }
 
 /** Bir marta tekshiradi va topilgan o'yinlarni odatdagidek yakunlaydi (natija, XP, "game:ended"). */
-export async function sweepStaleSessions(now = Date.now()) {
+async function sweepStaleSessions(now = Date.now()) {
   const ids = await findStaleSessionIds(new Date(now - SESSION_IDLE_TIMEOUT_MS));
   for (const id of ids) {
     await withSessionLock(id, () => endGameLocked(activeIo, id));
