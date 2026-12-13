@@ -5,9 +5,9 @@ export function getFullName(user) {
   return `${user?.firstName || ""} ${user?.lastName || ""}`.trim();
 }
 
-/** Ko'rsatish uchun username ("@" belgisisiz): avval sayt username, keyin Telegram username. */
+/** Ko'rsatish uchun username ("@" belgisisiz). */
 export function getUserHandle(user) {
-  return (user?.username || user?.telegramUsername || "").replace(/^@/, "");
+  return (user?.username || "").replace(/^@/, "");
 }
 
 /** Ommaviy viktorina kartochkasidagi muallif ma'lumoti. */

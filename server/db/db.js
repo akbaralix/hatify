@@ -1,5 +1,89 @@
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
+import User from "./User/User.js";
+
+/**
+ * User indekslari. Avval telegramId majburiy edi va indeksi sparse emas edi — bunday indeks
+ * telegramId'siz (Google bilan kirgan) faqat bitta foydalanuvchiga ruxsat beradi.
+ * Eski indeks topilsa o'chirilib, sxemadagi sparse indeks yaratiladi; keyingi ishga
+ * tushishlarda hech narsa o'zgarmaydi.
+ */
+export async function migrateUserIndexes() {
+  try {
+    const indexes = await User.collection.indexes();
+    const legacy = indexes.find((index) => index.name === "telegramId_1");
+    if (legacy && !legacy.sparse) {
+      await User.collection.dropIndex("telegramId_1");
+      console.log("🔧 users.telegramId indeksi sparse qilib yangilanmoqda");
+    }
+  } catch (err) {
+    // Kolleksiya hali yo'q (yangi baza) — yaratiladigan indekslarga to'sqinlik qilmaydi
+    if (err?.codeName !== "NamespaceNotFound") {
+      console.warn("User indekslarini tekshirib bo'lmadi:", err.message);
+    }
+  }
+
+  try {
+    await User.createIndexes();
+  } catch (err) {
+    console.error("User indekslarini yaratib bo'lmadi:", err.message);
+  }
+}
+
+/**
+ * Avval har bir foydalanuvchida ikkita deyarli bir xil maydon bor edi: `username` va
+ * `telegramUsername` (profilda username o'zgarsa ikkalasiga yozilardi). Endi faqat `username`.
+ * Username'i yo'q eski yozuvlarga telegramUsername'dan username yasaladi, keyin
+ * telegramUsername hamma yozuvdan o'chiriladi. Keyingi ishga tushishlarda hech narsa qilmaydi.
+ */
+export async function migrateLegacyTelegramUsernames() {
+  const collection = User.collection;
+  try {
+    const legacy = await collection
+      .find(
+        {
+          telegramUsername: { $exists: true },
+          $or: [{ username: { $exists: false } }, { username: null }, { username: "" }],
+        },
+        { projection: { telegramUsername: 1, firstName: 1, lastName: 1 } },
+      )
+      .toArray();
+
+    if (legacy.length > 0) {
+      // username.js db.js'ni import qiladi — aylanma importni oldini olish uchun shu yerda yuklanadi
+      const { generateUniqueUsername } = await import("../utils/username.js");
+      for (const doc of legacy) {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const username = await generateUniqueUsername({
+            telegramUsername: doc.telegramUsername,
+            firstName: doc.firstName,
+            lastName: doc.lastName,
+            excludeId: doc._id,
+          });
+          try {
+            await collection.updateOne({ _id: doc._id }, { $set: { username } });
+            break;
+          } catch (err) {
+            // Parallel ravishda shu username band bo'lib qolgan — boshqasini sinaymiz
+            if (err?.code !== 11000 || attempt === 2) throw err;
+          }
+        }
+      }
+    }
+
+    const { modifiedCount } = await collection.updateMany(
+      { telegramUsername: { $exists: true } },
+      { $unset: { telegramUsername: "" } },
+    );
+    if (legacy.length > 0 || modifiedCount > 0) {
+      console.log(
+        `🔧 username birlashtirildi: ${legacy.length} ta yangi username, ${modifiedCount} ta yozuvdan telegramUsername olib tashlandi`,
+      );
+    }
+  } catch (err) {
+    console.error("telegramUsername migratsiyasi bajarilmadi:", err.message);
+  }
+}
 
 export const isDbConnected = () => mongoose.connection.readyState === 1;
 
@@ -45,6 +129,8 @@ export const connectDB = async () => {
       serverSelectionTimeoutMS: 5000,
     });
     console.log("✅ MongoDB ga muvaffaqiyatli ulandi");
+    await migrateUserIndexes();
+    await migrateLegacyTelegramUsernames();
   } catch (err) {
     console.warn(
       "MongoDB ulanmadi — in-memory zaxira rejimi ishlatilmoqda:",

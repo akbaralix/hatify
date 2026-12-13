@@ -6,7 +6,6 @@ import {
   listMemoryUsers,
   saveMemoryUser,
 } from "../db/memoryStore.js";
-import { escapeRegex } from "./validators.js";
 
 export const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
 
@@ -58,12 +57,7 @@ export async function findUsernameConflict(name, excludeId) {
   if (!isDbConnected()) {
     return findMemoryUsernameConflict(name, excludeId);
   }
-  const query = {
-    $or: [
-      { username: name },
-      { telegramUsername: new RegExp(`^${escapeRegex(name)}$`, "i") },
-    ],
-  };
+  const query = { username: name };
   if (excludeId) query._id = { $ne: excludeId };
   return User.findOne(query).select("_id").lean();
 }
@@ -120,12 +114,13 @@ export async function generateUniqueUsername({
 }
 
 /** Username-i yo'q foydalanuvchiga username biriktiradi va saqlaydi. */
-export async function ensureUsername(user) {
+export async function ensureUsername(user, { telegramUsername } = {}) {
   if (!user || user.username) return user;
 
   for (let attempt = 0; attempt < 3; attempt++) {
     const username = await generateUniqueUsername({
-      telegramUsername: user.telegramUsername,
+      // Telegram @nomi faqat birinchi taklif sifatida ishlatiladi, alohida saqlanmaydi
+      telegramUsername,
       firstName: user.firstName,
       lastName: user.lastName,
       excludeId: user._id,

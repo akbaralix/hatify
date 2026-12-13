@@ -19,7 +19,7 @@ import {
   getServerStats,
 } from "../services/analyticsService.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
-import { escapeRegex, isValidObjectId } from "../utils/validators.js";
+import { isValidObjectId } from "../utils/validators.js";
 import { TtlMap } from "../utils/ttlMap.js";
 import { getFullName, getUserHandle } from "../utils/userFormat.js";
 import { env } from "../config/env.js";
@@ -587,12 +587,7 @@ async function findTargetUserForPro(rawIdentifier) {
   if (!cleanId) return null;
 
   if (isDbConnected()) {
-    const escaped = escapeRegex(cleanId);
-    const orClauses = [
-      { telegramId: cleanId },
-      { username: cleanId.toLowerCase() },
-      { telegramUsername: new RegExp(`^${escaped}$`, "i") },
-    ];
+    const orClauses = [{ telegramId: cleanId }, { username: cleanId.toLowerCase() }];
     if (isValidObjectId(cleanId)) {
       orClauses.push({ _id: cleanId });
     }

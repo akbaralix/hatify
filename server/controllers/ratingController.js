@@ -10,7 +10,7 @@ const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 200;
 
 const LEADERBOARD_FIELDS =
-  "firstName lastName username telegramUsername profilePic isPro proUntil xp solvedQuizzes studyPlace course createdAt";
+  "firstName lastName username profilePic isPro proUntil xp solvedQuizzes studyPlace course createdAt";
 
 function compareUsers(a, b) {
   if ((b.xp || 0) !== (a.xp || 0)) return (b.xp || 0) - (a.xp || 0);
@@ -22,7 +22,7 @@ function compareUsers(a, b) {
 
 function toRatingEntry(u, rank) {
   const name = getFullName(u) || "Foydalanuvchi";
-  const username = u.username || u.telegramUsername || "";
+  const username = u.username || "";
 
   return {
     id: u._id.toString(),

@@ -223,7 +223,6 @@ function Profil() {
   // Profil egasi menmanmi yoki boshqa foydalanuvchimi?
   const isMe = useMemo(() => {
     if (!cleanUsername || cleanUsername === "me") return true;
-    const myTg = currentLoggedUser?.telegramUsername;
     const myUsername = currentLoggedUser?.username;
     const myId = currentLoggedUser?._id || currentLoggedUser?.id;
 
@@ -232,13 +231,6 @@ function Profil() {
       myUsername &&
       myUsername !== PLACEHOLDER_USERNAME &&
       myUsername.toLowerCase() === cleanUsername.toLowerCase()
-    ) {
-      return true;
-    }
-    if (
-      myTg &&
-      myTg !== PLACEHOLDER_USERNAME &&
-      myTg.toLowerCase() === cleanUsername.toLowerCase()
     ) {
       return true;
     }
@@ -495,7 +487,7 @@ function Profil() {
     const list = ratingsResponse?.ratings;
     const targetUserId =
       u?._id?.toString() || (isMe ? currentLoggedUser?._id : null);
-    const targetUsername = u?.telegramUsername || cleanUsername;
+    const targetUsername = u?.username || cleanUsername;
 
     if (Array.isArray(list) && list.length > 0) {
       const idx = list.findIndex(
@@ -533,10 +525,7 @@ function Profil() {
     name: fullName,
     isPro: Boolean(u?.isPro),
     // Faqat serverdan kelgan haqiqiy username (URL dagi matn ishlatilmaydi)
-    username:
-      u?.username ||
-      u?.telegramUsername ||
-      (isMe ? currentLoggedUser?.username || "" : ""),
+    username: u?.username || (isMe ? currentLoggedUser?.username || "" : ""),
     profilePic: formatAvatarUrl(u?.profilePic),
     bio: u?.bio,
     studyPlace: studyPlaceType,

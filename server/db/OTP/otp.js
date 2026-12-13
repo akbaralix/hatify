@@ -48,6 +48,15 @@ const loginSessionSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // Google bilan kirgan yangi foydalanuvchi: ro'yxatdan o'tish shu sessiya orqali yakunlanadi
+    googleId: {
+      type: String,
+      default: null,
+    },
+    googleEmail: {
+      type: String,
+      default: "",
+    },
     verifiedAt: {
       type: Date,
       default: null,

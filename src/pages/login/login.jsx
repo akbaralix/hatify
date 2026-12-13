@@ -2,14 +2,16 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import { FaTelegram, FaSpinner } from "react-icons/fa";
 import { MdAddAPhoto } from "react-icons/md";
-import { FcGoogle } from "react-icons/fc";
 import { IoIosArrowBack } from "react-icons/io";
 import { toast } from "../../components/Toast/toast.js";
 import {
   initTelegramSession,
   checkTelegramSession,
   registerTelegramUser,
+  loginWithGoogle,
+  registerGoogleUser,
 } from "../../api/authApi.js";
+import GoogleSignInButton from "./GoogleSignInButton.jsx";
 import logoDark from "../../assets/images/logo/hatify_black_logo.png";
 import logoLight from "../../assets/images/logo/hatify_white_logo.png";
 import { SantaHat } from "../../components/NewYear/NewYearDecor.jsx";
@@ -115,6 +117,8 @@ function Login() {
   const [sessionSecret, setSessionSecret] = useState(
     () => webAppRegistration?.secret || "",
   );
+  // Yangi foydalanuvchi qaysi usul bilan keldi: bosqichlar oxirida shu endpointga yuboriladi
+  const [authProvider, setAuthProvider] = useState("telegram");
   const [botUrl, setBotUrl] = useState("");
   const [isWaitingTg, setIsWaitingTg] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -324,6 +328,41 @@ function Login() {
     scheduleNext(POLL_FIRST_DELAY_MS);
   };
 
+  // Google orqali kirish: Google bergan ID token serverda tekshiriladi
+  const handleGoogleCredential = async (credential) => {
+    if (loading) return;
+    stopPolling();
+    setStepTelegram(false);
+    setLoading(true);
+    try {
+      const res = await loginWithGoogle(credential);
+      if (res?.success && !res.isNewUser && res.token) {
+        setAuthSession(res.token, res.user);
+        toast.success(`Xush kelibsiz! ${res.user?.firstName || "Foydalanuvchi"} 🎉`);
+        navTimerRef.current = setTimeout(() => {
+          navigate("/");
+        }, REDIRECT_DELAY_MS);
+      } else if (res?.success && res.isNewUser && res.token && res.secret) {
+        // Yangi foydalanuvchi: Telegram'dagi kabi bosqichlardan o'tadi
+        setAuthProvider("google");
+        setSessionToken(res.token);
+        setSessionSecret(res.secret);
+        setUserData((prev) => ({
+          ...prev,
+          firstName: normalizeTelegramText(res.googleData?.firstName || ""),
+          lastName: normalizeTelegramText(res.googleData?.lastName || ""),
+        }));
+        setLoginStep(1);
+      } else {
+        toast.error(res?.message || "Google orqali kirib bo'lmadi.");
+      }
+    } catch (err) {
+      toast.error(err.message || "Google orqali kirishda xatolik yuz berdi.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Step 1: Ism va Familiyani tasdiqlash
   const handleStep1Next = (e) => {
     e.preventDefault();
@@ -375,16 +414,22 @@ function Login() {
     setLoading(true);
 
     try {
-      const res = await registerTelegramUser({
+      const profile = {
         token: sessionToken,
         secret: sessionSecret,
-        telegramId: telegramInfo.telegramId,
         firstName: userData.firstName,
         lastName: userData.lastName,
         profilePic: userData.profilePic,
         studyPlace: userData.studyPlace,
         course: finalCourse,
-      });
+      };
+      const res =
+        authProvider === "google"
+          ? await registerGoogleUser(profile)
+          : await registerTelegramUser({
+              ...profile,
+              telegramId: telegramInfo.telegramId,
+            });
 
       if (res.success && res.token) {
         clearPendingTelegramRegistration();
@@ -438,16 +483,11 @@ function Login() {
             {loading ? "Yuklanmoqda..." : "Telegram orqali kirish"}
           </button>
 
-          <button
-            type="button"
-            className="btn-google"
-            onClick={() =>
-              toast.info("Google orqali kirish tez kunda ishga tushiriladi.")
-            }
-          >
-            <FcGoogle />
-            Google orqali kirish
-          </button>
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            isDark={isDark}
+            disabled={loading}
+          />
         </div>
       )}
 
