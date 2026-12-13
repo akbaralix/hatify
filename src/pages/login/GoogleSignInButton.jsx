@@ -1,103 +1,73 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { FcGoogle } from "react-icons/fc";
 import { toast } from "../../components/Toast/toast.js";
 import { getGoogleAuthConfig } from "../../api/authApi.js";
-import {
-  clearGoogleCredentialListener,
-  initGoogleIdentity,
-  loadGoogleIdentity,
-} from "../../auth/googleIdentity.js";
-import { isTelegramEnvironment } from "../../telegram/telegramWebApp.js";
-
-// Google tugmasi kengligi 200–400px oralig'ida bo'lishi mumkin
-const MIN_BUTTON_WIDTH = 200;
-const MAX_BUTTON_WIDTH = 400;
+import { createGoogleTokenClient, loadGoogleOAuth } from "../../auth/googleIdentity.js";
 
 /**
- * Google'ning rasmiy "Google orqali kirish" tugmasi. Bosilganda Google oynasi ochiladi,
- * tasdiqlangach onCredential(ID token) chaqiriladi — token serverda tekshiriladi.
- * Server Client ID bermasa yoki skript yuklanmasa, oddiy (o'chiq) tugma ko'rinadi.
+ * "Google orqali kirish" tugmasi (saytning o'z dizayni). Bosilganda Google oynasi ochiladi,
+ * ruxsat berilgach onAccessToken(token) chaqiriladi — token serverda tekshiriladi.
+ * Google sozlamasi va skripti sahifa ochilishi bilan oldindan tayyorlanadi: brauzer
+ * oynani faqat bosish paytida darhol ochilsa bloklamaydi.
  */
-function GoogleSignInButton({ onCredential, isDark, disabled }) {
-  const containerRef = useRef(null);
-  const [status, setStatus] = useState("loading"); // loading | ready | unavailable
-  const [gis, setGis] = useState(null);
+function GoogleSignInButton({ onAccessToken, disabled }) {
+  const clientRef = useRef(null);
+  const setupRef = useRef(null); // tayyorlash jarayoni (Promise)
 
-  const onCredentialRef = useRef(onCredential);
+  const onAccessTokenRef = useRef(onAccessToken);
   useEffect(() => {
-    onCredentialRef.current = onCredential;
-  }, [onCredential]);
-
-  // Telegram ichida Google o'z oynasini ochishga ruxsat bermaydi — u yerda tugma ko'rsatilmaydi
-  const [inTelegram] = useState(() => isTelegramEnvironment());
+    onAccessTokenRef.current = onAccessToken;
+  }, [onAccessToken]);
 
   useEffect(() => {
-    if (inTelegram) return undefined;
     let cancelled = false;
-    const listener = (credential) => onCredentialRef.current?.(credential);
-
-    (async () => {
-      try {
-        const config = await getGoogleAuthConfig();
-        if (!config?.clientId) throw new Error("not-configured");
-        const api = await loadGoogleIdentity();
-        if (cancelled) return;
-        initGoogleIdentity(api, config.clientId, listener);
-        setGis(api);
-        setStatus("ready");
-      } catch {
-        if (!cancelled) setStatus("unavailable");
-      }
+    const setup = (async () => {
+      const config = await getGoogleAuthConfig();
+      if (!config?.clientId) throw new Error("not-configured");
+      const oauth2 = await loadGoogleOAuth();
+      if (cancelled) return null;
+      clientRef.current = createGoogleTokenClient(oauth2, config.clientId, {
+        onToken: (token) => onAccessTokenRef.current?.(token),
+        onError: (type) => {
+          if (type === "popup_failed_to_open") {
+            toast.error("Google oynasi ochilmadi. Brauzerda qalqib chiquvchi oynalarga ruxsat bering.");
+          }
+          // popup_closed / access_denied — foydalanuvchi o'zi bekor qildi, xabar shart emas
+        },
+      });
+      return clientRef.current;
     })();
-
+    setup.catch(() => {});
+    setupRef.current = setup;
     return () => {
       cancelled = true;
-      clearGoogleCredentialListener(listener);
     };
-  }, [inTelegram]);
+  }, []);
 
-  // Tugmani chizish (mavzu o'zgarsa qayta chiziladi)
-  useEffect(() => {
-    const el = containerRef.current;
-    if (status !== "ready" || !gis || !el) return;
-    const width = Math.round(
-      Math.min(MAX_BUTTON_WIDTH, Math.max(MIN_BUTTON_WIDTH, el.clientWidth || MAX_BUTTON_WIDTH)),
-    );
-    el.innerHTML = "";
-    gis.renderButton(el, {
-      type: "standard",
-      theme: isDark ? "filled_black" : "outline",
-      size: "large",
-      shape: "pill",
-      text: "signin_with",
-      logo_alignment: "center",
-      width,
-      locale: "uz",
-    });
-  }, [status, gis, isDark]);
-
-  if (inTelegram) return null;
-
-  if (status === "unavailable") {
-    return (
-      <button
-        type="button"
-        className="btn-google"
-        onClick={() => toast.info("Google orqali kirish tez kunda ishga tushiriladi.")}
-      >
-        <FcGoogle />
-        Google orqali kirish
-      </button>
-    );
-  }
+  const handleClick = async () => {
+    if (disabled) return;
+    if (clientRef.current) {
+      clientRef.current.requestAccessToken();
+      return;
+    }
+    // Hali tayyor emas (sekin internet) — tugashini kutib ochamiz
+    try {
+      const client = await setupRef.current;
+      if (client) client.requestAccessToken();
+    } catch (err) {
+      toast.error(
+        err?.message === "not-configured"
+          ? "Google orqali kirish hozircha sozlanmagan."
+          : "Google bilan bog'lanib bo'lmadi. Internetni tekshirib, qaytadan urinib ko'ring.",
+      );
+    }
+  };
 
   return (
-    <div
-      className={`google-signin-slot${disabled ? " is-disabled" : ""}`}
-      aria-busy={status === "loading"}
-    >
-      <div ref={containerRef} className="google-signin-button" />
-    </div>
+    <button type="button" className="btn-google" onClick={handleClick} disabled={disabled}>
+      <FcGoogle />
+      Google orqali kirish
+    </button>
   );
 }
 

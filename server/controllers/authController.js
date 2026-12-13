@@ -19,7 +19,7 @@ import { getBotUsername } from "../bot/bot.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 import { describeLoginDevice } from "../utils/loginDevice.js";
 import { verifyTelegramInitData } from "../utils/telegramInitData.js";
-import { verifyGoogleCredential } from "../utils/googleAuth.js";
+import { verifyGoogleAccessToken } from "../utils/googleAuth.js";
 import { isValidObjectId } from "../utils/validators.js";
 import {
   ensureUsername,
@@ -561,13 +561,13 @@ const GOOGLE_ALREADY_REGISTERED_MSG = "Bu Google hisob allaqachon ro'yxatdan o't
 const GOOGLE_SESSION_MISSING_MSG =
   "Google sessiyasi topilmadi yoki muddati tugagan. Qaytadan Google orqali kiring.";
 
-// Frontend Google tugmasini shu Client ID bilan chizadi (bo'sh bo'lsa tugma o'chiq)
+// Frontend Google oynasini shu Client ID bilan ochadi
 export const getGoogleAuthConfig = (req, res) => {
   res.set("Cache-Control", "no-store");
   return res.json({ success: true, clientId: env.google.clientId || "" });
 };
 
-// 4. Google orqali kirish: Google Identity Services bergan ID token (credential) bilan
+// 4. Google orqali kirish: Google OAuth oynasi bergan access token bilan
 export const loginWithGoogle = async (req, res) => {
   try {
     res.set("Cache-Control", "no-store");
@@ -575,7 +575,7 @@ export const loginWithGoogle = async (req, res) => {
       return res.status(503).json({ success: false, message: GOOGLE_NOT_CONFIGURED_MSG });
     }
 
-    const google = await verifyGoogleCredential(req.body?.credential, env.google.clientId);
+    const google = await verifyGoogleAccessToken(req.body?.accessToken, env.google.clientId);
     if (!google) {
       return res.status(401).json({
         success: false,
