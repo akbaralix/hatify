@@ -35,6 +35,8 @@ export default function LiveCountdown({
   quizTitle = "Hatify Quiz",
   startsAt = null,
   serverOffsetMs = 0,
+  // O'yinchi ekrani: 3-2-1 raqamlari va ovozi yo'q — faqat "Tayyorlaning!" (vaqt hisobi o'zgarmaydi)
+  quiet = false,
 }) {
   const reduceMotion = useReducedMotion();
   const [count, setCount] = useState(3);
@@ -101,11 +103,26 @@ export default function LiveCountdown({
   }, [startsAt]);
 
   useEffect(() => {
+    if (quiet) return;
     if (lastSoundStepRef.current === count) return;
     lastSoundStepRef.current = count;
     if (count > 0) sfx.playTick(true);
     else sfx.playStart();
-  }, [count]);
+  }, [count, quiet]);
+
+  if (quiet) {
+    return (
+      <div className="live-countdown-overlay">
+        <div className="countdown-center-content">
+          <div className="countdown-badge-label">
+            {quizTitle && <span className="quiz-name-tag">{quizTitle}</span>}
+            <h2 className="get-ready-title">TAYYORLANING!</h2>
+          </div>
+          <p className="countdown-subtitle">Birinchi savol boshlanmoqda...</p>
+        </div>
+      </div>
+    );
+  }
 
   const isLogo = count === 0;
   // Har bir raqamda kvadrat chorak aylanadi; logo paytida yana aylanib yo'qoladi

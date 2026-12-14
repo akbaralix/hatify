@@ -444,6 +444,11 @@ export function buildAvatarId({ hero, head = null, face = null, neck = null }) {
 
 export const DEFAULT_AVATAR = buildAvatarId({ hero: 1 });
 
+/** Tasodifiy qahramon (aksessuarlarsiz) — yangi o'yinchilar hammasi bir xil ko'rinmasligi uchun. */
+export function randomHeroAvatar() {
+  return buildAvatarId({ hero: 1 + Math.floor(Math.random() * HERO_COUNT) });
+}
+
 // ==================== Chizish ====================
 const EASE =
   'calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"';

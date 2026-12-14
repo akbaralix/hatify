@@ -29,7 +29,7 @@ import {
 } from "./livePlayerResume.js";
 
 import hatifyLogo from "../../assets/images/logo/hatify_white_logo.png";
-import { DEFAULT_AVATAR, avatarImageSrc } from "./hatifyAvatar.js";
+import { DEFAULT_AVATAR, avatarImageSrc, randomHeroAvatar } from "./hatifyAvatar.js";
 import AvatarStudio from "./AvatarStudio.jsx";
 
 
@@ -66,6 +66,10 @@ const STALE_SESSION_ERROR_CODES = new Set([
 ]);
 /** Savol yopilgan: javobni qayta yuborib bo'lmaydi, tanlov ekranga qaytarilmaydi. */
 const QUESTION_CLOSED_ERROR_CODE = "QUESTION_CLOSED";
+/** Socket qayta ulanib, hali o'yinga qayta qo'shilmagan: javob qo'shilgach qayta yuboriladi. */
+const NOT_JOINED_ERROR_CODE = "NOT_JOINED";
+/** Server javobni tasdiqlamasa, shuncha vaqtdan keyin qayta yuboriladi (server takror hisoblamaydi). */
+const ANSWER_RETRY_MS = 2500;
 
 function readSavedLivePlayer() {
   try {
@@ -170,7 +174,8 @@ export default function LivePlayer() {
     if (saved && saved.profilePic) return saved.profilePic;
     const u = getStoredAuthUser(null);
     if (u && u.profilePic) return u.profilePic;
-    return DEFAULT_AVATAR;
+    // Avatar tanlanmagan bo'lsa — tasodifiy qahramon (keyin o'zi o'zgartirishi mumkin)
+    return randomHeroAvatar();
   });
 
   const [socket, setSocket] = useState(null);
@@ -231,7 +236,7 @@ export default function LivePlayer() {
     syncServerClock,
     clearQuestionTimer,
     startSyncedTimer,
-  } = useServerSyncedTimer({ urgentOnly: true });
+  } = useServerSyncedTimer({ silent: true });
 
   // Hatify Live Countdown state
   const {
@@ -248,6 +253,10 @@ export default function LivePlayer() {
   } = useLiveCountdownState();
   const pendingAnswerFeedbackRef = useRef(null);
   const currentQuestionRef = useRef(null);
+  // Yuborilgan, lekin server hali tasdiqlamagan javob: { questionIndex, chosenIndex }.
+  // Telefonda aloqa "yarim uzilgan" bo'lsa paket jimgina yo'qolishi mumkin edi.
+  const unconfirmedAnswerRef = useRef(null);
+  const answerRetryTimerRef = useRef(null);
 
   // Final Ended state & Review
   const [finalLeaderboard, setFinalLeaderboard] = useState([]);
@@ -274,9 +283,46 @@ export default function LivePlayer() {
     profilePic: "",
   });
 
+  const clearUnconfirmedAnswer = useCallback(() => {
+    unconfirmedAnswerRef.current = null;
+    if (answerRetryTimerRef.current) {
+      clearTimeout(answerRetryTimerRef.current);
+      answerRetryTimerRef.current = null;
+    }
+  }, []);
+
+  /**
+   * Javobni yuboradi va server tasdiqlamaguncha (player:answer:ok) qayta yuborib turadi.
+   * Server bir savolga javobni bir marta hisoblaydi, takroriy yuborish xavfsiz.
+   */
+  const sendAnswer = useCallback((questionIndex, chosenIndex) => {
+    unconfirmedAnswerRef.current = { questionIndex, chosenIndex };
+    if (answerRetryTimerRef.current) clearTimeout(answerRetryTimerRef.current);
+    const attempt = () => {
+      answerRetryTimerRef.current = null;
+      const pending = unconfirmedAnswerRef.current;
+      if (!pending || pending.questionIndex !== questionIndex) return;
+      const s = sessionInfoRef.current;
+      const activeSocket = socketRef.current;
+      if (activeSocket?.connected && s.sessionId) {
+        activeSocket.emit("player:answer", {
+          sessionId: s.sessionId,
+          playerId: s.playerId,
+          questionIndex,
+          chosenIndex,
+        });
+      }
+      answerRetryTimerRef.current = setTimeout(attempt, ANSWER_RETRY_MS);
+    };
+    attempt();
+  }, []);
+
+  useEffect(() => clearUnconfirmedAnswer, [clearUnconfirmedAnswer]);
+
   /** Yangi savolni ekranga chiqaradi va avvalgi javob holatini tozalaydi. */
   const showQuestion = useCallback(
     (qData) => {
+      clearUnconfirmedAnswer();
       currentQuestionRef.current = qData;
       sfx.playStart();
       setPlayerState("question");
@@ -286,7 +332,7 @@ export default function LivePlayer() {
       pendingAnswerFeedbackRef.current = null;
       startSyncedTimer(qData.questionEndsAt, qData.timeLimit);
     },
-    [startSyncedTimer],
+    [startSyncedTimer, clearUnconfirmedAnswer],
   );
 
   /** PIN bo'yicha topilgan sessiya ma'lumotini holatga yozadi. */
@@ -352,11 +398,15 @@ export default function LivePlayer() {
       if (!currentSocket.connected) {
         currentSocket.connect();
       } else {
+        // Saqlangan nusxa faqat shu o'yinniki bo'lsa ishlatiladi — boshqa o'yindagi
+        // playerId/token bu o'yinda yaroqsiz va server yangi o'yinchi yaratib yuborardi
         const savedLocal = readSavedLivePlayer() || {};
+        const sameGame = savedLocal.sessionId === s.sessionId;
         currentSocket.emit("player:join", {
-          sessionId: s.sessionId || savedLocal.sessionId,
-          playerId: s.playerId || savedLocal.playerId,
-          playerToken: s.playerToken || savedLocal.playerToken || "",
+          sessionId: s.sessionId,
+          playerId: s.playerId || (sameGame ? savedLocal.playerId : null),
+          playerToken:
+            s.playerToken || (sameGame ? savedLocal.playerToken : "") || "",
           name: s.name || savedLocal.name,
           profilePic: s.profilePic || savedLocal.profilePic,
         });
@@ -408,6 +458,7 @@ export default function LivePlayer() {
       }
 
       const activePic = profilePicToUse || DEFAULT_AVATAR;
+      clearUnconfirmedAnswer();
 
       sessionInfoRef.current = {
         pin: pinToUse,
@@ -520,7 +571,9 @@ export default function LivePlayer() {
           if (data.score !== undefined) {
             setTotalScore(data.score);
           }
+          const unconfirmed = unconfirmedAnswerRef.current;
           if (data.hasAnswered) {
+            clearUnconfirmedAnswer();
             setSelectedOption(data.chosenIndex);
             setPlayerState("answered");
             if (data.myAnswer) {
@@ -529,12 +582,23 @@ export default function LivePlayer() {
                 questionIndex: data.currentQuestion.questionIndex,
               };
             }
+          } else if (
+            unconfirmed &&
+            unconfirmed.questionIndex === data.currentQuestion.questionIndex
+          ) {
+            // Uzilish paytida yuborilgan javob serverga yetmagan — qayta qo'shilgach yuboriladi
+            pendingAnswerFeedbackRef.current = null;
+            setSelectedOption(unconfirmed.chosenIndex);
+            setPlayerState("answered");
+            sendAnswer(unconfirmed.questionIndex, unconfirmed.chosenIndex);
           } else {
+            clearUnconfirmedAnswer();
             pendingAnswerFeedbackRef.current = null;
             setSelectedOption(null);
             setPlayerState("question");
           }
         } else if (data.status === "answer" && data.currentQuestion) {
+          clearUnconfirmedAnswer();
           stopCountdown();
           clearQuestionTimer();
           currentQuestionRef.current = data.currentQuestion;
@@ -545,6 +609,7 @@ export default function LivePlayer() {
           if (data.myRank) setCurrentRank(data.myRank);
           if (data.totalPlayers) setTotalPlayersCount(data.totalPlayers);
         } else if (data.status === "ended") {
+          clearUnconfirmedAnswer();
           clearResumableLivePlayer(); // tugagan o'yinga "Davom etish" kerak emas
           stopCountdown();
           clearQuestionTimer();
@@ -632,6 +697,9 @@ export default function LivePlayer() {
       });
 
       newSocket.on("player:answer:ok", (data) => {
+        if (unconfirmedAnswerRef.current?.questionIndex === data?.questionIndex) {
+          clearUnconfirmedAnswer();
+        }
         pendingAnswerFeedbackRef.current = data;
       });
 
@@ -643,6 +711,11 @@ export default function LivePlayer() {
         ) {
           return;
         }
+        // Qayta ulanib, hali qayta qo'shilmagan: javob saqlanadi va qo'shilgach yuboriladi
+        if (data?.code === NOT_JOINED_ERROR_CODE && unconfirmedAnswerRef.current) {
+          return;
+        }
+        clearUnconfirmedAnswer();
         if (data?.msg) {
           toast.warning(data.msg);
         }
@@ -654,6 +727,7 @@ export default function LivePlayer() {
 
       newSocket.on("question:ended", (data) => {
         syncServerClock(data?.serverTime);
+        clearUnconfirmedAnswer();
         clearQuestionTimer();
         resetCountdown();
 
@@ -720,6 +794,7 @@ export default function LivePlayer() {
 
       newSocket.on("game:ended", (data) => {
         syncServerClock(data?.serverTime);
+        clearUnconfirmedAnswer();
         clearQuestionTimer();
         resetCountdown();
         pendingAnswerFeedbackRef.current = null;
@@ -744,8 +819,8 @@ export default function LivePlayer() {
           if (Array.isArray(me?.answers)) {
             setMyAnswerHistory(me.answers);
           }
+          // Taqdirlash ovozi faqat boshlovchi ekranida chalinadi — o'yinchida faqat konfetti
           if (found < PODIUM_SIZE) {
-            sfx.playFanfare();
             confetti({
               particleCount: 100,
               spread: 70,
@@ -786,6 +861,8 @@ export default function LivePlayer() {
       isCountingDownRef,
       countdownFinishedRef,
       pendingQuestionRef,
+      clearUnconfirmedAnswer,
+      sendAnswer,
     ],
   );
 
@@ -1060,12 +1137,7 @@ export default function LivePlayer() {
       return [...filtered, { questionIndex: qIdx, chosenIndex: index }];
     });
 
-    activeSocket.emit("player:answer", {
-      sessionId,
-      playerId,
-      questionIndex: qIdx,
-      chosenIndex: index,
-    });
+    sendAnswer(qIdx, index);
   };
 
   // Host boshlagan keyingi o'yinga o'tish: PIN va ism so'ralmaydi, eski o'yindagi
@@ -1160,6 +1232,7 @@ export default function LivePlayer() {
           startsAt={countdownStartsAt}
           serverOffsetMs={serverOffsetMs}
           onComplete={handleCountdownComplete}
+          quiet
         />
       )}
 

@@ -24,7 +24,7 @@ import {
   endGameByHost,
   linkNextGameSession,
 } from "../socket/gameSocket.js";
-import { discardLiveSession } from "../socket/liveSessionStore.js";
+import { discardLiveSession, peekLiveSession } from "../socket/liveSessionStore.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
 import {
   clampQuestionPoints,
@@ -678,6 +678,19 @@ export async function joinByPin(req, res) {
 
       if (!session) {
         return res.status(404).json({ error: PIN_NOT_FOUND });
+      }
+
+      // Jonli o'yin holati bazaga 5 s gacha kechikib yoziladi — keshdagi eng so'nggi
+      // holat ustun (aks holda endigina boshlangan o'yin "waiting" bo'lib ko'rinardi)
+      const live = peekLiveSession(session._id);
+      if (live) {
+        if (live.status === "ended") {
+          return res.status(404).json({ error: PIN_NOT_FOUND });
+        }
+        session.status = live.status;
+        session.isLocked = live.isLocked;
+        session.reactionsEnabled = live.reactionsEnabled;
+        session.players = live.players;
       }
 
       // O'yin boshlangandagi nusxa ustun: viktorina keyin o'zgargan/o'chirilgan bo'lishi mumkin
