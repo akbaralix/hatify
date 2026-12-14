@@ -1,7 +1,6 @@
 import { Type } from "@google/genai";
 import { createGeminiClient } from "../utils/geminiClient.js";
 import { hasActivePro } from "../db/User/User.js";
-import { searchTopicImages } from "../services/slideImageService.js";
 import { clampInt } from "../utils/validators.js";
 import { clampTimeLimitSec } from "../utils/quizRules.js";
 import { QUIZ_GAME_MODES } from "../config/constants.js";
@@ -191,11 +190,10 @@ QAT'IY QOIDA: Barcha sahifalar bir xil bo'lib qolishi mutlaqo MUMKIN EMAS! Har b
 1. "cover" - Asosiy muqova (sarlavha, jozibali taglavha, 2 ta kirish fikri).
 2. "cards" - 3 ta mustaqil tahliliy karta (har birida o'z sarlavhasi va batafsil tushuntirish matni).
 3. "stats" - 3 ta muhim raqam/statistika (value: masalan "85%", "$2.4M", "3.5x"; label: ko'rsatkich nomi; desc: izoh).
-4. "split" - Matn va yonidagi tasvir (chapda sarlavha, chuqur fikrlar bulletlari, o'ngda tasvir kalit so'zi).
+4. "split" - Matnli slayd (sarlavha, taglavha va chuqur fikrlar bulletlari).
 5. "process" - 3 bosqichli jarayon (01, 02, 03 qadamlar, har birining nomi va tavsifi).
 6. "comparison" - 2 tomonlama taqqoslash (masalan: "An'anaviy usul" vs "Zamonaviy innovatsion usul", har birida 2-3 ta band).
 7. "conclusion" - Yakuniy xulosa (katta ilhomlantiruvchi iqtibos, asosiy xulosalar bulletlari).
-Har bir "cover" va "split" slaydida internetdan aniq rasm topish uchun shu slayd mazmuniga mos 2-4 ta inglizcha so'zdan iborat "imageKeyword" maydoni majburiy bo'lsin (masalan: "solar system planets", "artificial intelligence robotics", "modern university classroom").
 
 Slaydlar ketma-ketligi:
 - 1-slayd doimo "cover"
@@ -213,8 +211,7 @@ Javobni FAQAT toza JSON massiv ko'rinishida qaytar (markdown va boshqa matnsiz):
     "badge": "Kirish",
     "title": "Mavzu nomi",
     "subtitle": "Kengroq tushuntirish va taqdimot g'oyasi",
-    "bullets": ["Asosiy maqsad va yo'nalish", "Kutilayotgan natijalar"],
-    "imageKeyword": "technology futuristic innovation concept"
+    "bullets": ["Asosiy maqsad va yo'nalish", "Kutilayotgan natijalar"]
   },
   {
     "id": 2,
@@ -250,8 +247,7 @@ Javobni FAQAT toza JSON massiv ko'rinishida qaytar (markdown va boshqa matnsiz):
       "Birinchi muhim tahliliy fikr va asos",
       "Ikkinchi amaliy jihat va uning ahamiyati",
       "Uchinchi istiqbolli imkoniyat"
-    ],
-    "imageKeyword": "business analytics strategy planning modern"
+    ]
   },
   {
     "id": 5,
@@ -364,17 +360,27 @@ function formatGeminiError(err, fallbackMsg) {
     status === 403 ||
     rawMsg.includes("PERMISSION_DENIED")
   ) {
+    // Sozlash xatosi — foydalanuvchiga ichki tafsilot emas, umumiy xabar; adminga logda
+    console.error("Gemini API kaliti noto'g'ri yoki ruxsati yo'q (GEMINI_API_KEY):", rawMsg);
     return {
-      status: status === 403 ? 403 : 400,
-      error:
-        "Gemini API kaliti noto'g'ri yoki ruxsati yo'q. Iltimos, Settings > Secrets bo'limidan to'g'ri GEMINI_API_KEY ni tekshiring.",
+      status: 503,
+      error: "AI xizmati vaqtincha ishlamayapti. Birozdan so'ng qayta urinib ko'ring.",
     };
   }
   if (status === 429 || rawMsg.includes("RESOURCE_EXHAUSTED")) {
     return {
       status: 429,
-      error:
-        "Gemini API limiti tugagan. Birozdan keyin urinib ko'ring yoki Settings > Secrets orqali faol kalit tanlang.",
+      error: "AI so'rovlari limiti vaqtincha tugagan. Birozdan keyin qayta urinib ko'ring.",
+    };
+  }
+  if (
+    err?.name === "AbortError" ||
+    err?.name === "TimeoutError" ||
+    /aborted|timed? ?out/i.test(rawMsg)
+  ) {
+    return {
+      status: 504,
+      error: "AI javob berishga ulgurmadi. Kichikroq hajm bilan qayta urinib ko'ring.",
     };
   }
   if (status === 503 || rawMsg.includes("UNAVAILABLE")) {
@@ -437,42 +443,6 @@ function normalizeAiQuestion(item, format, timeLimit) {
     points: AI_QUESTION_POINTS,
     explanation: cleanExplanation(item),
   };
-}
-
-/**
- * "cover" va "split" slaydlariga mavzuga mos rasm biriktiradi.
- * Bir xil rasm bir nechta slaydda takrorlanmasligi uchun ishlatilganlari kuzatiladi.
- */
-async function attachSlideImages(slides, topic) {
-  const visualSlides = slides.filter(
-    (s) => s && typeof s === "object" && (s.layout === "cover" || s.layout === "split"),
-  );
-  if (visualSlides.length === 0) return;
-
-  const usedRemoteUrls = new Set();
-  const fallbackPromise = searchTopicImages(topic, 8).catch(() => []);
-  const slideImageResults = await Promise.all(
-    visualSlides.map((s) => {
-      const keyword =
-        typeof s.imageKeyword === "string" && s.imageKeyword.trim()
-          ? s.imageKeyword.trim()
-          : topic;
-      return searchTopicImages(keyword, 5).catch(() => []);
-    }),
-  );
-  const fallbackPool = await fallbackPromise;
-
-  visualSlides.forEach((s, idx) => {
-    const candidates = [...(slideImageResults[idx] || []), ...fallbackPool];
-    const picked =
-      candidates.find(
-        (img) => img?.proxyUrl && !usedRemoteUrls.has(img.remoteUrl),
-      ) || candidates[0];
-    if (picked?.proxyUrl) {
-      usedRemoteUrls.add(picked.remoteUrl);
-      s.imageUrl = picked.proxyUrl;
-    }
-  });
 }
 
 // ===================== AI QUIZ GENERATOR =====================
@@ -625,8 +595,12 @@ export async function generateAiSlides(req, res) {
       });
     }
 
-    const slides = parsed.slice(0, safeCount);
-    await attachSlideImages(slides, cleanTopic);
+    // Slaydlarda rasm yo'q — AI baribir rasm maydoni qaytarsa olib tashlanadi
+    const slides = parsed.slice(0, safeCount).map((slide) => {
+      if (!slide || typeof slide !== "object") return slide;
+      const { imageKeyword: _kw, imageUrl: _url, imageKey: _key, ...rest } = slide;
+      return rest;
+    });
 
     return res.json({ success: true, slides });
   } catch (err) {

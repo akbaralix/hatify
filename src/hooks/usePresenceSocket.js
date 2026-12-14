@@ -9,8 +9,12 @@ const HEARTBEAT_INTERVAL_MS = 25000;
 /**
  * Onlayn foydalanuvchilarni kuzatish (analitika) uchun yengil socket ulanishi.
  * Joriy sahifa yo'li o'zgarganda serverga xabar beradi.
+ *
+ * enabled: false — jonli o'yin sahifalarida o'chiriladi: u yerda o'yin socketi o'zi
+ * onlayn holatni (yo'l bilan) bildiradi. Aks holda har bir o'yinchi serverda ikkita
+ * doimiy ulanish band qilardi (minglab o'yinchida bu ikki baravar xotira va CPU).
  */
-export function usePresenceSocket(pathname) {
+export function usePresenceSocket(pathname, { enabled = true } = {}) {
   const pathnameRef = useRef(pathname);
   const socketRef = useRef(null);
 
@@ -23,6 +27,7 @@ export function usePresenceSocket(pathname) {
   }, [pathname]);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const visitorId = getVisitorId();
     const currentPath = () => pathnameRef.current || "/";
 
@@ -98,5 +103,5 @@ export function usePresenceSocket(pathname) {
       socketRef.current = null;
       socket.disconnect();
     };
-  }, []);
+  }, [enabled]);
 }

@@ -49,6 +49,7 @@ import {
   createLiveSocket,
   getOptionPalette,
   isTrueFalseQuestion,
+  reconnectNow,
   useLiveCountdownState,
   useServerSyncedTimer,
 } from "./liveGameShared.js";
@@ -396,7 +397,7 @@ export default function LivePlayer() {
       if (!s.sessionId) return;
 
       if (!currentSocket.connected) {
-        currentSocket.connect();
+        reconnectNow(currentSocket);
       } else {
         // Saqlangan nusxa faqat shu o'yinniki bo'lsa ishlatiladi — boshqa o'yindagi
         // playerId/token bu o'yinda yaroqsiz va server yangi o'yinchi yaratib yuborardi
@@ -740,13 +741,18 @@ export default function LivePlayer() {
             : null;
         pendingAnswerFeedbackRef.current = null;
 
+        // Server har bir o'yinchiga o'z natijasini (me) yuboradi; katta o'yinda to'liq
+        // ro'yxat (allLeaderboard) kelmaydi. Eski server bilan moslik uchun ro'yxatdan ham qidiriladi.
         const lb = data.allLeaderboard || data.leaderboard || [];
-        const foundIdx = findMyLeaderboardIndex(
-          lb,
-          sessionInfoRef.current.playerId,
-          sessionInfoRef.current.name,
-        );
-        const lbPlayer = foundIdx !== -1 ? lb[foundIdx] : null;
+        const lbIdx = data.me
+          ? -1
+          : findMyLeaderboardIndex(
+              lb,
+              sessionInfoRef.current.playerId,
+              sessionInfoRef.current.name,
+            );
+        const lbPlayer = data.me || (lbIdx !== -1 ? lb[lbIdx] : null);
+        const myRankNow = data.me?.rank || (lbIdx !== -1 ? lbIdx + 1 : 0);
 
         if (feedback) {
           setAnswerFeedback(feedback);
@@ -775,8 +781,8 @@ export default function LivePlayer() {
           }
         }
 
-        if (foundIdx !== -1) {
-          setCurrentRank(foundIdx + 1);
+        if (myRankNow > 0) {
+          setCurrentRank(myRankNow);
           setTotalPlayersCount(data.totalPlayers || lb.length);
         } else if (feedback?.rank) {
           setCurrentRank(feedback.rank);
@@ -805,13 +811,17 @@ export default function LivePlayer() {
           setQuestionsReview(data.questionsReview);
         }
 
-        const found = findMyLeaderboardIndex(
-          data.leaderboard,
-          sessionInfoRef.current.playerId,
-          sessionInfoRef.current.name || nameToUse,
-        );
+        // Katta o'yinda server faqat top-5 ni va o'yinchining o'z yozuvini (me, myRank) yuboradi
+        const found =
+          data.me && data.myRank > 0
+            ? data.myRank - 1
+            : findMyLeaderboardIndex(
+                data.leaderboard,
+                sessionInfoRef.current.playerId,
+                sessionInfoRef.current.name || nameToUse,
+              );
         if (found !== -1) {
-          const me = data.leaderboard[found];
+          const me = data.me || data.leaderboard[found];
           const rank = found + 1;
           setMyRank(rank);
           const finalScore = typeof me?.score === "number" ? me.score : 0;
@@ -1119,14 +1129,16 @@ export default function LivePlayer() {
   const handleSelectOption = (index) => {
     if (selectedOption !== null || timeLeft <= 0 || !currentQuestion) return;
 
-    const activeSocket = socketRef.current || socket;
-    if (!activeSocket || !activeSocket.connected) {
-      toast.warning("Server bilan aloqa uzilgan, qayta ulanilmoqda...");
-      activeSocket?.connect();
-      return;
-    }
-
     if (!sessionId || !playerId) return;
+
+    // Aloqa uzilgan bo'lsa ham tanlov saqlanadi: sendAnswer uni eslab qoladi va qayta
+    // ulanib o'yinga qo'shilgach (player:joined) o'zi yuboradi. Avval bu yerda tanlov
+    // tashlab yuborilardi — o'yinchi "javob berdim" deb o'ylab, javobi yo'qolardi.
+    const activeSocket = socketRef.current || socket;
+    if (!activeSocket?.connected) {
+      toast.info("Javobingiz saqlandi — aloqa tiklanishi bilan yuboriladi");
+      reconnectNow(activeSocket);
+    }
 
     setSelectedOption(index);
     setPlayerState("answered");
@@ -1803,6 +1815,8 @@ export default function LivePlayer() {
                             src={avatarImageSrc(pAvatar)}
                             alt={p.name}
                             className="top3-player-avatar"
+                            loading="lazy"
+                            decoding="async"
                           />
                         ) : (
                           <span className="top3-player-avatar-fallback">

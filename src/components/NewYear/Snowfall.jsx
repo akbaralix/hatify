@@ -8,6 +8,18 @@ const MAX_FLAKES = 150;
 const MIN_FLAKES = 18;
 const CRYSTAL_RATIO = 0.25; // katta, aylanib tushadigan qor parchalari ulushi
 
+/**
+ * Past quvvatli qurilma (arzon telefonlar): kamroq qor va 30 kadr/s — animatsiya
+ * asosiy oqimni band qilib, sahifa aylantirish va bosishlar "qotmasin".
+ */
+const IS_LOW_END_DEVICE =
+  typeof navigator !== "undefined" &&
+  // 4 yadroli oddiy noutbuklar bu toifaga kirmaydi — ularda qor siyrak va "sakrab" yog'ardi
+  ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) ||
+    (navigator.deviceMemory && navigator.deviceMemory <= 2));
+const LOW_END_DENSITY = 0.5;
+const LOW_END_FRAME_MS = 1000 / 30;
+
 function random(min, max) {
   return min + Math.random() * (max - min);
 }
@@ -66,8 +78,11 @@ function Snowfall({ tone = "auto", density = 1, className = "" }) {
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    // "Harakatni kamaytirish" bu yerda tekshirilmaydi: u faqat qorning standart holatini
+    // o'chiq qiladi (season/newYear.js). Foydalanuvchi qorni o'zi yoqqan bo'lsa, u yog'ishi kerak
     const ctx = canvas?.getContext("2d");
     if (!ctx) return undefined;
+    const effectiveDensity = IS_LOW_END_DEVICE ? density * LOW_END_DENSITY : density;
 
     let width = 0;
     let height = 0;
@@ -88,13 +103,17 @@ function Snowfall({ tone = "auto", density = 1, className = "" }) {
         Math.min(
           MAX_FLAKES,
           Math.max(MIN_FLAKES, (width * height) / AREA_PER_FLAKE),
-        ) * density,
+        ) * effectiveDensity,
       );
       if (flakes.length > target) flakes.length = target;
       while (flakes.length < target) flakes.push(createFlake(width, height));
     };
 
     const frame = (ts) => {
+      if (IS_LOW_END_DEVICE && lastTs && ts - lastTs < LOW_END_FRAME_MS) {
+        rafId = requestAnimationFrame(frame);
+        return;
+      }
       // Kadrlar orasidagi vaqt — har qanday ekran chastotasida bir xil tezlik
       const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.05) : 0;
       lastTs = ts;

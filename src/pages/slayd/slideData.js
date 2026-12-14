@@ -1,29 +1,5 @@
-// Slayd studiyasi: mavzular, tayyor rasmlar va slayd ma'lumotlarini tayyorlovchi sof funksiyalar
-import slideTechImg from "../../assets/images/slides/slide_tech_innovation_1795968808009.jpg";
-import slideStrategyImg from "../../assets/images/slides/slide_strategy_growth_1795968807755.jpg";
-import slideScienceImg from "../../assets/images/slides/slide_science_research_1795968810312.jpg";
-import slideEducationImg from "../../assets/images/slides/slide_education_clarity_1795968807899.jpg";
-import coverIndigoImg from "../../assets/images/slides/cover_indigo_peaks_1795791496631.jpg";
-import coverStudioImg from "../../assets/images/slides/cover_studio_prisms_1795791497263.jpg";
-import coverCosmicImg from "../../assets/images/slides/cover_cosmic_waves_1795791495161.jpg";
-import coverLibraryImg from "../../assets/images/slides/cover_library_dusk_1795791495760.jpg";
-
+// Slayd studiyasi: mavzular va slayd ma'lumotlarini tayyorlovchi sof funksiyalar
 export const DRAFT_KEY = "hatify_slayd_draft";
-
-export const SLIDE_IMAGE_MAP = {
-  tech: slideTechImg,
-  strategy: slideStrategyImg,
-  science: slideScienceImg,
-  education: slideEducationImg,
-  studio: coverStudioImg,
-  indigo: coverIndigoImg,
-  cosmic: coverCosmicImg,
-  library: coverLibraryImg,
-};
-
-export const SLIDE_IMAGE_KEYS = Object.keys(SLIDE_IMAGE_MAP);
-
-const SLIDE_IMAGES = SLIDE_IMAGE_KEYS.map((k) => SLIDE_IMAGE_MAP[k]);
 
 export const THEMES = [
   {
@@ -112,7 +88,7 @@ export const LAYOUT_LABELS = {
   cover: "Muqova",
   cards: "Kartalar",
   stats: "Statistika",
-  split: "Matn va Surat",
+  split: "Matn",
   process: "Bosqichlar",
   comparison: "Taqqoslash",
   conclusion: "Xulosa",
@@ -127,91 +103,6 @@ export const SUGGESTED_SLIDE_TOPICS = [
   "Koinot va zamonaviy fizika",
 ];
 
-// Slayd mavzusidagi kalit so'zlarga mos tayyor rasm: birinchi (muqova) slayd uchun `cover`, qolganlari uchun `body`
-const CONTEXTUAL_IMAGE_RULES = [
-  {
-    keywords: ["ai", "tech", "digital", "block", "cyber", "intellekt", "dastur"],
-    cover: "studio",
-    body: "tech",
-  },
-  {
-    keywords: ["science", "physics", "space", "math", "lab", "koinot", "fizika"],
-    cover: "cosmic",
-    body: "science",
-  },
-  {
-    keywords: ["business", "market", "growth", "finance", "invest", "startap", "strateg"],
-    cover: "indigo",
-    body: "strategy",
-  },
-  {
-    keywords: ["educat", "book", "study", "ta'lim", "kitob", "maktab"],
-    cover: "library",
-    body: "education",
-  },
-];
-
-export function pickContextualSlideImageKey(slide, index) {
-  const hint =
-    `${slide?.imageKeyword || ""} ${slide?.title || ""}`.toLowerCase();
-  const rule = CONTEXTUAL_IMAGE_RULES.find(({ keywords }) =>
-    keywords.some((keyword) => hint.includes(keyword)),
-  );
-  if (rule) {
-    return index === 0 ? rule.cover : rule.body;
-  }
-  return SLIDE_IMAGE_KEYS[index % SLIDE_IMAGE_KEYS.length];
-}
-
-export function isRemoteProxyImageUrl(url) {
-  return (
-    typeof url === "string" &&
-    url.startsWith("/api/slides/images/proxy?url=") &&
-    url.length <= 1000
-  );
-}
-
-export function inferImageKeyFromUrl(url) {
-  if (!url || typeof url !== "string") return "";
-  const found = SLIDE_IMAGE_KEYS.find((k) => SLIDE_IMAGE_MAP[k] === url);
-  return found || "";
-}
-
-function resolveSlideImage(slide, index) {
-  const contextualKey = pickContextualSlideImageKey(slide, index);
-  const validKey =
-    slide?.imageKey && SLIDE_IMAGE_MAP[slide.imageKey]
-      ? slide.imageKey
-      : contextualKey;
-
-  if (isRemoteProxyImageUrl(slide?.imageUrl)) {
-    return {
-      imageKey: validKey,
-      imageUrl: slide.imageUrl,
-    };
-  }
-
-  if (slide?.imageKey && SLIDE_IMAGE_MAP[slide.imageKey]) {
-    return {
-      imageKey: slide.imageKey,
-      imageUrl: SLIDE_IMAGE_MAP[slide.imageKey],
-    };
-  }
-  const inferred = inferImageKeyFromUrl(slide?.imageUrl);
-  if (inferred) {
-    return { imageKey: inferred, imageUrl: SLIDE_IMAGE_MAP[inferred] };
-  }
-  if (
-    typeof slide?.imageUrl === "string" &&
-    slide.imageUrl.length > 0 &&
-    !slide.imageUrl.includes("unsplash.com") &&
-    !slide.imageUrl.includes("picsum.photos")
-  ) {
-    return { imageKey: validKey, imageUrl: slide.imageUrl };
-  }
-  return { imageKey: validKey, imageUrl: SLIDE_IMAGE_MAP[validKey] };
-}
-
 /** Slayd ro'yxat maydonlari doim massiv bo'lishini kafolatlaydi. */
 function normalizeSlideCollections(s) {
   const asArray = (value) => (Array.isArray(value) ? value : []);
@@ -225,28 +116,23 @@ function normalizeSlideCollections(s) {
 }
 
 export function hydrateSlidesFromDb(rawSlides = []) {
-  return rawSlides.map((s, idx) => {
-    const { imageKey, imageUrl } = resolveSlideImage(s, idx);
+  return rawSlides.map((raw, idx) => {
+    // Slaydlarda rasm yo'q: eski taqdimotlardagi rasm maydonlari tashlab yuboriladi
+    const s = { ...raw };
+    delete s.imageUrl;
+    delete s.imageKey;
+    delete s.imageKeyword;
     return {
       ...s,
       id: s.id || Date.now() + idx,
       layout: s.layout || (idx === 0 ? "cover" : "split"),
       ...normalizeSlideCollections(s),
-      imageKey,
-      imageUrl,
     };
   });
 }
 
 export function serializeSlidesForDb(slidesList = []) {
   return slidesList.map((s, idx) => {
-    const imageKey =
-      (s.imageKey && SLIDE_IMAGE_MAP[s.imageKey] ? s.imageKey : "") ||
-      inferImageKeyFromUrl(s.imageUrl) ||
-      pickContextualSlideImageKey(s, idx);
-    const persistedImageUrl = isRemoteProxyImageUrl(s.imageUrl)
-      ? s.imageUrl
-      : "";
     return {
       id: s.id,
       layout: s.layout || (idx === 0 ? "cover" : "split"),
@@ -255,9 +141,6 @@ export function serializeSlidesForDb(slidesList = []) {
       subtitle: s.subtitle || "",
       ...normalizeSlideCollections(s),
       quote: s.quote || "",
-      imageKeyword: s.imageKeyword || "",
-      imageKey,
-      imageUrl: persistedImageUrl,
     };
   });
 }
@@ -337,7 +220,7 @@ export function readSavedSlideDraft(currentUserId) {
  * AI qaytargan slaydni tahrirlovchi formatiga keltiradi: layout uchun zarur
  * bo'lgan, lekin AI to'ldirmagan bo'limlar bullet'lardan yoki namunaviy matndan yaratiladi.
  */
-export function normalizeGeneratedSlide(s, idx, topic) {
+export function normalizeGeneratedSlide(s, idx) {
   const layout = s.layout || (idx === 0 ? "cover" : "split");
   const bullets = Array.isArray(s.bullets) ? s.bullets : [];
   let cards = Array.isArray(s.cards) ? s.cards : [];
@@ -398,10 +281,6 @@ export function normalizeGeneratedSlide(s, idx, topic) {
     ];
   }
 
-  const imageKey = pickContextualSlideImageKey(s, idx);
-  const remoteImageUrl = isRemoteProxyImageUrl(s.imageUrl)
-    ? s.imageUrl
-    : "";
   return {
     id: s.id || Date.now() + idx,
     layout,
@@ -414,9 +293,6 @@ export function normalizeGeneratedSlide(s, idx, topic) {
     steps,
     columns,
     quote: s.quote || "",
-    imageKeyword: s.imageKeyword || topic,
-    imageKey,
-    imageUrl: remoteImageUrl || SLIDE_IMAGE_MAP[imageKey],
   };
 }
 
@@ -505,7 +381,7 @@ export function withLayoutDefaults(s, newLayout) {
 }
 
 /** "Slayd qo'shish" tugmasi uchun namunaviy slayd (layout navbatma-navbat almashadi). */
-export function createNewSlide(index, topic) {
+export function createNewSlide(index) {
   const availableLayouts = [
     "cards",
     "stats",
@@ -560,9 +436,6 @@ export function createNewSlide(index, topic) {
       { title: "Zamonaviy", points: ["Tejamkor va tezkor", "Yuqori natija"] },
     ],
     quote: "Har bir yangi qadam yangi imkoniyatlar eshigini ochadi.",
-    imageKeyword: topic || "modern technology",
-    imageKey: SLIDE_IMAGE_KEYS[index % SLIDE_IMAGE_KEYS.length],
-    imageUrl: SLIDE_IMAGES[index % SLIDE_IMAGES.length],
   };
   return newSlide;
 }

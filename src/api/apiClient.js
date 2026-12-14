@@ -8,21 +8,56 @@ import {
 const API_BASE_URL = frontendEnv.apiUrl;
 
 /**
- * Universal fetch wrapper to handle JSON requests, token headers, and error parsing
+ * So'rov shundan uzoq javobsiz qolsa uziladi. Aks holda sekin/uzilgan mobil tarmoqda fetch
+ * daqiqalab "osilib", sahifa cheksiz yuklanish holatida qotib qolardi. Qiymat serverning
+ * "uyqudan uyg'onishi" (cold start) ga ham yetadigan darajada katta.
+ */
+export const DEFAULT_API_TIMEOUT_MS = 45000;
+
+/** Tashqi signal (masalan, React Query) va timeout'ni bitta AbortSignal ga birlashtiradi. */
+function createRequestSignal(externalSignal, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    const err = new Error("So'rov vaqti tugadi");
+    err.name = "TimeoutError";
+    controller.abort(err);
+  }, timeoutMs);
+  const onExternalAbort = () => controller.abort(externalSignal.reason);
+  if (externalSignal) {
+    if (externalSignal.aborted) controller.abort(externalSignal.reason);
+    else externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      externalSignal?.removeEventListener?.("abort", onExternalAbort);
+    },
+  };
+}
+
+/**
+ * Universal fetch wrapper to handle JSON requests, token headers, and error parsing.
+ * options.timeoutMs — so'rov uchun maksimal kutish (standart DEFAULT_API_TIMEOUT_MS).
  */
 export async function apiClient(endpoint, options = {}) {
   const token = getAuthToken();
+  const { timeoutMs = DEFAULT_API_TIMEOUT_MS, signal: externalSignal, ...fetchOptions } =
+    options;
 
   const headers = {
-    "Content-Type": "application/json",
+    // GET so'rovlarda tana yo'q — Content-Type keraksiz
+    ...(fetchOptions.body !== undefined ? { "Content-Type": "application/json" } : {}),
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    ...options.headers,
+    ...fetchOptions.headers,
   };
 
+  const { signal, cleanup } = createRequestSignal(externalSignal, timeoutMs);
   const config = {
     credentials: "include",
-    ...options,
+    ...fetchOptions,
     headers,
+    signal,
   };
 
   const url = endpoint.startsWith("http")
@@ -59,12 +94,17 @@ export async function apiClient(endpoint, options = {}) {
     }
 
     return data;
-  } catch (error) {
+  } catch (rawError) {
+    // Timeout bo'lsa fetch AbortError beradi — foydalanuvchiga tushunarli xabar
+    const error =
+      signal.aborted && signal.reason?.name === "TimeoutError" ? signal.reason : rawError;
     const normalizedError = normalizeApiError(error);
     if (!shouldSuppressApiConsoleError(normalizedError)) {
       console.error(`API Error [${endpoint}]:`, normalizedError);
     }
     throw normalizedError;
+  } finally {
+    cleanup();
   }
 }
 

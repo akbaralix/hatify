@@ -1,27 +1,7 @@
 // Taqdimotni PowerPoint (.pptx) fayliga aylantirish (pptxgenjs faqat eksport paytida yuklanadi)
-import { resolveApiUrl } from "../../config/env.js";
 import { formatOrdinal } from "../../utils/format.js";
 
 const BULLET_TEXT_OPTIONS = { bullet: true, breakLine: true };
-
-/** Rasmni PPTX ichiga joylash uchun data URI ga aylantiradi (yuklanmasa null). */
-async function imageUrlToDataUri(url) {
-  if (!url) return null;
-  if (url.startsWith("data:")) return url;
-  try {
-    const res = await fetch(resolveApiUrl(url));
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    return await new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result);
-      reader.onerror = () => resolve(null);
-      reader.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
-}
 
 function toBulletItems(lines) {
   return lines.map((text) => ({ text, options: BULLET_TEXT_OPTIONS }));
@@ -78,18 +58,6 @@ export async function exportSlidesToPptx({ slides, theme, title }) {
   const textColor = theme.textColor.replace("#", "");
   const mutedColor = theme.mutedColor.replace("#", "");
 
-  const imageCache = new Map();
-  await Promise.all(
-    slides.map(async (s) => {
-      if ((s.layout === "cover" || s.layout === "split") && s.imageUrl) {
-        if (!imageCache.has(s.imageUrl)) {
-          const dataUri = await imageUrlToDataUri(s.imageUrl);
-          imageCache.set(s.imageUrl, dataUri);
-        }
-      }
-    }),
-  );
-
   slides.forEach((s, idx) => {
     const slide = pptx.addSlide();
     slide.background = { color: bgColor };
@@ -117,8 +85,7 @@ export async function exportSlidesToPptx({ slides, theme, title }) {
     });
 
     if (s.layout === "cover") {
-      const coverImg = imageCache.get(s.imageUrl);
-      const textWidth = coverImg ? 5.1 : 8.6;
+      const textWidth = 8.6;
       slide.addText(s.title, {
         x: 0.7,
         y: 1.0,
@@ -149,16 +116,6 @@ export async function exportSlidesToPptx({ slides, theme, title }) {
           fontSize: 13,
           color: textColor,
           valign: "top",
-        });
-      }
-      if (coverImg) {
-        slide.addImage({
-          data: coverImg,
-          x: 6.1,
-          y: 0.9,
-          w: 3.2,
-          h: 4.0,
-          sizing: { type: "cover", w: 3.2, h: 4.0 },
         });
       }
     } else if (s.layout === "cards" && s.cards?.length > 0) {
@@ -357,8 +314,7 @@ export async function exportSlidesToPptx({ slides, theme, title }) {
         });
       }
     } else {
-      const splitImg = imageCache.get(s.imageUrl);
-      const leftW = splitImg ? 4.9 : 8.6;
+      const leftW = 8.6;
       slide.addText(s.title, {
         x: 0.7,
         y: 0.7,
@@ -389,16 +345,6 @@ export async function exportSlidesToPptx({ slides, theme, title }) {
           fontSize: 13,
           color: textColor,
           valign: "top",
-        });
-      }
-      if (splitImg) {
-        slide.addImage({
-          data: splitImg,
-          x: 5.95,
-          y: 0.85,
-          w: 3.35,
-          h: 4.0,
-          sizing: { type: "cover", w: 3.35, h: 4.0 },
         });
       }
     }

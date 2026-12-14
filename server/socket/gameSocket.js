@@ -50,6 +50,23 @@ const LATE_ANSWER_WINDOW_MS = 1000;
 /** Eng tez javob bazaviy ballning (1 + 5) baravarini oladi, vaqt o'tgan sari kamayadi. */
 const SPEED_BONUS_MULTIPLIER = 5;
 const LEADERBOARD_PREVIEW_SIZE = 5;
+/**
+ * Bitta o'yindagi o'yinchilar chegarasi. Cheklovsiz holatda skript minglab soxta o'yinchi
+ * qo'shib, har bir savol natijasini hamma o'yinchiga yuborishni (N×N trafik) portlatardi.
+ */
+const MAX_PLAYERS_PER_SESSION =
+  Number(process.env.MAX_PLAYERS_PER_SESSION) > 0
+    ? Number(process.env.MAX_PLAYERS_PER_SESSION)
+    : 500;
+/**
+ * Savol natijasida to'liq reyting (allLeaderboard) faqat shuncha o'yinchigacha qo'shib yuboriladi
+ * (eski mijozlar bilan moslik). Kattaroq o'yinda har bir o'yinchi faqat o'z o'rnini (me) oladi —
+ * aks holda 500 kishilik o'yinda har savolda ~75 KB × 500 = 37 MB trafik ketardi.
+ */
+const FULL_LEADERBOARD_MAX_PLAYERS = 40;
+/** Socket hodisalari limiti (token bucket): doimiy oqim va qisqa "portlash" sig'imi. */
+const SOCKET_EVENTS_PER_SEC = 15;
+const SOCKET_EVENT_BURST = 40;
 const MAX_PLAYER_NAME_LENGTH = 30;
 const REACTION_FLUSH_INTERVAL_MS = 120;
 
@@ -62,6 +79,7 @@ const JOIN_ERROR = Object.freeze({
   GAME_ENDED: "GAME_ENDED",
   ROOM_LOCKED: "ROOM_LOCKED",
   NAME_REQUIRED: "NAME_REQUIRED",
+  ROOM_FULL: "ROOM_FULL",
   SERVER_ERROR: "SERVER_ERROR",
 });
 const ANSWER_ERROR = Object.freeze({
@@ -265,7 +283,12 @@ function findPlayer(players, playerId) {
 }
 
 function findAnswer(player, questionIndex) {
-  return (player?.answers || []).find((a) => a.questionIndex === questionIndex);
+  const answers = player?.answers;
+  if (!answers?.length) return undefined;
+  // Odatda joriy savol javobi oxirida turadi — har javobda butun ro'yxat aylanib chiqilmaydi
+  const last = answers[answers.length - 1];
+  if (last?.questionIndex === questionIndex) return last;
+  return answers.find((a) => a.questionIndex === questionIndex);
 }
 
 function hasAnsweredQuestion(player, questionIndex) {
@@ -285,9 +308,16 @@ function getAnswerProgress(players = [], questionIndex) {
   };
 }
 
+/** O'yinchining joriy o'rni: undan ko'p ball to'plaganlar soni + 1 (saralamasdan, O(n)). */
 function getPlayerRank(players = [], playerId) {
-  const sorted = [...players].sort((a, b) => (b.score || 0) - (a.score || 0));
-  return sorted.findIndex((p) => p._id?.toString() === String(playerId)) + 1;
+  const me = findPlayer(players, playerId);
+  if (!me) return 0;
+  const myScore = me.score || 0;
+  let higher = 0;
+  for (const p of players) {
+    if ((p.score || 0) > myScore) higher += 1;
+  }
+  return higher + 1;
 }
 
 /**
@@ -472,7 +502,7 @@ function attachRankChanges(leaderboard, players, questionIndex) {
   }));
 }
 
-function buildLeaderboard(players, includeAnswers = false) {
+function buildLeaderboard(players) {
   return [...(players || [])]
     .sort((a, b) => (b.score || 0) - (a.score || 0))
     .map((p, i) => {
@@ -497,9 +527,6 @@ function buildLeaderboard(players, includeAnswers = false) {
         profilePic: p.profilePic || "",
         connected: p.connected !== false,
       };
-      if (includeAnswers) {
-        entry.answers = p.answers || [];
-      }
       return entry;
     });
 }
@@ -643,6 +670,23 @@ export function initSocketIO(io) {
   });
 
   io.on("connection", (socket) => {
+    // Har bir socket uchun hodisalar limiti: bitta mijoz (skript) sekundiga yuzlab hodisa
+    // yuborib, butun xonaga tarqaladigan xabarlar bilan serverni band qila olmasin.
+    // Oddiy o'yinchi/host bu chegaraga hech qachon yetmaydi; ortiqchasi jimgina tashlanadi.
+    let eventTokens = SOCKET_EVENT_BURST;
+    let lastRefill = Date.now();
+    socket.use((packet, next) => {
+      const now = Date.now();
+      eventTokens = Math.min(
+        SOCKET_EVENT_BURST,
+        eventTokens + ((now - lastRefill) / 1000) * SOCKET_EVENTS_PER_SEC,
+      );
+      lastRefill = now;
+      if (eventTokens < 1) return;
+      eventTokens -= 1;
+      next();
+    });
+
     // ===================== HOST ULANISHI =====================
     socket.on("host:join", async ({ sessionId, token } = {}) => {
       // Socket ochilgandan keyin akkaunt almashgan bo'lishi mumkin (masalan, Telegram
@@ -741,7 +785,6 @@ export function initSocketIO(io) {
               0,
               LEADERBOARD_PREVIEW_SIZE,
             );
-            baseData.allLeaderboard = allLeaderboard;
             baseData.optionCounts = computeOptionCounts(
               session.players,
               session.currentQuestion,
@@ -867,6 +910,12 @@ export function initSocketIO(io) {
                 return socket.emit("player:join:error", {
                   code: JOIN_ERROR.ROOM_LOCKED,
                   msg: "Xona boshlovchi tomonidan qulflangan!",
+                });
+              }
+              if ((session.players?.length || 0) >= MAX_PLAYERS_PER_SESSION) {
+                return socket.emit("player:join:error", {
+                  code: JOIN_ERROR.ROOM_FULL,
+                  msg: `O'yin to'lgan (ko'pi bilan ${MAX_PLAYERS_PER_SESSION} ta o'yinchi).`,
                 });
               }
               const playerName = carried ? carried.player.name : cleanName;
@@ -1008,7 +1057,7 @@ export function initSocketIO(io) {
                 0,
                 LEADERBOARD_PREVIEW_SIZE,
               );
-              responseData.allLeaderboard = allLeaderboard;
+              responseData.me = allLeaderboard[myRank - 1] || null;
               responseData.myRank = myRank;
               responseData.totalPlayers = session.players.length;
             } else if (session.status === "ended") {
@@ -1018,7 +1067,6 @@ export function initSocketIO(io) {
 
               responseData.status = "ended";
               responseData.leaderboard = finalLeaderboard;
-              responseData.allLeaderboard = finalLeaderboard;
               responseData.myRank = myRank;
               responseData.questionsReview = buildQuestionsReview(session.quiz);
               responseData.nextSession = getLinkedNextSession(session);
@@ -1058,10 +1106,10 @@ export function initSocketIO(io) {
             player.profilePic = safePic;
             await persistSession(session);
 
-            io.to(sessionRoom(sId)).emit("player:avatar:updated", {
-              playerId: String(pId),
-              profilePic: safePic,
-            });
+            // Faqat host va o'yinchining o'zi ishlatadi — butun xonaga yuborilmaydi
+            const avatarPayload = { playerId: String(pId), profilePic: safePic };
+            io.to(hostRoom(sId)).emit("player:avatar:updated", avatarPayload);
+            socket.emit("player:avatar:updated", avatarPayload);
           });
         } catch (err) {
           console.error("player:update-avatar error:", err);
@@ -1091,10 +1139,9 @@ export function initSocketIO(io) {
           await persistSession(session);
           socket.playerName = newName;
 
-          io.to(sessionRoom(sId)).emit("player:name:updated", {
-            playerId: String(pId),
-            name: newName,
-          });
+          const namePayload = { playerId: String(pId), name: newName };
+          io.to(hostRoom(sId)).emit("player:name:updated", namePayload);
+          socket.emit("player:name:updated", namePayload);
         });
       } catch (err) {
         console.error("player:update-name error:", err);
@@ -1775,15 +1822,73 @@ async function showAnswerLocked(io, sessionId, questionIndex) {
     question.options?.length || 0,
   );
 
-  io.to(sessionRoom(sessionId)).emit("question:ended", {
+  const common = {
     questionIndex,
     correctIndex: question.correctIndex,
     explanation: question.explanation || "",
     leaderboard,
-    allLeaderboard,
     totalPlayers: session.players.length,
     optionCounts,
     serverTime: Date.now(),
+  };
+  // Kichik o'yin: bitta broadcast (ro'yxat bir marta serializatsiya qilinadi) — har bir
+  // o'yinchi to'liq ro'yxatdan o'zini topadi, host ham shu xonada.
+  if (allLeaderboard.length <= FULL_LEADERBOARD_MAX_PLAYERS) {
+    io.to(sessionRoom(sessionId)).emit("question:ended", { ...common, allLeaderboard });
+    return;
+  }
+
+  // Katta o'yin: host faqat top-5 ni oladi, har bir o'yinchi esa top-5 + o'z natijasini (me).
+  // Socket uzilgan bo'lsa emit hech narsa qilmaydi — qayta ulanganda player:join holatni beradi.
+  io.to(hostRoom(sessionId)).emit("question:ended", common);
+  const socketByPlayerId = new Map(
+    (session.players || []).map((p) => [p._id?.toString(), p.socketId]),
+  );
+  for (const entry of allLeaderboard) {
+    const socketId = socketByPlayerId.get(entry.id);
+    if (!socketId) continue;
+    io.to(socketId).emit("question:ended", { ...common, me: entry, myRank: entry.rank });
+  }
+}
+
+/**
+ * Yakuniy natijani yuboradi. Ro'yxatda boshqalarning javoblari (answers) yo'q — ular faqat
+ * o'yinchining o'z yozuviga qo'shiladi. Kichik o'yinda o'yinchi to'liq ro'yxatni oladi,
+ * katta o'yinda esa top-5 + o'z yozuvini (me, myRank): aks holda 500 kishilik o'yinda har
+ * biriga 500 qatorlik ro'yxat (jami ~250 ming yozuv) serializatsiya qilinib yuborilardi.
+ * target: berilsa faqat shu socketga (host), aks holda host xonasiga va har bir o'yinchiga.
+ */
+function emitGameEnded(io, sessionId, session, payload, { target = null } = {}) {
+  if (target) {
+    target.emit("game:ended", payload);
+    return;
+  }
+  if (!io) return;
+  io.to(hostRoom(sessionId)).emit("game:ended", payload);
+  const list = payload.leaderboard || [];
+  const isSmall = list.length <= FULL_LEADERBOARD_MAX_PLAYERS;
+  const top = isSmall ? null : list.slice(0, LEADERBOARD_PREVIEW_SIZE);
+  const playersById = new Map(
+    (session.players || []).map((p) => [p._id?.toString(), p]),
+  );
+  list.forEach((entry, idx) => {
+    const player = playersById.get(entry.id);
+    if (!player?.socketId) return;
+    const me = { ...entry, answers: player.answers || [] };
+    let leaderboard;
+    if (isSmall) {
+      leaderboard = list.slice();
+      leaderboard[idx] = me;
+    } else {
+      leaderboard = top;
+    }
+    io.to(player.socketId).emit("game:ended", {
+      ...payload,
+      leaderboard,
+      me,
+      myRank: idx + 1,
+      totalPlayers: list.length,
+    });
   });
 }
 
@@ -1813,7 +1918,7 @@ export async function endGameByHost(sessionId, userId, targetSocket = null) {
     if (session.status === "ended") {
       clearSessionTimers(sessionId);
       sessionReactionsDisabled.delete(String(sessionId));
-      const finalLeaderboard = buildLeaderboard(session.players, true);
+      const finalLeaderboard = buildLeaderboard(session.players);
       const questionsReview = buildQuestionsReview(session.quiz);
       const payload = {
         leaderboard: finalLeaderboard,
@@ -1821,11 +1926,9 @@ export async function endGameByHost(sessionId, userId, targetSocket = null) {
         questionsReview,
         serverTime: Date.now(),
       };
-      if (targetSocket) {
-        targetSocket.emit("game:ended", payload);
-      } else if (activeIo) {
-        activeIo.to(sessionRoom(sessionId)).emit("game:ended", payload);
-      }
+      emitGameEnded(activeIo, sessionId, session, payload, {
+        target: targetSocket,
+      });
       return { ok: true, alreadyEnded: true, ...payload };
     }
 
@@ -2037,7 +2140,7 @@ async function endGameLocked(io, sessionId) {
 
   const playerXpMap = awardGameXp(session.players, String(sessionId));
 
-  const finalLeaderboard = buildLeaderboard(session.players, true);
+  const finalLeaderboard = buildLeaderboard(session.players);
   const questionsReview = buildQuestionsReview(session.quiz);
 
   // Har bir leaderboard entry ga xpEarned qo'shish
@@ -2057,9 +2160,7 @@ async function endGameLocked(io, sessionId) {
 
   // Avval hamma natijani ko'radi, so'ng "ended" bazaga darhol yoziladi (REST orqali
   // natija va "Davom etish" holati to'g'ri ko'rinsin). Keshdagi holat allaqachon "ended".
-  if (io) {
-    io.to(sessionRoom(sessionId)).emit("game:ended", endedPayload);
-  }
+  emitGameEnded(io, sessionId, session, endedPayload);
   if (session._isLiveDb) {
     await persistSession(session, { immediate: true });
   }

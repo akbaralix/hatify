@@ -158,18 +158,49 @@ export const connectDB = async () => {
     return;
   }
 
+  const ok = await tryConnect();
+  if (!ok) scheduleReconnect(INITIAL_RETRY_MS);
+};
+
+const INITIAL_RETRY_MS = 5000;
+const MAX_RETRY_MS = 60000;
+
+async function tryConnect() {
   try {
     await mongoose.connect(env.dbUrl, {
       serverSelectionTimeoutMS: 5000,
+      // Osilib qolgan so'rov (tarmoq uzilishi) cheksiz kutmasin — ulanish pulini band qilmasin
+      socketTimeoutMS: 45000,
+      maxPoolSize: Number(process.env.DB_MAX_POOL_SIZE) || 100,
     });
     console.log("✅ MongoDB ga muvaffaqiyatli ulandi");
     await migrateUserIndexes();
     await migrateOtpIndexes();
     await migrateLegacyTelegramUsernames();
+    return true;
   } catch (err) {
     console.warn(
       "MongoDB ulanmadi — in-memory zaxira rejimi ishlatilmoqda:",
       err.message,
     );
+    return false;
   }
-};
+}
+
+/**
+ * Ishga tushishda baza ulanmasa (masalan, deploy paytida Atlas'dagi qisqa uzilish) fonda qayta
+ * urinadi. Avval bir marta urinib, keyingi deploygacha bazasiz ishlab qolardi — yangi
+ * foydalanuvchi va natijalar faqat xotirada saqlanib, qayta ishga tushganda yo'qolardi.
+ */
+function scheduleReconnect(delayMs) {
+  const timer = setTimeout(async () => {
+    if (isDbConnected()) return;
+    try {
+      await mongoose.disconnect();
+    } catch {
+      // oldingi muvaffaqiyatsiz ulanish qoldig'i
+    }
+    if (!(await tryConnect())) scheduleReconnect(Math.min(delayMs * 2, MAX_RETRY_MS));
+  }, delayMs);
+  timer.unref();
+}

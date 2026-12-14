@@ -29,6 +29,7 @@ import {
   RESERVED_USERNAMES,
 } from "../utils/username.js";
 import { calculateLevel } from "../utils/levels.js";
+import { getRankFromSnapshot } from "../services/rankService.js";
 import { AUTH_COOKIE_NAME, DAY_MS, MINUTE_MS, STUDY_PLACES } from "../config/constants.js";
 
 const JWT_TTL = "30d";
@@ -695,6 +696,10 @@ export const calculateUserRank = async (user) => {
     return calculateMemoryUserRank(user);
   }
   try {
+    // Tezkor yo'l: xotiradagi saralangan nusxadan binar qidiruv (rankService.js)
+    const fastRank = await getRankFromSnapshot(user);
+    if (fastRank !== null) return fastRank;
+
     const curXp = user.xp || 0;
     const curSolved = user.solvedQuizzes || 0;
 
@@ -929,13 +934,10 @@ export const getUserProfileById = async (req, res) => {
         user = await User.findById(cleanUsername);
       }
 
+      // Faqat username bo'yicha: telegramId orqali qidirish begona odamga istalgan Telegram
+      // hisobi saytda ro'yxatdan o'tganini tekshirish imkonini berardi (maxfiylik)
       if (!user) {
-        user = await User.findOne({
-          $or: [
-            { username: cleanUsername.toLowerCase() },
-            { telegramId: cleanUsername },
-          ],
-        });
+        user = await User.findOne({ username: cleanUsername.toLowerCase() });
       }
     } else {
       user = findMemoryUserByIdentifier(cleanUsername);

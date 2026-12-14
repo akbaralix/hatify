@@ -789,8 +789,19 @@ export function handleRegisterAdmin(bot) {
           return;
         }
         clearAdminInteraction(userId);
+        if (broadcastInProgress) {
+          await ctx.answerCbQuery("Oldingi xabar hali yuborilmoqda, kuting", {
+            show_alert: true,
+          });
+          return;
+        }
         await ctx.answerCbQuery("Yuborish boshlandi...");
-        await executeBroadcast(ctx, bot, draft);
+        // Kutilmaydi: 100 ming foydalanuvchiga yuborish soatlab davom etadi, bot esa shu
+        // vaqt ichida boshqa xabarlarga javob berishda davom etishi kerak (Telegraf handler
+        // 90 s dan keyin uzilib, bot so'rovlarni qabul qilmay qolardi)
+        executeBroadcast(ctx, bot, draft).catch((err) =>
+          console.error("Broadcast xatosi:", err),
+        );
       } else if (data === "admin:broadcast_cancel") {
         clearAdminInteraction(userId);
         await ctx.answerCbQuery("Bekor qilindi");
@@ -923,10 +934,32 @@ async function safeEditMessage(ctx, newText, keyboard) {
   }
 }
 
+let broadcastInProgress = false;
+/** Telegram "Too Many Requests" bo'lsa necha soniya kutish kerakligi (bo'lmasa 0). */
+function getRetryAfterSec(err) {
+  const sec = Number(err?.parameters?.retry_after ?? err?.response?.parameters?.retry_after);
+  return Number.isFinite(sec) && sec > 0 ? Math.min(sec, 60) : 0;
+}
+
+/** Xabarni yuboradi; 429 bo'lsa Telegram aytgan vaqtcha kutib, 3 martagacha qayta urinadi. */
+async function sendWithRetry(bot, chatId, text, extra) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await bot.telegram.sendMessage(chatId, text, extra);
+    } catch (err) {
+      const waitSec = getRetryAfterSec(err);
+      if (!waitSec || attempt >= 3) throw err;
+      await delay(waitSec * 1000);
+    }
+  }
+}
+
 // Broadcast yuborish yordamchi funksiyasi
 async function executeBroadcast(ctx, bot, messageText) {
-  const statusMsg = await ctx.reply("⏳ Xabar yuborilmoqda, kuting...");
+  broadcastInProgress = true;
+  let statusMsg;
   try {
+    statusMsg = await ctx.reply("⏳ Xabar yuborilmoqda, kuting...");
     const recipientIds = await getBroadcastRecipients();
     let sentCount = 0;
     let failedCount = 0;
@@ -934,7 +967,8 @@ async function executeBroadcast(ctx, bot, messageText) {
 
     for (const chatId of recipientIds) {
       try {
-        await bot.telegram.sendMessage(
+        await sendWithRetry(
+          bot,
           chatId,
           messageText,
           usePlainMode ? {} : { parse_mode: "HTML" },
@@ -946,7 +980,7 @@ async function executeBroadcast(ctx, bot, messageText) {
         if (!usePlainMode && errDesc.includes("can't parse entities")) {
           usePlainMode = true;
           try {
-            await bot.telegram.sendMessage(chatId, messageText);
+            await sendWithRetry(bot, chatId, messageText, {});
             sentCount++;
           } catch {
             failedCount++;
@@ -970,7 +1004,9 @@ async function executeBroadcast(ctx, bot, messageText) {
     );
   } catch (error) {
     console.error("Broadcast xatosi:", error);
-    await ctx.reply("❌ Xabar tarqatishda xatolik: " + error.message);
+    await ctx.reply("❌ Xabar tarqatishda xatolik: " + error.message).catch(() => {});
+  } finally {
+    broadcastInProgress = false;
   }
 }
 

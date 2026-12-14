@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { memo, useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
@@ -79,6 +79,7 @@ import {
   getOptionPalette,
   getPlayerKey,
   isTrueFalseQuestion,
+  reconnectNow,
   useLiveCountdownState,
   useServerSyncedTimer,
 } from "./liveGameShared.js";
@@ -141,6 +142,39 @@ const heroClass = (pic) => (parseAvatar(pic) ? "is-hero" : "");
 
 /** Bo'sh kutish zalida ko'rinadigan qahramonlar (Robotjon, markazda maskot Hatifyjon, Shoxvoy). */
 const WAITING_HEROES = [3, 17, 1];
+/** Ketma-ket qo'shilgan o'yinchilar uchun "qo'shildi" ovozi shundan tez-tez chalinmaydi. */
+const JOIN_SOUND_MIN_GAP_MS = 180;
+
+/**
+ * Lobbidagi bitta o'yinchi. memo: yangi o'yinchi qo'shilganda faqat o'sha element chiziladi —
+ * aks holda yuzlab o'yinchili lobbida har bir qo'shilish butun ro'yxatni qayta chizardi.
+ */
+const LobbyPlayerChip = memo(function LobbyPlayerChip({ player }) {
+  return (
+    <motion.div
+      initial={{ scale: 0, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      exit={{ scale: 0, opacity: 0 }}
+      className={`lobby-player-chip ${heroClass(player.profilePic)} ${player.connected === false ? "is-offline" : ""}`}
+      title={player.connected === false ? "Aloqa uzilgan" : undefined}
+    >
+      <span className="player-avatar-circle">
+        {player.profilePic ? (
+          <img
+            src={avatarImageSrc(player.profilePic)}
+            alt={player.name}
+            className="player-avatar-img"
+            loading="lazy"
+            decoding="async"
+          />
+        ) : (
+          player.name?.charAt(0).toUpperCase()
+        )}
+      </span>
+      <span className="player-chip-name">{player.name}</span>
+    </motion.div>
+  );
+});
 
 /** G'oliblar podiumidagi bitta ustun: o'yinchi o'z navbati kelganda chiqadi. */
 // Kirish animatsiyalari bir martalik va qisqa, shuning uchun "harakatni kamaytirish" rejimida ham
@@ -385,6 +419,7 @@ function LiveHostScreen() {
   } = useLiveCountdownState();
 
   const socketRef = useRef(null);
+  const lastJoinSoundAtRef = useRef(0);
   const confettiRafRef = useRef(null);
   const isMountedRef = useRef(true);
 
@@ -647,7 +682,7 @@ function LiveHostScreen() {
         autoClose: 2000,
       });
       if (!newSocket.connected) {
-        newSocket.connect();
+        reconnectNow(newSocket);
       } else {
         newSocket.emit("host:join", { sessionId, token: getAuthToken() });
       }
@@ -662,7 +697,7 @@ function LiveHostScreen() {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "visible") {
         if (!newSocket.connected) {
-          newSocket.connect();
+          reconnectNow(newSocket);
         } else {
           newSocket.emit("host:join", { sessionId, token: getAuthToken() });
         }
@@ -785,8 +820,13 @@ function LiveHostScreen() {
     });
 
     newSocket.on("player:new", (player) => {
-      // Qayta ulangan (tabga qaytgan) o'yinchi uchun ovoz chalinmaydi
-      if (player?.isNew !== false) sfx.playJoin();
+      // Qayta ulangan (tabga qaytgan) o'yinchi uchun ovoz chalinmaydi; ko'p o'yinchi
+      // bir vaqtda kirganda ovozlar ustma-ust tushib qolmasin
+      const nowMs = Date.now();
+      if (player?.isNew !== false && nowMs - lastJoinSoundAtRef.current > JOIN_SOUND_MIN_GAP_MS) {
+        lastJoinSoundAtRef.current = nowMs;
+        sfx.playJoin();
+      }
       setPlayers((prev) => {
         const playerId = getPlayerKey(player);
         const exists = prev.some((p) => getPlayerKey(p) === playerId);
@@ -1520,27 +1560,7 @@ function LiveHostScreen() {
             <div className="lobby-players-grid">
               <AnimatePresence>
                 {players.map((p, idx) => (
-                  <motion.div
-                    key={p.id || p._id || idx}
-                    initial={{ scale: 0, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0, opacity: 0 }}
-                    className={`lobby-player-chip ${heroClass(p.profilePic)} ${p.connected === false ? "is-offline" : ""}`}
-                    title={p.connected === false ? "Aloqa uzilgan" : undefined}
-                  >
-                    <span className="player-avatar-circle">
-                      {p.profilePic ? (
-                        <img
-                          src={avatarImageSrc(p.profilePic)}
-                          alt={p.name}
-                          className="player-avatar-img"
-                        />
-                      ) : (
-                        p.name?.charAt(0).toUpperCase()
-                      )}
-                    </span>
-                    <span className="player-chip-name">{p.name}</span>
-                  </motion.div>
+                  <LobbyPlayerChip key={p.id || p._id || idx} player={p} />
                 ))}
               </AnimatePresence>
 

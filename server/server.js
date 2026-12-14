@@ -11,6 +11,7 @@ import startBot, { getBot } from "./bot/bot.js";
 import visitorTracker from "./middleware/visitorTracker.js";
 import securityHeaders from "./middleware/securityHeaders.js";
 import { apiNotFound, errorHandler } from "./middleware/errorHandler.js";
+import { createRateLimiter } from "./middleware/rateLimit.js";
 import authRoutes from "./routes/authRoutes.js";
 import quizRoutes, { AI_QUIZ_GENERATE_PATH } from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
@@ -44,6 +45,10 @@ const app = express();
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 const httpServer = createServer(app);
+// Proksi (Render/Cloudflare) ulanishni qayta ishlatadi. Node'ning standart 5 s keep-alive'i
+// proksinikidan qisqa bo'lsa, server yopgan ulanishga so'rov tushib, vaqti-vaqti bilan 502 chiqadi.
+httpServer.keepAliveTimeout = 65 * 1000;
+httpServer.headersTimeout = 66 * 1000;
 
 const allowedOrigins = env.corsOrigins;
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1"]);
@@ -77,6 +82,9 @@ function isOriginAllowed(origin, req) {
 
 // Socket.IO — origin `allowRequest` da tekshiriladi, CORS faqat ruxsat etilganini aks ettiradi
 const io = new Server(httpServer, {
+  // Mijoz hodisalari kichik (javob, ism, reaksiya). Standart 1 MB chegara bitta socket
+  // orqali katta "axlat" yuborib xotira/CPU ni band qilishga yo'l qo'yardi.
+  maxHttpBufferSize: 64 * 1024,
   allowRequest: (req, callback) => {
     callback(null, isOriginAllowed(req.headers.origin, req));
   },
@@ -95,7 +103,21 @@ app.use(
       credentials: true,
       methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
       allowedHeaders: ["Content-Type", "Authorization"],
+      // Frontend boshqa domenda (Firebase) — Authorization sarlavhasi tufayli har so'rov oldidan
+      // OPTIONS (preflight) ketadi. Natijani keshlash mobil tarmoqda so'rovlar sonini ikki baravar kamaytiradi.
+      maxAge: 7200,
     });
+  }),
+);
+
+// Umumiy himoya: bitta IP dan juda ko'p API so'rovi (skript/bot). Chegarasi maktab NAT'i
+// ortidagi butun sinf bemalol ishlashiga yetarli; nozik yo'llarning o'z qattiqroq limitlari bor.
+app.use(
+  "/api",
+  createRateLimiter({
+    windowMs: 60 * 1000,
+    max: Number(process.env.API_RATE_LIMIT_PER_MIN) || 1500,
+    message: "Juda ko'p so'rov yuborildi. Bir daqiqadan so'ng qayta urinib ko'ring.",
   }),
 );
 
@@ -148,7 +170,9 @@ await connectDB();
 // Eski foydalanuvchilarga username biriktirish (fonda, serverni bloklamaydi)
 backfillMissingUsernames();
 
-httpServer.listen(env.port, "0.0.0.0", () => {
+// Kattaroq ulanish navbati: o'yin boshida yuzlab o'yinchi bir soniyada ulanganda
+// (standart 511) ulanishlar "connection refused" bilan rad etilmasin
+httpServer.listen(env.port, "0.0.0.0", 4096, () => {
   console.log(`🚀 Server http://0.0.0.0:${env.port} da ishlayapti`);
   startBot();
 });

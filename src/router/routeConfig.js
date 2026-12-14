@@ -19,3 +19,10 @@ export function isSnowFreeRoute(pathname) {
 export function isLandingRoute(pathname, token) {
   return pathname === "/" && !token;
 }
+
+/** O'z socketi bilan ishlaydigan jonli o'yin sahifalari (alohida presence socket kerak emas). */
+const LIVE_GAME_ROUTE_PREFIXES = ["/live", "/quiz/host"];
+
+export function isLiveGameRoute(pathname) {
+  return LIVE_GAME_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}

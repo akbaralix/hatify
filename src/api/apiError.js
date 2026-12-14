@@ -5,7 +5,7 @@ function isOfflineOrNetworkError(error) {
   if (!error) return false;
   if (error.offline || error?.data?.offline) return true;
   if (error.status === 503) return true;
-  if (error.name === "AbortError") return true;
+  if (error.name === "AbortError" || error.name === "TimeoutError") return true;
   if (error.name === "TypeError") return true;
   const msg = typeof error.message === "string" ? error.message : "";
   return NETWORK_ERROR_MSG_RE.test(msg);
@@ -26,8 +26,11 @@ export function normalizeApiError(error) {
   }
 
   if (isOfflineOrNetworkError(error)) {
-    const normalized = new Error("Server bilan aloqa yo'q");
-    normalized.name = error?.name === "AbortError" ? "AbortError" : "OfflineError";
+    const isTimeout = error?.name === "TimeoutError";
+    const normalized = new Error(
+      isTimeout ? "Server javob bermadi. Internetni tekshirib, qayta urinib ko'ring" : "Server bilan aloqa yo'q",
+    );
+    normalized.name = error?.name === "AbortError" ? "AbortError" : isTimeout ? "TimeoutError" : "OfflineError";
     normalized.status = 503;
     normalized.offline = true;
     normalized.isNetworkError = true;

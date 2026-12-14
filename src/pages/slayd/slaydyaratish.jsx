@@ -6,12 +6,10 @@ import {
   useCallback,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import { resolveApiUrl } from "../../config/env.js";
 import { toast } from "../../components/Toast/toast.js";
 import {
   IoArrowBack,
   IoChevronDown,
-  IoChevronBack,
   IoChevronForward,
   IoSparkles,
   IoDownloadOutline,
@@ -39,7 +37,6 @@ import {
   deleteSlideDeck,
   getMySlideDecks,
   getSlideDeckById,
-  searchSlideImages,
   updateSlideDeck,
 } from "../../api/slideApi.js";
 import {
@@ -57,18 +54,13 @@ import {
 import {
   DRAFT_KEY,
   LAYOUT_LABELS,
-  SLIDE_IMAGE_KEYS,
-  SLIDE_IMAGE_MAP,
   SUGGESTED_SLIDE_TOPICS,
   THEMES,
   createNewSlide,
   formatDeckDate,
   getThemeVars,
   hydrateSlidesFromDb,
-  inferImageKeyFromUrl,
-  isRemoteProxyImageUrl,
   normalizeGeneratedSlide,
-  pickContextualSlideImageKey,
   readSavedSlideDraft,
   serializeSlidesForDb,
   withLayoutDefaults,
@@ -117,105 +109,6 @@ function AutoTextarea({
   );
 }
 
-function SlideVisualFrame({
-  src,
-  fallbackSrc = "",
-  alt,
-  onSwap,
-  isSwapping = false,
-  readOnly = false,
-}) {
-  const [failedPrimary, setFailedPrimary] = useState(false);
-  const [failedFallback, setFailedFallback] = useState(false);
-
-  useEffect(() => {
-    setFailedPrimary(false);
-    setFailedFallback(false);
-  }, [src, fallbackSrc]);
-
-  const activeSrc =
-    !failedPrimary && src
-      ? src
-      : !failedFallback && fallbackSrc
-        ? fallbackSrc
-        : "";
-
-  const handleImgError = () => {
-    if (!failedPrimary && src && fallbackSrc && fallbackSrc !== src) {
-      setFailedPrimary(true);
-    } else {
-      setFailedFallback(true);
-    }
-  };
-
-  return (
-    <>
-      {activeSrc ? (
-        <img
-          src={resolveApiUrl(activeSrc)}
-          alt={alt}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="gamma-styled-image"
-          onError={handleImgError}
-        />
-      ) : (
-        <div className="slide-visual-fallback">
-          <svg
-            width="44"
-            height="44"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            aria-hidden="true"
-          >
-            <rect x="3" y="4" width="18" height="16" rx="3" />
-            <circle cx="8.5" cy="9.5" r="1.5" />
-            <path d="M21 15l-4.5-4.5a1.5 1.5 0 0 0-2.1 0L7 18" />
-          </svg>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>{alt}</span>
-        </div>
-      )}
-      {!readOnly && onSwap && (
-        <button
-          type="button"
-          className="visual-swap-btn"
-          onClick={onSwap}
-          disabled={isSwapping}
-          title="Mavzuga mos boshqa rasm topish"
-        >
-          <IoRefreshOutline className={isSwapping ? "spin-icon" : ""} />{" "}
-          {isSwapping ? "Izlanmoqda..." : "Rasmni almashtirish"}
-        </button>
-      )}
-    </>
-  );
-}
-
-function SavedDeckPreviewThumb({ imageUrl, fallbackUrl, alt, borderColor }) {
-  const [useFallback, setUseFallback] = useState(false);
-  const resolved = !useFallback && imageUrl ? imageUrl : fallbackUrl;
-  if (!resolved) return null;
-  return (
-    <div className="saved-preview-thumb" style={{ borderColor }}>
-      <img
-        src={resolveApiUrl(resolved)}
-        alt={alt}
-        loading="lazy"
-        decoding="async"
-        referrerPolicy="no-referrer"
-        onError={() => {
-          if (!useFallback && fallbackUrl && resolved !== fallbackUrl) {
-            setUseFallback(true);
-          }
-        }}
-      />
-    </div>
-  );
-}
-
 const NEW_BULLET_TEXT = "Yangi tahliliy fikr yoki ko'rsatkich...";
 const NEW_COLUMN_POINT_TEXT = "Yangi taqqoslash bandi...";
 const DEFAULT_THEME_ID = THEMES[0].id;
@@ -258,7 +151,6 @@ function SlaydYaratish() {
     Boolean(getStoredAuthUser()?.isPro),
   );
   const [showProModal, setShowProModal] = useState(false);
-  const [swappingSlideIndex, setSwappingSlideIndex] = useState(null);
   const [savedDecks, setSavedDecks] = useState([]);
   const [decksLoading, setDecksLoading] = useState(false);
   const [decksError, setDecksError] = useState("");
@@ -273,6 +165,19 @@ function SlaydYaratish() {
   );
   const [isPresenting, setIsPresenting] = useState(false);
   const [presentIndex, setPresentIndex] = useState(0);
+  // Namoyish: ekran o'lchami (slayd shunga moslab kattalashtiriladi) va "faol" holat
+  // (sichqoncha qimirlaganda chiqish tugmasi va kursor ko'rinadi, 2 s dan keyin yashirinadi)
+  const [presentViewport, setPresentViewport] = useState(() => ({
+    w: typeof window !== "undefined" ? window.innerWidth : 1280,
+    h: typeof window !== "undefined" ? window.innerHeight : 720,
+  }));
+  const [presentUiVisible, setPresentUiVisible] = useState(false);
+  const presentOverlayRef = useRef(null);
+  const presentCardRef = useRef(null);
+  const presentFitRef = useRef(null);
+  const presentUiTimerRef = useRef(null);
+  const presentWheelRef = useRef({ acc: 0, lastAt: 0 });
+  const presentTouchRef = useRef(null);
 
   const dropdownRef = useRef(null);
   const draftNotifiedRef = useRef(false);
@@ -289,7 +194,6 @@ function SlaydYaratish() {
   // Yangi taqdimotning birinchi saqlanishi (create) davom etayotgan bo'lsa — uning natijasi (ID).
   // Shu vaqtda kelgan keyingi autosave ikkinchi nusxa yaratmasdan, shu ID ni yangilaydi.
   const pendingCreateRef = useRef(null);
-  const imageSearchCacheRef = useRef(new Map());
 
   useEffect(() => {
     return subscribeAuthToken((token) => {
@@ -486,23 +390,211 @@ function SlaydYaratish() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Namoyish (Presentation) klaviatura boshqaruvi
+  // ================= NAMOYISH (PRESENTATION) =================
+  const slideTotal = slides?.length || 0;
+  const goPresentNext = useCallback(() => {
+    setPresentIndex((prev) => Math.min(Math.max(slideTotal - 1, 0), prev + 1));
+  }, [slideTotal]);
+  const goPresentPrev = useCallback(() => {
+    setPresentIndex((prev) => Math.max(0, prev - 1));
+  }, []);
+  const closePresentation = useCallback(() => {
+    setIsPresenting(false);
+  }, []);
+
+  const showPresentUi = useCallback(() => {
+    setPresentUiVisible(true);
+    clearTimeout(presentUiTimerRef.current);
+    presentUiTimerRef.current = setTimeout(() => setPresentUiVisible(false), 2000);
+  }, []);
+
+  // Brauzerning haqiqiy to'liq ekran rejimi: namoyishda ekranda faqat slayd qoladi.
+  // Foydalanuvchi to'liq ekrandan chiqsa (Esc, F11, telefonda tizim imo-ishorasi) namoyish ham yopiladi.
   useEffect(() => {
-    if (!isPresenting || !slides?.length) return;
+    if (!isPresenting) return undefined;
+    let entered = false;
+    const el = presentOverlayRef.current || document.documentElement;
+    if (el?.requestFullscreen && !document.fullscreenElement) {
+      el.requestFullscreen({ navigationUI: "hide" })
+        .then(() => {
+          entered = true;
+        })
+        .catch(() => {
+          // Ruxsat berilmadi yoki qo'llab-quvvatlanmaydi (iPhone Safari) — oyna baribir butun ekranni egallaydi
+        });
+    }
+    const onFullscreenChange = () => {
+      if (document.fullscreenElement) entered = true;
+      else if (entered) setIsPresenting(false);
+    };
+    const onResize = () =>
+      setPresentViewport({ w: window.innerWidth, h: window.innerHeight });
+    onResize();
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      window.removeEventListener("resize", onResize);
+      clearTimeout(presentUiTimerRef.current);
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    };
+  }, [isPresenting]);
+
+  // Klaviatura: → ↓ Space Enter PageDown — keyingi; ← ↑ PageUp Backspace — oldingi;
+  // Home / End — birinchi / oxirgi; Esc — chiqish
+  useEffect(() => {
+    if (!isPresenting || !slideTotal) return undefined;
     const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
-        setIsPresenting(false);
-      } else if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") {
-        e.preventDefault();
-        setPresentIndex((prev) => Math.min(slides.length - 1, prev + 1));
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        setPresentIndex((prev) => Math.max(0, prev - 1));
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      switch (e.key) {
+        case "Escape":
+          closePresentation();
+          break;
+        case "ArrowRight":
+        case "ArrowDown":
+        case "PageDown":
+        case " ":
+        case "Enter":
+          e.preventDefault();
+          goPresentNext();
+          break;
+        case "ArrowLeft":
+        case "ArrowUp":
+        case "PageUp":
+        case "Backspace":
+          e.preventDefault();
+          goPresentPrev();
+          break;
+        case "Home":
+          e.preventDefault();
+          setPresentIndex(0);
+          break;
+        case "End":
+          e.preventDefault();
+          setPresentIndex(slideTotal - 1);
+          break;
+        default:
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isPresenting, slides]);
+  }, [isPresenting, slideTotal, goPresentNext, goPresentPrev, closePresentation]);
+
+  /** Sichqoncha chap tugmasi — keyingi; sensorli ekranda chap chetni bosish — oldingi. */
+  const handlePresentClick = (e) => {
+    if (e.button !== 0) return;
+    const isTouch = e.nativeEvent?.pointerType === "touch";
+    if (isTouch && e.clientX < window.innerWidth * 0.3) goPresentPrev();
+    else goPresentNext();
+  };
+
+  /** Sichqoncha o'ng tugmasi — oldingi slayd (brauzer menyusi chiqmaydi). */
+  const handlePresentContextMenu = (e) => {
+    e.preventDefault();
+    goPresentPrev();
+  };
+
+  /**
+   * G'ildirak: pastga — keyingi, yuqoriga — oldingi. Sensorli panel (touchpad) bitta
+   * harakatda o'nlab kichik hodisa yuboradi — yig'ilib, bir harakatga bitta slayd o'tadi.
+   */
+  const handlePresentWheel = (e) => {
+    const state = presentWheelRef.current;
+    const now = Date.now();
+    if (now - state.lastAt < 450) return;
+    state.acc += e.deltaY || e.deltaX;
+    if (Math.abs(state.acc) < 40) return;
+    if (state.acc > 0) goPresentNext();
+    else goPresentPrev();
+    state.acc = 0;
+    state.lastAt = now;
+  };
+
+  const handlePresentTouchStart = (e) => {
+    const t = e.touches?.[0];
+    presentTouchRef.current = t ? { x: t.clientX, y: t.clientY } : null;
+    showPresentUi();
+  };
+
+  /** Telefonda chapga surish — keyingi, o'ngga surish — oldingi. */
+  const handlePresentTouchEnd = (e) => {
+    const start = presentTouchRef.current;
+    const t = e.changedTouches?.[0];
+    presentTouchRef.current = null;
+    if (!start || !t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      e.preventDefault(); // surishdan keyin "click" ham kelib, ikki slayd o'tib ketmasin
+      if (dx < 0) goPresentNext();
+      else goPresentPrev();
+    }
+  };
+
+  // Slayd ekranga to'liq sig'sin: matn juda ko'p bo'lsa kesilmasdan kichraytiriladi
+  useLayoutEffect(() => {
+    if (!isPresenting) return;
+    const card = presentCardRef.current;
+    const fit = presentFitRef.current;
+    if (!card || !fit) return;
+    // Matn maydonlari faqat oyna o'lchamida balandligini yangilaydi — kenglik o'zgarganda qo'lda
+    const resizeTextareas = () => {
+      fit.querySelectorAll("textarea").forEach((t) => {
+        t.style.height = "auto";
+        t.style.height = `${t.scrollHeight}px`;
+      });
+    };
+    const setFitStyle = (css) => {
+      fit.style.cssText = css;
+    };
+    const reset = () => setFitStyle("");
+    reset();
+    resizeTextareas();
+    const cs = getComputedStyle(card);
+    const availH =
+      card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    const availW =
+      card.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    if (availH <= 0 || availW <= 0 || fit.offsetHeight <= availH + 1) return;
+
+    // Kichraytirilganda matn kengroq joyga yoyiladi va qisqaradi — masshtab bir necha qadamda topiladi
+    // O'lchash va kichraytirishda tarkib kartaning ichki maydoniga mutlaq joylanadi
+    const box = `position: absolute; left: ${parseFloat(cs.paddingLeft)}px; top: ${parseFloat(cs.paddingTop)}px;`;
+    const naturalHeightAt = (scale) => {
+      setFitStyle(`${box} width: ${availW / scale}px; height: auto;`);
+      resizeTextareas();
+      return fit.offsetHeight;
+    };
+    // Binar qidiruv: tarkib sig'adigan eng katta masshtab. (Oddiy iteratsiya 1× va kichik
+    // masshtab orasida tebranib qolardi: kichraytirilganda matn kengayib, qatorlar kamayadi.)
+    const MIN_SCALE = 0.45;
+    const fitsAt = (scale) => naturalHeightAt(scale) * scale <= availH + 0.5;
+    let f = MIN_SCALE;
+    if (fitsAt(1)) {
+      f = 1;
+    } else {
+      let lo = MIN_SCALE;
+      let hi = 1;
+      for (let step = 0; step < 9; step += 1) {
+        const mid = (lo + hi) / 2;
+        if (fitsAt(mid)) lo = mid;
+        else hi = mid;
+      }
+      f = lo;
+    }
+    if (f >= 0.999) {
+      reset();
+      resizeTextareas();
+      return;
+    }
+    setFitStyle(`${box} width: ${availW / f}px; height: auto;`);
+    resizeTextareas();
+    setFitStyle(
+      `${box} width: ${availW / f}px; height: ${availH / f}px; transform: scale(${f});`,
+    );
+  }, [isPresenting, presentIndex, presentViewport, slides, currentTheme]);
 
   const handleCreateSlayd = async () => {
     if (!slaydText.trim()) {
@@ -514,7 +606,7 @@ function SlaydYaratish() {
       return;
     }
     setLoading(true);
-    setLoadingStep("Mavzu tarkibi va mos rasmlar tayyorlanmoqda...");
+    setLoadingStep("Mavzu tarkibi tayyorlanmoqda...");
 
     try {
       const res = await generateAiSlides({
@@ -525,7 +617,7 @@ function SlaydYaratish() {
       const parsed = res?.slides;
       if (Array.isArray(parsed) && parsed.length > 0) {
         const normalized = parsed.map((s, idx) =>
-          normalizeGeneratedSlide(s, idx, slaydText.trim()),
+          normalizeGeneratedSlide(s, idx),
         );
 
         lastSyncedSignatureRef.current = buildDeckSyncSignature(
@@ -650,7 +742,7 @@ function SlaydYaratish() {
   };
 
   const addNewSlide = () => {
-    const newSlide = createNewSlide(slides.length, slaydText);
+    const newSlide = createNewSlide(slides.length);
     const nextIndex = slides.length;
     setSlides((prev) => [...prev, newSlide]);
     setActiveSlideIndex(nextIndex);
@@ -681,69 +773,6 @@ function SlaydYaratish() {
       return updated;
     });
     setActiveSlideIndex(targetIndex);
-  };
-
-  const refreshSlideImage = async (index) => {
-    const targetSlide = slides?.[index];
-    if (!targetSlide || swappingSlideIndex !== null) return;
-
-    const query = (
-      targetSlide.imageKeyword ||
-      targetSlide.title ||
-      slaydText ||
-      "modern concept"
-    ).trim();
-
-    setSwappingSlideIndex(index);
-    try {
-      let candidates = imageSearchCacheRef.current.get(query.toLowerCase());
-      if (!candidates) {
-        const res = await searchSlideImages(query);
-        candidates = Array.isArray(res?.images) ? res.images : [];
-        if (
-          candidates.length === 0 &&
-          slaydText.trim() &&
-          query !== slaydText.trim()
-        ) {
-          const fallbackRes = await searchSlideImages(slaydText.trim());
-          candidates = Array.isArray(fallbackRes?.images)
-            ? fallbackRes.images
-            : [];
-        }
-        if (candidates.length > 0) {
-          imageSearchCacheRef.current.set(query.toLowerCase(), candidates);
-        }
-      }
-
-      if (candidates && candidates.length > 0) {
-        const currIdx = candidates.findIndex(
-          (img) => img.url === targetSlide.imageUrl,
-        );
-        const nextImg = candidates[(currIdx + 1) % candidates.length];
-        if (nextImg?.url) {
-          updateSlideAt(index, (s) => ({ ...s, imageUrl: nextImg.url }));
-          toast.info("Mavzuga mos yangi rasm tanlandi");
-          return;
-        }
-      }
-    } catch {
-      // Internet qidiruvi vaqtincha ishlamasa zaxira rasmga o'tamiz
-    } finally {
-      setSwappingSlideIndex(null);
-    }
-
-    // Internetdan topilmasa — navbatdagi tayyor rasmga o'tamiz
-    updateSlideAt(index, (s) => {
-      const currKey = s.imageKey || inferImageKeyFromUrl(s.imageUrl);
-      const currIdx = SLIDE_IMAGE_KEYS.indexOf(currKey);
-      const nextKey = SLIDE_IMAGE_KEYS[(currIdx + 1) % SLIDE_IMAGE_KEYS.length];
-      return {
-        ...s,
-        imageKey: nextKey,
-        imageUrl: SLIDE_IMAGE_MAP[nextKey],
-      };
-    });
-    toast.info("Tasvir almashtirildi");
   };
 
   // PowerPoint (.pptx) ga eksport qilish
@@ -897,22 +926,6 @@ function SlaydYaratish() {
                 </button>
               )}
             </div>
-          </div>
-
-          <div className="cover-visual-frame">
-            <SlideVisualFrame
-              key={slide.imageUrl || sIdx}
-              src={slide.imageUrl}
-              fallbackSrc={
-                SLIDE_IMAGE_MAP[
-                  slide.imageKey || pickContextualSlideImageKey(slide, sIdx)
-                ]
-              }
-              alt={slide.title || "Taqdimot muqovasi"}
-              readOnly={readOnly}
-              isSwapping={swappingSlideIndex === sIdx}
-              onSwap={() => refreshSlideImage(sIdx)}
-            />
           </div>
         </div>
       );
@@ -1199,7 +1212,7 @@ function SlaydYaratish() {
           </div>
         )}
 
-        {/* SPLIT LAYOUT */}
+        {/* MATN LAYOUT (tarixiy id: "split") */}
         {slide.layout === "split" && (
           <div className="slide-body-grid">
             <div className="slide-text-area">
@@ -1237,22 +1250,6 @@ function SlaydYaratish() {
                 )}
               </div>
             </div>
-
-            <div className="slide-visual-area">
-              <SlideVisualFrame
-                key={slide.imageUrl || sIdx}
-                src={slide.imageUrl}
-                fallbackSrc={
-                  SLIDE_IMAGE_MAP[
-                    slide.imageKey || pickContextualSlideImageKey(slide, sIdx)
-                  ]
-                }
-                alt={slide.title || "Slayd illyustratsiyasi"}
-                readOnly={readOnly}
-                isSwapping={swappingSlideIndex === sIdx}
-                onSwap={() => refreshSlideImage(sIdx)}
-              />
-            </div>
           </div>
         )}
       </div>
@@ -1263,6 +1260,17 @@ function SlaydYaratish() {
   if (slides) {
     const themeVars = getThemeVars(currentTheme);
     const activeSlideForPresent = slides[presentIndex] || slides[0];
+    // Kompyuterda slayd 1280×720 asosida chiziladi va ekranga mos kattalashtiriladi (PowerPoint
+    // kabi: katta ekranda matn ham katta). Telefon / kichik oynada asl o'lchamda — mobil maketlar.
+    const presentScale =
+      presentViewport.w < 760 || presentViewport.h < 500
+        ? 1
+        : Math.min(presentViewport.w / 1280, presentViewport.h / 720);
+    const presentStage = {
+      scale: presentScale,
+      w: presentViewport.w / presentScale,
+      h: presentViewport.h / presentScale,
+    };
 
     return (
       <div className="gamma-workspace">
@@ -1573,17 +1581,35 @@ function SlaydYaratish() {
           </main>
         </div>
 
-        {/* TO'LIQ EKRANLI NAMOYISH OYNASI */}
+        {/* TO'LIQ EKRANLI NAMOYISH: ekranda faqat slayd */}
         {isPresenting && activeSlideForPresent && (
-          <div className="present-overlay" role="dialog" aria-modal="true">
-            <div className="present-stage">
-              <div
-                key={activeSlideForPresent.id || presentIndex}
-                className={`gamma-slide-card present-slide-card layout-${
-                  activeSlideForPresent.layout
-                } ${currentTheme.isDark ? "is-dark-theme" : ""}`}
-                style={themeVars}
-              >
+          <div
+            ref={presentOverlayRef}
+            className={`present-overlay ${presentUiVisible ? "" : "is-idle"}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Namoyish: ${presentIndex + 1} / ${slides.length} slayd`}
+            onClick={handlePresentClick}
+            onContextMenu={handlePresentContextMenu}
+            onWheel={handlePresentWheel}
+            onMouseMove={showPresentUi}
+            onTouchStart={handlePresentTouchStart}
+            onTouchEnd={handlePresentTouchEnd}
+          >
+            <div
+              key={activeSlideForPresent.id || presentIndex}
+              ref={presentCardRef}
+              className={`gamma-slide-card present-slide-card layout-${
+                activeSlideForPresent.layout
+              } ${currentTheme.isDark ? "is-dark-theme" : ""}`}
+              style={{
+                ...themeVars,
+                width: `${presentStage.w}px`,
+                height: `${presentStage.h}px`,
+                transform: `scale(${presentStage.scale})`,
+              }}
+            >
+              <div ref={presentFitRef} className="present-fit">
                 <div className="slide-top-bar">
                   <div className="slide-header-info">
                     <span className="slide-index-tag">
@@ -1592,15 +1618,7 @@ function SlaydYaratish() {
                     <span className="slide-sep" aria-hidden="true">
                       /
                     </span>
-                    <span
-                      style={{
-                        fontSize: 12,
-                        fontWeight: 700,
-                        letterSpacing: "0.05em",
-                        textTransform: "uppercase",
-                        color: currentTheme.accent,
-                      }}
-                    >
+                    <span className="present-badge">
                       {activeSlideForPresent.badge ||
                         LAYOUT_LABELS[activeSlideForPresent.layout]}
                     </span>
@@ -1618,48 +1636,19 @@ function SlaydYaratish() {
               </div>
             </div>
 
-            <div className="present-controls-bar">
-              <button
-                type="button"
-                className="present-nav-btn"
-                disabled={presentIndex <= 0}
-                onClick={() => setPresentIndex((p) => Math.max(0, p - 1))}
-                title="Oldingi slayd (←)"
-              >
-                <IoChevronBack />
-              </button>
-              <span className="present-counter">
-                {presentIndex + 1} / {slides.length}
-              </span>
-              <div className="present-progress-track">
-                <div
-                  className="present-progress-fill"
-                  style={{
-                    width: `${((presentIndex + 1) / slides.length) * 100}%`,
-                    backgroundColor: currentTheme.accent,
-                  }}
-                />
-              </div>
-              <button
-                type="button"
-                className="present-nav-btn"
-                disabled={presentIndex >= slides.length - 1}
-                onClick={() =>
-                  setPresentIndex((p) => Math.min(slides.length - 1, p + 1))
-                }
-                title="Keyingi slayd (→)"
-              >
-                <IoChevronForward />
-              </button>
-              <button
-                type="button"
-                className="present-nav-btn"
-                onClick={() => setIsPresenting(false)}
-                title="Namoyishni yopish (Esc)"
-              >
-                <IoClose /> Chiqish
-              </button>
-            </div>
+            <button
+              type="button"
+              className="present-exit-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                closePresentation();
+              }}
+              onContextMenu={(e) => e.stopPropagation()}
+              title="Namoyishdan chiqish (Esc)"
+              aria-label="Namoyishdan chiqish"
+            >
+              <IoClose />
+            </button>
           </div>
         )}
       </div>
@@ -1946,15 +1935,6 @@ function SlaydYaratish() {
                   const theme =
                     THEMES.find((t) => t.id === deck.themeId) || THEMES[0];
                   const preview = deck.preview || {};
-                  const fallbackPreviewImage =
-                    preview.imageKey && SLIDE_IMAGE_MAP[preview.imageKey]
-                      ? SLIDE_IMAGE_MAP[preview.imageKey]
-                      : null;
-                  const remotePreviewImage = isRemoteProxyImageUrl(
-                    preview.imageUrl,
-                  )
-                    ? preview.imageUrl
-                    : null;
                   const isOpening = openingDeckId === deck._id;
                   const isConfirmingDelete = confirmDeleteId === deck._id;
                   const isDeleting = deletingDeckId === deck._id;
@@ -2003,12 +1983,6 @@ function SlaydYaratish() {
                               </p>
                             )}
                           </div>
-                          <SavedDeckPreviewThumb
-                            imageUrl={remotePreviewImage}
-                            fallbackUrl={fallbackPreviewImage}
-                            alt={deck.title}
-                            borderColor={theme.cardBorder}
-                          />
                         </div>
                       </button>
 
@@ -2129,7 +2103,6 @@ function SlaydYaratish() {
 
             <ul className="pro-modal-perks">
               <li>15 va 20 slaydli katta hajmli taqdimotlar</li>
-              <li>Mavzuga mos real internet fotosuratlari va PPTX eksport</li>
               <li>Telegram admin orqali tezkor faollashtirish (@hatifybot)</li>
             </ul>
 

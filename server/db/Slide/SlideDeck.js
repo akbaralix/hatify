@@ -18,17 +18,6 @@ export const VALID_SLIDE_LAYOUTS = [
   "conclusion",
 ];
 
-export const VALID_IMAGE_KEYS = [
-  "tech",
-  "strategy",
-  "science",
-  "education",
-  "studio",
-  "indigo",
-  "cosmic",
-  "library",
-];
-
 const slideCardSchema = new mongoose.Schema(
   {
     title: { type: String, default: "", maxlength: 200 },
@@ -80,9 +69,6 @@ const slideItemSchema = new mongoose.Schema(
     steps: { type: [slideStepSchema], default: [] },
     columns: { type: [slideColumnSchema], default: [] },
     quote: { type: String, default: "", maxlength: 800 },
-    imageKeyword: { type: String, default: "", maxlength: 200 },
-    imageKey: { type: String, default: "", maxlength: 40 },
-    imageUrl: { type: String, default: "", maxlength: 1000 },
   },
   { _id: false },
 );

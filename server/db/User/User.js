@@ -91,6 +91,9 @@ const userSchema = new mongoose.Schema(
 
 userSchema.index({ telegramId: 1 }, { unique: true, sparse: true });
 userSchema.index({ googleId: 1 }, { unique: true, sparse: true });
+// Reyting (GET /api/ratings) va foydalanuvchi o'rni (calculateUserRank) shu tartibda saralaydi.
+// Indekssiz har bir /me va reyting so'rovi butun kolleksiyani skanerlardi (100k+ foydalanuvchida sekin).
+userSchema.index({ xp: -1, solvedQuizzes: -1, createdAt: 1 });
 
 export function hasActivePro(user) {
   if (!user || user.isPro !== true) return false;

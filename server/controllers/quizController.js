@@ -33,6 +33,7 @@ import {
 } from "../utils/quizRules.js";
 import { buildQuizAuthor } from "../utils/userFormat.js";
 import { buildQuizSnapshot } from "../utils/quizSnapshot.js";
+import { createMicroCache } from "../utils/microCache.js";
 import {
   ACTIVE_SESSION_STATUSES,
   QUIZ_GAME_MODES,
@@ -45,6 +46,14 @@ const PIN_NOT_FOUND = "Bunday PIN topilmadi yoki o'yin tugagan";
 const PUBLIC_QUIZZES_LIMIT = 80;
 const PIN_CREATE_ATTEMPTS = 6;
 const MEMORY_PIN_ATTEMPTS = 20;
+const PIN_RE = /^\d{6}$/;
+
+/**
+ * Ommaviy sahifa ro'yxati hamma uchun bir xil: har bir ochilishda baza qayta saralamasin.
+ * Viktorina yaratilganda/o'zgarganda kesh darhol tozalanadi (bitta server jarayoni).
+ */
+const publicQuizzesCache = createMicroCache({ ttlMs: 20 * 1000, maxEntries: 300 });
+const invalidatePublicQuizzes = () => publicQuizzesCache.clear();
 
 // 6 raqamli noyob PIN yaratish (kriptografik tasodifiy — taxmin qilib bo'lmaydi)
 function generatePin() {
@@ -190,6 +199,7 @@ export async function createQuizGame(req, res) {
           ...data,
         });
 
+    invalidatePublicQuizzes();
     res.status(201).json({ success: true, quiz });
   } catch (err) {
     console.error("createQuizGame error:", err);
@@ -253,6 +263,7 @@ export async function updateQuizGame(req, res) {
         )
       : updateMemoryQuizByIdAndHost(req.params.id, req.user._id, data);
     if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
+    invalidatePublicQuizzes();
     res.json({ success: true, quiz });
   } catch (err) {
     console.error("updateQuizGame error:", err);
@@ -274,6 +285,7 @@ export async function deleteQuizGame(req, res) {
         })
       : deleteMemoryQuizByIdAndHost(req.params.id, req.user._id);
     if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
+    invalidatePublicQuizzes();
     res.json({ success: true });
   } catch (err) {
     console.error("deleteQuizGame error:", err);
@@ -309,6 +321,7 @@ export async function toggleQuizVisibility(req, res) {
         { isPublic: nextPublic },
         { returnDocument: "after" },
       ).select("-questions");
+      invalidatePublicQuizzes();
       return res.json({ success: true, quiz: updated });
     }
 
@@ -361,25 +374,28 @@ export async function getPublicQuizGames(req, res) {
         filter.$or = [{ title: searchRegex }, { description: searchRegex }];
       }
 
-      const docs = await QuizGame.find(filter)
-        .select("-questions")
-        .populate(
-          "host",
-          "firstName lastName username profilePic isPro proUntil",
-        )
-        .sort({ playCount: -1, createdAt: -1 })
-        .limit(PUBLIC_QUIZZES_LIMIT)
-        .lean();
+      const cacheKey = JSON.stringify([rawHost, modeFilter, rawSearch.toLowerCase()]);
+      const games = await publicQuizzesCache.get(cacheKey, async () => {
+        const docs = await QuizGame.find(filter)
+          .select("-questions")
+          .populate(
+            "host",
+            "firstName lastName username profilePic isPro proUntil",
+          )
+          .sort({ playCount: -1, createdAt: -1 })
+          .limit(PUBLIC_QUIZZES_LIMIT)
+          .lean();
 
-      const games = docs.map((doc) => {
-        const hostObj =
-          doc.host && typeof doc.host === "object" ? doc.host : null;
-        return {
-          ...doc,
-          host: hostObj?._id || doc.host,
-          isPublic: true,
-          author: buildQuizAuthor(hostObj),
-        };
+        return docs.map((doc) => {
+          const hostObj =
+            doc.host && typeof doc.host === "object" ? doc.host : null;
+          return {
+            ...doc,
+            host: hostObj?._id || doc.host,
+            isPublic: true,
+            author: buildQuizAuthor(hostObj),
+          };
+        });
       });
 
       return res.json({ games });
@@ -523,8 +539,28 @@ async function createMemoryGameSessionForHost(quiz, hostId) {
   return session;
 }
 
+/**
+ * Bitta hostning sessiya yaratish so'rovlari navbat bilan bajariladi: tez ketma-ket ikki so'rov
+ * kelganda ikkalasi ham "faol o'yin yo'q" deb ko'rib, ikkita faol o'yin yaratib qo'ymasin.
+ */
+const hostSessionLocks = new Map();
+function withHostLock(hostId, fn) {
+  const key = String(hostId);
+  const prev = hostSessionLocks.get(key) || Promise.resolve();
+  const next = prev.then(fn, fn);
+  hostSessionLocks.set(key, next);
+  next.finally(() => {
+    if (hostSessionLocks.get(key) === next) hostSessionLocks.delete(key);
+  });
+  return next;
+}
+
 // Jonli o'yin sessiyasini yaratish
-export async function createGameSession(req, res) {
+export function createGameSession(req, res) {
+  return withHostLock(req.user._id, () => createGameSessionLocked(req, res));
+}
+
+async function createGameSessionLocked(req, res) {
   try {
     const dbOnline = isDbConnected();
     if (dbOnline && !isValidObjectId(req.params.quizId)) {
@@ -661,8 +697,9 @@ function buildResultsLeaderboard(players, getName) {
 export async function joinByPin(req, res) {
   try {
     const cleanPin = typeof req.params.pin === "string" ? req.params.pin.trim() : "";
-    if (!cleanPin) {
-      return res.status(400).json({ error: "PIN noto'g'ri" });
+    // Format noto'g'ri bo'lsa bazaga murojaat qilinmaydi (PIN har doim 6 ta raqam)
+    if (!PIN_RE.test(cleanPin)) {
+      return res.status(404).json({ error: PIN_NOT_FOUND });
     }
 
     if (isDbConnected()) {

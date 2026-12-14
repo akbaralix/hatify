@@ -235,6 +235,8 @@ function Ommaviy() {
       return;
     }
 
+    // Bitta o'yin yaratilayotganda boshqa "Boshlash" bosilsa e'tiborsiz (ikki parallel o'yin bo'lmasin)
+    if (startingQuizId) return;
     setStartingQuizId(quizId);
     try {
       const res = await createGameSession(quizId);

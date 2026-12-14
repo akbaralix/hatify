@@ -1,5 +1,4 @@
 import SlideDeck, {
-  VALID_IMAGE_KEYS,
   VALID_SLIDE_LAYOUTS,
   VALID_SLIDE_THEMES,
 } from "../db/Slide/SlideDeck.js";
@@ -11,11 +10,6 @@ import {
   findMemorySlideDecksByOwner,
   updateMemorySlideDeckByIdAndOwner,
 } from "../db/memoryStore.js";
-import {
-  fetchProxiedImage,
-  isSafeStoredSlideImageUrl,
-  searchTopicImages,
-} from "../services/slideImageService.js";
 import { isValidObjectId } from "../utils/validators.js";
 
 const DECK_NOT_FOUND = "Taqdimot topilmadi";
@@ -43,9 +37,6 @@ function normalizeAndValidateSlideDeckPayload(body = {}) {
       : idx === 0
         ? "cover"
         : "split";
-
-    const rawImageKey = cleanStr(s?.imageKey, 40);
-    const imageKey = VALID_IMAGE_KEYS.includes(rawImageKey) ? rawImageKey : "";
 
     const bullets = Array.isArray(s?.bullets)
       ? s.bullets
@@ -107,9 +98,6 @@ function normalizeAndValidateSlideDeckPayload(body = {}) {
       steps,
       columns,
       quote: cleanStr(s?.quote, 800),
-      imageKeyword: cleanStr(s?.imageKeyword, 200),
-      imageKey,
-      imageUrl: isSafeStoredSlideImageUrl(s?.imageUrl),
     };
   });
 
@@ -148,8 +136,6 @@ function toDeckSummary(doc) {
       badge: first.badge || "",
       title: first.title || obj.title,
       subtitle: first.subtitle || "",
-      imageKey: first.imageKey || "",
-      imageUrl: isSafeStoredSlideImageUrl(first.imageUrl),
     },
   };
 }
@@ -285,44 +271,5 @@ export async function deleteSlideDeck(req, res) {
   } catch (err) {
     console.error("deleteSlideDeck error:", err);
     return res.status(500).json({ error: "Taqdimotni o'chirishda xatolik" });
-  }
-}
-
-export async function searchSlideImagesHandler(req, res) {
-  try {
-    const rawQ = typeof req.query?.q === "string" ? req.query.q.trim() : "";
-    if (!rawQ) {
-      return res.status(400).json({ error: "Qidiruv so'rovi kiritilmadi" });
-    }
-    const images = await searchTopicImages(rawQ, 8);
-    return res.json({
-      images: images.map((img) => ({
-        url: img.proxyUrl,
-        alt: img.alt,
-        source: img.source,
-      })),
-    });
-  } catch (err) {
-    console.error("searchSlideImagesHandler error:", err);
-    return res.status(500).json({ error: "Rasmlarni qidirishda xatolik" });
-  }
-}
-
-export async function proxySlideImageHandler(req, res) {
-  try {
-    const rawUrl = typeof req.query?.url === "string" ? req.query.url : "";
-    const { buffer, contentType } = await fetchProxiedImage(rawUrl);
-    res.set({
-      "Content-Type": contentType,
-      "Content-Length": String(buffer.length),
-      "Cache-Control": "public, max-age=86400",
-      "X-Content-Type-Options": "nosniff",
-      // Frontend boshqa domenda (masalan, Firebase Hosting) bo'lganda ham <img> yuklanishi uchun
-      "Cross-Origin-Resource-Policy": "cross-origin",
-    });
-    return res.send(buffer);
-  } catch (err) {
-    const status = err?.status && err.status >= 400 && err.status < 600 ? err.status : 502;
-    return res.status(status).json({ error: err?.message || "Rasm yuklanmadi" });
   }
 }

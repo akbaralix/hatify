@@ -15,6 +15,7 @@ import { ACTIVE_HOST_SESSION_KEY } from "./pages/quiz/activeHostSession.js";
 import {
   isFullscreenRoute,
   isLandingRoute,
+  isLiveGameRoute,
   isSnowFreeRoute,
 } from "./router/routeConfig.js";
 import "./App.css";
@@ -47,7 +48,9 @@ function App() {
   const prevTokenRef = useRef(token);
   const snowEnabled = useSnowEnabled();
 
-  usePresenceSocket(location.pathname);
+  usePresenceSocket(location.pathname, {
+    enabled: !isLiveGameRoute(location.pathname),
+  });
   // Telegram Mini App: orqaga tugmasi, to'liq ekran va mavzu ranglari
   useTelegramWebApp();
 

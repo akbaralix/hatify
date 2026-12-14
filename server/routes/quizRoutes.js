@@ -1,6 +1,7 @@
 import express from "express";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { createRateLimiter, userOrIpKey } from "../middleware/rateLimit.js";
+import { createConcurrencyGate } from "../middleware/concurrencyGate.js";
 import {
   createQuizGame,
   getMyQuizGames,
@@ -36,6 +37,13 @@ const joinPinLimiter = createRateLimiter({
   message: "Noto'g'ri PIN juda ko'p kiritildi. Birozdan so'ng qayta urinib ko'ring.",
 });
 
+// Bir vaqtdagi AI generatsiyalar chegarasi: har biri 12 MB gacha tana va ~10-60 s Gemini so'rovi.
+// Cheklovsiz 50 ta parallel PDF so'rovi serverning butun xotirasini egallab, uni yiqitardi.
+const aiConcurrencyGate = createConcurrencyGate({
+  max: Number(process.env.AI_MAX_CONCURRENT) || 12,
+  message: "AI hozir juda band. Bir necha soniyadan so'ng qayta urinib ko'ring.",
+});
+
 // server.js bu yo'l uchun umumiy 1 MB JSON o'quvchisini o'tkazib yuboradi
 export const AI_QUIZ_GENERATE_PATH = "/api/quiz/ai/generate";
 // Slayd PDF'i base64 ko'rinishida keladi (8 MB fayl ≈ 10.7 MB) — limit faqat
@@ -43,8 +51,16 @@ export const AI_QUIZ_GENERATE_PATH = "/api/quiz/ai/generate";
 const aiSourceJsonParser = express.json({ limit: "12mb" });
 
 // AI yordamida test / True-False va slayd generatsiya (himoyalangan)
-router.post("/ai/generate", authMiddleware, aiLimiter, aiSourceJsonParser, generateAiQuiz);
-router.post("/ai/slides", authMiddleware, aiLimiter, generateAiSlides);
+router.post(
+  "/ai/generate",
+  authMiddleware,
+  // Band bo'lgani uchun rad etilgan so'rov foydalanuvchining AI limitidan yemasin
+  aiConcurrencyGate,
+  aiLimiter,
+  aiSourceJsonParser,
+  generateAiQuiz,
+);
+router.post("/ai/slides", authMiddleware, aiConcurrencyGate, aiLimiter, generateAiSlides);
 
 // Ommaviy viktorinalar (/:id dan oldin bo'lishi shart)
 router.get("/public", getPublicQuizGames);

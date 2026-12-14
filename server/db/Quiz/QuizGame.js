@@ -38,4 +38,9 @@ const quizGameSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+// "Mening viktorinalarim" va profil sahifasi
+quizGameSchema.index({ host: 1, createdAt: -1 });
+// Ommaviy sahifa: ochiq viktorinalar mashhurlik bo'yicha
+quizGameSchema.index({ isPublic: 1, playCount: -1, createdAt: -1 });
+
 export default mongoose.model("QuizGame", quizGameSchema);

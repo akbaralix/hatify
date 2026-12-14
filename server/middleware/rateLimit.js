@@ -1,3 +1,8 @@
+import { getClientIp } from "../utils/clientIp.js";
+
+/** Xotira himoyasi: juda ko'p turli kalit (masalan, IP'lar) kelsa eskilari tashlanadi. */
+const MAX_TRACKED_KEYS = 200000;
+
 /**
  * Yengil, tashqi kutubxonasiz "fixed window" rate limiter.
  * Bitta server instansiyasi uchun mo'ljallangan (xotirada saqlanadi).
@@ -5,7 +10,7 @@
 export function createRateLimiter({
   windowMs,
   max,
-  keyFn = (req) => req.ip || "unknown",
+  keyFn = (req) => getClientIp(req),
   message = "Juda ko'p so'rov yuborildi. Birozdan so'ng qayta urinib ko'ring.",
   // true bo'lsa faqat muvaffaqiyatsiz (status >= 400) so'rovlar hisoblanadi
   skipSuccessfulRequests = false,
@@ -26,6 +31,10 @@ export function createRateLimiter({
     let entry = hits.get(key);
 
     if (!entry || entry.resetAt <= now) {
+      if (!entry && hits.size >= MAX_TRACKED_KEYS) {
+        // Eng eski kalit (Map qo'shilish tartibini saqlaydi) chiqariladi
+        hits.delete(hits.keys().next().value);
+      }
       entry = { count: 0, resetAt: now + windowMs };
       hits.set(key, entry);
     }
@@ -47,4 +56,4 @@ export function createRateLimiter({
 
 /** Avtorizatsiyadan o'tgan foydalanuvchi bo'yicha, bo'lmasa IP bo'yicha kalit. */
 export const userOrIpKey = (req) =>
-  req.user?._id ? `u:${String(req.user._id)}` : `ip:${req.ip || "unknown"}`;
+  req.user?._id ? `u:${String(req.user._id)}` : `ip:${getClientIp(req)}`;

@@ -10,6 +10,8 @@ export async function generateAiQuizQuestions(data) {
   return apiClient("/api/quiz/ai/generate", {
     method: "POST",
     body: JSON.stringify(data),
+    // Server Gemini'ni 90 s gacha kutadi (PDF bilan) + yuklash vaqti
+    timeoutMs: 150000,
   });
 }
 
@@ -17,6 +19,7 @@ export async function generateAiSlides(data) {
   return apiClient("/api/quiz/ai/slides", {
     method: "POST",
     body: JSON.stringify(data),
+    timeoutMs: 150000,
   });
 }
 

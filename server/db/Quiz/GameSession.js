@@ -79,7 +79,10 @@ gameSessionSchema.index(
     partialFilterExpression: { status: { $ne: "ended" } },
   },
 );
-gameSessionSchema.index({ status: 1 });
+// Tashlab ketilgan o'yinlarni topish (startStaleSessionSweeper): status + updatedAt
+gameSessionSchema.index({ status: 1, updatedAt: 1 });
 gameSessionSchema.index({ host: 1, status: 1 });
+// Admin statistikasi: oxirgi kunlardagi o'yinlar
+gameSessionSchema.index({ createdAt: -1 });
 
 export default mongoose.model("GameSession", gameSessionSchema);
