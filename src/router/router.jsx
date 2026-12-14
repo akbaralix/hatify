@@ -4,6 +4,7 @@ import ProtectedRoute from "../components/ProtectedRoute/ProtectedRoute.jsx";
 import ErrorBoundary from "../components/ErrorBoundary/ErrorBoundary.jsx";
 import PageLoader from "../components/PageLoader/PageLoader.jsx";
 import { useAuthToken } from "../hooks/useAuth.js";
+import { usePageMeta } from "../hooks/usePageMeta.js";
 import { isFullscreenRoute, isLandingRoute } from "./routeConfig.js";
 
 // Har bir sahifa alohida chunk sifatida yuklanadi — dastlabki JS hajmi keskin kamayadi
@@ -55,6 +56,7 @@ function LoginRoute() {
 function Router() {
   const token = useAuthToken();
   const location = useLocation();
+  usePageMeta(location.pathname);
   const isFullScreen =
     isFullscreenRoute(location.pathname) ||
     isLandingRoute(location.pathname, token);

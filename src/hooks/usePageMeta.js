@@ -1,0 +1,53 @@
+import { useEffect } from "react";
+
+const SITE = "https://hatify-uz.web.app";
+
+const DEFAULT = {
+  title: "Hatify – Bilimingizni sinang, o‘yin orqali o‘rganing",
+  description:
+    "Hatify — bilim olishni qiziqarli o‘yinga aylantiruvchi ta’limiy platforma. Jonli viktorinalarda qatnashing, do‘stlaringiz bilan bellashing va reytingda yuqorilang!",
+};
+
+// Har bir sahifa uchun Google'da ko'rinadigan sarlavha va tavsif
+const PAGES = {
+  "/": {
+    title: "Hatify – Jonli viktorina va ta’limiy o‘yinlar o‘zbek tilida",
+    description:
+      "O‘zbek tilida jonli viktorina yarating, o‘quvchilar va do‘stlar bilan onlayn bellashing. Matematika, ingliz tili, tarix va boshqa fanlar bo‘yicha bepul quiz platformasi.",
+  },
+  "/ommaviy": {
+    title: "Ommaviy viktorinalar – Hatify",
+    description:
+      "Hatify’dagi ommaviy viktorinalar: tayyor quizlarni tanlang, jonli o‘yin boshlang yoki hozir davom etayotgan o‘yinga qo‘shiling.",
+  },
+  "/live": {
+    title: "O‘yinga qo‘shilish – PIN kodni kiriting | Hatify",
+    description:
+      "Hatify jonli viktorinasiga qo‘shiling: o‘qituvchi bergan PIN kodni kiriting, avatar tanlang va bellashuvni boshlang.",
+  },
+  "/login": {
+    title: "Kirish – Hatify",
+    description:
+      "Hatify’ga Google yoki Telegram orqali kiring va o‘z viktorinalaringizni yarating.",
+  },
+};
+
+function setMeta(selector, attr, value) {
+  const el = document.head.querySelector(selector);
+  if (el) el.setAttribute(attr, value);
+}
+
+export function usePageMeta(pathname) {
+  useEffect(() => {
+    const key = pathname.startsWith("/live") ? "/live" : pathname;
+    const page = PAGES[key] || DEFAULT;
+    const url = SITE + (PAGES[key] ? key : pathname);
+
+    document.title = page.title;
+    setMeta('meta[name="description"]', "content", page.description);
+    setMeta('link[rel="canonical"]', "href", url);
+    setMeta('meta[property="og:title"]', "content", page.title);
+    setMeta('meta[property="og:description"]', "content", page.description);
+    setMeta('meta[property="og:url"]', "content", url);
+  }, [pathname]);
+}
