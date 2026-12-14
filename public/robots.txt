@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /quiz/
+Disallow: /profil
+Disallow: /oyinlar
+Disallow: /slayd
+Disallow: /reytinglar
+Disallow: /live/
+
+Sitemap: https://hatify-uz.web.app/sitemap.xml
