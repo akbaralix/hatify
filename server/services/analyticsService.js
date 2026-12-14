@@ -15,6 +15,7 @@ import {
   listMemoryUsers,
 } from "../db/memoryStore.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
+import { getClientIp, getSocketClientIp } from "../utils/clientIp.js";
 import { getUserIdFromToken } from "../utils/jwtUser.js";
 import { getFullName, getUserHandle } from "../utils/userFormat.js";
 import {
@@ -143,10 +144,6 @@ function detectDevice(userAgent = "") {
   return "desktop";
 }
 
-/** Proksi ortidagi haqiqiy mijoz IP si (birinchi X-Forwarded-For qiymati). */
-function getForwardedIp(headers) {
-  return headers["x-forwarded-for"]?.split(",")[0]?.trim();
-}
 
 function canUpdateUserInDb(userId) {
   return Boolean(userId) && isDbConnected() && mongoose.Types.ObjectId.isValid(userId);
@@ -277,11 +274,7 @@ export function initPresenceSocket(io) {
   ioInstance = io;
 
   io.on("connection", (socket) => {
-    const rawIp =
-      getForwardedIp(socket.handshake.headers) ||
-      socket.handshake.headers["x-real-ip"]?.trim() ||
-      socket.handshake.address ||
-      "127.0.0.1";
+    const rawIp = getSocketClientIp(socket);
     const ipHash = hashIp(rawIp);
     const device = detectDevice(socket.handshake.headers["user-agent"] || "");
     const visitorId = sanitizeVisitorId(socket.handshake.auth?.visitorId);
@@ -382,11 +375,8 @@ export function initPresenceSocket(io) {
 // Tashrifni qayd qilish (Express middleware orqali chaqiriladi)
 export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
   try {
-    const rawIp =
-      getForwardedIp(req.headers) ||
-      req.socket?.remoteAddress ||
-      req.ip ||
-      "127.0.0.1";
+    // Cloudflare ortida CF-Connecting-IP, aks holda X-Forwarded-For (req.ip)
+    const rawIp = getClientIp(req);
     const ipHash = hashIp(rawIp);
     const userAgent = req.headers["user-agent"] || "";
     const device = detectDevice(userAgent);

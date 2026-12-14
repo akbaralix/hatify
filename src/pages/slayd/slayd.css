@@ -39,8 +39,7 @@
 .gamma-btn-secondary:focus-visible,
 .theme-tab-btn:focus-visible,
 .create-slyde:focus-visible,
-.quick-topic-chip:focus-visible,
-.present-nav-btn:focus-visible {
+.quick-topic-chip:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -656,22 +655,6 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-}
-
-.saved-preview-thumb {
-  width: 74px;
-  height: 92px;
-  flex-shrink: 0;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid rgba(15, 23, 42, 0.12);
-}
-
-.saved-preview-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
 }
 
 .saved-deck-body {
@@ -1359,6 +1342,9 @@
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
+  /* .gamma-canvas flex-ustun: overflow:hidden bo'lgan flex element 0 gacha siqila oladi —
+     mobilda (min-height: auto) karta qirqilib, matnning pastki qismi ko'rinmay qolardi */
+  flex-shrink: 0;
   transition:
     box-shadow 0.2s ease,
     border-color 0.2s ease;
@@ -1561,7 +1547,7 @@
 /* ================= 1. COVER LAYOUT ================= */
 .layout-cover-grid {
   display: grid;
-  grid-template-columns: 1.2fr 0.9fr;
+  grid-template-columns: 1fr;
   gap: 36px;
   align-items: stretch;
   flex: 1;
@@ -1603,28 +1589,10 @@
   gap: 8px;
 }
 
-.cover-visual-frame {
-  position: relative;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid var(--s-card-border);
-  background: var(--s-card-bg);
-  min-height: 320px;
-  display: flex;
-  align-items: stretch;
-}
-
-.cover-visual-frame img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
 /* ================= 2. SPLIT LAYOUT ================= */
 .slide-body-grid {
   display: grid;
-  grid-template-columns: 1.15fr 0.95fr;
+  grid-template-columns: 1fr;
   gap: 32px;
   align-items: stretch;
   flex: 1;
@@ -1700,6 +1668,13 @@
   opacity: 1;
 }
 
+/* Sensorli ekranda hover yo'q — o'chirish tugmasi ko'rinmas bo'lib, bandni o'chirib bo'lmasdi */
+@media (hover: none) {
+  .remove-bullet-btn {
+    opacity: 0.55;
+  }
+}
+
 .remove-bullet-btn:hover {
   color: #e53935;
   background: rgba(229, 57, 53, 0.12);
@@ -1729,90 +1704,6 @@
 .add-bullet-btn:hover {
   background: var(--s-accent-soft);
   border-color: var(--s-accent);
-}
-
-.slide-visual-area {
-  position: relative;
-  border-radius: 14px;
-  overflow: hidden;
-  border: 1px solid var(--s-card-border);
-  background: var(--s-card-bg);
-  min-height: 290px;
-  display: flex;
-  flex-direction: column;
-}
-
-.gamma-styled-image {
-  width: 100%;
-  height: 100%;
-  min-height: 290px;
-  object-fit: cover;
-  display: block;
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.slide-visual-area:hover .gamma-styled-image {
-  transform: scale(1.02);
-}
-
-.visual-swap-btn {
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.78);
-  backdrop-filter: blur(8px);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 600;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  cursor: pointer;
-  opacity: 0;
-  transition:
-    opacity 0.18s ease,
-    background-color 0.18s ease;
-}
-
-.slide-visual-area:hover .visual-swap-btn,
-.cover-visual-frame:hover .visual-swap-btn,
-.visual-swap-btn:focus-visible {
-  opacity: 1;
-}
-
-.visual-swap-btn:hover:not(:disabled) {
-  background: rgba(15, 23, 42, 0.94);
-}
-
-.visual-swap-btn:disabled {
-  opacity: 1;
-  cursor: wait;
-}
-
-.spin-icon {
-  animation: spin 0.75s linear infinite;
-}
-
-.slide-visual-fallback {
-  width: 100%;
-  height: 100%;
-  min-height: 280px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 24px;
-  text-align: center;
-  background: linear-gradient(
-    135deg,
-    var(--s-card-bg) 0%,
-    var(--s-accent-soft) 100%
-  );
-  color: var(--s-accent);
 }
 
 /* ================= 3. CARDS LAYOUT ================= */
@@ -2126,113 +2017,119 @@
   position: fixed;
   inset: 0;
   z-index: 20000;
-  background: #070b14;
+  background: #000;
+  overflow: hidden;
+  font-family: var(--font-family-base), sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  /* Telefonda brauzer surishni sahifa harakati deb qabul qilmasin */
+  touch-action: none;
+}
+
+/* Sichqoncha 2 s qimirlamasa kursor yashiriladi */
+.present-overlay.is-idle {
+  cursor: none;
+}
+
+/* Slayd butun ekranni egallaydi: o'lchami va masshtabi JS da (ekran nisbatiga mos) */
+.present-slide-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  max-width: none !important;
+  min-height: 0 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 52px 72px 34px;
+  overflow: hidden;
+  cursor: inherit;
+  animation: presentFadeIn 0.22s ease-out;
+}
+
+/* Slayd tarkibi; juda uzun bo'lsa JS uni ekranga sig'adigan qilib kichraytiradi */
+.present-fit {
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 24px 86px;
-  font-family: var(--font-family-base), sans-serif;
+  justify-content: space-between;
+  transform-origin: 0 0;
 }
 
-.present-stage {
-  width: 100%;
-  max-width: 1120px;
-  aspect-ratio: 16 / 9;
-  max-height: calc(100dvh - 124px);
-  display: flex;
+/* Sig'dirish hisobi kenglik/balandlikni sinxron o'lchaydi — o'tishlar uni buzmasin */
+.present-fit,
+.present-fit * {
+  transition: none !important;
 }
 
-.present-slide-card {
-  width: 100%;
-  height: 100%;
-  min-height: 0 !important;
-  max-width: 100% !important;
-  padding: 40px 52px 30px;
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
-  overflow-y: auto;
-  animation: presentFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+.present-fit > .slide-body-grid,
+.present-fit > .layout-cover-grid {
+  flex: 1;
+}
+
+.present-slide-card textarea,
+.present-slide-card input {
+  cursor: inherit;
+  pointer-events: none;
+}
+
+/* Namoyishda tahrirlash belgilari (hover fonlari) ko'rinmaydi */
+.present-slide-card .bullet-row:hover,
+.present-slide-card .bullet-row:focus-within {
+  background: transparent;
+}
+
+.present-badge {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--s-accent);
 }
 
 @keyframes presentFadeIn {
   from {
-    opacity: 0.7;
-    transform: scale(0.985);
+    opacity: 0;
   }
   to {
     opacity: 1;
-    transform: scale(1);
   }
 }
 
-.present-controls-bar {
+/* Chiqish tugmasi faqat sichqoncha qimirlaganda / ekranga tegilganda chiqadi */
+.present-exit-btn {
   position: fixed;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 14px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(14px);
-  color: #f0f3ff;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
-}
-
-.present-nav-btn {
+  top: 14px;
+  right: 14px;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 36px;
-  min-width: 36px;
-  padding: 0 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #f0f3ff;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 20px;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   cursor: pointer;
-  white-space: nowrap;
-  transition: background-color 0.15s ease;
+  opacity: 1;
+  transition: opacity 0.25s ease;
 }
 
-.present-nav-btn:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.18);
+.present-overlay.is-idle .present-exit-btn {
+  opacity: 0;
+  pointer-events: none;
 }
 
-.present-nav-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
+.present-exit-btn:hover {
+  background: rgba(15, 23, 42, 0.85);
 }
 
-.present-counter {
-  font-family: var(--font-family-base), sans-serif;
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 0 8px;
-  color: #cbd5e1;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.present-progress-track {
-  width: 96px;
-  height: 4px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.14);
-  overflow: hidden;
-}
-
-.present-progress-fill {
-  height: 100%;
-  background: #6366f1;
-  transition: width 0.2s ease;
+.present-exit-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 /* ==========================================================================
@@ -2250,7 +2147,6 @@
   .add-bullet-btn,
   .remove-bullet-btn,
   .thumb-controls,
-  .visual-swap-btn,
   .navbar,
   .mobil-nav {
     display: none !important;
@@ -2360,13 +2256,6 @@
     grid-template-columns: 1fr;
     gap: 16px;
   }
-
-  .cover-visual-frame,
-  .slide-visual-area,
-  .gamma-styled-image {
-    min-height: 220px;
-    max-height: 260px;
-  }
 }
 
 @media (max-width: 560px) {
@@ -2415,22 +2304,20 @@
     gap: 8px;
   }
 
-  .present-overlay {
-    padding: 12px 12px 78px;
+  /* Bo'lim nomi qolgan joyni egallaydi (avval 240px gacha qirqilardi: "TAFSILOTLAF") */
+  .slide-header-info {
+    flex: 1 1 140px;
   }
 
-  .present-stage {
-    aspect-ratio: auto;
-    height: 100%;
-    max-height: calc(100dvh - 100px);
+  .editable-badge-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    text-overflow: ellipsis;
   }
 
   .present-slide-card {
-    padding: 22px 18px;
-  }
-
-  .present-progress-track {
-    display: none;
+    padding: 28px 18px 20px;
   }
 }
 
@@ -2596,7 +2483,10 @@
   .gamma-workspace *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* "transition-duration: 0.01ms" EMAS: transition-property sukut bo'yicha "all" — har bir
+       xususiyat (kenglik ham) o'tishga tushib, o'zgarish bir kadr kechikardi va namoyishda
+       slaydni ekranga sig'dirish hisobi buzilardi */
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }

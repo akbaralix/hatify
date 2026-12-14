@@ -39,6 +39,19 @@ export function createLiveSocket() {
   });
 }
 
+/**
+ * Uzilgan socketni darhol qayta ulaydi. socket.io qayta ulanish oralig'ida (backoff, 5 s gacha)
+ * oddiy `connect()` hech narsa qilmaydi — internet qaytgach yoki ilova oldinga chiqqach
+ * o'yinchi bir necha soniya bekorga kutib qolardi. disconnect()+connect() kutishni bekor qiladi.
+ */
+export function reconnectNow(socket) {
+  if (!socket || socket.connected) return;
+  if (socket.io?._reconnecting) {
+    socket.disconnect();
+  }
+  socket.connect();
+}
+
 /** Eski savollarda `type` bo'lmasligi mumkin — 2 ta variant bo'lsa True/False deb hisoblanadi. */
 export function isTrueFalseQuestion(question) {
   return (

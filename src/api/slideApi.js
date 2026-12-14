@@ -27,9 +27,3 @@ export async function deleteSlideDeck(id) {
     method: "DELETE",
   });
 }
-
-export async function searchSlideImages(query) {
-  return apiClient(
-    `/api/slides/images/search?q=${encodeURIComponent(String(query || "").trim())}`,
-  );
-}

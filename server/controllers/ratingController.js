@@ -5,9 +5,15 @@ import { calculateUserRank } from "./authController.js";
 import { clampInt } from "../utils/validators.js";
 import { getFullName } from "../utils/userFormat.js";
 import { calculateLevel } from "../utils/levels.js";
+import { createMicroCache } from "../utils/microCache.js";
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 200;
+/**
+ * Reyting ro'yxati hamma uchun bir xil — har so'rovda bazadan saralamasdan bir necha soniya
+ * keshdan beriladi (o'yin tugagach XP o'zgarishi shuncha kechikib ko'rinadi).
+ */
+const topListCache = createMicroCache({ ttlMs: 15 * 1000, maxEntries: 20 });
 
 const LEADERBOARD_FIELDS =
   "firstName lastName username profilePic isPro proUntil xp solvedQuizzes studyPlace course createdAt";
@@ -50,13 +56,16 @@ export const getLeaderboard = async (req, res) => {
     let totalUsers = 0;
 
     if (isDbConnected()) {
-      [users, totalUsers] = await Promise.all([
-        User.find({}, LEADERBOARD_FIELDS)
-          .sort({ xp: -1, solvedQuizzes: -1, createdAt: 1 })
-          .limit(limit)
-          .lean(),
-        User.estimatedDocumentCount(),
-      ]);
+      ({ users, totalUsers } = await topListCache.get(`top:${limit}`, async () => {
+        const [list, count] = await Promise.all([
+          User.find({}, LEADERBOARD_FIELDS)
+            .sort({ xp: -1, solvedQuizzes: -1, createdAt: 1 })
+            .limit(limit)
+            .lean(),
+          User.estimatedDocumentCount(),
+        ]);
+        return { users: list, totalUsers: count };
+      }));
     } else {
       const all = listMemoryUsers().sort(compareUsers);
       totalUsers = all.length;
