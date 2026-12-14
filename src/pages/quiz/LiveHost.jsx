@@ -110,7 +110,8 @@ const PODIUM_PILLARS = [
 const PODIUM_DONE_STAGE = 4;
 const PODIUM_FIRST_REVEAL_MS = 1300;
 const PODIUM_STEP_MS = 1900;
-const PODIUM_DRUMROLL_MS = 2300;
+/** 1-o'rin navbati: nur va quyosh darhol chiqadi, g'olib shuncha kutishdan keyin ochiladi. */
+const PODIUM_WINNER_SUSPENSE_MS = 4500;
 const PODIUM_AFTER_WINNER_MS = 1800;
 
 /** O'rin shu bosqichda ochilganmi (3-o'rin 1-bosqichda, 1-o'rin 3-bosqichda). */
@@ -145,14 +146,16 @@ const WAITING_HEROES = [3, 17, 1];
 // Kirish animatsiyalari bir martalik va qisqa, shuning uchun "harakatni kamaytirish" rejimida ham
 // ko'rsatiladi (aks holda Windows'da animatsiyalari o'chirilgan hostlar e'lonni ko'rmaydi).
 // Cheksiz aylanadigan nur va pulsatsiyalar esa bu rejimda CSS orqali to'xtatiladi.
-function PodiumPillar({ player, pillar, revealed }) {
+function PodiumPillar({ player, pillar, revealed, suspense = false }) {
   const { place, tone, fallback, blockDelay } = pillar;
   const isWinner = place === 1;
+  // 1-o'rin navbati kelgan payt (hali ochilmagan) — nur va quyosh oldindan yonadi
+  const isLit = isWinner && (revealed || suspense);
   return (
     <div className={`podium-pillar pillar-${place} ${revealed ? "is-revealed" : ""}`}>
       {/* 1-o'rin: tepadan tushadigan yorug'lik */}
       <AnimatePresence>
-        {isWinner && revealed && (
+        {isLit && (
           <motion.span
             key="spotlight"
             className="podium-spotlight"
@@ -203,14 +206,19 @@ function PodiumPillar({ player, pillar, revealed }) {
           ) : (
             <motion.span
               key="mystery"
-              className="pillar-mystery"
+              className="pillar-mystery-wrap"
               aria-label={`${place}-o'rin hali e'lon qilinmadi`}
               initial={{ opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 1.4, transition: { duration: 0.18 } }}
               transition={{ duration: 0.25, delay: blockDelay + 0.3 }}
             >
-              ?
+              {isLit && (
+                <span className="podium-winner-rays is-waiting" aria-hidden="true" />
+              )}
+              <span className="pillar-mystery" aria-hidden="true">
+                ?
+              </span>
             </motion.span>
           )}
         </AnimatePresence>
@@ -345,6 +353,7 @@ function LiveHostScreen() {
   // G'oliblarni bosqichma-bosqich e'lon qilish (sahifa qayta yuklansa — darhol hammasi)
   const [podiumStage, setPodiumStage] = useState(PODIUM_DONE_STAGE);
   const [podiumRun, setPodiumRun] = useState(0);
+  const [winnerSuspense, setWinnerSuspense] = useState(false);
   const podiumStartedRef = useRef(false);
   const podiumTimersRef = useRef([]);
   const winnerCelebratedRef = useRef(false);
@@ -574,13 +583,17 @@ function LiveHostScreen() {
     }
 
     setPodiumStage(0);
+    setWinnerSuspense(false);
     const timers = [];
     const at = (ms, fn) => timers.push(setTimeout(fn, ms));
     let t = PODIUM_FIRST_REVEAL_MS;
     for (const place of [3, 2, 1].filter((p) => p <= podiumCount)) {
       if (place === 1) {
-        at(t, () => sfx.playDrumroll(PODIUM_DRUMROLL_MS / 1000));
-        t += PODIUM_DRUMROLL_MS;
+        at(t, () => {
+          setWinnerSuspense(true);
+          sfx.playDrumroll(PODIUM_WINNER_SUSPENSE_MS / 1000);
+        });
+        t += PODIUM_WINNER_SUSPENSE_MS;
         at(t, () => {
           setPodiumStage(3);
           celebrateWinner();
@@ -1256,8 +1269,9 @@ function LiveHostScreen() {
 
   const screenBgStyle = useMemo(() => {
     const [top, bottom] = activeBackground.overlay || DEFAULT_BG_OVERLAY;
+    // Fon .live-host-screen::before qatlamida chiziladi (ekranga mahkamlangan, scroll bo'lmaydi)
     return {
-      backgroundImage: `linear-gradient(rgba(12, 13, 28, ${top}), rgba(12, 13, 28, ${bottom})), url(${activeBackground.src})`,
+      "--host-bg": `linear-gradient(rgba(12, 13, 28, ${top}), rgba(12, 13, 28, ${bottom})), url(${activeBackground.src})`,
     };
   }, [activeBackground]);
 
@@ -1755,7 +1769,6 @@ function LiveHostScreen() {
                 )}
               </motion.h1>
             </AnimatePresence>
-            {quizTitle && <p>{quizTitle}</p>}
           </div>
 
           <div className="podium-container" aria-live="polite">
@@ -1767,6 +1780,7 @@ function LiveHostScreen() {
                   player={player}
                   pillar={pillar}
                   revealed={isPlaceRevealed(pillar.place, podiumStage)}
+                  suspense={winnerSuspense}
                 />
               ) : null;
             })}

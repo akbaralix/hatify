@@ -16,7 +16,11 @@
   flex-direction: column;
   background:
     radial-gradient(120% 70% at 50% 0%, #2c2470 0%, rgba(44, 36, 112, 0) 70%),
-    radial-gradient(80% 50% at 100% 100%, rgba(97, 97, 255, 0.18) 0%, rgba(97, 97, 255, 0) 70%),
+    radial-gradient(
+      80% 50% at 100% 100%,
+      rgba(97, 97, 255, 0.18) 0%,
+      rgba(97, 97, 255, 0) 70%
+    ),
     #120f24;
   color: var(--text-primary);
   font-family: inherit;
@@ -173,9 +177,9 @@
   border: 1.5px solid transparent;
   background: #ffffff;
   color: #323338;
-  /* 16px — iOS'da maydonga bosilganda sahifa avtomatik kattalashmasligi uchun */
-  font-size: 16px;
-  font-weight: 500;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
   outline: none;
   box-sizing: border-box;
   font-family: inherit;
@@ -511,7 +515,9 @@
   font-weight: 600;
   overflow: hidden;
   border: 4px solid #ffffff;
-  box-shadow: 0 0 0 0 rgba(138, 138, 255, 0.55), var(--player-card-shadow);
+  box-shadow:
+    0 0 0 0 rgba(138, 138, 255, 0.55),
+    var(--player-card-shadow);
   animation: player-ring 2s ease-out infinite;
 }
 
@@ -545,10 +551,14 @@
 
 @keyframes player-ring {
   0% {
-    box-shadow: 0 0 0 0 rgba(138, 138, 255, 0.55), var(--player-card-shadow);
+    box-shadow:
+      0 0 0 0 rgba(138, 138, 255, 0.55),
+      var(--player-card-shadow);
   }
   100% {
-    box-shadow: 0 0 0 22px rgba(138, 138, 255, 0), var(--player-card-shadow);
+    box-shadow:
+      0 0 0 22px rgba(138, 138, 255, 0),
+      var(--player-card-shadow);
   }
 }
 
@@ -634,10 +644,7 @@
   column-gap: 12px;
   row-gap: 2px;
   padding: 12px 16px;
-  border-radius: 18px;
-  border: 1px solid var(--stage-line);
-  background: var(--stage-chip);
-  backdrop-filter: blur(10px);
+
   text-align: left;
   animation: fadeIn 0.3s ease;
 }
@@ -850,7 +857,6 @@
   text-shadow: 0 2px 3px rgba(0, 0, 0, 0.28);
   overflow-wrap: anywhere;
 }
-
 
 /* ==================== 4. ANSWER FEEDBACK ==================== */
 .player-feedback-view {

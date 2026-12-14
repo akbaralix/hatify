@@ -56,9 +56,9 @@ export const getPlayerKey = (player) => player.id || player._id;
 
 /**
  * Server vaqti bilan sinxronlangan savol taymeri.
- * `urgentOnly` — chertish ovozi faqat oxirgi soniyalarda chalinadi (o'yinchi ekrani uchun).
+ * `silent` — chertish ovozi chalinmaydi (o'yinchi ekrani uchun; ovoz faqat host ekranida).
  */
-export function useServerSyncedTimer({ urgentOnly = false } = {}) {
+export function useServerSyncedTimer({ silent = false } = {}) {
   const [timeLeft, setTimeLeft] = useState(0);
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
   const serverOffsetRef = useRef(0);
@@ -101,7 +101,7 @@ export function useServerSyncedTimer({ urgentOnly = false } = {}) {
         const isUrgent = remainingSec <= URGENT_SECONDS;
         if (
           remainingSec > 0 &&
-          (!urgentOnly || isUrgent) &&
+          !silent &&
           lastTickSecRef.current !== remainingSec
         ) {
           lastTickSecRef.current = remainingSec;
@@ -118,7 +118,7 @@ export function useServerSyncedTimer({ urgentOnly = false } = {}) {
         timerRef.current = setInterval(updateRemaining, TIMER_REFRESH_MS);
       }
     },
-    [clearQuestionTimer, urgentOnly],
+    [clearQuestionTimer, silent],
   );
 
   return {

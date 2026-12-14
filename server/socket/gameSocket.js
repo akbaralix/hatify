@@ -37,7 +37,7 @@ const COUNTDOWN_MS = 5000;
 const COUNTDOWN_FALLBACK_MS = 1500;
 const MIN_TIMER_DELAY_MS = 200;
 /** Lobbida uzilgan o'yinchi shuncha vaqtdan keyin ro'yxatdan olinadi (qaytsa joyi tiklanadi). */
-const LOBBY_DISCONNECT_GRACE_MS = 45000;
+const LOBBY_DISCONNECT_GRACE_MS = 5000;
 /** O'yin davomida uzilgan o'yinchi shuncha vaqtdan keyin "uzilgan" deb belgilanadi. */
 const IN_GAME_DISCONNECT_GRACE_MS = 8000;
 /** Birinchi savolni countdown tugashidan biroz oldinroq yuborish (tarmoq kechikishini qoplash). */
@@ -321,25 +321,35 @@ function ensureRoundTimers(io, session, sessionId) {
     const startsAt = session.countdownEndsAt
       ? new Date(session.countdownEndsAt).getTime()
       : now;
-    bucket.startTimer = setTimeout(() => {
-      bucket.startTimer = null;
-      withSessionLock(sessionId, () =>
-        sendNextQuestionLocked(io, sessionId, 0),
-      ).catch((err) => console.error("recovered startTimer error:", err));
-    }, Math.max(MIN_TIMER_DELAY_MS, startsAt - now));
+    bucket.startTimer = setTimeout(
+      () => {
+        bucket.startTimer = null;
+        withSessionLock(sessionId, () =>
+          sendNextQuestionLocked(io, sessionId, 0),
+        ).catch((err) => console.error("recovered startTimer error:", err));
+      },
+      Math.max(MIN_TIMER_DELAY_MS, startsAt - now),
+    );
   } else if (
     session.status === "question" &&
     session.currentQuestion >= 0 &&
     !bucket.questionTimer
   ) {
     const qIdx = session.currentQuestion;
-    const endsAtMs = getQuestionEndsAtMs(session, session.quiz.questions[qIdx], now);
-    bucket.questionTimer = setTimeout(() => {
-      bucket.questionTimer = null;
-      withSessionLock(sessionId, () =>
-        showAnswerLocked(io, sessionId, qIdx),
-      ).catch((err) => console.error("recovered questionTimer error:", err));
-    }, Math.max(0, endsAtMs - now) + LATE_ANSWER_WINDOW_MS);
+    const endsAtMs = getQuestionEndsAtMs(
+      session,
+      session.quiz.questions[qIdx],
+      now,
+    );
+    bucket.questionTimer = setTimeout(
+      () => {
+        bucket.questionTimer = null;
+        withSessionLock(sessionId, () =>
+          showAnswerLocked(io, sessionId, qIdx),
+        ).catch((err) => console.error("recovered questionTimer error:", err));
+      },
+      Math.max(0, endsAtMs - now) + LATE_ANSWER_WINDOW_MS,
+    );
   } else {
     pruneTimerBucket(sessionId);
   }
@@ -448,7 +458,8 @@ function attachRankChanges(leaderboard, players, questionIndex) {
     return leaderboard.map((entry) => ({ ...entry, rankChange: 0 }));
   }
   const earned = (p) =>
-    (p.answers || []).find((a) => a.questionIndex === questionIndex)?.pointsEarned || 0;
+    (p.answers || []).find((a) => a.questionIndex === questionIndex)
+      ?.pointsEarned || 0;
   const previousOrder = [...(players || [])].sort(
     (a, b) => (b.score || 0) - earned(b) - ((a.score || 0) - earned(a)),
   );
@@ -601,7 +612,10 @@ async function revealIfQuestionExpired(io, session, sessionId) {
     return session;
   }
   const currentQ = session.quiz.questions[session.currentQuestion];
-  if (Date.now() < getQuestionEndsAtMs(session, currentQ) + LATE_ANSWER_WINDOW_MS) {
+  if (
+    Date.now() <
+    getQuestionEndsAtMs(session, currentQ) + LATE_ANSWER_WINDOW_MS
+  ) {
     return session;
   }
   clearRoundTimers(sessionId);
@@ -723,7 +737,10 @@ export function initSocketIO(io) {
             baseData.currentQuestion = currentQuestion;
             baseData.correctIndex = currentQ.correctIndex;
             baseData.explanation = currentQ.explanation || "";
-            baseData.leaderboard = allLeaderboard.slice(0, LEADERBOARD_PREVIEW_SIZE);
+            baseData.leaderboard = allLeaderboard.slice(
+              0,
+              LEADERBOARD_PREVIEW_SIZE,
+            );
             baseData.allLeaderboard = allLeaderboard;
             baseData.optionCounts = computeOptionCounts(
               session.players,
@@ -795,7 +812,11 @@ export function initSocketIO(io) {
                 player = candidate;
               } else if (session.status !== "ended") {
                 // Lobbida uzoq uzilib ro'yxatdan olingan o'yinchi qaytdi — joyini tiklaymiz
-                const departed = takeDepartedPlayer(sessionId, playerId, playerToken);
+                const departed = takeDepartedPlayer(
+                  sessionId,
+                  playerId,
+                  playerToken,
+                );
                 if (departed) {
                   session.players.push({
                     ...departed,
@@ -805,6 +826,19 @@ export function initSocketIO(io) {
                   player = session.players[session.players.length - 1];
                 }
               }
+            }
+
+            // Shu socket bu o'yinga allaqachon o'yinchi bo'lib qo'shilgan bo'lsa (masalan, qo'shilish
+            // javobi kelmasidan ilovaga qaytilib ikkinchi so'rov ketgan) — o'sha o'yinchi qaytariladi.
+            // Aks holda token'siz so'rov yangi "arvoh" o'yinchi yaratar, u hech qachon javob bermagani
+            // uchun har bir savol vaqt tugashini kutib qolardi.
+            if (
+              !player &&
+              socket.role === "player" &&
+              socket.sessionId === String(sessionId) &&
+              socket.playerId
+            ) {
+              player = findPlayer(session.players, socket.playerId) || null;
             }
 
             // Oldingi o'yindan "keyingi o'yin" orqali o'tayotgan o'yinchi (eski token bilan isbotlanadi)
@@ -853,7 +887,8 @@ export function initSocketIO(io) {
                 playerToken: generatePlayerToken(),
                 carriedFrom: carried ? carried.key : "",
                 name: playerName,
-                profilePic: sanitizedAvatarInput ?? carried?.player.profilePic ?? "",
+                profilePic:
+                  sanitizedAvatarInput ?? carried?.player.profilePic ?? "",
                 score: 0,
                 streak: 0,
                 connected: true,
@@ -883,6 +918,10 @@ export function initSocketIO(io) {
               await persistSession(session);
             }
 
+            // Socket boshqa o'yindan o'tayotgan bo'lsa, eski o'yin xabarlari unga kelmasin
+            if (socket.sessionId && socket.sessionId !== String(sessionId)) {
+              socket.leave(sessionRoom(socket.sessionId));
+            }
             socket.playerId = pidStr;
             socket.sessionId = String(sessionId);
             socket.playerName = player.name;
@@ -941,9 +980,7 @@ export function initSocketIO(io) {
               responseData.questionStartedAt = live.questionStartedAt;
               responseData.questionEndsAt = live.questionEndsAt;
               responseData.hasAnswered = !!myAnswer;
-              responseData.chosenIndex = myAnswer
-                ? myAnswer.chosenIndex
-                : null;
+              responseData.chosenIndex = myAnswer ? myAnswer.chosenIndex : null;
               responseData.myAnswer = myAnswer
                 ? {
                     questionIndex: session.currentQuestion,
@@ -983,9 +1020,7 @@ export function initSocketIO(io) {
               responseData.leaderboard = finalLeaderboard;
               responseData.allLeaderboard = finalLeaderboard;
               responseData.myRank = myRank;
-              responseData.questionsReview = buildQuestionsReview(
-                session.quiz,
-              );
+              responseData.questionsReview = buildQuestionsReview(session.quiz);
               responseData.nextSession = getLinkedNextSession(session);
             }
 
@@ -1081,7 +1116,8 @@ export function initSocketIO(io) {
         socket._reactionTimestamps = (socket._reactionTimestamps || []).filter(
           (t) => now - t < REACTION_RATE_WINDOW_MS,
         );
-        if (socket._reactionTimestamps.length >= MAX_REACTIONS_PER_WINDOW) return;
+        if (socket._reactionTimestamps.length >= MAX_REACTIONS_PER_WINDOW)
+          return;
         socket._reactionTimestamps.push(now);
 
         // Ism mijozdan emas, server biriktirgan qiymatdan olinadi (soxtalashtirishning oldini olish)
@@ -1288,7 +1324,9 @@ export function initSocketIO(io) {
             const basePoints = clampQuestionPoints(question.points);
             const timeFactor = Math.max(0, 1 - timeMs / timeLimitMs);
             const pointsEarned = isCorrect
-              ? Math.round(basePoints * (1 + SPEED_BONUS_MULTIPLIER * timeFactor))
+              ? Math.round(
+                  basePoints * (1 + SPEED_BONUS_MULTIPLIER * timeFactor),
+                )
               : 0;
 
             if (isCorrect) {
@@ -1442,44 +1480,50 @@ export function initSocketIO(io) {
           });
         } catch (err) {
           console.error("host:toggle-reactions error:", err);
-          callback?.({ ok: false, msg: "Reaksiyalarni o'zgartirishda xatolik" });
+          callback?.({
+            ok: false,
+            msg: "Reaksiyalarni o'zgartirishda xatolik",
+          });
         }
       },
     );
 
     // ===================== XONANI QULFLASH (HOST) =====================
     // ack: { ok, isLocked } — host UI holatni faqat server tasdiqlagandan keyin qoldiradi
-    socket.on("host:toggle-lock", async ({ sessionId, locked } = {}, callback) => {
-      const ack = typeof callback === "function" ? callback : () => {};
-      const sId = sessionId || socket.sessionId;
-      if (!sId) return ack({ ok: false, msg: "Sessiya topilmadi" });
-      try {
-        await withSessionLock(sId, async () => {
-          const session = await loadSessionWithQuiz(sId);
-          if (!session || session.status === "ended") {
-            return ack({ ok: false, msg: "O'yin sessiyasi faol emas" });
-          }
-          if (!isAuthorizedHost(session, socket)) {
-            const msg = "Faqat boshlovchi xonani qulflay oladi!";
-            socket.emit("error", { msg });
-            return ack({ ok: false, msg });
-          }
+    socket.on(
+      "host:toggle-lock",
+      async ({ sessionId, locked } = {}, callback) => {
+        const ack = typeof callback === "function" ? callback : () => {};
+        const sId = sessionId || socket.sessionId;
+        if (!sId) return ack({ ok: false, msg: "Sessiya topilmadi" });
+        try {
+          await withSessionLock(sId, async () => {
+            const session = await loadSessionWithQuiz(sId);
+            if (!session || session.status === "ended") {
+              return ack({ ok: false, msg: "O'yin sessiyasi faol emas" });
+            }
+            if (!isAuthorizedHost(session, socket)) {
+              const msg = "Faqat boshlovchi xonani qulflay oladi!";
+              socket.emit("error", { msg });
+              return ack({ ok: false, msg });
+            }
 
-          const nextLocked =
-            typeof locked === "boolean" ? locked : !session.isLocked;
-          session.isLocked = nextLocked;
-          await persistSession(session);
+            const nextLocked =
+              typeof locked === "boolean" ? locked : !session.isLocked;
+            session.isLocked = nextLocked;
+            await persistSession(session);
 
-          io.to(sessionRoom(sId)).emit("session:lock-toggled", {
-            isLocked: nextLocked,
+            io.to(sessionRoom(sId)).emit("session:lock-toggled", {
+              isLocked: nextLocked,
+            });
+            ack({ ok: true, isLocked: nextLocked });
           });
-          ack({ ok: true, isLocked: nextLocked });
-        });
-      } catch (err) {
-        console.error("host:toggle-lock error:", err);
-        ack({ ok: false, msg: "Xonani qulflashda xatolik" });
-      }
-    });
+        } catch (err) {
+          console.error("host:toggle-lock error:", err);
+          ack({ ok: false, msg: "Xonani qulflashda xatolik" });
+        }
+      },
+    );
 
     // ===================== O'YINCHILARDA MATNNI YASHIRISH (HOST) =====================
     socket.on(
@@ -1522,22 +1566,26 @@ export function initSocketIO(io) {
     );
 
     // ===================== ORQA FON MAVZUSINI SAQLASH (HOST) =====================
-    socket.on("host:set-background", async ({ sessionId, backgroundTheme } = {}) => {
-      const sId = sessionId || socket.sessionId;
-      if (!sId || typeof backgroundTheme !== "string") return;
-      try {
-        await withSessionLock(sId, async () => {
-          const session = await loadSessionWithQuiz(sId);
-          if (!session || session.status === "ended") return;
-          if (!isAuthorizedHost(session, socket)) return;
+    socket.on(
+      "host:set-background",
+      async ({ sessionId, backgroundTheme } = {}) => {
+        const sId = sessionId || socket.sessionId;
+        if (!sId || typeof backgroundTheme !== "string") return;
+        try {
+          await withSessionLock(sId, async () => {
+            const session = await loadSessionWithQuiz(sId);
+            if (!session || session.status === "ended") return;
+            if (!isAuthorizedHost(session, socket)) return;
 
-          session.backgroundTheme = backgroundTheme.trim().slice(0, 40) || "default";
-          await persistSession(session);
-        });
-      } catch (err) {
-        console.error("host:set-background error:", err);
-      }
-    });
+            session.backgroundTheme =
+              backgroundTheme.trim().slice(0, 40) || "default";
+            await persistSession(session);
+          });
+        } catch (err) {
+          console.error("host:set-background error:", err);
+        }
+      },
+    );
 
     // ===================== ULANISH UZILDI =====================
     socket.on("disconnect", () => {
@@ -1582,13 +1630,18 @@ export function initSocketIO(io) {
           return;
         }
 
+        // Har bir holat o'z kutish vaqtini oladi (lobbida va o'yin paytida turlicha)
+        const graceMs =
+          session.status === "waiting"
+            ? LOBBY_DISCONNECT_GRACE_MS
+            : IN_GAME_DISCONNECT_GRACE_MS;
+        const remainingMs = graceMs - (Date.now() - disconnectedAt);
+        if (remainingMs > 0) {
+          scheduleCheck(remainingMs);
+          return;
+        }
+
         if (session.status === "waiting") {
-          const remainingMs =
-            LOBBY_DISCONNECT_GRACE_MS - (Date.now() - disconnectedAt);
-          if (remainingMs > 0) {
-            scheduleCheck(remainingMs);
-            return;
-          }
           rememberDepartedPlayer(sId, player);
           session.players.splice(idx, 1);
           await persistSession(session);
@@ -1605,10 +1658,7 @@ export function initSocketIO(io) {
             connected: false,
           });
 
-          if (
-            session.status === "question" &&
-            session.currentQuestion >= 0
-          ) {
+          if (session.status === "question" && session.currentQuestion >= 0) {
             const qIdx = session.currentQuestion;
             const { answeredCount, connectedCount, allConnectedAnswered } =
               getAnswerProgress(session.players, qIdx);
@@ -1628,7 +1678,10 @@ export function initSocketIO(io) {
         }
       };
 
-      scheduleCheck(IN_GAME_DISCONNECT_GRACE_MS);
+      // Ikkala kutish vaqtidan qisqasida tekshiriladi, kerak bo'lsa qolgani kutiladi
+      scheduleCheck(
+        Math.min(LOBBY_DISCONNECT_GRACE_MS, IN_GAME_DISCONNECT_GRACE_MS),
+      );
     });
   });
 }
@@ -1675,12 +1728,15 @@ async function sendNextQuestionLocked(io, sessionId, forceIndex) {
   });
 
   const bucket = getTimerBucket(sessionId);
-  bucket.questionTimer = setTimeout(() => {
-    bucket.questionTimer = null;
-    withSessionLock(sessionId, () =>
-      showAnswerLocked(io, sessionId, nextIndex),
-    ).catch((err) => console.error("questionTimer error:", err));
-  }, timeLimit * 1000 + LATE_ANSWER_WINDOW_MS);
+  bucket.questionTimer = setTimeout(
+    () => {
+      bucket.questionTimer = null;
+      withSessionLock(sessionId, () =>
+        showAnswerLocked(io, sessionId, nextIndex),
+      ).catch((err) => console.error("questionTimer error:", err));
+    },
+    timeLimit * 1000 + LATE_ANSWER_WINDOW_MS,
+  );
 }
 
 async function showAnswerLocked(io, sessionId, questionIndex) {
@@ -1822,7 +1878,8 @@ async function findCarriedPlayer(carryFrom, targetSessionId) {
   if (!next || next.sessionId !== String(targetSessionId)) return null;
 
   const oldPlayer = findPlayer(previous.players, fromPlayerId);
-  if (!oldPlayer?.playerToken || oldPlayer.playerToken !== fromToken) return null;
+  if (!oldPlayer?.playerToken || oldPlayer.playerToken !== fromToken)
+    return null;
   return { player: oldPlayer, key: `${fromSessionId}:${fromPlayerId}` };
 }
 
@@ -1915,13 +1972,16 @@ async function grantUserXp(userId, sessionIdStr, xp) {
   return true;
 }
 
-/** Har bir o'yinchi uchun XP hisoblab, ro'yxatdan o'tganlarga qo'shadi. playerId -> breakdown. */
-async function awardGameXp(players, sessionIdStr) {
+/**
+ * Har bir o'yinchi uchun XP hisoblaydi (sinxron) va ro'yxatdan o'tganlarga fonda yozadi.
+ * playerId -> breakdown. Yozuvlar kutilmaydi: sekin bazada "game:ended" kechikmasin
+ * (sessiya qulfi ichida turibdi). Takroriy XP'dan himoya grantUserXp ichida (atomik).
+ */
+function awardGameXp(players, sessionIdStr) {
   const sortedPlayers = [...(players || [])].sort(
     (a, b) => (b.score || 0) - (a.score || 0),
   );
   const playerXpMap = new Map();
-  const grants = [];
 
   for (let i = 0; i < sortedPlayers.length; i++) {
     const player = sortedPlayers[i];
@@ -1934,17 +1994,10 @@ async function awardGameXp(players, sessionIdStr) {
     }
     playerXpMap.set(pId, breakdown);
 
-    // Har bir o'yinchiga XP parallel yoziladi: ketma-ket kutish yuklama ostida
-    // o'yin yakunini soniyalab kechiktirardi (har bir await event loop navbatida turadi)
-    grants.push(
-      grantUserXp(player.userId, sessionIdStr, breakdown.total)
-        .then((granted) => {
-          if (!granted) playerXpMap.set(pId, { ...breakdown, total: 0, duplicate: true });
-        })
-        .catch((err) => console.error("XP qo'shishda xatolik:", err)),
+    grantUserXp(player.userId, sessionIdStr, breakdown.total).catch((err) =>
+      console.error("XP qo'shishda xatolik:", err),
     );
   }
-  await Promise.all(grants);
   return playerXpMap;
 }
 
@@ -1982,12 +2035,7 @@ async function endGameLocked(io, sessionId) {
   }
   if (!session) return null;
 
-  // Bazadagi sessiyada natija ("ended") va XP bir vaqtda (parallel) yoziladi —
-  // natija va "Davom etish" holati REST orqali ham darhol to'g'ri ko'rinadi
-  const [playerXpMap] = await Promise.all([
-    awardGameXp(session.players, String(sessionId)),
-    session._isLiveDb ? persistSession(session, { immediate: true }) : null,
-  ]);
+  const playerXpMap = awardGameXp(session.players, String(sessionId));
 
   const finalLeaderboard = buildLeaderboard(session.players, true);
   const questionsReview = buildQuestionsReview(session.quiz);
@@ -2007,8 +2055,13 @@ async function endGameLocked(io, sessionId) {
     serverTime: Date.now(),
   };
 
+  // Avval hamma natijani ko'radi, so'ng "ended" bazaga darhol yoziladi (REST orqali
+  // natija va "Davom etish" holati to'g'ri ko'rinsin). Keshdagi holat allaqachon "ended".
   if (io) {
     io.to(sessionRoom(sessionId)).emit("game:ended", endedPayload);
+  }
+  if (session._isLiveDb) {
+    await persistSession(session, { immediate: true });
   }
 
   return endedPayload;
@@ -2049,7 +2102,9 @@ async function findStaleSessionIds(cutoff) {
 
 /** Bir marta tekshiradi va topilgan o'yinlarni odatdagidek yakunlaydi (natija, XP, "game:ended"). */
 async function sweepStaleSessions(now = Date.now()) {
-  const ids = await findStaleSessionIds(new Date(now - SESSION_IDLE_TIMEOUT_MS));
+  const ids = await findStaleSessionIds(
+    new Date(now - SESSION_IDLE_TIMEOUT_MS),
+  );
   for (const id of ids) {
     await withSessionLock(id, () => endGameLocked(activeIo, id));
   }

@@ -193,6 +193,11 @@ export async function getLiveSession(sessionId) {
   return loading.get(key);
 }
 
+/** Keshdagi o'yin (bazaga murojaat qilmasdan) yoki null — eng so'nggi holatni o'qish uchun. */
+export function peekLiveSession(sessionId) {
+  return entries.get(String(sessionId || ""))?.doc || null;
+}
+
 export function hasLiveSession(sessionId) {
   return entries.has(String(sessionId || ""));
 }

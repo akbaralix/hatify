@@ -15,12 +15,11 @@
   --host-card-radius: 24px;
   --host-card-shadow: 0 18px 48px rgba(6, 6, 20, 0.28);
 
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   min-height: 100dvh;
   background-color: #0f0f0f;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
   display: flex;
   flex-direction: column;
   color: var(--text-primary);
@@ -28,6 +27,21 @@
   overflow-x: hidden;
   box-sizing: border-box;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Tanlangan fon rasmi: ekranni doim 100% egallaydi va sahifa bilan birga aylanmaydi.
+   background-attachment: fixed iOS Safari'da ishlamaydi, shuning uchun alohida fixed qatlam. */
+.live-host-screen::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: #0f0f0f;
+  background-image: var(--host-bg, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 /* ---------------- Umumiy: rangli ikon plitkasi va karta sarlavhasi ---------------- */
@@ -1110,21 +1124,6 @@
   text-shadow: 0 4px 24px rgba(0, 0, 0, 0.35);
 }
 
-.podium-title-box p {
-  margin: 0;
-  max-width: 100%;
-  padding: 6px 16px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--stage-line);
-  background: var(--stage-chip);
-  color: #ffffff;
-  font-size: clamp(13px, 1.2vw, 15px);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .podium-container {
   display: flex;
   align-items: flex-end;
@@ -1438,7 +1437,13 @@
   z-index: 1;
 }
 
-/* Hali e'lon qilinmagan o'rin */
+/* Hali e'lon qilinmagan o'rin (1-o'rin kutilayotganda orqasida quyosh nurlari) */
+.pillar-mystery-wrap {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+}
+
 .pillar-mystery {
   width: clamp(52px, 9vw, 76px);
   height: clamp(52px, 9vw, 76px);
@@ -1513,8 +1518,37 @@
   -webkit-mask-image: radial-gradient(circle, #000 18%, transparent 68%);
   mask-image: radial-gradient(circle, #000 18%, transparent 68%);
   transform: translate(-50%, -50%);
-  /* G'olib chiqayotganda tez aylanadi, sekinlashib chiqib bo'lgach to'xtaydi */
-  animation: podium-rays-spin 2.8s cubic-bezier(0.12, 0.65, 0.25, 1) both;
+  /* G'olib chiqayotganda tez aylanadi, so'ng sekin aylanib turadi.
+     540° = 24 × 22.5° (nurlar davri) — sekin aylanishga o'tishda sakrash sezilmaydi */
+  animation:
+    podium-rays-spin 2.8s cubic-bezier(0.12, 0.65, 0.25, 1) both,
+    podium-rays-idle 6s linear 2.8s infinite;
+}
+
+/* 1-o'rin ochilishini kutish: quyosh paydo bo'lib, sekin aylanib turadi */
+.podium-winner-rays.is-waiting {
+  top: calc(50% - 7px); /* .pillar-mystery markazi (pastki 14px chekinish hisobga olingan) */
+  animation:
+    podium-rays-fade 0.6s ease-out both,
+    podium-rays-idle 6s linear infinite;
+}
+
+@keyframes podium-rays-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes podium-rays-idle {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
 }
 
 @keyframes podium-rays-spin {
@@ -1556,6 +1590,14 @@
   .pillar-mystery,
   .podium-pillar.pillar-1.is-revealed .pillar-avatar {
     animation: none;
+  }
+
+  .podium-winner-rays {
+    animation: podium-rays-spin 2.8s cubic-bezier(0.12, 0.65, 0.25, 1) both;
+  }
+
+  .podium-winner-rays.is-waiting {
+    animation: podium-rays-fade 0.6s ease-out both;
   }
 }
 
@@ -2375,6 +2417,13 @@
 }
 
 @media (max-width: 768px) {
+  /* Telefonda sahifa aylanganda yuqori panel blur'i har kadrda qayta hisoblanmasin */
+  .live-host-nav {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(15, 15, 15, 0.92);
+  }
+
   .live-host-nav {
     display: flex;
     align-items: center;
@@ -2515,8 +2564,9 @@
   padding: 14px 10px 12px;
   border-radius: 22px;
   border: 1px solid var(--stage-line);
-  background: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(8px);
+  /* Blur yo'q: har bir kartochkadagi backdrop-filter o'yinchilar ko'payganda telefon GPU'sini
+     to'ldirib, ekran oqarib lip-lip qilardi. Biroz quyuqroq fon shu ko'rinishni beradi. */
+  background: rgba(20, 20, 38, 0.46);
   color: #ffffff;
 }
 
