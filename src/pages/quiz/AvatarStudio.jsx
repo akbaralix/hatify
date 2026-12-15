@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import {
@@ -77,7 +78,9 @@ export default function AvatarStudio({
         preview: buildAvatarId({ hero }),
       }));
 
-  return (
+  // document.body ga chiqariladi: kech qo'shilishda studiya .player-join-card ichida edi va
+  // uning stillari (img balandligi, backdrop-filter tufayli "fixed"ning karta ichida qolishi) buzardi
+  return createPortal(
     <div className="avatar-studio-overlay" role="dialog" aria-modal="true" aria-label="Avatar studiyasi">
       <motion.div
         className="avatar-studio"
@@ -168,6 +171,7 @@ export default function AvatarStudio({
           </div>
         </div>
       </motion.div>
-    </div>
+    </div>,
+    document.body,
   );
 }

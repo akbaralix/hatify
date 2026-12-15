@@ -781,10 +781,8 @@ export function initSocketIO(io) {
             baseData.currentQuestion = currentQuestion;
             baseData.correctIndex = currentQ.correctIndex;
             baseData.explanation = currentQ.explanation || "";
-            baseData.leaderboard = allLeaderboard.slice(
-              0,
-              LEADERBOARD_PREVIEW_SIZE,
-            );
+            // Host ekrani barcha o'yinchilarni ko'rsatadi
+            baseData.leaderboard = allLeaderboard;
             baseData.optionCounts = computeOptionCounts(
               session.players,
               session.currentQuestion,
@@ -1838,9 +1836,10 @@ async function showAnswerLocked(io, sessionId, questionIndex) {
     return;
   }
 
-  // Katta o'yin: host faqat top-5 ni oladi, har bir o'yinchi esa top-5 + o'z natijasini (me).
+  // Katta o'yin: host to'liq ro'yxatni oladi (ekranda hamma o'yinchi ko'rinadi), har bir
+  // o'yinchi esa top-5 + o'z natijasini (me) — ro'yxat har biriga alohida yuborilmaydi.
   // Socket uzilgan bo'lsa emit hech narsa qilmaydi — qayta ulanganda player:join holatni beradi.
-  io.to(hostRoom(sessionId)).emit("question:ended", common);
+  io.to(hostRoom(sessionId)).emit("question:ended", { ...common, allLeaderboard });
   const socketByPlayerId = new Map(
     (session.players || []).map((p) => [p._id?.toString(), p.socketId]),
   );
