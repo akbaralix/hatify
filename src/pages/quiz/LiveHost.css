@@ -385,6 +385,43 @@
   transition: color var(--transition-fast);
 }
 
+/* PIN yuklanayotganda: nuqtalar tepadan pastga bir tekis, silliq oqadi */
+.pin-loading-dots {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.05;
+  vertical-align: middle;
+}
+
+.pin-loading-dots > span {
+  display: inline-block;
+  animation: pin-dot-fall 1.6s linear infinite;
+  animation-delay: calc(var(--dot-i) * 0.16s - 1.6s);
+  will-change: transform, opacity;
+}
+
+@keyframes pin-dot-fall {
+  0% {
+    transform: translateY(-0.45em);
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0.45em);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pin-loading-dots > span {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
 .pin-digits:hover {
   color: var(--primary);
 }
@@ -962,6 +999,11 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  /* Hamma o'yinchi ko'rsatiladi — ko'p bo'lsa jadval ichida aylantiriladi */
+  max-height: min(62vh, 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
 }
 
 .leaderboard-row,
@@ -1527,7 +1569,9 @@
 
 /* 1-o'rin ochilishini kutish: quyosh paydo bo'lib, sekin aylanib turadi */
 .podium-winner-rays.is-waiting {
-  top: calc(50% - 7px); /* .pillar-mystery markazi (pastki 14px chekinish hisobga olingan) */
+  top: calc(
+    50% - 7px
+  ); /* .pillar-mystery markazi (pastki 14px chekinish hisobga olingan) */
   animation:
     podium-rays-fade 0.6s ease-out both,
     podium-rays-idle 6s linear infinite;
@@ -2656,6 +2700,7 @@
   border: none;
   border-radius: 0;
   object-fit: contain;
+  background: none;
 }
 
 /* ==================== Bo'sh kutish zali ==================== */

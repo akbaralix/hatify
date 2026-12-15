@@ -96,6 +96,23 @@ const CONFETTI_DURATION_MS = 3500;
 const CONFETTI_COLORS = ["#6161ff", "#ffffff", "#fdab3d", "#ff7575", "#00c875"];
 const LEADERBOARD_ROW_STAGGER_SEC = 0.1;
 
+/** PIN kelguncha: 6 ta nuqta tepadan pastga silliq, bir tekis to'lqin bo'lib oqadi. */
+function PinLoadingDots() {
+  return (
+    <span className="pin-loading-dots" role="status" aria-label="PIN kod yuklanmoqda">
+      {Array.from({ length: 6 }, (_, i) => (
+        <span key={i} style={{ "--dot-i": i }} aria-hidden="true">
+          .
+        </span>
+      ))}
+    </span>
+  );
+}
+
+// Ro'yxatda hamma o'yinchi bor: faqat birinchi qatorlar navbatma-navbat chiqadi, qolganlari birga
+const LEADERBOARD_STAGGER_MAX_ROWS = 10;
+const rowDelay = (idx) => Math.min(idx, LEADERBOARD_STAGGER_MAX_ROWS) * LEADERBOARD_ROW_STAGGER_SEC;
+
 /** Podium tartibi: 2-o'rin chapda, 1-o'rin markazda, 3-o'rin o'ngda. */
 const PODIUM_PILLARS = [
   { place: 2, tone: "silver", fallback: "🥈", blockDelay: 0.15 },
@@ -915,7 +932,8 @@ function LiveHostScreen() {
       // Hamma javob berdi yoki vaqt tugadi — "dong"
       sfx.playGong();
       setCorrectIndex(data.correctIndex);
-      setLeaderboard(data.leaderboard || []);
+      // To'liq ro'yxat (allLeaderboard) — host ekranida hamma o'yinchi ko'rinadi
+      setLeaderboard(data.allLeaderboard || data.leaderboard || []);
       setOptionCounts(Array.isArray(data.optionCounts) ? data.optionCounts : []);
     });
 
@@ -1491,7 +1509,7 @@ function LiveHostScreen() {
                 className="pin-digits"
                 title="Nusxalash uchun bosing"
               >
-                {pin || "......"}
+                {pin || <PinLoadingDots />}
               </button>
             </div>
 
@@ -1577,7 +1595,7 @@ function LiveHostScreen() {
                     Ishtirokchilar ulanishi kutilmoqda...
                   </strong>
                   <span>
-                    PIN kod <b className="lobby-waiting-pin">{pin || "......"}</b> yoki QR orqali kiring!
+                    PIN kod <b className="lobby-waiting-pin">{pin || <PinLoadingDots />}</b> yoki QR orqali kiring!
                   </span>
                 </div>
               )}
@@ -1717,7 +1735,7 @@ function LiveHostScreen() {
                       key={item.id || item._id || item.name || idx}
                       initial={{ x: -20, opacity: 0 }}
                       animate={{ x: 0, opacity: 1 }}
-                      transition={{ delay: idx * LEADERBOARD_ROW_STAGGER_SEC }}
+                      transition={{ delay: rowDelay(idx) }}
                       className={`leaderboard-row ${idx === 0 ? "top-1" : ""}`}
                     >
                       <span className={`lb-rank ${RANK_MEDALS[idx] ? "is-medal" : ""}`}>
@@ -1740,7 +1758,7 @@ function LiveHostScreen() {
                       </div>
                       <RankChangeBadge
                         change={item.rankChange}
-                        delay={idx * LEADERBOARD_ROW_STAGGER_SEC + 0.35}
+                        delay={rowDelay(idx) + 0.35}
                       />
                       <span className="lb-score">
                         {item.score.toLocaleString()} <small>ball</small>
