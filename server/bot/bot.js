@@ -17,6 +17,7 @@ import {
 } from "./admin.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
 import { env } from "../config/env.js";
+import { registerSupport, sendSupportHelp, SUPPORT_START_PARAM } from "./support.js";
 
 let bot = null;
 let launchRetryTimer = null;
@@ -163,6 +164,9 @@ export default function startBot() {
   try {
     bot = new Telegraf(token);
 
+    // Yordam va "Admin bilan chat" (admin javoblari admin panelidan oldin tutilishi kerak)
+    registerSupport(bot);
+
     // Admin boshqaruv panelini ulash
     handleRegisterAdmin(bot);
 
@@ -178,6 +182,12 @@ export default function startBot() {
       const username = ctx.from?.username || ctx.message?.from?.username || "";
 
       const tokenParam = extractStartParam(ctx);
+
+      // t.me/Hatifybot?start=yordam — login tokeni emas, yordam menyusi
+      if (tokenParam === SUPPORT_START_PARAM) {
+        await sendSupportHelp(ctx).catch((err) => console.error("Yordam xatosi:", err));
+        return;
+      }
 
       try {
         const dbOnline = isDbConnected();
@@ -391,6 +401,7 @@ export default function startBot() {
     bot.telegram
       .setMyCommands([
         { command: "start", description: "🚀 Botni ishga tushirish" },
+        { command: "yordam", description: "🆘 Yordam va admin bilan bog'lanish" },
       ])
       .catch(() => {});
 

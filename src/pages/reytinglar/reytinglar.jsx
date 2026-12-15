@@ -1,5 +1,5 @@
 import { useState, useMemo, useDeferredValue } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { GoTrophy, GoSearch, GoFlame } from "react-icons/go";
 import {
@@ -11,7 +11,7 @@ import {
 import { FaCrown } from "react-icons/fa";
 import userPic from "../../assets/images/avatars/user.jpg";
 import { getRatings } from "../../api/ratingApi.js";
-import { useAuthUser } from "../../hooks/useAuth.js";
+import { useAuthToken, useAuthUser } from "../../hooks/useAuth.js";
 import EmptyState from "../../components/EmptyState/EmptyState.jsx";
 import "./reytinglar.css";
 import ProBadge from "../../components/ProBadge/ProBadge.jsx";
@@ -186,6 +186,8 @@ function LeaderboardSkeleton() {
 function Reytinglar() {
   const navigate = useNavigate();
   const authUser = useAuthUser();
+  // Sahifa mehmonlarga ham ochiq: ular uchun "reytingga qo'shiling" taklifi chiqadi
+  const isGuest = !useAuthToken();
   const [searchQuery, setSearchQuery] = useState("");
   const deferredQuery = useDeferredValue(searchQuery);
 
@@ -296,6 +298,24 @@ function Reytinglar() {
           />
         </div>
       </div>
+
+      {isGuest && (
+        <aside className="reyting-guest-cta">
+          <span className="reyting-guest-icon" aria-hidden="true">
+            <GoTrophy />
+          </span>
+          <div className="reyting-guest-text">
+            <strong>Siz ham shu ro'yxatda bo'lishingiz mumkin!</strong>
+            <span>
+              Ro'yxatdan o'ting, jonli viktorinalarda qatnashing va XP to'plab
+              reytingda ko'tariling.
+            </span>
+          </div>
+          <Link to="/login" className="reyting-guest-btn">
+            Bepul qo'shilish
+          </Link>
+        </aside>
+      )}
 
       {!isLoading && podiumUsers.length > 0 && (
         <section className="podium-section" aria-label="Eng yaxshi uchtalik">

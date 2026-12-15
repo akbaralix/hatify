@@ -2,6 +2,7 @@ import { Type } from "@google/genai";
 import { createGeminiClient } from "../utils/geminiClient.js";
 import { hasActivePro } from "../db/User/User.js";
 import { clampInt } from "../utils/validators.js";
+import { arrangeSlideDeck } from "../utils/slideDeck.js";
 import { clampTimeLimitSec } from "../utils/quizRules.js";
 import { QUIZ_GAME_MODES } from "../config/constants.js";
 
@@ -181,111 +182,75 @@ const SOURCE_QUIZ_RESPONSE_SCHEMA = {
   },
 };
 
-function buildSlidesPrompt(topic, slideCount) {
-  return `Sen dunyo darajasidagi professional Gamma.app taqdimot dizayneri va analitigisan.
-Mavzu: "${topic}"
-Jami slaydlar soni: ${slideCount} ta.
+/**
+ * Asosiy qism (muqova va rejadan keyin, xulosadan oldin) uchun mantiqiy reja:
+ * tushuncha → tarkib → dalil → jarayon → qiyos, keyin chuqurlashtirish.
+ */
+const BODY_SEQUENCE = [
+  { layout: "split", role: "Kirish: mavzu nima, nega muhim, asosiy tushuncha va ta'rif" },
+  { layout: "cards", role: "Asosiy tarkibiy qismlar / turlari / yo'nalishlari (3 ta)" },
+  { layout: "stats", role: "Raqamlar va faktlar: mavzuga oid haqiqiy, ishonchli ko'rsatkichlar" },
+  { layout: "process", role: "Qanday ishlaydi / qanday amalga oshiriladi (3 bosqich)" },
+  { layout: "comparison", role: "Qiyosiy tahlil: afzalliklar va kamchiliklar yoki ikki yondashuv" },
+  { layout: "split", role: "Amaliy qo'llanilishi va hayotiy misollar" },
+  { layout: "cards", role: "Muammolar, xavflar yoki cheklovlar va ularning yechimlari" },
+  { layout: "split", role: "Tarixiy rivojlanish yoki hozirgi holat" },
+  { layout: "stats", role: "Natijalar va ta'sir ko'rsatkichlari" },
+  { layout: "cards", role: "Istiqbollar va kelajak tendensiyalari" },
+  { layout: "process", role: "Tavsiyalar: nimadan boshlash kerak (3 qadam)" },
+  { layout: "split", role: "Qo'shimcha muhim jihatlar" },
+];
 
-QAT'IY QOIDA: Barcha sahifalar bir xil bo'lib qolishi mutlaqo MUMKIN EMAS! Har bir slayd quyidagi Gamma layoutlaridan biriga ega bo'lsin:
-1. "cover" - Asosiy muqova (sarlavha, jozibali taglavha, 2 ta kirish fikri).
-2. "cards" - 3 ta mustaqil tahliliy karta (har birida o'z sarlavhasi va batafsil tushuntirish matni).
-3. "stats" - 3 ta muhim raqam/statistika (value: masalan "85%", "$2.4M", "3.5x"; label: ko'rsatkich nomi; desc: izoh).
-4. "split" - Matnli slayd (sarlavha, taglavha va chuqur fikrlar bulletlari).
-5. "process" - 3 bosqichli jarayon (01, 02, 03 qadamlar, har birining nomi va tavsifi).
-6. "comparison" - 2 tomonlama taqqoslash (masalan: "An'anaviy usul" vs "Zamonaviy innovatsion usul", har birida 2-3 ta band).
-7. "conclusion" - Yakuniy xulosa (katta ilhomlantiruvchi iqtibos, asosiy xulosalar bulletlari).
-
-Slaydlar ketma-ketligi:
-- 1-slayd doimo "cover"
-- 2-slayd "cards" yoki "stats"
-- 3-slayd "split"
-- 4-slayd "process" yoki "comparison"
-- Keyingi slaydlar navbatma-navbat: "stats", "cards", "split", "comparison"
-- Oxirgi slayd "conclusion"
-
-Javobni FAQAT toza JSON massiv ko'rinishida qaytar (markdown va boshqa matnsiz):
-[
-  {
-    "id": 1,
-    "layout": "cover",
-    "badge": "Kirish",
-    "title": "Mavzu nomi",
-    "subtitle": "Kengroq tushuntirish va taqdimot g'oyasi",
-    "bullets": ["Asosiy maqsad va yo'nalish", "Kutilayotgan natijalar"]
-  },
-  {
-    "id": 2,
-    "layout": "cards",
-    "badge": "Asosiy Ustunlar",
-    "title": "Soha Yo'nalishlari",
-    "subtitle": "Uchta asosiy strategik yo'nalish tahlili",
-    "cards": [
-      { "title": "1-yo'nalish", "desc": "Batafsil tushuntirish..." },
-      { "title": "2-yo'nalish", "desc": "Batafsil tushuntirish..." },
-      { "title": "3-yo'nalish", "desc": "Batafsil tushuntirish..." }
-    ]
-  },
-  {
-    "id": 3,
-    "layout": "stats",
-    "badge": "Raqamlar va Dalillar",
-    "title": "Asosiy Ko'rsatkichlar",
-    "subtitle": "Sohadagi eng muhim tahliliy ma'lumotlar",
-    "stats": [
-      { "value": "85%", "label": "Samaradorlik", "desc": "Jarayonlarni optimallashtirish hisobiga" },
-      { "value": "2.4x", "label": "O'sish sur'ati", "desc": "So'nggi 3 yillik dinamika bo'yicha" },
-      { "value": "100+", "label": "Amaliy yechimlar", "desc": "Global bozorda joriy qilingan loyihalar" }
-    ]
-  },
-  {
-    "id": 4,
-    "layout": "split",
-    "badge": "Tafsilotlar",
-    "title": "Chuqur Tahlil",
-    "subtitle": "Amaliy tajriba va asosiy omillar",
-    "bullets": [
-      "Birinchi muhim tahliliy fikr va asos",
-      "Ikkinchi amaliy jihat va uning ahamiyati",
-      "Uchinchi istiqbolli imkoniyat"
-    ]
-  },
-  {
-    "id": 5,
-    "layout": "process",
-    "badge": "Bosqichlar",
-    "title": "Amalga Oshirish Rejasi",
-    "subtitle": "Muvaffaqiyatga eltuvchi qadamlar",
-    "steps": [
-      { "step": "01", "title": "Tadqiqot", "desc": "Dastlabki tahlil va rejalashtirish" },
-      { "step": "02", "title": "Ishlab chiqish", "desc": "Asosiy yechimni tayyorlash va testlash" },
-      { "step": "03", "title": "Kengaytirish", "desc": "To'liq joriy etish va monitoring" }
-    ]
-  },
-  {
-    "id": 6,
-    "layout": "comparison",
-    "badge": "Taqqoslash",
-    "title": "Yondashuvlar Qiyosi",
-    "subtitle": "Klassik va zamonaviy usullar farqi",
-    "columns": [
-      { "title": "An'anaviy usul", "points": ["Vaqt talab etadi", "Cheklangan moslashuvchanlik", "Qo'lda boshqaruv"] },
-      { "title": "Zamonaviy innovatsion usul", "points": ["Tezkor natija", "Yuqori samaradorlik", "To'liq avtomatlashtirish"] }
-    ]
-  },
-  {
-    "id": 7,
-    "layout": "conclusion",
-    "badge": "Xulosa",
-    "title": "Kelajak Istiqbollari",
-    "subtitle": "Asosiy xulosalar va navbatdagi qadamlar",
-    "quote": "Innovatsiyalar va to'g'ri strategiya ertangi kun muvaffaqiyatining mustahkam poydevoridir.",
-    "bullets": [
-      "Doimiy rivojlanish va yangi bilimlarni o'zlashtirish",
-      "Texnologik yechimlarni amaliyotga dadil tatbiq etish"
-    ]
+function buildSlidePlan(slideCount) {
+  const bodyCount = Math.max(1, slideCount - 3);
+  const lines = [
+    `1. "cover" — muqova. title AYNAN foydalanuvchi mavzusi; subtitle — taqdimot g'oyasi (1 gap); bullets — 2 ta qisqa kirish fikri.`,
+    `2. "agenda" — REJA. title: "Taqdimot rejasi"; bullets — 3..n-slaydlarning sarlavhalari aynan shu tartibda.`,
+  ];
+  for (let i = 0; i < bodyCount; i++) {
+    const item = BODY_SEQUENCE[i % BODY_SEQUENCE.length];
+    lines.push(`${i + 3}. "${item.layout}" — ${item.role}.`);
   }
+  lines.push(`${slideCount}. "conclusion" — Xulosa: asosiy fikrlarni jamlovchi iqtibos va 2-4 ta xulosa bandi.`);
+  return lines.join("\n");
+}
+
+function buildSlidesPrompt(topic, slideCount) {
+  return `Sen tajribali o'qituvchi va professional taqdimot dizaynerisan. O'zbek tilida mantiqiy, izchil taqdimot tuz.
+
+MAVZU: "${topic}"
+JAMI SLAYDLAR: aynan ${slideCount} ta.
+
+QAT'IY QOIDALAR:
+- 1-slayd sarlavhasi (title) foydalanuvchi yozgan mavzuning AYNAN o'zi bo'lsin: "${topic}". Uni qayta nomlama, qisqartirma, kengaytirma, tarjima qilma.
+- 2-slayd doimo REJA ("agenda") bo'lsin — keyingi slaydlar sarlavhalarining ro'yxati.
+- Slaydlar hikoya kabi bir-biridan kelib chiqsin: umumiydan xususiyga, tushunchadan amaliyotga, oxirida xulosa.
+- Har bir slayd sarlavhasi qisqa (2-6 so'z) va mazmunini aniq aytsin. Sarlavhalar takrorlanmasin.
+- Faqat mavzuga oid aniq ma'lumot yoz. Statistikada o'ylab topilgan aniq raqamlar o'rniga umumiy qabul qilingan, ishonchli ko'rsatkichlarni ishlat.
+- Rasm, imageKeyword yoki havola maydonlari qo'shma.
+
+SLAYDLAR TARTIBI:
+${buildSlidePlan(slideCount)}
+
+LAYOUT MAYDONLARI:
+- "cover": badge, title, subtitle, bullets (2 ta)
+- "agenda": badge ("Reja"), title, subtitle, bullets (keyingi slaydlar sarlavhalari)
+- "split": badge, title, subtitle, bullets (3-4 ta to'liq gap)
+- "cards": badge, title, subtitle, cards: [{ title, desc }] × 3
+- "stats": badge, title, subtitle, stats: [{ value, label, desc }] × 3  (value qisqa: "85%", "3x", "1990")
+- "process": badge, title, subtitle, steps: [{ step: "01", title, desc }] × 3
+- "comparison": badge, title, subtitle, columns: [{ title, points: [3 ta] }] × 2  (ikkinchi ustun — tavsiya etilgan)
+- "conclusion": badge ("Xulosa"), title, subtitle, quote, bullets (2-4 ta)
+
+Javobni FAQAT toza JSON massiv ko'rinishida qaytar (markdown va izohsiz). Namuna (qisqartirilgan):
+[
+  { "id": 1, "layout": "cover", "badge": "Taqdimot", "title": "${topic}", "subtitle": "...", "bullets": ["...", "..."] },
+  { "id": 2, "layout": "agenda", "badge": "Reja", "title": "Taqdimot rejasi", "subtitle": "Bugun ko'rib chiqiladigan masalalar", "bullets": ["...", "..."] },
+  { "id": 3, "layout": "split", "badge": "Kirish", "title": "...", "subtitle": "...", "bullets": ["...", "...", "..."] },
+  { "id": 4, "layout": "cards", "badge": "...", "title": "...", "subtitle": "...", "cards": [{ "title": "...", "desc": "..." }] },
+  { "id": ${slideCount}, "layout": "conclusion", "badge": "Xulosa", "title": "Xulosa", "subtitle": "...", "quote": "...", "bullets": ["...", "..."] }
 ]
-Matnlar chuqur, mazmunli, o'zbek tilida bexato va jozibali bo'lsin. Qisqartirib tashlama.`;
+Matnlar mazmunli, o'zbek tilida (lotin yozuvida) bexato bo'lsin.`;
 }
 
 /** AI ba'zan JSON ni ```json ... ``` bloki ichida qaytaradi — o'rovchi belgilarni olib tashlaydi. */
@@ -595,12 +560,8 @@ export async function generateAiSlides(req, res) {
       });
     }
 
-    // Slaydlarda rasm yo'q — AI baribir rasm maydoni qaytarsa olib tashlanadi
-    const slides = parsed.slice(0, safeCount).map((slide) => {
-      if (!slide || typeof slide !== "object") return slide;
-      const { imageKeyword: _kw, imageUrl: _url, imageKey: _key, ...rest } = slide;
-      return rest;
-    });
+    // Tartib server tomonida kafolatlanadi: muqova (aniq mavzu) → reja → asosiy qism → xulosa
+    const slides = arrangeSlideDeck(parsed, cleanTopic, safeCount);
 
     return res.json({ success: true, slides });
   } catch (err) {

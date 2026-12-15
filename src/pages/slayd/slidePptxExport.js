@@ -271,6 +271,50 @@ export async function exportSlidesToPptx({ slides, theme, title }) {
           valign: "top",
         });
       });
+    } else if (s.layout === "agenda" && s.bullets?.length > 0) {
+      addSectionHeading(slide, s, { titleColor, mutedColor });
+      // 5 tadan ko'p band bo'lsa — ikki ustun
+      const items = s.bullets.slice(0, 16);
+      const perCol = items.length > 5 ? Math.ceil(items.length / 2) : items.length;
+      const colCount = items.length > 5 ? 2 : 1;
+      const colWidth = colCount === 2 ? 4.15 : 8.6;
+      const rowH = Math.min(0.5, 3.1 / perCol);
+      items.forEach((text, i) => {
+        const col = Math.floor(i / perCol);
+        const row = i % perCol;
+        const x = 0.7 + col * (colWidth + 0.3);
+        const y = 1.95 + row * rowH;
+        slide.addShape(pptx.ShapeType.roundRect, {
+          x,
+          y: y + 0.04,
+          w: 0.42,
+          h: rowH - 0.1,
+          fill: { color: accentColor },
+          line: { type: "none" },
+          rectRadius: 0.06,
+        });
+        slide.addText(formatOrdinal(i), {
+          x,
+          y: y + 0.04,
+          w: 0.42,
+          h: rowH - 0.1,
+          fontSize: 10,
+          bold: true,
+          color: "FFFFFF",
+          align: "center",
+          valign: "middle",
+        });
+        slide.addText(text, {
+          x: x + 0.55,
+          y,
+          w: colWidth - 0.55,
+          h: rowH,
+          fontSize: 13,
+          bold: true,
+          color: titleColor,
+          valign: "middle",
+        });
+      });
     } else if (s.layout === "conclusion") {
       slide.addText(s.title, {
         x: 0.7,

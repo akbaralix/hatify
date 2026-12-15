@@ -15,9 +15,15 @@ export function isSnowFreeRoute(pathname) {
   return SNOW_FREE_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
-/** Tizimga kirmagan foydalanuvchi "/" da landing sahifasini ko'radi (navbarsiz). */
+/** Sayt haqidagi ochiq landing sahifalari — o'z header/footer'i bor, navbarsiz. */
+export const INFO_PAGE_PATHS = ["/imkoniyatlar", "/oqituvchilar", "/oquvchilar", "/nega-hatify"];
+
+/**
+ * Landing ko'rinishidagi sahifalar (navbarsiz): tizimga kirmaganlar uchun "/"
+ * va hamma uchun sayt haqidagi ichki sahifalar.
+ */
 export function isLandingRoute(pathname, token) {
-  return pathname === "/" && !token;
+  return (pathname === "/" && !token) || INFO_PAGE_PATHS.includes(pathname);
 }
 
 /** O'z socketi bilan ishlaydigan jonli o'yin sahifalari (alohida presence socket kerak emas). */
