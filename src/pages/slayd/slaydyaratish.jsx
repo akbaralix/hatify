@@ -64,6 +64,8 @@ import {
   readSavedSlideDraft,
   serializeSlidesForDb,
   withLayoutDefaults,
+  buildAgendaFromSlides,
+  getThemeSwatch,
 } from "./slideData.js";
 import { exportSlidesToPptx } from "./slidePptxExport.js";
 import { formatOrdinal } from "../../utils/format.js";
@@ -90,9 +92,30 @@ function AutoTextarea({
     resize();
   }, [value, resize]);
 
+  // Balandlik kenglik o'zgarganda va veb-shriftlar yuklanganda qayta o'lchanadi: aks holda
+  // birinchi o'lchov kengroq zaxira shriftda olinib, sarlavha ostida bo'sh joy qolardi
   useEffect(() => {
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
+    const el = ref.current;
+    if (!el) return undefined;
+    let lastWidth = el.clientWidth;
+    const ro =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            if (el.clientWidth === lastWidth) return;
+            lastWidth = el.clientWidth;
+            resize();
+          })
+        : null;
+    ro?.observe(el);
+    const fonts = typeof document !== "undefined" ? document.fonts : null;
+    let alive = true;
+    fonts?.ready.then(() => alive && resize());
+    fonts?.addEventListener?.("loadingdone", resize);
+    return () => {
+      alive = false;
+      ro?.disconnect();
+      fonts?.removeEventListener?.("loadingdone", resize);
+    };
   }, [resize]);
 
   return (
@@ -596,6 +619,17 @@ function SlaydYaratish() {
     );
   }, [isPresenting, presentIndex, presentViewport, slides, currentTheme]);
 
+  // Mavzu almashganda shrift (masalan, Playfair) va o'lchamlar o'zgaradi — matn maydonlari
+  // balandligi qayta hisoblanadi
+  useLayoutEffect(() => {
+    document
+      .querySelectorAll(".gamma-canvas .auto-textarea")
+      .forEach((t) => {
+        t.style.height = "auto";
+        t.style.height = `${t.scrollHeight}px`;
+      });
+  }, [currentTheme.id]);
+
   const handleCreateSlayd = async () => {
     if (!slaydText.trim()) {
       toast.info("Iltimos, taqdimot mavzusini kiriting!");
@@ -616,9 +650,12 @@ function SlaydYaratish() {
 
       const parsed = res?.slides;
       if (Array.isArray(parsed) && parsed.length > 0) {
+        const topic = slaydText.trim();
         const normalized = parsed.map((s, idx) =>
           normalizeGeneratedSlide(s, idx),
         );
+        // Muqova sarlavhasi — foydalanuvchi yozgan mavzuning aynan o'zi
+        if (normalized[0]?.layout === "cover") normalized[0].title = topic;
 
         lastSyncedSignatureRef.current = buildDeckSyncSignature(
           slaydText,
@@ -653,6 +690,17 @@ function SlaydYaratish() {
   const updateSlideAt = (slideIndex, updater) => {
     setSlides((prev) =>
       prev.map((s, i) => (i === slideIndex ? updater(s) : s)),
+    );
+  };
+
+  /** Reja slaydini keyingi slaydlarning joriy sarlavhalaridan qayta tuzadi. */
+  const syncAgendaFromTitles = (slideIndex) => {
+    setSlides((prev) =>
+      prev.map((s, i) =>
+        i === slideIndex
+          ? { ...s, bullets: buildAgendaFromSlides(prev, slideIndex) }
+          : s,
+      ),
     );
   };
 
@@ -955,6 +1003,61 @@ function SlaydYaratish() {
             />
           )}
         </div>
+
+        {/* REJA (AGENDA) LAYOUT */}
+        {slide.layout === "agenda" && (
+          <div className="agenda-box">
+            <ol
+              className={`agenda-list ${
+                (slide.bullets?.length || 0) > 5 ? "is-two-col" : ""
+              }`}
+            >
+              {slide.bullets?.map((bullet, bIdx) => (
+                <li key={bIdx} className="agenda-item">
+                  <span className="agenda-num" aria-hidden="true">
+                    {formatOrdinal(bIdx)}
+                  </span>
+                  <AutoTextarea
+                    value={bullet}
+                    readOnly={readOnly}
+                    onChange={(e) => updateBullet(sIdx, bIdx, e.target.value)}
+                    className="editable-bullet-input agenda-input"
+                    ariaLabel={`Reja bandi ${bIdx + 1}`}
+                  />
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className="remove-bullet-btn"
+                      onClick={() => removeBullet(sIdx, bIdx)}
+                      title="O'chirish"
+                    >
+                      <IoClose />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {!readOnly && (
+              <div className="agenda-actions">
+                <button
+                  type="button"
+                  className="add-bullet-btn"
+                  onClick={() => addBullet(sIdx)}
+                >
+                  <IoAdd /> Reja bandi qo'shish
+                </button>
+                <button
+                  type="button"
+                  className="add-bullet-btn"
+                  onClick={() => syncAgendaFromTitles(sIdx)}
+                  title="Rejani keyingi slaydlar sarlavhalaridan qayta tuzish"
+                >
+                  <IoRefreshOutline /> Sarlavhalardan yangilash
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* CARDS LAYOUT */}
         {slide.layout === "cards" && (
@@ -1336,10 +1439,7 @@ function SlaydYaratish() {
               >
                 <span
                   className="theme-dot"
-                  style={{
-                    backgroundColor: theme.isDark ? theme.bg : theme.accent,
-                    borderColor: theme.accent,
-                  }}
+                  style={{ background: getThemeSwatch(theme) }}
                 />
                 {theme.name}
               </button>
@@ -1741,9 +1841,7 @@ function SlaydYaratish() {
               >
                 <span
                   className="swatch-chip"
-                  style={{
-                    backgroundColor: theme.isDark ? theme.bg : theme.accent,
-                  }}
+                  style={{ background: getThemeSwatch(theme) }}
                 />
                 {theme.name}
               </button>

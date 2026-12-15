@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   TbArrowRight,
   TbBackpack,
@@ -15,25 +14,12 @@ import {
   TbTrophy,
   TbWheel,
 } from "react-icons/tb";
-import hatifyLogoDark from "../../assets/images/logo/hatify_black_logo.png";
-import hatifyLogoLight from "../../assets/images/logo/hatify_white_logo.png";
-import { useTheme } from "../../theme/theme.js";
-import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
-import { joinByPin } from "../../api/quizApi.js";
 import { NEW_YEAR_ACTIVE } from "../../season/newYear.js";
-import {
-  Garland,
-  SantaHat,
-  SnowToggle,
-  useNewYearCountdown,
-} from "../../components/NewYear/NewYearDecor.jsx";
+import { useNewYearCountdown } from "../../components/NewYear/NewYearDecor.jsx";
+import JoinForm from "./JoinForm.jsx";
+import { LandingCTA, LandingFooter, LandingHeader } from "./LandingShell.jsx";
+import LiveLeaderboard from "./LiveLeaderboard.jsx";
 import "./landing.css";
-
-const NAV_LINKS = [
-  { href: "#imkoniyatlar", label: "Imkoniyatlar" },
-  { href: "#kimlar-uchun", label: "Kimlar uchun" },
-  { href: "#qanday-ishlaydi", label: "Qanday ishlaydi" },
-];
 
 const FEATURES = [
   {
@@ -86,7 +72,7 @@ const AUDIENCES = [
       "Kim qanday javob berganini real vaqtda ko'rish",
       "Ommaviy kutubxonadagi tayyor viktorinalardan foydalanish",
     ],
-    cta: { to: "/login", label: "O'qituvchi sifatida boshlash" },
+    cta: { to: "/oqituvchilar", label: "O'qituvchilar uchun batafsil" },
   },
   {
     Icon: TbBackpack,
@@ -99,7 +85,7 @@ const AUDIENCES = [
       "Har bir to'g'ri javob uchun XP va yangi darajalar",
       "Peshqadamlar jadvalida o'z o'rningizni ko'ring",
     ],
-    cta: { to: "/live", label: "O'yinga qo'shilish" },
+    cta: { to: "/oquvchilar", label: "O'quvchilar uchun batafsil" },
   },
 ];
 
@@ -117,95 +103,6 @@ const STEPS = [
     text: "Savollar birma-bir chiqadi, ballar hisoblanadi va g'oliblar e'lon qilinadi.",
   },
 ];
-
-const PIN_NOT_FOUND = "Bunday kodli faol o'yin topilmadi";
-
-/**
- * O'quvchilar uchun tezkor qo'shilish: PIN shu yerning o'zida server orqali
- * tekshiriladi. To'g'ri bo'lsa jonli o'yin sahifasiga (ism kiritish bosqichiga)
- * o'tiladi, noto'g'ri bo'lsa xato forma ostida ko'rsatiladi.
- */
-function JoinForm({ variant = "main" }) {
-  const navigate = useNavigate();
-  const [pin, setPin] = useState("");
-  const [error, setError] = useState("");
-  const [isChecking, setIsChecking] = useState(false);
-
-  const inputId = `landing-pin-${variant}`;
-  const errorId = `${inputId}-error`;
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (isChecking) return;
-
-    const clean = pin.trim();
-    if (!clean) {
-      setError("O'yin kodini kiriting");
-      return;
-    }
-
-    setError("");
-    setIsChecking(true);
-    try {
-      const res = await joinByPin(clean);
-      if (!res?.sessionId) {
-        setError(PIN_NOT_FOUND);
-        setIsChecking(false);
-        return;
-      }
-      navigate(`/live/${encodeURIComponent(clean)}`);
-    } catch (err) {
-      setError(err?.message || PIN_NOT_FOUND);
-      setIsChecking(false);
-    }
-  };
-
-  return (
-    <div className={`landing-join-wrap landing-join-wrap--${variant}`}>
-      <form
-        className={`landing-join ${variant === "cta" ? "cta" : ""} ${error ? "has-error" : ""}`.trim()}
-        onSubmit={handleSubmit}
-        noValidate
-      >
-        <label htmlFor={inputId} className="sr-only">
-          O'yin kodi (PIN)
-        </label>
-        <input
-          id={inputId}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="O'yin kodi (PIN)"
-          value={pin}
-          maxLength={10}
-          disabled={isChecking}
-          aria-invalid={Boolean(error)}
-          aria-describedby={error ? errorId : undefined}
-          onChange={(e) => {
-            setPin(e.target.value.replace(/\D/g, ""));
-            if (error) setError("");
-          }}
-        />
-        <button type="submit" disabled={isChecking} aria-busy={isChecking}>
-          {isChecking ? (
-            <>
-              <span className="landing-join-spinner" aria-hidden="true" />
-              Tekshirilmoqda
-            </>
-          ) : (
-            <>
-              Qo'shilish
-              <TbArrowRight aria-hidden="true" />
-            </>
-          )}
-        </button>
-      </form>
-      <p id={errorId} className="landing-join-error" role="alert">
-        {error}
-      </p>
-    </div>
-  );
-}
 
 /** Yangi yil mavsumida "o'quvchi qo'shildi" kartochkasi o'rnida chiqadigan sanoq. */
 function NewYearFloat() {
@@ -319,39 +216,9 @@ function NewYearBadge() {
 }
 
 function Landing() {
-  const { isDark } = useTheme();
-  const logo = isDark ? hatifyLogoLight : hatifyLogoDark;
-
   return (
     <div className="landing">
-      <header className="landing-header">
-        <Garland />
-        <div className="landing-container landing-header-inner">
-          <Link to="/" className="landing-logo" aria-label="Hatify bosh sahifa">
-            <img src={logo} alt="Hatify" />
-            <SantaHat variant="wordmark" />
-          </Link>
-
-          <nav className="landing-nav" aria-label="Sahifa bo'limlari">
-            {NAV_LINKS.map((l) => (
-              <a key={l.href} href={l.href}>
-                {l.label}
-              </a>
-            ))}
-          </nav>
-
-          <div className="landing-header-actions">
-            <SnowToggle />
-            <ThemeToggle variant="icon" />
-            <Link to="/login" className="landing-btn landing-btn--ghost landing-login">
-              Kirish
-            </Link>
-            <Link to="/login" className="landing-btn landing-btn--primary">
-              Boshlash
-            </Link>
-          </div>
-        </div>
-      </header>
+      <LandingHeader />
 
       {/* ---------- Hero ---------- */}
       <section className="landing-hero">
@@ -414,6 +281,13 @@ function Landing() {
               </article>
             ))}
           </div>
+
+          <div className="landing-more">
+            <Link to="/imkoniyatlar" className="landing-btn landing-btn--ghost">
+              Barcha imkoniyatlar bilan tanishish
+              <TbArrowRight aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -451,6 +325,9 @@ function Landing() {
         </div>
       </section>
 
+      {/* ---------- Jonli peshqadamlar (haqiqiy reyting) ---------- */}
+      <LiveLeaderboard />
+
       {/* ---------- Qanday ishlaydi ---------- */}
       <section id="qanday-ishlaydi" className="landing-section">
         <div className="landing-container">
@@ -470,37 +347,18 @@ function Landing() {
               </li>
             ))}
           </ol>
-        </div>
-      </section>
 
-      {/* ---------- Yakuniy CTA ---------- */}
-      <section className="landing-section landing-section--cta">
-        <div className="landing-container">
-          <div className="landing-cta">
-            <h2>Keyingi darsingizni unutilmas qiling</h2>
-            <p>Ro'yxatdan o'tish bepul va bir daqiqadan kam vaqt oladi.</p>
-            <div className="landing-cta-actions">
-              <Link to="/login" className="landing-btn landing-btn--white landing-btn--lg">
-                Bepul boshlash
-                <TbArrowRight aria-hidden="true" />
-              </Link>
-              <JoinForm variant="cta" />
-            </div>
+          <div className="landing-more">
+            <Link to="/nega-hatify" className="landing-btn landing-btn--ghost">
+              Nega aynan Hatify?
+              <TbArrowRight aria-hidden="true" />
+            </Link>
           </div>
         </div>
       </section>
 
-      <footer className="landing-footer">
-        <div className="landing-container landing-footer-inner">
-          <img src={logo} alt="Hatify" className="landing-footer-logo" />
-          <nav className="landing-footer-links" aria-label="Pastki havolalar">
-            <Link to="/ommaviy">Ommaviy viktorinalar</Link>
-            <Link to="/live">O'yinga qo'shilish</Link>
-            <Link to="/login">Kirish</Link>
-          </nav>
-          <p className="landing-copy">© {new Date().getFullYear()} Hatify</p>
-        </div>
-      </footer>
+      <LandingCTA />
+      <LandingFooter />
     </div>
   );
 }

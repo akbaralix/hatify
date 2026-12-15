@@ -12,6 +12,7 @@ export const THEMES = [
     cardBorder: "#e2e5f1",
     titleColor: "#0f172a",
     accent: "#4f46e5",
+    accent2: "#a855f7",
     accentSoft: "rgba(79, 70, 229, 0.08)",
     accentBorder: "rgba(79, 70, 229, 0.28)",
     textColor: "#334155",
@@ -28,6 +29,7 @@ export const THEMES = [
     cardBorder: "#24324d",
     titleColor: "#f8fafc",
     accent: "#38bdf8",
+    accent2: "#818cf8",
     accentSoft: "rgba(56, 189, 248, 0.12)",
     accentBorder: "rgba(56, 189, 248, 0.35)",
     textColor: "#cbd5e1",
@@ -44,6 +46,7 @@ export const THEMES = [
     cardBorder: "#e2d7c5",
     titleColor: "#1c1917",
     accent: "#b45309",
+    accent2: "#be123c",
     accentSoft: "rgba(180, 83, 9, 0.09)",
     accentBorder: "rgba(180, 83, 9, 0.3)",
     textColor: "#44403c",
@@ -60,6 +63,7 @@ export const THEMES = [
     cardBorder: "#cbe7d6",
     titleColor: "#064e3b",
     accent: "#047857",
+    accent2: "#0d9488",
     accentSoft: "rgba(4, 120, 87, 0.08)",
     accentBorder: "rgba(4, 120, 87, 0.28)",
     textColor: "#1f2937",
@@ -76,16 +80,103 @@ export const THEMES = [
     cardBorder: "#dcdce0",
     titleColor: "#18181b",
     accent: "#dc2626",
+    accent2: "#f97316",
     accentSoft: "rgba(220, 38, 38, 0.08)",
     accentBorder: "rgba(220, 38, 38, 0.28)",
     textColor: "#3f3f46",
     mutedColor: "#71717a",
     hairline: "rgba(24, 24, 27, 0.09)",
   },
+  {
+    id: "ocean",
+    name: "Okean",
+    isDark: false,
+    titleFont: '"Plus Jakarta Sans", sans-serif',
+    bg: "#f3f8fd",
+    cardBg: "#ffffff",
+    cardBorder: "#cfe0f0",
+    titleColor: "#0b2540",
+    accent: "#0369a1",
+    accent2: "#06b6d4",
+    accentSoft: "rgba(3, 105, 161, 0.08)",
+    accentBorder: "rgba(3, 105, 161, 0.28)",
+    textColor: "#1e3a52",
+    mutedColor: "#56718a",
+    hairline: "rgba(11, 37, 64, 0.1)",
+  },
+  {
+    id: "sunset",
+    name: "Shafaq",
+    isDark: false,
+    titleFont: '"Plus Jakarta Sans", sans-serif',
+    bg: "#fff8f4",
+    cardBg: "#ffffff",
+    cardBorder: "#f5d9ca",
+    titleColor: "#3a140a",
+    accent: "#ea580c",
+    accent2: "#e11d48",
+    accentSoft: "rgba(234, 88, 12, 0.08)",
+    accentBorder: "rgba(234, 88, 12, 0.3)",
+    textColor: "#4a2a1f",
+    mutedColor: "#8a6355",
+    hairline: "rgba(58, 20, 10, 0.1)",
+  },
+  {
+    id: "midnight-violet",
+    name: "Tungi binafsha",
+    isDark: true,
+    titleFont: '"Plus Jakarta Sans", sans-serif',
+    bg: "#110c22",
+    cardBg: "#1b1434",
+    cardBorder: "#30264f",
+    titleColor: "#f5f3ff",
+    accent: "#a78bfa",
+    accent2: "#f472b6",
+    accentSoft: "rgba(167, 139, 250, 0.13)",
+    accentBorder: "rgba(167, 139, 250, 0.38)",
+    textColor: "#d8d2f0",
+    mutedColor: "#a197c4",
+    hairline: "rgba(196, 181, 253, 0.15)",
+  },
+  {
+    id: "academic",
+    name: "Akademik",
+    isDark: false,
+    titleFont: '"Playfair Display", Georgia, serif',
+    bg: "#fbfaf6",
+    cardBg: "#ffffff",
+    cardBorder: "#e5ddc8",
+    titleColor: "#14213d",
+    accent: "#1e3a8a",
+    accent2: "#b8860b",
+    accentSoft: "rgba(30, 58, 138, 0.07)",
+    accentBorder: "rgba(30, 58, 138, 0.26)",
+    textColor: "#2b3445",
+    mutedColor: "#6b6f7b",
+    hairline: "rgba(20, 33, 61, 0.1)",
+  },
+  {
+    id: "rose",
+    name: "Atirgul",
+    isDark: false,
+    titleFont: '"Playfair Display", Georgia, serif',
+    bg: "#fff7f9",
+    cardBg: "#ffffff",
+    cardBorder: "#f3d3dd",
+    titleColor: "#4a0f27",
+    accent: "#be185d",
+    accent2: "#f59e0b",
+    accentSoft: "rgba(190, 24, 93, 0.07)",
+    accentBorder: "rgba(190, 24, 93, 0.28)",
+    textColor: "#4b2a36",
+    mutedColor: "#8c6372",
+    hairline: "rgba(74, 15, 39, 0.1)",
+  },
 ];
 
 export const LAYOUT_LABELS = {
   cover: "Muqova",
+  agenda: "Reja",
   cards: "Kartalar",
   stats: "Statistika",
   split: "Matn",
@@ -186,11 +277,19 @@ export function getThemeVars(theme) {
     "--s-text": theme.textColor,
     "--s-muted": theme.mutedColor,
     "--s-accent": theme.accent,
+    "--s-accent-2": theme.accent2 || theme.accent,
     "--s-accent-soft": theme.accentSoft,
     "--s-accent-border": theme.accentBorder,
     "--s-hairline": theme.hairline,
     "--s-title-font": theme.titleFont,
   };
+}
+
+/** Mavzu tanlagichdagi kichik namuna: fon + aksent ranglari diagonal bo'yicha. */
+export function getThemeSwatch(theme) {
+  return `linear-gradient(135deg, ${theme.bg} 0 45%, ${theme.accent} 45% 75%, ${
+    theme.accent2 || theme.accent
+  } 75% 100%)`;
 }
 
 /**
@@ -373,11 +472,33 @@ export function withLayoutDefaults(s, newLayout) {
         ],
       },
     ];
+  } else if (
+    newLayout === "agenda" &&
+    (!next.bullets || next.bullets.length === 0)
+  ) {
+    next.bullets = ["Kirish", "Asosiy qism", "Amaliy misollar", "Xulosa"];
   } else if (newLayout === "conclusion" && !next.quote) {
     next.quote =
       "To'g'ri rejalashtirish va yangi texnologiyalar kelajak muvaffaqiyatini belgilaydi.";
   }
   return next;
+}
+
+/**
+ * Reja slaydi bandlari: rejadan keyingi slaydlar sarlavhalari (bo'sh va takrorlar
+ * tashlanadi). Sarlavhalar tahrirlangach rejani bir bosishda yangilash uchun.
+ */
+export function buildAgendaFromSlides(slidesList, agendaIndex) {
+  const seen = new Set();
+  const items = [];
+  slidesList.slice(agendaIndex + 1).forEach((s) => {
+    const title = String(s?.title || "").trim();
+    const key = title.toLowerCase();
+    if (!title || seen.has(key)) return;
+    seen.add(key);
+    items.push(title);
+  });
+  return items;
 }
 
 /** "Slayd qo'shish" tugmasi uchun namunaviy slayd (layout navbatma-navbat almashadi). */

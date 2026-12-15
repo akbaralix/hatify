@@ -15,6 +15,31 @@ const PAGES = {
     description:
       "O‘zbek tilida jonli viktorina yarating, o‘quvchilar va do‘stlar bilan onlayn bellashing. Matematika, ingliz tili, tarix va boshqa fanlar bo‘yicha bepul quiz platformasi.",
   },
+  "/imkoniyatlar": {
+    title: "Imkoniyatlar – jonli viktorina, AI, baraban va slaydlar | Hatify",
+    description:
+      "Hatify imkoniyatlari: jonli viktorina, AI yordamida savol tuzish, PowerPoint va PDF’dan viktorina, aylanuvchi baraban, To‘g‘ri/Noto‘g‘ri, AI slaydlar, XP va reyting.",
+  },
+  "/oqituvchilar": {
+    title: "O‘qituvchilar uchun – darsni jonli o‘yinga aylantiring | Hatify",
+    description:
+      "Hatify o‘qituvchi vaqtini tejaydi: AI savollarni daqiqalarda tuzadi, butun sinf telefondan qatnashadi, natijalar real vaqtda ko‘rinadi. Bepul va o‘zbek tilida.",
+  },
+  "/oquvchilar": {
+    title: "O‘quvchilar uchun – PIN bilan qo‘shiling va bellashing | Hatify",
+    description:
+      "PIN-kodni kiriting, avatar yarating va sinfdoshlaringiz bilan jonli viktorinada bellashing. XP to‘plang, 🔥 seriya qiling va reytingda ko‘tariling.",
+  },
+  "/nega-hatify": {
+    title: "Nega Hatify? – o‘zbek sinfi uchun interaktiv dars platformasi",
+    description:
+      "Hatify’ning kuchli tomonlari: to‘liq o‘zbek tilida, AI har qadamda yordam beradi, o‘quvchiga akkaunt kerak emas, hammasi bitta platformada va bepul boshlanadi.",
+  },
+  "/reytinglar": {
+    title: "Reytinglar – eng ko‘p XP to‘plaganlar | Hatify",
+    description:
+      "Hatify peshqadamlari: jonli viktorinalarda eng ko‘p XP to‘plagan o‘quvchi va o‘qituvchilar reytingi. Ro‘yxatdan o‘ting va siz ham reytingga kiring!",
+  },
   "/ommaviy": {
     title: "Ommaviy viktorinalar – Hatify",
     description:

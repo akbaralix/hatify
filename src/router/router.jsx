@@ -11,6 +11,10 @@ import { isFullscreenRoute, isLandingRoute } from "./routeConfig.js";
 const Login = lazy(() => import("../pages/login/login.jsx"));
 const Home = lazy(() => import("../pages/home/home.jsx"));
 const Landing = lazy(() => import("../pages/landing/landing.jsx"));
+const Imkoniyatlar = lazy(() => import("../pages/landing/pages/Imkoniyatlar.jsx"));
+const Oqituvchilar = lazy(() => import("../pages/landing/pages/Oqituvchilar.jsx"));
+const Oquvchilar = lazy(() => import("../pages/landing/pages/Oquvchilar.jsx"));
+const NegaHatify = lazy(() => import("../pages/landing/pages/NegaHatify.jsx"));
 const Profil = lazy(() => import("../pages/profil/profil.jsx"));
 const Reytinglar = lazy(() => import("../pages/reytinglar/reytinglar.jsx"));
 const QuizBuilder = lazy(() => import("../pages/quiz/QuizBuilder.jsx"));
@@ -26,9 +30,16 @@ const BarabanPlay = lazy(() =>
 const SlaydYaratish = lazy(() => import("../pages/slayd/slaydyaratish.jsx"));
 const Ommaviy = lazy(() => import("../pages/ommaviy/Ommaviy.jsx"));
 
+// Sayt haqidagi ochiq sahifalar (tizimga kirgan-kirmaganlar uchun bir xil)
+const INFO_ROUTES = [
+  ["/imkoniyatlar", Imkoniyatlar],
+  ["/oqituvchilar", Oqituvchilar],
+  ["/oquvchilar", Oquvchilar],
+  ["/nega-hatify", NegaHatify],
+];
+
 // Faqat avtorizatsiyadan o'tganlar uchun sahifalar (path → komponent)
 const PROTECTED_ROUTES = [
-  ["/reytinglar", Reytinglar],
   ["/profil", Profil],
   ["/profil/:username", Profil],
   ["/oyinlar", Oyinlar],
@@ -67,7 +78,11 @@ function Router() {
         <Routes>
           <Route path="/login" element={<LoginRoute />} />
           <Route path="/" element={token ? <Home /> : <Landing />} />
+          {INFO_ROUTES.map(([path, Page]) => (
+            <Route key={path} path={path} element={<Page />} />
+          ))}
           <Route path="/ommaviy" element={<Ommaviy />} />
+          <Route path="/reytinglar" element={<Reytinglar />} />
           <Route path="/live" element={<LivePlayer />} />
           <Route path="/live/:pin" element={<LivePlayer />} />
 
