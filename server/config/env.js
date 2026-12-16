@@ -54,7 +54,8 @@ export function parseEnvConfig(rawEnv = process.env) {
   const isProduction = nodeEnv === "production";
 
   const rawPort = cleanString(rawEnv.PORT);
-  let port = 3000;
+  // Vite (3000, strictPort) proksisi va .env.example bilan bir xil — PORT berilmasa to'qnashmasin
+  let port = 3001;
   if (rawPort) {
     const parsedPort = Number(rawPort);
     if (!Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
@@ -112,6 +113,10 @@ export function parseEnvConfig(rawEnv = process.env) {
   const jwtSecret = rawJwtSecret || crypto.randomBytes(32).toString("hex");
 
   const geminiApiKey = cleanString(rawEnv.GEMINI_API_KEY);
+  // Model nomlari kodga qotirilmasin: yangi model chiqsa yoki eskisi o'chirilsa env orqali almashtiriladi
+  const geminiModel = cleanString(rawEnv.GEMINI_MODEL) || "gemini-4-hydrogen";
+  const geminiFallbackModel =
+    cleanString(rawEnv.GEMINI_FALLBACK_MODEL) || "gemini-3.1-flash-lite";
   // Ixtiyoriy: bo'sh bo'lsa "Google orqali kirish" o'chiq turadi
   const googleClientId = cleanString(rawEnv.GOOGLE_CLIENT_ID);
   const botToken = cleanString(rawEnv.TELEGRAM_BOT_TOKEN);
@@ -148,6 +153,8 @@ export function parseEnvConfig(rawEnv = process.env) {
     dbUrl,
     jwtSecret,
     geminiApiKey,
+    geminiModel,
+    geminiFallbackModel,
     google: Object.freeze({
       clientId: googleClientId,
     }),

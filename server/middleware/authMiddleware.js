@@ -1,8 +1,8 @@
-import jwt from "jsonwebtoken";
 import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import { findMemoryUserById, saveMemoryUser } from "../db/memoryStore.js";
-import { JWT_SECRET } from "../config/env.js";
+import { verifyAuthToken } from "../utils/jwtUser.js";
+import { TtlMap } from "../utils/ttlMap.js";
 import { isValidObjectId } from "../utils/validators.js";
 import { extractRequestTokenWithSource } from "../utils/tokenExtractor.js";
 
@@ -53,10 +53,8 @@ export const authMiddleware = async (req, res, next) => {
     });
   }
 
-  let decoded;
-  try {
-    decoded = jwt.verify(token, JWT_SECRET);
-  } catch {
+  const decoded = verifyAuthToken(token);
+  if (!decoded) {
     return res.status(401).json({
       success: false,
       message: "Yaroqsiz yoki muddati o'tgan token.",
@@ -89,8 +87,8 @@ export const optionalAuthMiddleware = async (req, res, next) => {
   try {
     const { token, source } = extractRequestTokenWithSource(req);
     if (token) {
-      const decoded = jwt.verify(token, JWT_SECRET);
-      const user = await resolveUserFromToken(decoded);
+      const decoded = verifyAuthToken(token);
+      const user = decoded ? await resolveUserFromToken(decoded) : null;
       if (user) {
         req.user = user;
         req.authToken = token;
@@ -127,20 +125,27 @@ async function resolveUserIdLean(decoded) {
 /**
  * Socket uchun: tokenni tekshirib, foydalanuvchi ID sini qaytaradi. Token yaroqsiz — null.
  */
+// Socket ulanishlarida foydalanuvchi mavjudligi natijasi keshlanadi: o'chirilgan hisob
+// tokeni ko'pi bilan shuncha vaqt ishlaydi, minglab qayta ulanish esa bazani band qilmaydi
+const SOCKET_USER_CACHE_TTL_MS = 5 * 60 * 1000;
+const socketUserCache = new TtlMap(SOCKET_USER_CACHE_TTL_MS); // token userId -> userId | null
+
 export async function resolveUserIdFromToken(token) {
-  if (typeof token !== "string" || !token.trim()) return null;
-  let decoded;
+  const decoded = verifyAuthToken(token);
+  if (!decoded) return null;
+
+  const key = decoded.userId ? `u:${decoded.userId}` : `t:${decoded.telegramId || ""}`;
+  const cached = socketUserCache.get(key);
+  if (cached !== undefined) return cached;
+
   try {
-    decoded = jwt.verify(token.trim(), JWT_SECRET);
+    // Avval token userId si tekshirilmasdan qabul qilinardi — o'chirilgan foydalanuvchi
+    // ham socket orqali o'ynay olardi
+    const userId = await resolveUserIdLean(decoded);
+    socketUserCache.set(key, userId);
+    return userId;
   } catch {
-    return null;
-  }
-  // Tokenni server o'zi imzolagan — undagi userId ishonchli. Har bir socket ulanishida
-  // bazaga murojaat qilinmaydi (minglab ulanishda bu sezilarli yuk edi).
-  if (decoded?.userId) return String(decoded.userId);
-  try {
-    return await resolveUserIdLean(decoded);
-  } catch {
-    return null;
+    // Baza vaqtincha javob bermasa ulanish uzilmasin: imzolangan userId ga ishoniladi (keshlanmaydi)
+    return decoded.userId ? String(decoded.userId) : null;
   }
 }

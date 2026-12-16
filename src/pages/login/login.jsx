@@ -24,8 +24,10 @@ import {
   clearPendingTelegramRegistration,
   readPendingTelegramRegistration,
 } from "../../telegram/pendingRegistration.js";
-import { DEFAULT_AVATAR_IMAGES } from "../../utils/defaultAvatars.js";
-import defaultUserPic from "../../assets/images/avatars/user.jpg";
+import {
+  DEFAULT_AVATAR_IMAGES,
+  DEFAULT_USER_AVATAR as defaultUserPic,
+} from "../../utils/defaultAvatars.js";
 import AvatarPicker from "./AvatarPicker.jsx";
 
 // Ro'yxatdan o'tishda boshlang'ich rasm — neytral siluet; karuselda birinchi turadi

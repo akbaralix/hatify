@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import ProtectedRoute from "../components/ProtectedRoute/ProtectedRoute.jsx";
 import ErrorBoundary from "../components/ErrorBoundary/ErrorBoundary.jsx";
 import PageLoader from "../components/PageLoader/PageLoader.jsx";
@@ -50,9 +50,27 @@ const PROTECTED_ROUTES = [
   ["/quiz/builder", QuizBuilder],
   ["/quiz/builder/:id", QuizBuilder],
   ["/quiz/host/:sessionId", LiveHost],
-  // /username yoki /@username orqali foydalanuvchi profiliga o'tish (oxirida bo'lishi shart)
-  ["/:username", Profil],
 ];
+
+// Username formati (server/utils/username.js dagi USERNAME_REGEX), oldida ixtiyoriy "@"
+const USERNAME_SEGMENT_RE = /^@?[a-z0-9_]{3,30}$/i;
+
+/**
+ * /username yoki /@username — foydalanuvchi profili. Username bo'la olmaydigan manzil
+ * (masalan, /eski-sahifa) profil sahifasini ochmasdan, odatdagi "topilmadi" yo'liga o'tadi.
+ */
+function UsernameRoute() {
+  const { username = "" } = useParams();
+  const token = useAuthToken();
+  if (!USERNAME_SEGMENT_RE.test(username)) {
+    return <Navigate to={token ? "/" : "/login"} replace />;
+  }
+  return (
+    <ProtectedRoute>
+      <Profil />
+    </ProtectedRoute>
+  );
+}
 
 function LoginRoute() {
   const token = useAuthToken();
@@ -97,6 +115,9 @@ function Router() {
               }
             />
           ))}
+
+          {/* oxirida bo'lishi shart: aniq yo'llardan keyin tekshiriladi */}
+          <Route path="/:username" element={<UsernameRoute />} />
 
           <Route
             path="*"

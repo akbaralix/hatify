@@ -24,6 +24,10 @@ export const RESERVED_USERNAMES = new Set([
   "api",
   "user",
   "hatify",
+  // Sayt haqidagi ochiq sahifalar (INFO_PAGE_PATHS) — /username yo'lini to'sib qo'yadi
+  "imkoniyatlar",
+  "oqituvchilar",
+  "oquvchilar",
 ]);
 
 const CYRILLIC_MAP = {

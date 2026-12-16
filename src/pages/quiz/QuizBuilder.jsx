@@ -62,6 +62,25 @@ import "./QuizBuilder.css";
 
 const SAVE_REDIRECT_DELAY_MS = 1200;
 
+/**
+ * AI so'ralganidan kam savol qaytarishi mumkin. Saqlash uchun kamida MIN_QUESTIONS kerak —
+ * yetishmagani bo'sh savollar bilan to'ldiriladi (o'qituvchi to'ldiradi yoki o'chiradi).
+ */
+function padToMinimumQuestions(list, format) {
+  const padded = [...list];
+  const type = format === "true_false" ? "true_false" : "quiz";
+  while (padded.length < MIN_QUESTIONS) padded.push(createDefaultQuestion(type));
+  return padded;
+}
+
+function warnIfBelowMinimum(generatedCount) {
+  if (generatedCount < MIN_QUESTIONS) {
+    toast.info(
+      `AI ${generatedCount} ta savol berdi — saqlash uchun qolgan ${MIN_QUESTIONS - generatedCount} tasini to'ldiring.`,
+    );
+  }
+}
+
 export default function QuizBuilder() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -194,12 +213,13 @@ export default function QuizBuilder() {
         setTitle(`${topic} — ${suffix}`);
       }
 
-      setQuestions(validated);
+      setQuestions(padToMinimumQuestions(validated, aiFormat));
       setCurrentIndex(0);
       setAiQuizOpen(false);
       toast.success(
         `${validated.length} ta savol AI orqali muvaffaqiyatli yaratildi! 🎉`,
       );
+      warnIfBelowMinimum(validated.length);
     } catch (err) {
       console.error("AI quiz generation error:", err);
       toast.error(`Xatolik: ${err.message || "Savollarni yaratib bo'lmadi"}`);
@@ -291,10 +311,11 @@ export default function QuizBuilder() {
         setTitle(`${sourceName} — viktorina`.slice(0, 120));
       }
 
-      setQuestions(validated);
+      setQuestions(padToMinimumQuestions(validated, aiFormat));
       setCurrentIndex(0);
       setAiQuizOpen(false);
       toast.success(`Slaydlardan ${validated.length} ta savol yaratildi! 🎉`);
+      warnIfBelowMinimum(validated.length);
       if (source.truncated) {
         toast.info("Material juda katta edi — savollar uning boshlang'ich qismidan tuzildi.");
       }

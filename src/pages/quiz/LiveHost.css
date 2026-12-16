@@ -1905,13 +1905,7 @@
 }
 
 .next-game-spin {
-  animation: next-game-spin 0.9s linear infinite;
-}
-
-@keyframes next-game-spin {
-  to {
-    transform: rotate(360deg);
-  }
+  animation: ui-spin 0.9s linear infinite;
 }
 
 /* ==================== XATO EKRANI ==================== */

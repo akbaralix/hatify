@@ -17,6 +17,7 @@ import {
 import { extractSocketToken } from "../utils/tokenExtractor.js";
 import { getClientIp, getSocketClientIp } from "../utils/clientIp.js";
 import { getUserIdFromToken } from "../utils/jwtUser.js";
+import { JWT_SECRET } from "../config/env.js";
 import { getFullName, getUserHandle } from "../utils/userFormat.js";
 import {
   ACTIVE_SESSION_STATUSES,
@@ -126,10 +127,13 @@ const cleanupInterval = setInterval(() => {
 }, MINUTE_MS);
 cleanupInterval.unref?.();
 
-// IP manzilini xavfsiz heshlash (maxfiylikni saqlash maqsadida)
+// IP manzilini maxfiy kalit bilan heshlash (HMAC). Oddiy SHA-256 ni IPv4 ning ~4 mlrd
+// qiymatini sanab chiqib osongina orqaga qaytarish mumkin edi; kalitsiz bu imkonsiz.
+const IP_HASH_KEY = process.env.IP_HASH_SECRET || JWT_SECRET;
+
 function hashIp(ip = "") {
   return crypto
-    .createHash("sha256")
+    .createHmac("sha256", IP_HASH_KEY)
     .update(String(ip || "127.0.0.1"))
     .digest("hex")
     .slice(0, 24);
@@ -696,9 +700,7 @@ export async function getTrafficStats() {
           },
         },
       ]),
-      VisitLog.aggregate([
-        { $group: { _id: null, total: { $sum: "$hits" } } },
-      ]),
+      getAllTimeHitsCached(),
     ]);
 
   const todayData = todayAggregation[0] || {
@@ -724,8 +726,34 @@ export async function getTrafficStats() {
       uniqueVisitors: monthAggregation[0]?.uniqueIps?.length || 0,
       totalHits: monthAggregation[0]?.totalHits || 0,
     },
-    allTimeHits: totalAllHits[0]?.total || 0,
+    allTimeHits: totalAllHits,
   };
+}
+
+// Butun kolleksiya bo'yicha yig'indi qimmat (har admin panel ochilishida to'liq skan edi) —
+// natija qisqa muddat keshlanadi
+const ALL_TIME_HITS_CACHE_MS = 10 * MINUTE_MS;
+let allTimeHitsCache = { value: 0, at: 0, pending: null };
+
+async function getAllTimeHitsCached() {
+  const now = Date.now();
+  if (allTimeHitsCache.at && now - allTimeHitsCache.at < ALL_TIME_HITS_CACHE_MS) {
+    return allTimeHitsCache.value;
+  }
+  if (!allTimeHitsCache.pending) {
+    allTimeHitsCache.pending = VisitLog.aggregate([
+      { $group: { _id: null, total: { $sum: "$hits" } } },
+    ])
+      .then((rows) => {
+        allTimeHitsCache = { value: rows[0]?.total || 0, at: Date.now(), pending: null };
+        return allTimeHitsCache.value;
+      })
+      .catch((err) => {
+        allTimeHitsCache.pending = null;
+        throw err;
+      });
+  }
+  return allTimeHitsCache.pending;
 }
 
 // Foydalanuvchilar statistikasi
@@ -945,7 +973,7 @@ export async function getQuizStats() {
         $group: {
           _id: null,
           totalPlays: { $sum: "$playCount" },
-          avgQuestions: { $avg: { $size: "$questions" } },
+          avgQuestions: { $avg: { $size: { $ifNull: ["$questions", []] } } },
         },
       },
     ]),
@@ -953,10 +981,19 @@ export async function getQuizStats() {
     GameSession.countDocuments({
       status: { $in: ACTIVE_SESSION_STATUSES },
     }),
-    QuizGame.find({}, "title playCount questions isPublic")
-      .sort({ playCount: -1 })
-      .limit(TOP_LIST_SIZE)
-      .lean(),
+    // Savollarning o'zi yuklanmaydi — faqat soni (eski yozuvlarda questionCount bo'lmasligi mumkin)
+    QuizGame.aggregate([
+      { $sort: { playCount: -1 } },
+      { $limit: TOP_LIST_SIZE },
+      {
+        $project: {
+          title: 1,
+          playCount: 1,
+          isPublic: 1,
+          questionCount: { $size: { $ifNull: ["$questions", []] } },
+        },
+      },
+    ]),
   ]);
 
   return {
@@ -1037,7 +1074,7 @@ export function getServerStats() {
   };
 
   return {
-    uptime: `${days > 0 ? `${days}k ` : ""}${hours}s ${minutes}m ${seconds}s`,
+    uptime: `${days > 0 ? `${days} kun ` : ""}${hours} soat ${minutes} daq ${seconds} son`,
     memory: {
       heapUsedMB,
       heapTotalMB,

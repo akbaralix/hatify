@@ -1,6 +1,5 @@
-import jwt from "jsonwebtoken";
 import { recordVisit } from "../services/analyticsService.js";
-import { JWT_SECRET } from "../config/env.js";
+import { getUserIdFromToken } from "../utils/jwtUser.js";
 import { extractRequestToken } from "../utils/tokenExtractor.js";
 
 const STATIC_OR_INTERNAL_RE =
@@ -19,18 +18,9 @@ export function visitorTracker(req, res, next) {
   }
 
   // Agar auth token (Bearer yoki cookie) bo'lsa, foydalanuvchi ID sini aniqlash
-  let trackedUserId = null;
-  try {
-    const token = extractRequestToken(req);
-    if (token) {
-      const decoded = jwt.verify(token, JWT_SECRET);
-      if (decoded?.userId) {
-        trackedUserId = String(decoded.userId);
-      }
-    }
-  } catch {
-    // Yaroqsiz token — tashrif anonim sifatida hisoblanadi
-  }
+  // Yaroqsiz token — tashrif anonim sifatida hisoblanadi
+  const token = extractRequestToken(req);
+  const trackedUserId = token ? getUserIdFromToken(token) : null;
 
   // Tashrifni asinxron hisoblash (foydalanuvchi javobini kechiktirmaydi)
   recordVisit(req, { userId: trackedUserId }).catch(() => {});

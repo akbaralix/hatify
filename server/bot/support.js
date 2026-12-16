@@ -21,7 +21,31 @@ const SUPPORT_MODE_TTL_MS = 30 * MINUTE_MS;
 // Admin chatidagi xabar → foydalanuvchi bog'lanishi (javob berish uchun)
 const THREAD_TTL_MS = 7 * 24 * 60 * MINUTE_MS;
 
+// Spamdan himoya: bir foydalanuvchi bir daqiqada shuncha xabardan ko'pini adminlarga yubora olmaydi
+// (har bir xabar har bir adminga 2 ta Telegram so'rovi)
+const SUPPORT_RATE_WINDOW_MS = MINUTE_MS;
+const SUPPORT_RATE_LIMIT = 5;
+// Ketma-ket yuborilgan xabarlarga har safar emas, shu oraliqda bir marta tasdiq yoziladi
+const SUPPORT_ACK_INTERVAL_MS = 30 * 1000;
+
 const supportMode = new TtlMap(SUPPORT_MODE_TTL_MS); // userId -> true
+const supportRate = new TtlMap(SUPPORT_RATE_WINDOW_MS); // userId -> { times, warned, lastAckAt }
+
+/** Xabarni yuborishga ruxsat bormi; limitdan oshgan bo'lsa "warn" (birinchi marta) yoki "drop". */
+function checkSupportRate(userId, now = Date.now()) {
+  const state = supportRate.get(userId) || { times: [], warned: false, lastAckAt: 0 };
+  state.times = state.times.filter((t) => now - t < SUPPORT_RATE_WINDOW_MS);
+  let verdict = "ok";
+  if (state.times.length >= SUPPORT_RATE_LIMIT) {
+    verdict = state.warned ? "drop" : "warn";
+    state.warned = true;
+  } else {
+    state.times.push(now);
+    state.warned = false;
+  }
+  supportRate.set(userId, state);
+  return { verdict, state };
+}
 const adminThreads = new TtlMap(THREAD_TTL_MS); // `${adminChatId}:${messageId}` -> userId
 
 const CHANNEL_URL = "https://t.me/hatifyuz";
@@ -171,13 +195,21 @@ export function registerSupport(bot) {
     // Foydalanuvchi "Adminga yozish" rejimida
     if (!isAdmin(userId) && supportMode.get(userId)) {
       supportMode.set(userId, true); // muddatni yangilash
+      const { verdict, state } = checkSupportRate(userId);
+      if (verdict === "warn") {
+        await ctx.reply("⏳ Juda ko'p xabar yubordingiz. Iltimos, bir daqiqadan so'ng yozing.");
+        return;
+      }
+      if (verdict === "drop") return;
+
       const ok = await deliverToAdmins(ctx);
-      await ctx.reply(
-        ok
-          ? "✅ Xabaringiz adminga yuborildi. Tez orada javob beramiz!"
-          : "❌ Hozir xabarni yetkazib bo'lmadi. Birozdan so'ng qayta urinib ko'ring.",
-        ok ? closeKeyboard : {},
-      );
+      const now = Date.now();
+      if (!ok) {
+        await ctx.reply("❌ Hozir xabarni yetkazib bo'lmadi. Birozdan so'ng qayta urinib ko'ring.");
+      } else if (now - state.lastAckAt >= SUPPORT_ACK_INTERVAL_MS) {
+        state.lastAckAt = now;
+        await ctx.reply("✅ Xabaringiz adminga yuborildi. Tez orada javob beramiz!", closeKeyboard);
+      }
       return;
     }
 

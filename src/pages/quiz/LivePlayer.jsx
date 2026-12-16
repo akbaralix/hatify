@@ -29,7 +29,12 @@ import {
 } from "./livePlayerResume.js";
 
 import hatifyLogo from "../../assets/images/logo/hatify_white_logo.png";
-import { DEFAULT_AVATAR, avatarImageSrc, randomHeroAvatar } from "./hatifyAvatar.js";
+import {
+  DEFAULT_AVATAR,
+  avatarImageSrc,
+  parseAvatar,
+  randomHeroAvatar,
+} from "./hatifyAvatar.js";
 import AvatarStudio from "./AvatarStudio.jsx";
 
 
@@ -171,10 +176,10 @@ export default function LivePlayer() {
   });
 
   const [profilePic, setProfilePic] = useState(() => {
+    // Ro'yxatdan o'tganlar ham akkaunt rasmi bilan emas, boshqalar kabi Hatify qahramoni
+    // bilan qo'shiladi. Saqlangan avatar faqat qahramon bo'lsa qabul qilinadi.
     const saved = readSavedLivePlayer();
-    if (saved && saved.profilePic) return saved.profilePic;
-    const u = getStoredAuthUser(null);
-    if (u && u.profilePic) return u.profilePic;
+    if (saved?.profilePic && parseAvatar(saved.profilePic)) return saved.profilePic;
     // Avatar tanlanmagan bo'lsa — tasodifiy qahramon (keyin o'zi o'zgartirishi mumkin)
     return randomHeroAvatar();
   });
@@ -275,6 +280,8 @@ export default function LivePlayer() {
   const hasAwardedXpRef = useRef(false);
 
   const socketRef = useRef(null);
+  // Server oxirgi marta tasdiqlagan ism (rad etilsa shunga qaytariladi)
+  const nameConfirmedRef = useRef("");
   const sessionInfoRef = useRef({
     pin: "",
     sessionId: "",
@@ -521,6 +528,7 @@ export default function LivePlayer() {
         if (data.name) {
           setName(data.name);
           sessionInfoRef.current.name = data.name;
+          nameConfirmedRef.current = data.name;
         }
         if (data.profilePic) {
           setProfilePic(data.profilePic);
@@ -639,14 +647,24 @@ export default function LivePlayer() {
       newSocket.on("player:name:updated", (data) => {
         const currentPid = sessionInfoRef.current.playerId;
         if (data.playerId === currentPid) {
+          const changed = data.name !== nameConfirmedRef.current;
+          nameConfirmedRef.current = data.name;
           setName(data.name);
           sessionInfoRef.current.name = data.name;
           updateSavedLivePlayer({ name: data.name });
+          if (changed) toast.success("Ismingiz yangilandi! ✨");
         }
       });
 
       newSocket.on("player:name:error", (data) => {
         if (data?.msg) toast.warning(data.msg);
+        // Server rad etdi — oxirgi tasdiqlangan ism qaytariladi
+        const confirmed = nameConfirmedRef.current;
+        if (confirmed) {
+          setName(confirmed);
+          sessionInfoRef.current.name = confirmed;
+          updateSavedLivePlayer({ name: confirmed });
+        }
       });
 
       newSocket.on("session:hide-texts-toggled", (data) => {
@@ -822,7 +840,8 @@ export default function LivePlayer() {
               );
         if (found !== -1) {
           const me = data.me || data.leaderboard[found];
-          const rank = found + 1;
+          // Teng ball olganlar bir xil o'rinda (server rank'i), bo'lmasa ro'yxatdagi tartib
+          const rank = me?.rank || found + 1;
           setMyRank(rank);
           const finalScore = typeof me?.score === "number" ? me.score : 0;
           setTotalScore(finalScore);
@@ -830,7 +849,7 @@ export default function LivePlayer() {
             setMyAnswerHistory(me.answers);
           }
           // Taqdirlash ovozi faqat boshlovchi ekranida chalinadi — o'yinchida faqat konfetti
-          if (found < PODIUM_SIZE) {
+          if (rank <= PODIUM_SIZE) {
             confetti({
               particleCount: 100,
               spread: 70,
@@ -843,7 +862,7 @@ export default function LivePlayer() {
           // XP ni faqat server hisoblaydi va beradi (anti-farm ham serverda). Mehmon o'yinchiga
           // (guest) XP yozilmaydi — unga XP kartochkasi ko'rsatilmaydi.
           const xpData = me?.xpEarned;
-          if (xpData && !xpData.guest) {
+          if (xpData && !xpData.guest && !xpData.noAnswers) {
             setXpReward(xpData);
             if (!xpData.duplicate && xpData.total > 0 && !hasAwardedXpRef.current) {
               hasAwardedXpRef.current = true;
@@ -1003,6 +1022,7 @@ export default function LivePlayer() {
       updateSavedLivePlayer({ name: trimmed });
 
       const activeSocket = socketRef.current || socket;
+      // Muvaffaqiyat xabari server tasdiqlagach (player:name:updated) chiqadi
       if (activeSocket && sessionId && playerId) {
         activeSocket.emit("player:update-name", {
           sessionId,
@@ -1010,7 +1030,6 @@ export default function LivePlayer() {
           name: trimmed,
         });
       }
-      toast.success("Ismingiz yangilandi! ✨");
     }
     setIsEditingName(false);
   };
@@ -1035,7 +1054,10 @@ export default function LivePlayer() {
     if (isSameGame(saved)) {
       setPin(saved.pin);
       if (saved.name) setName(saved.name);
-      if (saved.profilePic) setProfilePic(saved.profilePic);
+      // Faqat Hatify qahramoni qabul qilinadi (boshlang'ich holatdagi kabi)
+      if (saved.profilePic && parseAvatar(saved.profilePic)) {
+        setProfilePic(saved.profilePic);
+      }
       setSessionId(saved.sessionId);
       setPlayerId(saved.playerId);
       setIsJoining(true);
@@ -1046,7 +1068,7 @@ export default function LivePlayer() {
         playerIdToUse: saved.playerId,
         playerTokenToUse: saved.playerToken,
         nameToUse: saved.name,
-        profilePicToUse: saved.profilePic,
+        profilePicToUse: parseAvatar(saved.profilePic) ? saved.profilePic : undefined,
       });
 
       return () => {
@@ -1808,7 +1830,7 @@ export default function LivePlayer() {
                     >
                       <div className="top3-item-left">
                         <span className="top3-rank-icon">
-                          {RANK_MEDALS[idx] || `${idx + 1}.`}
+                          {RANK_MEDALS[(p.rank || idx + 1) - 1] || `${p.rank || idx + 1}.`}
                         </span>
                         {pAvatar ? (
                           <img

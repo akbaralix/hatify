@@ -506,7 +506,7 @@
 }
 
 .ommaviy-btn-spin {
-  animation: spin 0.8s linear infinite;
+  animation: ui-spin 0.8s linear infinite;
 }
 
 /* ---------------- EMPTY, LOADING & ERROR STATES ---------------- */

@@ -427,13 +427,7 @@
   border: 3.5px solid var(--border-color);
   border-top-color: var(--primary);
   border-radius: 50%;
-  animation: spin 0.75s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
+  animation: ui-spin 0.75s linear infinite;
 }
 
 .loading-status-text {

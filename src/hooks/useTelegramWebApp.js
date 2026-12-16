@@ -69,6 +69,10 @@ export function useTelegramWebApp() {
     const storedUser = getStoredAuthUser(null);
     // Allaqachon aynan shu Telegram akkaunti bilan kirilgan — hech narsa qilinmaydi
     if (getAuthToken() && String(storedUser?.telegramId || "") === telegramId) return;
+    // Telegram'ga bog'lanmagan (masalan, faqat Google bilan kirilgan) akkaunt ochiq bo'lsa,
+    // u jimgina boshqa akkauntga almashtirilmaydi. Boshqa Telegram akkaunti bilan kirilgan
+    // bo'lsa esa (bitta qurilmada boshqa odam) — joriy Telegram foydalanuvchisiga o'tiladi.
+    if (getAuthToken() && storedUser && !storedUser.telegramId) return;
 
     let cancelled = false;
     loginWithTelegramWebApp(webApp.initData)

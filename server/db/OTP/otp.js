@@ -5,8 +5,7 @@ const loginSessionSchema = new mongoose.Schema(
     token: {
       type: String,
       required: true,
-      unique: true,
-      index: true,
+      unique: true, // unique o'zi indeks yaratadi — alohida index: true ortiqcha edi
     },
     // Brauzerdagi maxfiy kalitning SHA-256 xeshi. Havoladagi token yolg'iz o'zi
     // login natijasini olish uchun yetmaydi — kalit faqat sessiyani boshlagan brauzerda bo'ladi.

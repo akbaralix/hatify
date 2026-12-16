@@ -149,6 +149,17 @@ app.use("/api", apiNotFound);
 
 // Build qilingan frontend va SPA fallback
 const distDir = path.resolve(__dirname, "../dist");
+// Vite /assets ichidagi fayllar nomida xesh bor — mazmuni o'zgarsa nomi ham o'zgaradi,
+// shuning uchun ular uzoq muddat (immutable) keshlanadi. Qolganlari (rasm, robots...) — 1 soat.
+app.use(
+  "/assets",
+  express.static(path.join(distDir, "assets"), {
+    maxAge: "365d",
+    immutable: true,
+    index: false,
+    fallthrough: false,
+  }),
+);
 app.use(express.static(distDir, { maxAge: "1h", index: false }));
 app.use((req, res, next) => {
   if (req.method === "GET" && !req.path.startsWith("/socket.io")) {

@@ -58,9 +58,13 @@ function readPersistedToken() {
   const local = getStorage("localStorage");
   const session = getStorage("sessionStorage");
   try {
+    // sessionStorage nusxasi faqat localStorage umuman bo'lmagan muhitda ishlatiladi.
+    // Aks holda boshqa tabda chiqilganda (localStorage tozalangan) bu tabning
+    // sessionStorage'idagi eski token localStorage'ga qayta yozilib, chiqish bekor bo'lardi.
     const raw =
-      local?.getItem(AUTH_TOKEN_KEY) ||
-      session?.getItem(AUTH_TOKEN_KEY) ||
+      (local
+        ? local.getItem(AUTH_TOKEN_KEY)
+        : session?.getItem(AUTH_TOKEN_KEY)) ||
       local?.getItem(LEGACY_TOKEN_KEY) ||
       session?.getItem(LEGACY_TOKEN_KEY);
 
@@ -148,6 +152,14 @@ if (typeof window !== "undefined") {
   // Boshqa tablarda login/logout bo'lsa sinxronlash
   window.addEventListener("storage", (event) => {
     if (event.key === AUTH_TOKEN_KEY || event.key === null) {
+      // Boshqa tabda chiqildi — shu tabning sessionStorage nusxasi ham o'chiriladi
+      if (event.key === null || event.newValue === null) {
+        try {
+          getStorage("sessionStorage")?.removeItem(AUTH_TOKEN_KEY);
+        } catch {
+          // storage yopiq bo'lsa e'tiborsiz
+        }
+      }
       const next = readPersistedToken();
       if (next !== inMemoryToken) {
         inMemoryToken = next;

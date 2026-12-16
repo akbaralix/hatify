@@ -59,7 +59,10 @@ import {
   parseStoredJson,
   removeStorageKeys,
 } from "../../utils/storageMigration.js";
-import { DEFAULT_AVATAR_IMAGES } from "../../utils/defaultAvatars.js";
+import {
+  DEFAULT_AVATAR_IMAGES,
+  DEFAULT_USER_AVATAR as userPic,
+} from "../../utils/defaultAvatars.js";
 import { findCenteredChildIndex } from "../../utils/carousel.js";
 import { getGameModeMeta } from "../quiz/gameModeMeta.js";
 import { useActiveHostSession } from "../quiz/activeHostSession.js";
@@ -70,7 +73,6 @@ import {
   getBarabanStorageKey,
 } from "../oyinlar/baraban/barabanUtils.js";
 
-import userPic from "../../assets/images/avatars/user.jpg";
 
 const formatAvatarUrl = (pic) => {
   if (!pic || typeof pic !== "string") return userPic;

@@ -58,7 +58,11 @@ function sanitizePublicUser(user, rank) {
   delete obj.googleId; // kirish identifikatorlari va pochta boshqalarga ko'rsatilmaydi
   delete obj.email;
   delete obj.notificationsSeenAt; // shaxsiy holat — boshqalarga ko'rsatilmaydi
+  // Faollik vaqti va obuna muddati ham shaxsiy: boshqalarga faqat "PRO bor/yo'q" ko'rinadi
   obj.isPro = hasActivePro(obj);
+  delete obj.proUntil;
+  delete obj.lastActiveAt;
+  delete obj.updatedAt;
   obj.level = calculateLevel(obj.xp || 0);
   if (rank !== undefined) obj.rank = rank;
   return obj;
@@ -799,6 +803,14 @@ export const updateProfile = async (req, res) => {
         });
       }
       const cleanUsername = normalizeUsernameInput(username);
+      // Bo'sh bo'lmagan, lekin tozalangach hech narsa qolmagan qiymat (masalan, "@@" yoki
+      // faqat ruxsat etilmagan belgilar) avval jimgina e'tiborsiz qoldirilardi
+      if (!cleanUsername && username.replace(/^@+/, "").trim()) {
+        return res.status(400).json({
+          success: false,
+          message: getUsernameFormatError(cleanUsername) || "Username noto'g'ri formatda.",
+        });
+      }
       if (cleanUsername) {
         const formatError = getUsernameFormatError(cleanUsername);
         if (formatError) {
@@ -841,6 +853,10 @@ export const updateProfile = async (req, res) => {
       user: userObj,
     });
   } catch (error) {
+    // Tekshiruv va saqlash orasida boshqa foydalanuvchi shu username'ni olib qo'ygan
+    if (error?.code === 11000 && error?.keyPattern?.username) {
+      return res.status(400).json({ success: false, message: "Bu username band!" });
+    }
     console.error("updateProfile xatosi:", error);
     return res.status(500).json({
       success: false,
@@ -940,7 +956,7 @@ export const getUserProfileById = async (req, res) => {
         user = await User.findOne({ username: cleanUsername.toLowerCase() });
       }
     } else {
-      user = findMemoryUserByIdentifier(cleanUsername);
+      user = findMemoryUserByIdentifier(cleanUsername, { includeTelegramId: false });
     }
 
     if (!user) {

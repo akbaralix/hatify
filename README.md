@@ -8,7 +8,7 @@ Jonli viktorinalar, AI yordamida test/slayd yaratish va intellektual o'yinlar pl
 | --- | --- |
 | `src/` | React 19 + Vite frontend (sahifalar `React.lazy` orqali bo'lib yuklanadi) |
 | `src/components/` | Umumiy UI: `ErrorBoundary`, `PageLoader` (skelet), `EmptyState`, `ModalOverlay`, `ProtectedRoute` |
-| `src/hooks/` | `useAuthToken`, `useAuthUser`, `usePresenceSocket` |
+| `src/hooks/` | `useAuthToken`, `useAuthUser`, `usePresenceSocket`, `usePageMeta`, `useTelegramWebApp`, `useTelegramBackGuard` |
 | `server/` | Express 5 + Socket.IO + MongoDB (DB yo'q bo'lsa in-memory zaxira rejimi) |
 | `server/middleware/` | Auth, rate limit, xavfsizlik sarlavhalari, markazlashgan xato ishlovchi |
 

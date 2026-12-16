@@ -213,27 +213,20 @@ export default function startBot() {
           }
 
           const existingUser = await findUserByTelegramId(telegramId, dbOnline);
+          const startExtra = { parse_mode: "HTML", ...getWebAppKeyboard() };
           if (existingUser) {
-            const { appUrl } = env;
-            const replyExtra = appUrl
-              ? {
-                  parse_mode: "HTML",
-                  ...Markup.inlineKeyboard([
-                    [Markup.button.webApp("🚀 Hatify platformasiga kirish", appUrl)],
-                  ]),
-                }
-              : { parse_mode: "HTML" };
-
             await ctx.reply(
               `Assalomu alaykum, <b>${escapeHtml(existingUser.firstName)} ${escapeHtml(existingUser.lastName)}</b>! 👋\n\n` +
-                `Siz Hatify platformasidan ro‘yxatdan o‘tgansiz. Tizimga kirish uchun quyidagi tugmani bosing.`,
-              replyExtra,
+                `Siz Hatify platformasidan ro‘yxatdan o‘tgansiz.\n\n` +
+                `👇 Platformani <b>shu yerning o‘zida boshlash</b> uchun quyidagi tugmani bosing.`,
+              startExtra,
             );
           } else {
             await ctx.reply(
               `Assalomu alaykum, <b>${escapeHtml(firstName)}</b>! 👋\n\n` +
-                `Hatify platformasining rasmiy botiga xush kelibsiz. Sayt orqali kirish uchun platformadagi "Telegram orqali kirish" tugmasini bosing.`,
-              { parse_mode: "HTML" }
+                `Hatify platformasining rasmiy botiga xush kelibsiz.\n\n` +
+                `👇 <b>Shu yerda boshlash</b> uchun quyidagi tugmani bosing — saytga o‘tmasdan, Telegram ichida ro‘yxatdan o‘tib, foydalanishni boshlaysiz.`,
+              startExtra,
             );
           }
           return;
