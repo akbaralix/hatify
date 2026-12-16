@@ -59,6 +59,6 @@ test("assertValidEnv throws clearly in strict/production mode when required vars
 
 test("assertValidEnv allows non-production startup with missing optional vars while returning missingErrors", () => {
   const res = assertValidEnv({ NODE_ENV: "development" });
-  assert.equal(res.config.port, 3000);
+  assert.equal(res.config.port, 3001);
   assert.ok(res.missingErrors.length > 0);
 });

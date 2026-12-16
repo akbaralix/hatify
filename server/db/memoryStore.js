@@ -141,7 +141,11 @@ export function findMemoryUserByGoogleId(googleId) {
   return null;
 }
 
-export function findMemoryUserByIdentifier(identifier) {
+/**
+ * ID, username yoki (includeTelegramId bo'lsa) telegramId bo'yicha qidiradi.
+ * Ochiq profil uchun includeTelegramId: false — bazadagi maxfiylik qoidasi bilan bir xil.
+ */
+export function findMemoryUserByIdentifier(identifier, { includeTelegramId = true } = {}) {
   if (!identifier) return null;
   const clean = String(identifier).replace(/^@/, "").trim();
   const byId = users.get(clean);
@@ -151,7 +155,7 @@ export function findMemoryUserByIdentifier(identifier) {
   for (const user of users.values()) {
     if (
       (user.username && user.username.toLowerCase() === lower) ||
-      (user.telegramId && String(user.telegramId) === clean)
+      (includeTelegramId && user.telegramId && String(user.telegramId) === clean)
     ) {
       return user;
     }
@@ -339,7 +343,29 @@ export function listMemoryQuizzes() {
 
 // ===================== GAME SESSIONS =====================
 
+// Tugagan o'yinlar xotirada abadiy qolmasin (zaxira rejimi uzoq ishlasa xotira to'lib borardi).
+// Natijani ko'rish va "keyingi o'yin" uchun bir muncha vaqt saqlanadi.
+const ENDED_SESSION_RETENTION_MS = 6 * 60 * 60 * 1000;
+const MAX_MEMORY_SESSIONS = 5000;
+
+function pruneEndedMemorySessions(now = Date.now()) {
+  for (const [id, s] of gameSessions) {
+    const endedAt = s.endedAt ? new Date(s.endedAt).getTime() : 0;
+    if (s.status === "ended" && endedAt && now - endedAt > ENDED_SESSION_RETENTION_MS) {
+      gameSessions.delete(id);
+    }
+  }
+  // Juda ko'p bo'lsa — eng eskilaridan boshlab tugaganlari o'chiriladi (Map qo'shilish tartibida)
+  if (gameSessions.size > MAX_MEMORY_SESSIONS) {
+    for (const [id, s] of gameSessions) {
+      if (gameSessions.size <= MAX_MEMORY_SESSIONS) break;
+      if (s.status === "ended") gameSessions.delete(id);
+    }
+  }
+}
+
 export function createMemoryGameSession({ quiz, host, pin, quizSnapshot = null }) {
+  pruneEndedMemorySessions();
   const _id = generateMemoryId();
   const now = new Date();
   const session = {

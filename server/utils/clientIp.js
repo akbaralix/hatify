@@ -33,10 +33,18 @@ export function getClientIp(req) {
   return getClientIpFromHeaders(req?.headers, req?.ip || req?.socket?.remoteAddress);
 }
 
-/** Socket.IO ulanishi uchun: X-Forwarded-For ning birinchi qiymati yoki TCP manzil. */
+/**
+ * Socket.IO ulanishi uchun: X-Forwarded-For ning OXIRGI qiymati (uni bizning proksi —
+ * Render — yozadi; Express'dagi `trust proxy: 1` bilan bir xil) yoki TCP manzil.
+ * Birinchi qiymatni mijozning o'zi soxtalashtira olardi.
+ */
 export function getSocketClientIp(socket) {
   const headers = socket?.handshake?.headers || {};
-  const forwarded = headerValue(headers, "x-forwarded-for").split(",")[0]?.trim();
+  const forwarded = headerValue(headers, "x-forwarded-for")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .pop();
   return getClientIpFromHeaders(
     headers,
     forwarded || headerValue(headers, "x-real-ip") || socket?.handshake?.address,

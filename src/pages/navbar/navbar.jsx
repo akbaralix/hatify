@@ -2,7 +2,7 @@ import { VscLayoutSidebarLeftOff, VscLayoutSidebarLeft } from "react-icons/vsc";
 import { NavLink } from "react-router-dom";
 import { GoHome, GoTrophy, GoPerson } from "react-icons/go";
 import { IoGameControllerOutline, IoGlobeOutline } from "react-icons/io5";
-import defaultAvatar from "../../assets/images/avatars/user.jpg";
+import { DEFAULT_USER_AVATAR as defaultAvatar } from "../../utils/defaultAvatars.js";
 import logoOnDark from "../../assets/images/logo/logo-oq.png";
 import logoOnLight from "../../assets/images/logo/logo-qora.png";
 import { useTheme } from "../../theme/theme.js";

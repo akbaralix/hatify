@@ -1,4 +1,7 @@
 import mongoose from "mongoose";
+import { ACTIVE_SESSION_STATUSES } from "../../config/constants.js";
+
+export const ACTIVE_PIN_INDEX_NAME = "pin_active_unique";
 
 const playerSchema = new mongoose.Schema({
   socketId: String,
@@ -68,15 +71,20 @@ const gameSessionSchema = new mongoose.Schema(
       default: null,
     },
   },
-  { timestamps: true },
+  // Indekslar ulanishda migrateGameSessionIndexes (db.js) orqali yaratiladi
+  { timestamps: true, autoIndex: false },
 );
 
-// Faqat faol sessiyalar orasida PIN takrorlanmasligi uchun partial unique indeks
+// Faqat faol sessiyalar orasida PIN takrorlanmasligi uchun partial unique indeks.
+// partialFilterExpression $ne ni qo'llamaydi (avvalgi indeks umuman yaratilmagan) —
+// shuning uchun faol holatlar $in bilan sanaladi (MongoDB 6.0+). Indeks db.js dagi
+// migrateGameSessionIndexes orqali yaratiladi va xato bo'lsa logga yoziladi.
 gameSessionSchema.index(
   { pin: 1 },
   {
+    name: ACTIVE_PIN_INDEX_NAME,
     unique: true,
-    partialFilterExpression: { status: { $ne: "ended" } },
+    partialFilterExpression: { status: { $in: [...ACTIVE_SESSION_STATUSES] } },
   },
 );
 // Tashlab ketilgan o'yinlarni topish (startStaleSessionSweeper): status + updatedAt

@@ -10,7 +10,7 @@ import {
   TbSparkles,
   TbUsersGroup,
 } from "react-icons/tb";
-import LandingShell, { PageHero, SectionHead } from "../LandingShell.jsx";
+import LandingShell, { SectionHead } from "../LandingShell.jsx";
 import { CardGrid, CheckList, Faq, Steps, Tile } from "./blocks.jsx";
 import { LiveQuizMock } from "./mocks.jsx";
 import "./landingPages.css";

@@ -253,7 +253,7 @@ async function renderQuizzesMessage() {
   text += `🔥 <b>ENG KO'P O'YNALGAN TOP 5 VIKTORINA</b>\n`;
   if (quizzes.topQuizzes && quizzes.topQuizzes.length > 0) {
     quizzes.topQuizzes.forEach((q, i) => {
-      const qCount = q.questions ? q.questions.length : 0;
+      const qCount = q.questionCount ?? (q.questions ? q.questions.length : 0);
       text += `${TOP_MEDALS[i]} <b>${escapeHtml(q.title || "Nomsiz viktorina")}</b>\n`;
       text += `   └ 🎮 <code>${formatNum(q.playCount)}</code> marta · ❓ <code>${formatNum(qCount)}</code> ta savol\n`;
     });
@@ -340,8 +340,8 @@ async function renderTrafficMessage() {
   text += `├ 👁 <b>Bugungi so'rovlar:</b> <code>${formatNum(traffic.today.totalHits)}</code> ta\n`;
   text += `├ 📱 <b>Bugun Mobil:</b> <code>${formatNum(traffic.today.mobile)}</code> | 💻 <b>Kompyuter:</b> <code>${formatNum(traffic.today.desktop)}</code>\n`;
   text += `├ 📊 <b>Shu hafta (7 kun):</b> <code>${formatNum(traffic.thisWeek.uniqueVisitors)}</code> unikal kishi\n`;
-  text += `├ 🗓 <b>Shu oy (30 kun):</b> <code>${formatNum(traffic.thisMonth.uniqueVisitors)}</code> kishi (<code>${formatNum(traffic.thisMonth.totalHits)}</code> ko'rish)\n`;
-  text += `└ 🌐 <b>Barcha vaqtdagi ko'rishlar:</b> <code>${formatNum(traffic.allTimeHits)}</code> ta\n\n`;
+  text += `├ 🗓 <b>Shu oy (30 kun):</b> <code>${formatNum(traffic.thisMonth.uniqueVisitors)}</code> kishi (<code>${formatNum(traffic.thisMonth.totalHits)}</code> so'rov)\n`;
+  text += `└ 🌐 <b>Barcha vaqtdagi so'rovlar:</b> <code>${formatNum(traffic.allTimeHits)}</code> ta\n\n`;
 
   text += formatUpdatedFooter(time);
   return text;
@@ -788,13 +788,15 @@ export function handleRegisterAdmin(bot) {
           });
           return;
         }
-        clearAdminInteraction(userId);
+        // Qoralama faqat yuborish haqiqatan boshlanganda o'chiriladi — oldingi xabar hali
+        // ketayotgan bo'lsa admin keyinroq shu tugmani qayta bosa olsin
         if (broadcastInProgress) {
           await ctx.answerCbQuery("Oldingi xabar hali yuborilmoqda, kuting", {
             show_alert: true,
           });
           return;
         }
+        clearAdminInteraction(userId);
         await ctx.answerCbQuery("Yuborish boshlandi...");
         // Kutilmaydi: 100 ming foydalanuvchiga yuborish soatlab davom etadi, bot esa shu
         // vaqt ichida boshqa xabarlarga javob berishda davom etishi kerak (Telegraf handler

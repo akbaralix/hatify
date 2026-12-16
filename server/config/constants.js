@@ -19,3 +19,12 @@ export const ACTIVE_SESSION_STATUSES = Object.freeze([
 ]);
 
 export const QUIZ_GAME_MODES = Object.freeze(["quiz", "true_false", "mixed"]);
+
+/**
+ * Jonli o'yinda yuborish mumkin bo'lgan reaksiyalar. Frontend (LiveReactions.jsx dagi
+ * REACTION_EMOJIS) bilan bir xil bo'lishi kerak: ro'yxatdan tashqari qiymat (ixtiyoriy
+ * matn) hostning katta ekraniga chiqmasligi uchun server uni rad etadi.
+ */
+export const ALLOWED_REACTIONS = Object.freeze(
+  new Set(["❤️", "🔥", "👍", "👏", "😂", "🎉", "😮", "🚀", "👀"]),
+);

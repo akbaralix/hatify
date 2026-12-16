@@ -367,7 +367,8 @@ function LiveHostScreen() {
   const [players, setPlayers] = useState([]);
   const [qrDataUrl, setQrDataUrl] = useState("");
   const [isQrZoomed, setIsQrZoomed] = useState(false);
-  const [isMuted, setIsMuted] = useState(false);
+  // sfx — umumiy obyekt: oldingi sahifada ovoz o'chirilgan bo'lsa UI ham shuni ko'rsatsin
+  const [isMuted, setIsMuted] = useState(() => Boolean(sfx.isMuted));
   const [waitAudioIndex, setWaitAudioIndex] = useState(0);
 
   // Host drawer & session preferences
@@ -1738,8 +1739,10 @@ function LiveHostScreen() {
                       transition={{ delay: rowDelay(idx) }}
                       className={`leaderboard-row ${idx === 0 ? "top-1" : ""}`}
                     >
-                      <span className={`lb-rank ${RANK_MEDALS[idx] ? "is-medal" : ""}`}>
-                        {RANK_MEDALS[idx] || idx + 1}
+                      <span
+                        className={`lb-rank ${RANK_MEDALS[(item.rank || idx + 1) - 1] ? "is-medal" : ""}`}
+                      >
+                        {RANK_MEDALS[(item.rank || idx + 1) - 1] || item.rank || idx + 1}
                       </span>
                       <div className="lb-player-cell">
                         {item.profilePic ? (

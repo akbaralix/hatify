@@ -22,6 +22,7 @@ import {
 } from "../db/memoryStore.js";
 import {
   ACTIVE_SESSION_STATUSES,
+  ALLOWED_REACTIONS,
   HOUR_MS,
   MINUTE_MS,
 } from "../config/constants.js";
@@ -502,9 +503,27 @@ function attachRankChanges(leaderboard, players, questionIndex) {
   }));
 }
 
+/**
+ * Bir xil ball to'plaganlar bir xil o'rinni oladi (1, 1, 3 ...) — getPlayerRank bilan mos.
+ * players ball bo'yicha kamayish tartibida saralangan bo'lishi kerak.
+ */
+function competitionRanks(sortedPlayers) {
+  const ranks = [];
+  sortedPlayers.forEach((p, i) => {
+    const prev = sortedPlayers[i - 1];
+    ranks.push(
+      i > 0 && (prev.score || 0) === (p.score || 0) ? ranks[i - 1] : i + 1,
+    );
+  });
+  return ranks;
+}
+
 function buildLeaderboard(players) {
-  return [...(players || [])]
-    .sort((a, b) => (b.score || 0) - (a.score || 0))
+  const sorted = [...(players || [])].sort(
+    (a, b) => (b.score || 0) - (a.score || 0),
+  );
+  const ranks = competitionRanks(sorted);
+  return sorted
     .map((p, i) => {
       let streak = typeof p.streak === "number" ? p.streak : 0;
       if (typeof p.streak !== "number" && Array.isArray(p.answers)) {
@@ -519,7 +538,7 @@ function buildLeaderboard(players) {
       }
 
       const entry = {
-        rank: i + 1,
+        rank: ranks[i],
         id: p._id?.toString(),
         name: p.name,
         score: p.score || 0,
@@ -1143,6 +1162,7 @@ export function initSocketIO(io) {
         });
       } catch (err) {
         console.error("player:update-name error:", err);
+        socket.emit("player:name:error", { msg: "Ismni o'zgartirib bo'lmadi" });
       }
     });
 
@@ -1152,8 +1172,8 @@ export function initSocketIO(io) {
         // Faqat sessiyaga qo'shilgan (host yoki o'yinchi) socketlar reaksiya yubora oladi
         const sId = socket.sessionId || "";
         if (!sId || (sessionId && String(sessionId) !== sId)) return;
-        if (typeof emoji !== "string" || !emoji.trim()) return;
-        if (emoji.length > 16) return;
+        // Faqat ruxsat etilgan emojilar — ixtiyoriy matn host ekraniga chiqmasin
+        if (typeof emoji !== "string" || !ALLOWED_REACTIONS.has(emoji.trim())) return;
         if (sessionReactionsDisabled.has(sId)) return;
 
         // Har bir socket uchun oddiy spam cheklovi
@@ -1885,7 +1905,7 @@ function emitGameEnded(io, sessionId, session, payload, { target = null } = {}) 
       ...payload,
       leaderboard,
       me,
-      myRank: idx + 1,
+      myRank: entry.rank,
       totalPlayers: list.length,
     });
   });
@@ -2025,7 +2045,8 @@ export async function linkNextGameSession(previousSessionId, hostUserId, next) {
 /** O'yindagi o'rni va ballidan kelib chiqib beriladigan XP tafsiloti. */
 function calculateXpBreakdown(score, rank) {
   const scoreXp = Math.floor((score || 0) * SCORE_XP_RATIO);
-  const rankBonus = RANK_BONUS_XP[rank] || 0;
+  // Hamma 0 ball bilan "1-o'rin"da teng bo'lsa bonus berilmaydi
+  const rankBonus = score > 0 ? RANK_BONUS_XP[rank] || 0 : 0;
   return {
     participation: PARTICIPATION_XP,
     scoreXp,
@@ -2083,15 +2104,23 @@ function awardGameXp(players, sessionIdStr) {
   const sortedPlayers = [...(players || [])].sort(
     (a, b) => (b.score || 0) - (a.score || 0),
   );
+  const ranks = competitionRanks(sortedPlayers);
   const playerXpMap = new Map();
 
   for (let i = 0; i < sortedPlayers.length; i++) {
     const player = sortedPlayers[i];
-    const breakdown = calculateXpBreakdown(player.score, i + 1);
+    const breakdown = calculateXpBreakdown(player.score, ranks[i]);
     const pId = (player._id || player.id || "").toString();
     // Tizimga kirmagan (mehmon) o'yinchiga XP yozilmaydi — unga "+X XP" ko'rsatilmasin
     if (!player.userId) {
       playerXpMap.set(pId, { ...breakdown, total: 0, guest: true });
+      continue;
+    }
+    // Birorta ham savolga javob bermagan (o'yin boshlanmagan, lobbida tugatilgan yoki
+    // faqat kuzatib turgan) o'yinchiga XP berilmaydi: aks holda o'z o'yiniga qo'shilib,
+    // darhol tugatish orqali cheksiz XP yig'ish mumkin edi
+    if (!player.answers?.length) {
+      playerXpMap.set(pId, { ...breakdown, total: 0, noAnswers: true });
       continue;
     }
     playerXpMap.set(pId, breakdown);

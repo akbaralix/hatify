@@ -2,6 +2,7 @@ import { memo, useState, useEffect, useRef, useCallback } from "react";
 import { FaTimes, FaSmile } from "react-icons/fa";
 import "./LiveReactions.css";
 
+// server/config/constants.js dagi ALLOWED_REACTIONS bilan bir xil bo'lishi kerak
 const REACTION_EMOJIS = ["❤️", "🔥", "👍", "👏", "😂", "🎉", "😮", "🚀", "👀"];
 const FLUSH_INTERVAL_MS = 130;
 const REACTION_DURATION_SEC = 2.3;

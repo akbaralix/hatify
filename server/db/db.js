@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { env } from "../config/env.js";
 import User from "./User/User.js";
 import OTP, { OTP_RETENTION_SEC } from "./OTP/otp.js";
+import GameSession, { ACTIVE_PIN_INDEX_NAME } from "./Quiz/GameSession.js";
 
 /**
  * User indekslari. Avval telegramId majburiy edi va indeksi sparse emas edi — bunday indeks
@@ -61,6 +62,35 @@ export async function migrateOtpIndexes() {
     await OTP.createIndexes();
   } catch (err) {
     console.error("OTP indekslarini yaratib bo'lmadi:", err.message);
+  }
+}
+
+/**
+ * GameSession indekslari. Avvalgi PIN indeksi `status: { $ne: "ended" }` filtri bilan
+ * e'lon qilingan edi — MongoDB partial indeksda $ne ni qo'llamaydi, shuning uchun u
+ * yaratilmay qolgan (yoki boshqa ko'rinishda qolgan). Eski "pin_1" o'chiriladi va
+ * yangi indeks yaratiladi; xato bo'lsa (masalan, bazada takroriy faol PIN) logga yoziladi.
+ */
+export async function migrateGameSessionIndexes() {
+  try {
+    const indexes = await GameSession.collection.indexes();
+    if (indexes.some((index) => index.name === "pin_1")) {
+      await GameSession.collection.dropIndex("pin_1");
+      console.log("🔧 gamesessions.pin indeksi yangilanmoqda");
+    }
+  } catch (err) {
+    if (err?.codeName !== "NamespaceNotFound") {
+      console.warn("GameSession indekslarini tekshirib bo'lmadi:", err.message);
+    }
+  }
+
+  try {
+    await GameSession.createIndexes();
+  } catch (err) {
+    console.error(
+      `GameSession indekslarini (${ACTIVE_PIN_INDEX_NAME}) yaratib bo'lmadi:`,
+      err.message,
+    );
   }
 }
 
@@ -176,6 +206,7 @@ async function tryConnect() {
     console.log("✅ MongoDB ga muvaffaqiyatli ulandi");
     await migrateUserIndexes();
     await migrateOtpIndexes();
+    await migrateGameSessionIndexes();
     await migrateLegacyTelegramUsernames();
     return true;
   } catch (err) {

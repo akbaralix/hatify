@@ -11,14 +11,17 @@ let client = null;
 
 /** Bitta umumiy klient (har so'rovda yangisini yaratish shart emas). Kalit yo'q bo'lsa null. */
 export function createGeminiClient() {
-  if (!env.geminiApiKey) return null;
+  if (!env.geminiApiKey) {
+    console.warn("GEMINI_API_KEY sozlanmagan — AI so'rovlari bajarilmaydi");
+    return null;
+  }
   if (!client) {
     client = new GoogleGenAI({
       apiKey: env.geminiApiKey,
       httpOptions: {
         timeout: GEMINI_TIMEOUT_MS,
         headers: {
-          "User-Agent": "aistudio-build",
+          "User-Agent": "hatify-server",
         },
       },
     });

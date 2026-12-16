@@ -6,7 +6,6 @@ import {
   getNotifications,
   markNotificationsSeen,
 } from "../../api/notificationApi.js";
-import { removeStorageKeys } from "../../utils/storageMigration.js";
 import { GoTrophy } from "react-icons/go";
 import {
   IoGameControllerOutline,

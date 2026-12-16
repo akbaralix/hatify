@@ -620,7 +620,7 @@
   border-radius: 50%;
   border: 2px solid currentColor;
   border-right-color: transparent;
-  animation: landing-spin 0.7s linear infinite;
+  animation: ui-spin 0.7s linear infinite;
 }
 
 .landing-join-error {
@@ -1647,12 +1647,6 @@
   40%,
   80% {
     transform: translateX(5px);
-  }
-}
-
-@keyframes landing-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 

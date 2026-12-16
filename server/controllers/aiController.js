@@ -1,13 +1,14 @@
 import { Type } from "@google/genai";
 import { createGeminiClient } from "../utils/geminiClient.js";
+import { env } from "../config/env.js";
 import { hasActivePro } from "../db/User/User.js";
 import { clampInt } from "../utils/validators.js";
 import { arrangeSlideDeck } from "../utils/slideDeck.js";
 import { clampTimeLimitSec } from "../utils/quizRules.js";
 import { QUIZ_GAME_MODES } from "../config/constants.js";
 
-const PRIMARY_MODEL = "gemini-4-hydrogen";
-const FALLBACK_MODEL = "gemini-3.1-flash-lite";
+const PRIMARY_MODEL = env.geminiModel;
+const FALLBACK_MODEL = env.geminiFallbackModel;
 const RETRY_BASE_DELAY_MS = 400;
 const AI_QUESTION_POINTS = 100;
 const MAX_AI_QUESTIONS = 25;
@@ -21,8 +22,9 @@ const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const SOURCE_QUESTION_MAX_CHARS = 100;
 const SOURCE_OPTION_MAX_CHARS = 40;
 
+// Foydalanuvchiga ko'rinadi — texnik tafsilot (kalit nomi) faqat server logida
 const GEMINI_NOT_CONFIGURED_ERROR =
-  "Serverda Gemini API kaliti sozlanmagan. Iltimos, Secrets bo'limidan GEMINI_API_KEY ni tekshiring.";
+  "AI yordamchi hozircha ishlamayapti. Birozdan so'ng qayta urinib ko'ring.";
 
 const DIFFICULTY_TEXT = new Map([
   ["oson", "oson darajadagi"],
@@ -366,7 +368,16 @@ function cleanExplanation(item) {
 }
 
 /** AI qaytargan bitta savolni ilova formatiga keltiradi (yetishmagan maydonlar to'ldiriladi). */
+/**
+ * AI qaytargan bitta savolni viktorina formatiga keltiradi. Yaroqsiz savol (matnsiz, 2 tadan
+ * kam variantli yoki to'g'ri javobi aniq bo'lmagan) null qaytaradi va tashlab yuboriladi —
+ * avval bunday savollarga "Variant N" to'ldirgichlari qo'shilib, to'g'ri javob jimgina
+ * birinchi variantga o'rnatilardi.
+ */
 function normalizeAiQuestion(item, format, timeLimit) {
+  const text = String(item?.text || "").trim();
+  if (!text) return null;
+
   const isTrueFalse =
     format === "true_false" ||
     (format === "mixed" &&
@@ -374,11 +385,11 @@ function normalizeAiQuestion(item, format, timeLimit) {
         (Array.isArray(item?.options) && item.options.length === 2)));
 
   if (isTrueFalse) {
-    let idx = Number(item?.correctIndex);
-    if (idx !== 0 && idx !== 1) idx = 0;
+    const idx = Number(item?.correctIndex);
+    if (idx !== 0 && idx !== 1) return null;
     return {
       type: "true_false",
-      text: String(item?.text || "").trim(),
+      text,
       options: ["To'g'ri", "Noto'g'ri"],
       correctIndex: idx,
       timeLimit,
@@ -387,23 +398,24 @@ function normalizeAiQuestion(item, format, timeLimit) {
     };
   }
 
-  const options = Array.isArray(item?.options)
-    ? item.options.map((o) => String(o ?? "").trim()).filter(Boolean)
+  const rawOptions = Array.isArray(item?.options)
+    ? item.options.slice(0, 4).map((o) => String(o ?? "").trim())
     : [];
-  while (options.length < 4) {
-    options.push(`Variant ${options.length + 1}`);
-  }
-  const finalOptions = options.slice(0, 4);
-  let idx = Number(item?.correctIndex);
-  if (!Number.isInteger(idx) || idx < 0 || idx >= finalOptions.length) {
-    idx = 0;
-  }
+  const idx = Number(item?.correctIndex);
+  if (!Number.isInteger(idx) || !rawOptions[idx]) return null;
+  if (rawOptions.filter(Boolean).length < 2) return null;
+  // Bo'sh variantlar olib tashlanadi, to'g'ri javob indeksi shunga moslanadi;
+  // muharrir 4 ta katak kutadi — yetishmagani bo'sh qoldiriladi (o'qituvchi to'ldiradi)
+  const correctText = rawOptions[idx];
+  const filled = rawOptions.filter(Boolean);
+  const finalOptions = [...filled, "", "", ""].slice(0, 4);
+  const finalIdx = filled.indexOf(correctText);
 
   return {
     type: "quiz",
-    text: String(item?.text || "").trim(),
+    text,
     options: finalOptions,
-    correctIndex: idx,
+    correctIndex: finalIdx,
     timeLimit,
     points: AI_QUESTION_POINTS,
     explanation: cleanExplanation(item),
@@ -497,8 +509,15 @@ export async function generateAiQuiz(req, res) {
     }
 
     const normalized = parsed
-      .slice(0, MAX_AI_QUESTIONS)
-      .map((item) => normalizeAiQuestion(item, safeFormat, safeTimeLimit));
+      .map((item) => normalizeAiQuestion(item, safeFormat, safeTimeLimit))
+      .filter(Boolean)
+      .slice(0, safeCount);
+
+    if (normalized.length === 0) {
+      return res.status(502).json({
+        error: "AI yaroqli savol qaytarmadi. Iltimos, qayta urinib ko'ring.",
+      });
+    }
 
     res.json({ success: true, questions: normalized });
   } catch (err) {

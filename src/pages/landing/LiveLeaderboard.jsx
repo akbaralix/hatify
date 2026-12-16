@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { TbArrowRight, TbTrophy } from "react-icons/tb";
-import userPic from "../../assets/images/avatars/user.jpg";
+import { DEFAULT_USER_AVATAR as userPic } from "../../utils/defaultAvatars.js";
 import { getRatings } from "../../api/ratingApi.js";
 import { SectionHead } from "./LandingShell.jsx";
 

@@ -318,9 +318,12 @@ function ExternalLink({ href, children, ...rest }) {
   );
 }
 
+// Sahifa yuklanganda bir marta hisoblanadi (render ichida Date chaqirilmasin)
+const CURRENT_YEAR = new Date().getFullYear();
+
 export function LandingFooter() {
   const logo = useLogo();
-  const year = new Date().getFullYear();
+  const year = CURRENT_YEAR;
 
   return (
     <footer className="landing-footer">

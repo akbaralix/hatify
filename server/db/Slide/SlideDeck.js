@@ -10,6 +10,7 @@ export const VALID_SLIDE_THEMES = [
 
 export const VALID_SLIDE_LAYOUTS = [
   "cover",
+  "agenda",
   "cards",
   "stats",
   "split",

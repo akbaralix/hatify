@@ -177,17 +177,8 @@
 }
 
 .spinner-icon {
-  animation: spin 1s linear infinite;
+  animation: ui-spin 1s linear infinite;
   font-size: 16px;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* --- Step Badges & Subtitles --- */

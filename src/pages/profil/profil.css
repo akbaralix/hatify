@@ -594,7 +594,7 @@
   border: 2px solid var(--border-color);
   border-top-color: var(--primary);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: ui-spin 0.8s linear infinite;
 }
 
 .username-status-hint {
@@ -1162,7 +1162,7 @@
 }
 
 .quiz-btn-spin {
-  animation: spin 0.8s linear infinite;
+  animation: ui-spin 0.8s linear infinite;
 }
 
 .quiz-edit-btn,

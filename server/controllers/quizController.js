@@ -70,6 +70,9 @@ function normalizeQuestionMeta(q) {
   };
 }
 
+/** Variant matnining eng uzun qiymati (oddiy va To'g'ri/Noto'g'ri savollar uchun bir xil). */
+const MAX_OPTION_LENGTH = 200;
+
 function normalizeAndValidateQuizPayload(body = {}) {
   const { title, description, questions, isPublic } = body;
 
@@ -98,11 +101,11 @@ function normalizeAndValidateQuizPayload(body = {}) {
       const rawOpts = Array.isArray(q.options) ? q.options : [];
       const optTrue =
         typeof rawOpts[0] === "string" && rawOpts[0].trim()
-          ? rawOpts[0].trim().slice(0, 100)
+          ? rawOpts[0].trim().slice(0, MAX_OPTION_LENGTH)
           : "To'g'ri";
       const optFalse =
         typeof rawOpts[1] === "string" && rawOpts[1].trim()
-          ? rawOpts[1].trim().slice(0, 100)
+          ? rawOpts[1].trim().slice(0, MAX_OPTION_LENGTH)
           : "Noto'g'ri";
 
       const rawCorrect = Number(q.correctIndex);
@@ -142,21 +145,22 @@ function normalizeAndValidateQuizPayload(body = {}) {
       return { error: `${i + 1}-savolda to'g'ri javob tanlanmagan` };
     }
 
-    let mappedCorrectIndex = nonEmptyEntries.findIndex(
+    // To'g'ri javob bo'sh variantga ishora qilsa xato qaytariladi. Avval u jimgina
+    // boshqa (shu tartib raqamli to'ldirilgan) variantga ko'chirilardi — natijada
+    // noto'g'ri variant "to'g'ri javob" bo'lib saqlanardi.
+    const mappedCorrectIndex = nonEmptyEntries.findIndex(
       (entry) => entry.idx === rawCorrect,
     );
     if (mappedCorrectIndex === -1) {
-      if (rawCorrect >= 0 && rawCorrect < nonEmptyEntries.length) {
-        mappedCorrectIndex = rawCorrect;
-      } else {
-        return { error: `${i + 1}-savolning to'g'ri javobi noto'g'ri` };
-      }
+      return {
+        error: `${i + 1}-savolda to'g'ri javob sifatida bo'sh variant belgilangan`,
+      };
     }
 
     normalizedQuestions.push({
       type: "quiz",
       text: q.text.trim().slice(0, 500),
-      options: nonEmptyEntries.map((entry) => entry.opt.slice(0, 200)),
+      options: nonEmptyEntries.map((entry) => entry.opt.slice(0, MAX_OPTION_LENGTH)),
       correctIndex: mappedCorrectIndex,
       ...normalizeQuestionMeta(q),
     });
@@ -443,10 +447,6 @@ async function findPlayableQuiz(quizId, userId, dbOnline) {
 }
 
 /**
- * Hostning avvalgi faol sessiyalarini yakunlab, noyob PIN bilan yangi sessiya yaratadi.
- * PIN band bo'lsa yoki parallel so'rov uni olib qo'ysa (E11000) — qayta urinadi.
- */
-/**
  * Hostning oldingi yakunlanmagan o'yinlarini to'g'ri yakunlaydi: o'yinchilarga "game:ended"
  * yuboriladi (aks holda ular kutish ekranida qotib qolardi), natija va XP saqlanadi —
  * xuddi host o'zi "O'yinni yakunlash"ni bosgandagidek.
@@ -461,6 +461,10 @@ async function endPreviousHostSessions(sessionIds, hostId) {
   }
 }
 
+/**
+ * Hostning avvalgi faol sessiyalarini yakunlab, noyob PIN bilan yangi sessiya yaratadi.
+ * PIN band bo'lsa yoki parallel so'rov uni olib qo'ysa (E11000) — qayta urinadi.
+ */
 async function createDbGameSession(quiz, hostId) {
   const activeSessions = await GameSession.find({
     host: hostId,
@@ -682,15 +686,32 @@ function toJoinInfo(session, quiz, questionsCount) {
 }
 
 /** O'yinchilarni ball bo'yicha saralab, natijalar jadvalini tuzadi. */
-function buildResultsLeaderboard(players, getName) {
-  return [...players]
-    .sort((a, b) => b.score - a.score)
-    .map((p, i) => ({
-      rank: i + 1,
+/**
+ * Natijalar jadvali. Javoblar (answers) faqat hostga to'liq ko'rinadi; o'yinchi faqat
+ * o'z javoblarini oladi — boshqalarning qaysi variantni tanlagani maxfiy.
+ * Bir xil ball to'plaganlar bir xil o'rinni oladi (jonli o'yindagi kabi).
+ */
+function buildResultsLeaderboard(session, viewerId, getName) {
+  const viewer = viewerId ? String(viewerId) : "";
+  const hostId = session.host?._id || session.host;
+  const isHost = Boolean(viewer) && String(hostId || "") === viewer;
+  const sorted = [...(session.players || [])].sort(
+    (a, b) => (b.score || 0) - (a.score || 0),
+  );
+  let prevRank = 0;
+  return sorted.map((p, i) => {
+    const rank =
+      i > 0 && (sorted[i - 1].score || 0) === (p.score || 0) ? prevRank : i + 1;
+    prevRank = rank;
+    const playerUserId = p.userId?._id || p.userId;
+    const isMe = Boolean(playerUserId) && String(playerUserId) === viewer;
+    return {
+      rank,
       name: getName(p),
-      score: p.score,
-      answers: p.answers,
-    }));
+      score: p.score || 0,
+      ...(isHost || isMe ? { answers: p.answers || [] } : {}),
+    };
+  });
 }
 
 // PIN orqali sessiyaga qo'shilish (REST - dastlabki tekshiruv)
@@ -780,13 +801,17 @@ export async function getSessionResults(req, res) {
     if (dbOnline) {
       const session = await GameSession.findById(req.params.sessionId)
         .populate("quiz", "title")
-        .populate("players.userId", "firstName lastName");
+        .lean();
 
       if (!session || !canViewSessionResults(session, req.user?._id)) {
         return res.status(404).json({ error: SESSION_NOT_FOUND });
       }
 
-      const leaderboard = buildResultsLeaderboard(session.players, (p) => p.name);
+      const leaderboard = buildResultsLeaderboard(
+        session,
+        req.user?._id,
+        (p) => p.name,
+      );
 
       return res.json({
         leaderboard,
@@ -800,7 +825,7 @@ export async function getSessionResults(req, res) {
     }
     const memQuiz = memSession.quizSnapshot || findMemoryQuizById(memSession.quiz);
 
-    const leaderboard = buildResultsLeaderboard(memSession.players, (p) => {
+    const leaderboard = buildResultsLeaderboard(memSession, req.user?._id, (p) => {
       if (p.name) return p.name;
       const u = p.userId ? findMemoryUserById(p.userId) : null;
       return u ? `${u.firstName} ${u.lastName}`.trim() : "O'yinchi";
