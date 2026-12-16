@@ -157,7 +157,7 @@ function readSavedBackgroundId(backgrounds) {
 /** Hatify qahramoni bo'lsa doiraga qirqilmaydi — personaj butunligicha ko'rinadi. */
 const heroClass = (pic) => (parseAvatar(pic) ? "is-hero" : "");
 
-/** Bo'sh kutish zalida ko'rinadigan qahramonlar (Robotjon, markazda maskot Hatifyjon, Shoxvoy). */
+/** Bo'sh kutish zalida ko'rinadigan qahramonlar (Jasur, markazda maskot Hatifyjon, Temur). */
 const WAITING_HEROES = [3, 17, 1];
 /** Ketma-ket qo'shilgan o'yinchilar uchun "qo'shildi" ovozi shundan tez-tez chalinmaydi. */
 const JOIN_SOUND_MIN_GAP_MS = 180;
