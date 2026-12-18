@@ -944,9 +944,18 @@
 
 /* Javob ochilganda: noto'g'rilar so'nadi, to'g'ri javob ajralib turadi */
 .host-option-card.dimmed {
-  opacity: 0.6;
   filter: saturate(0.5);
   transform: scale(0.98);
+  /* Kartaga opacity berilsa ichidagi hamma narsa (javoblar soni ham) xiralashadi —
+     shuning uchun fon qoraytiriladi, xiralik esa faqat shakl, matn va belgiga beriladi */
+  background-image: linear-gradient(
+    rgba(15, 15, 15, 0.42),
+    rgba(15, 15, 15, 0.42)
+  );
+}
+
+.host-option-card.dimmed > :not(.option-answer-count) {
+  opacity: 0.6;
 }
 
 .host-option-card.correct-highlight {
@@ -1025,27 +1034,20 @@
   gap: 2px;
   flex-shrink: 0;
   height: 26px;
-  padding: 0 9px 0 6px;
-  border-radius: var(--radius-pill);
-  color: #ffffff;
-  font-size: 13px;
+  padding: 0 2px;
+  font-size: 14px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
+/* Fon emas, faqat rang: ko'tarilsa yashil, tushsa qizil */
 .rank-change-badge.is-up {
-  background: linear-gradient(180deg, #34d27b 0%, #1fa75c 100%);
-  box-shadow:
-    0 3px 10px rgba(31, 167, 92, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  color: #16a34a;
 }
 
 .rank-change-badge.is-down {
-  background: linear-gradient(180deg, #ff6b6b 0%, #e03a3a 100%);
-  box-shadow:
-    0 3px 10px rgba(224, 58, 58, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  color: #dc2626;
 }
 
 .leaderboard-row.top-1 {
@@ -1219,10 +1221,7 @@
   font-size: clamp(20px, 4vw, 30px);
   color: #ffffff;
   background: rgba(255, 255, 255, 0.2);
-  border: 3px solid #ffffff;
-  box-shadow:
-    0 0 0 4px var(--medal, transparent),
-    0 10px 24px rgba(6, 6, 20, 0.35);
+
   box-sizing: border-box;
 }
 
@@ -1280,7 +1279,7 @@
   align-items: flex-start;
   justify-content: center;
   padding-top: clamp(14px, 3vh, 26px);
-  border-radius: 18px 18px 0 0;
+  border-radius: 10px 10px 0 0;
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.24) 0%,
@@ -1295,7 +1294,7 @@
 
 .pillar-block.block-1 {
   z-index: 1;
-  height: clamp(140px, 24vh, 190px);
+  height: clamp(180px, 24vh, 190px);
   background: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.34) 0%,
@@ -1304,11 +1303,11 @@
 }
 
 .pillar-block.block-2 {
-  height: clamp(104px, 17vh, 140px);
+  height: clamp(130px, 17vh, 140px);
 }
 
 .pillar-block.block-3 {
-  height: clamp(80px, 13vh, 108px);
+  height: clamp(90px, 13vh, 108px);
 }
 
 /*
@@ -1567,23 +1566,12 @@
     podium-rays-idle 6s linear 2.8s infinite;
 }
 
-/* 1-o'rin ochilishini kutish: quyosh paydo bo'lib, sekin aylanib turadi */
+/* 1-o'rin ochilishini kutish ("?"): quyosh g'olib chiqqandagidek aylanib paydo bo'ladi
+   va e'lon qilinguncha aylanib turadi */
 .podium-winner-rays.is-waiting {
   top: calc(
     50% - 7px
   ); /* .pillar-mystery markazi (pastki 14px chekinish hisobga olingan) */
-  animation:
-    podium-rays-fade 0.6s ease-out both,
-    podium-rays-idle 6s linear infinite;
-}
-
-@keyframes podium-rays-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 @keyframes podium-rays-idle {
@@ -1636,13 +1624,8 @@
     animation: none;
   }
 
-  .podium-winner-rays {
-    animation: podium-rays-spin 2.8s cubic-bezier(0.12, 0.65, 0.25, 1) both;
-  }
-
-  .podium-winner-rays.is-waiting {
-    animation: podium-rays-fade 0.6s ease-out both;
-  }
+  /* Quyosh nurlari e'lonning asosiy qismi — bu rejimda ham (Windows'da animatsiyalar
+     o'chirilgan hostlarda) "?" paytida va g'olib chiqqanda aylanib turadi */
 }
 
 /* Qolgan ishtirokchilar kartasi */
@@ -2054,7 +2037,7 @@
 .host-drawer-body {
   flex: 1;
   overflow-y: auto;
-  padding: 18px 20px;
+  padding: 18px 10px;
   display: flex;
   flex-direction: column;
   gap: 22px;
@@ -2317,8 +2300,8 @@
   gap: 8px;
   border-radius: var(--radius-pill);
   border: 1px solid rgba(255, 74, 61, 0.4);
-  background: rgba(255, 74, 61, 0.12);
-  color: #ff8a80;
+  background: #ff4a3d;
+  color: var(--text-white);
   font-family: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -2329,9 +2312,8 @@
 }
 
 .drawer-end-btn:hover {
-  background: #ff4a3d;
+  background: rgb(243, 17, 1);
   border-color: #ff4a3d;
-  color: #ffffff;
 }
 
 .drawer-end-confirm {

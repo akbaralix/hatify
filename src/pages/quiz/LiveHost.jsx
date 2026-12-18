@@ -50,7 +50,10 @@ import quizBgLogic from "../../assets/images/quiz/quiz_bg_logic_1795793372533.jp
 import quizBgScience from "../../assets/images/quiz/quiz_bg_science_1795793372766.jpg";
 import quizBgWinter from "../../assets/images/quiz/quiz_bg_winter.svg";
 import Snowfall from "../../components/NewYear/Snowfall.jsx";
-import { NEW_YEAR_ACTIVE, getFestiveConfettiOptions } from "../../season/newYear.js";
+import {
+  NEW_YEAR_ACTIVE,
+  getFestiveConfettiOptions,
+} from "../../season/newYear.js";
 import hostnavlogo from "../../assets/images/logo/hatify_white_logo.png";
 import lobbyAudio from "../../assets/sounds/hatify-lobby-music.mp3";
 import lobbyAudio1 from "../../assets/sounds/hatify-lobby-music1.mp3";
@@ -99,7 +102,11 @@ const LEADERBOARD_ROW_STAGGER_SEC = 0.1;
 /** PIN kelguncha: 6 ta nuqta tepadan pastga silliq, bir tekis to'lqin bo'lib oqadi. */
 function PinLoadingDots() {
   return (
-    <span className="pin-loading-dots" role="status" aria-label="PIN kod yuklanmoqda">
+    <span
+      className="pin-loading-dots"
+      role="status"
+      aria-label="PIN kod yuklanmoqda"
+    >
       {Array.from({ length: 6 }, (_, i) => (
         <span key={i} style={{ "--dot-i": i }} aria-hidden="true">
           .
@@ -111,7 +118,8 @@ function PinLoadingDots() {
 
 // Ro'yxatda hamma o'yinchi bor: faqat birinchi qatorlar navbatma-navbat chiqadi, qolganlari birga
 const LEADERBOARD_STAGGER_MAX_ROWS = 10;
-const rowDelay = (idx) => Math.min(idx, LEADERBOARD_STAGGER_MAX_ROWS) * LEADERBOARD_ROW_STAGGER_SEC;
+const rowDelay = (idx) =>
+  Math.min(idx, LEADERBOARD_STAGGER_MAX_ROWS) * LEADERBOARD_ROW_STAGGER_SEC;
 
 /** Podium tartibi: 2-o'rin chapda, 1-o'rin markazda, 3-o'rin o'ngda. */
 const PODIUM_PILLARS = [
@@ -203,7 +211,9 @@ function PodiumPillar({ player, pillar, revealed, suspense = false }) {
   // 1-o'rin navbati kelgan payt (hali ochilmagan) — nur va quyosh oldindan yonadi
   const isLit = isWinner && (revealed || suspense);
   return (
-    <div className={`podium-pillar pillar-${place} ${revealed ? "is-revealed" : ""}`}>
+    <div
+      className={`podium-pillar pillar-${place} ${revealed ? "is-revealed" : ""}`}
+    >
       {/* 1-o'rin: tepadan tushadigan yorug'lik */}
       <AnimatePresence>
         {isLit && (
@@ -236,8 +246,12 @@ function PodiumPillar({ player, pillar, revealed, suspense = false }) {
                   : { type: "spring", stiffness: 260, damping: 17 }
               }
             >
-              {isWinner && <span className="podium-winner-rays" aria-hidden="true" />}
-              <div className={`pillar-avatar ${tone} ${heroClass(player.profilePic)}`}>
+              {isWinner && (
+                <span className="podium-winner-rays" aria-hidden="true" />
+              )}
+              <div
+                className={`pillar-avatar ${tone} ${heroClass(player.profilePic)}`}
+              >
                 {player.profilePic ? (
                   <img
                     src={avatarImageSrc(player.profilePic)}
@@ -265,7 +279,10 @@ function PodiumPillar({ player, pillar, revealed, suspense = false }) {
               transition={{ duration: 0.25, delay: blockDelay + 0.3 }}
             >
               {isLit && (
-                <span className="podium-winner-rays is-waiting" aria-hidden="true" />
+                <span
+                  className="podium-winner-rays is-waiting"
+                  aria-hidden="true"
+                />
               )}
               <span className="pillar-mystery" aria-hidden="true">
                 ?
@@ -279,7 +296,11 @@ function PodiumPillar({ player, pillar, revealed, suspense = false }) {
         className={`pillar-block block-${place}`}
         initial={{ y: "100%", opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: blockDelay, duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
+        transition={{
+          delay: blockDelay,
+          duration: 0.6,
+          ease: [0.2, 0.8, 0.2, 1],
+        }}
       >
         <span className="rank-num">{place}</span>
       </motion.div>
@@ -292,7 +313,10 @@ const TIMER_CIRCUMFERENCE = 2 * Math.PI * TIMER_RADIUS;
 
 /** Savol taymeri: qolgan vaqt halqa ko'rinishida — proyektorda uzoqdan ham sezilarli. */
 function QuestionTimer({ timeLeft, timeLimit }) {
-  const progress = Math.min(1, Math.max(0, timeLeft / Math.max(1, Number(timeLimit) || 1)));
+  const progress = Math.min(
+    1,
+    Math.max(0, timeLeft / Math.max(1, Number(timeLimit) || 1)),
+  );
   return (
     <div
       className={`countdown-circle-badge ${timeLeft <= URGENT_SECONDS ? "urgent" : ""}`}
@@ -333,7 +357,15 @@ const QUIZ_BACKGROUNDS = [
   { id: "default", label: "Klassik arena", src: backgroundImage },
   // Yangi yil mavsumida qo'shiladigan qishki fon (yorqinroq ko'rinishi uchun qoraytirish kamroq)
   ...(NEW_YEAR_ACTIVE
-    ? [{ id: "winter", label: "Qishki ertak ❄️", src: quizBgWinter, overlay: [0.18, 0.4], snow: true }]
+    ? [
+        {
+          id: "winter",
+          label: "Qishki ertak ❄️",
+          src: quizBgWinter,
+          overlay: [0.18, 0.4],
+          snow: true,
+        },
+      ]
     : []),
   { id: "math", label: "Matematika", src: quizBgMath },
   { id: "astronomy", label: "Kosmos", src: quizBgAstronomy },
@@ -805,7 +837,9 @@ function LiveHostScreen() {
         clearQuestionTimer();
         clearCountdownFallback();
         countdownFinishedRef.current = false;
-        beginCountdown(data.startsAt || Date.now() + RESUMED_COUNTDOWN_FALLBACK_MS);
+        beginCountdown(
+          data.startsAt || Date.now() + RESUMED_COUNTDOWN_FALLBACK_MS,
+        );
         setGameState("lobby");
       } else if (data.status === "question" && data.currentQuestion) {
         resetCountdown();
@@ -824,7 +858,9 @@ function LiveHostScreen() {
         setCurrentQuestion(data.currentQuestion);
         setCorrectIndex(data.correctIndex);
         setLeaderboard(data.leaderboard || []);
-        setOptionCounts(Array.isArray(data.optionCounts) ? data.optionCounts : []);
+        setOptionCounts(
+          Array.isArray(data.optionCounts) ? data.optionCounts : [],
+        );
       } else if (data.status === "ended") {
         resetCountdown();
         clearQuestionTimer();
@@ -841,7 +877,10 @@ function LiveHostScreen() {
       // Qayta ulangan (tabga qaytgan) o'yinchi uchun ovoz chalinmaydi; ko'p o'yinchi
       // bir vaqtda kirganda ovozlar ustma-ust tushib qolmasin
       const nowMs = Date.now();
-      if (player?.isNew !== false && nowMs - lastJoinSoundAtRef.current > JOIN_SOUND_MIN_GAP_MS) {
+      if (
+        player?.isNew !== false &&
+        nowMs - lastJoinSoundAtRef.current > JOIN_SOUND_MIN_GAP_MS
+      ) {
         lastJoinSoundAtRef.current = nowMs;
         sfx.playJoin();
       }
@@ -864,7 +903,9 @@ function LiveHostScreen() {
     newSocket.on("player:connection", ({ playerId, connected }) => {
       setPlayers((prev) =>
         prev.map((p) =>
-          getPlayerKey(p) === playerId ? { ...p, connected: Boolean(connected) } : p,
+          getPlayerKey(p) === playerId
+            ? { ...p, connected: Boolean(connected) }
+            : p,
         ),
       );
     });
@@ -935,7 +976,9 @@ function LiveHostScreen() {
       setCorrectIndex(data.correctIndex);
       // To'liq ro'yxat (allLeaderboard) — host ekranida hamma o'yinchi ko'rinadi
       setLeaderboard(data.allLeaderboard || data.leaderboard || []);
-      setOptionCounts(Array.isArray(data.optionCounts) ? data.optionCounts : []);
+      setOptionCounts(
+        Array.isArray(data.optionCounts) ? data.optionCounts : [],
+      );
     });
 
     newSocket.on("game:ended", (data) => {
@@ -1009,7 +1052,8 @@ function LiveHostScreen() {
       // Server rad etsa tugma "Boshlanmoqda..." holatida qotib qolmaydi
       setIsStarting(false);
       if (res?.msg) toast.error(res.msg);
-      if (res?.resync) socket.emit("host:join", { sessionId, token: getAuthToken() });
+      if (res?.resync)
+        socket.emit("host:join", { sessionId, token: getAuthToken() });
     });
   }, [isStarting, isCountingDown, players.length, socket, sessionId]);
 
@@ -1026,7 +1070,10 @@ function LiveHostScreen() {
       }
       countdownFallbackTimerRef.current = setTimeout(() => {
         if (countdownFinishedRef.current) {
-          socketRef.current?.emit("host:join", { sessionId, token: getAuthToken() });
+          socketRef.current?.emit("host:join", {
+            sessionId,
+            token: getAuthToken(),
+          });
         }
       }, COUNTDOWN_RESYNC_DELAY_MS);
     }
@@ -1052,7 +1099,8 @@ function LiveHostScreen() {
       if (res?.ok) return;
       setIsAdvancing(false);
       if (res?.msg) toast.error(res.msg);
-      if (res?.resync) socket.emit("host:join", { sessionId, token: getAuthToken() });
+      if (res?.resync)
+        socket.emit("host:join", { sessionId, token: getAuthToken() });
     });
   }, [isAdvancing, socket, sessionId]);
 
@@ -1209,21 +1257,26 @@ function LiveHostScreen() {
 
     activeSocket
       .timeout(LOCK_ACK_TIMEOUT_MS)
-      .emit("host:toggle-lock", { sessionId, locked: nextLocked }, (err, ack) => {
-        if (err || !ack?.ok) {
-          setIsRoomLocked(prevLocked);
-          toast.error(ack?.msg || "Xona holatini o'zgartirib bo'lmadi.");
-          return;
-        }
-        const confirmed = typeof ack.isLocked === "boolean" ? ack.isLocked : nextLocked;
-        setIsRoomLocked(confirmed);
-        toast.info(
-          confirmed
-            ? "Xona qulflandi — yangi o'yinchilar kira olmaydi"
-            : "Xona ochildi — yangi o'yinchilar qo'shila oladi",
-          { autoClose: 2200 },
-        );
-      });
+      .emit(
+        "host:toggle-lock",
+        { sessionId, locked: nextLocked },
+        (err, ack) => {
+          if (err || !ack?.ok) {
+            setIsRoomLocked(prevLocked);
+            toast.error(ack?.msg || "Xona holatini o'zgartirib bo'lmadi.");
+            return;
+          }
+          const confirmed =
+            typeof ack.isLocked === "boolean" ? ack.isLocked : nextLocked;
+          setIsRoomLocked(confirmed);
+          toast.info(
+            confirmed
+              ? "Xona qulflandi — yangi o'yinchilar kira olmaydi"
+              : "Xona ochildi — yangi o'yinchilar qo'shila oladi",
+            { autoClose: 2200 },
+          );
+        },
+      );
   }, [gameState, isRoomLocked, socket, sessionId]);
 
   const handleSelectBackground = useCallback(
@@ -1336,7 +1389,9 @@ function LiveHostScreen() {
 
   const currentUserId = useMemo(() => getCurrentUserId(), []);
   // Javoblar hisoblagichi uzilgan o'yinchilarni kutmaydi
-  const connectedPlayersCount = players.filter((p) => p.connected !== false).length;
+  const connectedPlayersCount = players.filter(
+    (p) => p.connected !== false,
+  ).length;
   const isCreator =
     isServerAuthorizedHost ||
     !creatorId ||
@@ -1350,9 +1405,15 @@ function LiveHostScreen() {
 
   if (sessionError) {
     return (
-      <div className="live-host-screen theme-light host-error-screen" style={screenBgStyle}>
+      <div
+        className="live-host-screen theme-light host-error-screen"
+        style={screenBgStyle}
+      >
         <div className="host-error-card" role="alert">
-          <span className="host-section-tile tone-red host-error-tile" aria-hidden="true">
+          <span
+            className="host-section-tile tone-red host-error-tile"
+            aria-hidden="true"
+          >
             <TriangleAlert size={22} strokeWidth={2.2} />
           </span>
           <h2>O'yin ochilmadi</h2>
@@ -1372,9 +1433,10 @@ function LiveHostScreen() {
   return (
     <div className="live-host-screen theme-light" style={screenBgStyle}>
       {/* Qishki fonda qor faqat kutish zali va yakuniy ekranda yog'adi — savol paytida chalg'itmaydi */}
-      {activeBackground.snow && (gameState === "lobby" || gameState === "ended") && (
-        <Snowfall tone="night" density={0.9} />
-      )}
+      {activeBackground.snow &&
+        (gameState === "lobby" || gameState === "ended") && (
+          <Snowfall tone="night" density={0.9} />
+        )}
       <header className="live-host-nav">
         <div className="host-nav-brand">
           <span className="host-brand-tile" aria-hidden="true">
@@ -1567,7 +1629,10 @@ function LiveHostScreen() {
             )}
           </AnimatePresence>
 
-          <section className="lobby-players-section" aria-label="Ishtirokchilar">
+          <section
+            className="lobby-players-section"
+            aria-label="Ishtirokchilar"
+          >
             <div className="lobby-players-header">
               <span className="host-section-tile tone-green" aria-hidden="true">
                 <Users size={18} strokeWidth={2.2} />
@@ -1588,7 +1653,11 @@ function LiveHostScreen() {
                   {/* Bo'sh "sahna": yarim shaffof qahramonlar o'yinchilarni kutib turadi */}
                   <div className="lobby-waiting-heroes" aria-hidden="true">
                     {WAITING_HEROES.map((hero) => (
-                      <img key={hero} src={avatarImageSrc(buildAvatarId({ hero }))} alt="" />
+                      <img
+                        key={hero}
+                        src={avatarImageSrc(buildAvatarId({ hero }))}
+                        alt=""
+                      />
                     ))}
                   </div>
                   <strong>
@@ -1596,7 +1665,11 @@ function LiveHostScreen() {
                     Ishtirokchilar ulanishi kutilmoqda...
                   </strong>
                   <span>
-                    PIN kod <b className="lobby-waiting-pin">{pin || <PinLoadingDots />}</b> yoki QR orqali kiring!
+                    PIN kod{" "}
+                    <b className="lobby-waiting-pin">
+                      {pin || <PinLoadingDots />}
+                    </b>{" "}
+                    yoki QR orqali kiring!
                   </span>
                 </div>
               )}
@@ -1685,7 +1758,10 @@ function LiveHostScreen() {
                   {isAdvancing ? "Yuklanmoqda..." : "Keyingi"}
                   {/* Avtomatik o'tish yoqilganda qolgan soniyalar tugma ichida ko'rinadi */}
                   {avtoNextResponse && !isAdvancing && (
-                    <span className="next-auto-count" aria-label={`${countdown} soniyadan so'ng`}>
+                    <span
+                      className="next-auto-count"
+                      aria-label={`${countdown} soniyadan so'ng`}
+                    >
                       {countdown}
                     </span>
                   )}
@@ -1715,11 +1791,17 @@ function LiveHostScreen() {
                         {optionCounts[idx] || 0}
                       </span>
                       {isCorrect ? (
-                        <span className="correct-badge" aria-label="To'g'ri javob">
+                        <span
+                          className="correct-badge"
+                          aria-label="To'g'ri javob"
+                        >
                           <Check size={18} strokeWidth={3} />
                         </span>
                       ) : (
-                        <span className="wrong-badge" aria-label="Noto'g'ri javob">
+                        <span
+                          className="wrong-badge"
+                          aria-label="Noto'g'ri javob"
+                        >
                           <X size={16} strokeWidth={3} />
                         </span>
                       )}
@@ -1729,7 +1811,11 @@ function LiveHostScreen() {
               </div>
 
               <div className="host-leaderboard-card">
-                <HostCardHeader icon={Trophy} tone="orange" title="Yetakchilar jadvali" />
+                <HostCardHeader
+                  icon={Trophy}
+                  tone="orange"
+                  title="Yetakchilar jadvali"
+                />
                 <div className="host-leaderboard-list">
                   {leaderboard.map((item, idx) => (
                     <motion.div
@@ -1742,7 +1828,9 @@ function LiveHostScreen() {
                       <span
                         className={`lb-rank ${RANK_MEDALS[(item.rank || idx + 1) - 1] ? "is-medal" : ""}`}
                       >
-                        {RANK_MEDALS[(item.rank || idx + 1) - 1] || item.rank || idx + 1}
+                        {RANK_MEDALS[(item.rank || idx + 1) - 1] ||
+                          item.rank ||
+                          idx + 1}
                       </span>
                       <div className="lb-player-cell">
                         {item.profilePic ? (
@@ -1834,7 +1922,11 @@ function LiveHostScreen() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5 }}
             >
-              <HostCardHeader icon={ListOrdered} tone="violet" title="Ishtirokchilar natijalari" />
+              <HostCardHeader
+                icon={ListOrdered}
+                tone="violet"
+                title="Ishtirokchilar natijalari"
+              />
               <div className="full-rankings-table">
                 {finalLeaderboard.slice(3).map((player, idx) => (
                   <div
@@ -2008,7 +2100,11 @@ function LiveHostScreen() {
                       >
                         <div className="drawer-toggle-info">
                           <span className="drawer-toggle-icon tone-blue">
-                            {hideTextOnPlayers ? <EyeOff size={17} strokeWidth={2.2} /> : <Eye size={17} strokeWidth={2.2} />}
+                            {hideTextOnPlayers ? (
+                              <EyeOff size={17} strokeWidth={2.2} />
+                            ) : (
+                              <Eye size={17} strokeWidth={2.2} />
+                            )}
                           </span>
                           <div className="drawer-toggle-text">
                             <strong>Matnni yashirish</strong>
@@ -2034,7 +2130,11 @@ function LiveHostScreen() {
                     >
                       <div className="drawer-toggle-info">
                         <span className="drawer-toggle-icon tone-violet">
-                          {isMuted ? <VolumeX size={17} strokeWidth={2.2} /> : <Volume2 size={17} strokeWidth={2.2} />}
+                          {isMuted ? (
+                            <VolumeX size={17} strokeWidth={2.2} />
+                          ) : (
+                            <Volume2 size={17} strokeWidth={2.2} />
+                          )}
                         </span>
                         <div className="drawer-toggle-text">
                           <strong>Musiqa va ovoz</strong>
@@ -2058,7 +2158,11 @@ function LiveHostScreen() {
                       >
                         <div className="drawer-toggle-info">
                           <span className="drawer-toggle-icon tone-red">
-                            {isRoomLocked ? <Lock size={17} strokeWidth={2.2} /> : <LockOpen size={17} strokeWidth={2.2} />}
+                            {isRoomLocked ? (
+                              <Lock size={17} strokeWidth={2.2} />
+                            ) : (
+                              <LockOpen size={17} strokeWidth={2.2} />
+                            )}
                           </span>
                           <div className="drawer-toggle-text">
                             <strong>Xonani qulflash</strong>
@@ -2084,7 +2188,11 @@ function LiveHostScreen() {
                     >
                       <div className="drawer-toggle-info">
                         <span className="drawer-toggle-icon tone-gray">
-                          {isFullscreen ? <Minimize size={17} strokeWidth={2.2} /> : <Maximize size={17} strokeWidth={2.2} />}
+                          {isFullscreen ? (
+                            <Minimize size={17} strokeWidth={2.2} />
+                          ) : (
+                            <Maximize size={17} strokeWidth={2.2} />
+                          )}
                         </span>
                         <div className="drawer-toggle-text">
                           <strong>To'liq ekran</strong>
@@ -2109,7 +2217,11 @@ function LiveHostScreen() {
                     >
                       <div className="drawer-toggle-info">
                         <span className="drawer-toggle-icon tone-green">
-                          {avtoNextResponse ? <Pause size={17} strokeWidth={2.2} /> : <Play size={17} strokeWidth={2.2} />}
+                          {avtoNextResponse ? (
+                            <Pause size={17} strokeWidth={2.2} />
+                          ) : (
+                            <Play size={17} strokeWidth={2.2} />
+                          )}
                         </span>
                         <div className="drawer-toggle-text">
                           <strong>Avtomatik o'tkazish</strong>

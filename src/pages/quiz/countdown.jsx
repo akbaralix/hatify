@@ -32,7 +32,8 @@ const BOX_COLORS = { 3: "#e21b3c", 2: "#1368ce", 1: "#d89e00" };
 
 export default function LiveCountdown({
   onComplete,
-  quizTitle = "Hatify Quiz",
+  // Berilmasa (host ekrani) "TAYYORLANING!" ustida mavzu ko'rsatilmaydi
+  quizTitle = null,
   startsAt = null,
   serverOffsetMs = 0,
   // O'yinchi ekrani: 3-2-1 raqamlari va ovozi yo'q — faqat "Tayyorlaning!" (vaqt hisobi o'zgarmaydi)
@@ -130,14 +131,6 @@ export default function LiveCountdown({
 
   return (
     <div className={`live-countdown-overlay${isLogo ? " logo-phase" : ""}`}>
-      <motion.div
-        className="countdown-brand-glow"
-        aria-hidden="true"
-        initial={false}
-        animate={{ opacity: isLogo ? 1 : 0, scale: isLogo ? 1.15 : 0.7 }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
-      />
-
       <div className="countdown-center-content">
         <motion.div
           className="countdown-badge-label"
@@ -205,8 +198,8 @@ export default function LiveCountdown({
                   alt="Hatify"
                   className="countdown-logo"
                   draggable={false}
-                  initial={{ scale: 0.4, opacity: 0 }}
-                  animate={{ scale: 1.15, opacity: 1 }}
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
                   transition={{
                     // Bir tekis, oxirigacha sezilarli kattalashish
                     scale: { duration: Math.max(0.4, logoMs / 1000), ease: [0.33, 0.1, 0.45, 1] },

@@ -28,7 +28,7 @@ import {
 } from "../config/constants.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
 import { resolveUserIdFromToken } from "../middleware/authMiddleware.js";
-import { sanitizeMediaUrl } from "../utils/safeUrl.js";
+import { normalizePlayerAvatar, randomHeroAvatar } from "../utils/playerAvatar.js";
 import { clampQuestionPoints, clampTimeLimitSec } from "../utils/quizRules.js";
 import { hasQuizSnapshot } from "../utils/quizSnapshot.js";
 
@@ -843,7 +843,8 @@ export function initSocketIO(io) {
           typeof name === "string"
             ? name.trim().slice(0, MAX_PLAYER_NAME_LENGTH)
             : "";
-        const sanitizedAvatarInput = sanitizeMediaUrl(profilePic, null);
+        // Faqat Hatify qahramoni qabul qilinadi (bo'sh yoki begona rasm — null)
+        const sanitizedAvatarInput = normalizePlayerAvatar(profilePic);
 
         try {
           await withSessionLock(sessionId, async () => {
@@ -954,7 +955,9 @@ export function initSocketIO(io) {
                 carriedFrom: carried ? carried.key : "",
                 name: playerName,
                 profilePic:
-                  sanitizedAvatarInput ?? carried?.player.profilePic ?? "",
+                  sanitizedAvatarInput ??
+                  normalizePlayerAvatar(carried?.player.profilePic) ??
+                  randomHeroAvatar(),
                 score: 0,
                 streak: 0,
                 connected: true,
@@ -979,6 +982,9 @@ export function initSocketIO(io) {
             player.lastSeenAt = new Date();
             if (sanitizedAvatarInput !== null) {
               player.profilePic = sanitizedAvatarInput;
+            } else if (!normalizePlayerAvatar(player.profilePic)) {
+              // Avval avatarsiz yoki begona rasm bilan qo'shilgan o'yinchi — qahramon beriladi
+              player.profilePic = randomHeroAvatar();
             }
             if (!isNewPlayer) {
               await persistSession(session);
@@ -1117,7 +1123,7 @@ export function initSocketIO(io) {
             const player = findPlayer(session.players, pId);
             if (!player) return;
 
-            const safePic = sanitizeMediaUrl(profilePic, null);
+            const safePic = normalizePlayerAvatar(profilePic);
             if (safePic === null) return;
 
             player.profilePic = safePic;

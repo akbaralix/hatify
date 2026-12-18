@@ -971,250 +971,172 @@
 .player-ended-view {
   flex: 1;
   display: flex;
-  align-items: center;
   justify-content: center;
-  padding: 20px 16px;
+  align-items: flex-start;
+  padding: 20px 16px calc(28px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
 .ended-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 24px;
-  padding: 32px 20px;
-  text-align: center;
+  width: 100%;
+  max-width: 480px;
+  margin: auto 0;
+  padding: 28px 20px 20px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  max-width: 460px;
-  width: 100%;
+  gap: 18px;
   box-sizing: border-box;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 28px;
   box-shadow: var(--player-card-shadow);
-}
-
-/* Kubok saytdagi rangli plitka ichida */
-.ended-trophy-icon {
-  width: 72px;
-  height: 72px;
-  border-radius: 20px;
-  background: var(--tile-orange);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 40px;
-  line-height: 1;
-  box-shadow: 0 10px 24px rgba(245, 146, 0, 0.3);
-}
-
-.ended-card h2 {
-  margin: 0;
-  font-size: clamp(20px, 5.5vw, 24px);
-  font-weight: 600;
   color: var(--text-primary);
 }
 
-.my-rank-banner {
-  padding: 18px 16px;
-  width: 100%;
+/* --- Yuqori qism: avatar, o'rin --- */
+.ended-hero {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 4px;
-  box-sizing: border-box;
 }
 
 .my-rank-avatar-wrapper {
   position: relative;
-  width: 68px;
-  height: 68px;
-  margin: 0 auto 6px;
+  width: 104px;
+  height: 104px;
+  margin-bottom: 8px;
 }
 
 .my-rank-avatar-img {
   width: 100%;
   height: 100%;
-  border-radius: var(--radius-full);
-  object-fit: cover;
-  border: 3px solid #fff;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+  object-fit: contain;
+  filter: drop-shadow(0 10px 16px rgba(6, 6, 20, 0.2));
 }
 
 .my-rank-crown {
   position: absolute;
-  top: -20px;
-  right: 18px;
-  font-size: 24px;
+  top: -18px;
+  left: 50%;
+  margin-left: -14px;
+  font-size: 28px;
+  line-height: 1;
   animation: player-bounce 1.5s infinite;
 }
 
-.rank-title {
-  font-size: var(--font-xs);
-  font-weight: 600;
-  color: #a16207;
-}
-
-.rank-highlight {
-  font-size: clamp(18px, 5vw, 22px);
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.final-points {
-  font-size: var(--font-sm);
+.ended-kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--text-muted);
 }
 
-/* ==================== XP REWARD CARD ==================== */
-.player-xp-reward-card {
-  width: 100%;
-  background: #ffffff;
-  border: 1px solid var(--border-color);
-  border-radius: 16px;
-  padding: 14px 16px;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  text-align: left;
-  box-shadow: var(--shadow-sm);
-  transition: all var(--transition-fast);
+.ended-title {
+  margin: 0;
+  font-size: clamp(24px, 7vw, 30px);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-primary);
 }
 
-.player-xp-reward-card.is-duplicate {
-  background: rgba(100, 116, 139, 0.06);
-  border-color: rgba(100, 116, 139, 0.2);
-  box-shadow: none;
-}
-
-.xp-reward-badge-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.xp-bubble-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: var(--primary);
-  color: #ffffff;
-  padding: 6px 14px;
-  border-radius: var(--radius-full);
-  font-weight: 600;
-  font-size: 15px;
-  box-shadow: 0 4px 12px rgba(var(--primary-rgb), 0.3);
-  flex-shrink: 0;
-}
-
-.player-xp-reward-card.is-duplicate .xp-bubble-pill {
-  background: var(--text-muted);
-  box-shadow: none;
-}
-
-.xp-lightning-icon {
+.ended-subtitle {
+  margin: 0;
   font-size: 14px;
-  color: #ffffff;
+  color: var(--text-muted);
 }
 
-.xp-bubble-amount {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.2px;
+/* --- Asosiy ko'rsatkichlar --- */
+.ended-stats {
+  margin: 0;
+  display: grid;
+  /* 2 yoki 3 ta ko'rsatkich — har doim teng kenglikda bir qatorda */
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
 }
 
-.xp-badge-info {
-  display: flex;
-  flex-direction: column;
+.ended-stat {
+  padding: 12px 8px;
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  text-align: center;
   min-width: 0;
 }
 
-.xp-badge-title {
-  font-size: 13px;
+.ended-stat dt {
+  font-size: 12px;
   font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.25;
+  color: var(--text-muted);
 }
 
-.xp-breakdown-details {
+.ended-stat dd {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.ended-stat dd small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ended-stat.is-xp {
+  background: rgba(var(--primary-rgb), 0.1);
+}
+
+.ended-stat.is-xp dd {
+  color: var(--primary);
+}
+
+/* --- XP tarkibi --- */
+.ended-xp-breakdown {
+  margin: -6px 0 0;
+  padding: 10px 14px;
+  list-style: none;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  background: var(--primary-light);
-  border-radius: 12px;
-  padding: 10px 12px;
-  border: 1px solid rgba(var(--primary-rgb), 0.12);
-  font-size: 12px;
-}
-
-.xp-breakdown-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  border-radius: 14px;
+  border: 1px dashed rgba(var(--primary-rgb), 0.3);
+  font-size: 13px;
   color: var(--text-secondary);
 }
 
-.xp-breakdown-name {
-  font-weight: 500;
+.ended-xp-breakdown li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.xp-breakdown-value {
-  font-weight: 600;
+.ended-xp-breakdown strong {
   color: var(--primary);
   font-variant-numeric: tabular-nums;
 }
 
-.xp-breakdown-row.rank-bonus-row {
-  padding-top: 6px;
-  border-top: 1px dashed rgba(var(--primary-rgb), 0.22);
-}
-
-.xp-breakdown-row.rank-bonus-row .bonus-val {
-  color: var(--primary-hover);
-}
-
-.xp-duplicate-notice {
+.ended-xp-note {
+  margin: -6px 0 0;
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  background: rgba(100, 116, 139, 0.08);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 12px;
-  color: var(--text-muted);
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  font-size: 13px;
   line-height: 1.4;
+  color: var(--text-muted);
 }
 
-.xp-shield-icon {
-  font-size: 14px;
-  color: var(--text-muted);
+.ended-xp-note svg {
   flex-shrink: 0;
   margin-top: 2px;
-}
-
-.top3-item-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  flex-shrink: 0;
-}
-
-.top3-xp-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: #b45309;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.25);
-  padding: 2px 7px;
-  border-radius: var(--radius-full);
-}
-
-.top3-xp-icon {
-  font-size: 9px;
-  color: #d97706;
 }
 
 /* Streak Flame Badge */
@@ -1247,277 +1169,332 @@
   }
 }
 
+/* --- Tablar --- */
 .ended-subtabs {
-  display: flex;
-  width: 100%;
-  background: var(--bg-muted);
-  padding: 4px;
-  border-radius: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 4px;
-  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--bg-muted);
 }
 
 .ended-tab-btn {
-  flex: 1;
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  padding: 8px 4px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  display: flex;
+  min-height: 44px;
+  padding: 8px 10px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  transition: all var(--transition-fast);
+  gap: 8px;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-muted);
   font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .ended-tab-btn.active {
-  background: var(--primary);
-  color: var(--text-white);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: 0 2px 8px rgba(6, 6, 20, 0.08);
 }
 
-.player-top3-list {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-align: left;
+.ended-tab-btn:focus-visible,
+.exit-game-btn:focus-visible {
+  outline: 3px solid rgba(var(--primary-rgb), 0.45);
+  outline-offset: 2px;
+}
+
+.ended-tab-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-danger);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
   box-sizing: border-box;
 }
 
-.player-top3-list h4 {
-  margin: 0 0 4px 0;
-  font-size: var(--font-sm);
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.top3-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-  color: var(--text-primary);
-  padding: 9px 14px;
-  border-radius: 12px;
-  font-size: var(--font-sm);
-  font-weight: 500;
-  gap: 10px;
-  font-variant-numeric: tabular-nums;
-}
-
-.top3-item.first {
-  background: var(--color-warning-bg);
-  border-color: var(--color-warning-border);
-}
-
-.top3-item.me-highlight {
-  border-color: var(--primary);
-  background: var(--primary-light);
-}
-
-.top3-item-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-}
-
-.top3-rank-icon {
-  font-size: 14px;
-  width: 22px;
-  flex-shrink: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.top3-player-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  object-fit: cover;
-  border: 1.5px solid var(--border-color);
-  flex-shrink: 0;
-}
-
-.top3-player-avatar-fallback {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  background: var(--primary);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-.top3-player-name {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 600;
-}
-
-.me-label {
-  color: var(--primary);
-  font-size: var(--font-xs);
-  font-weight: 600;
-}
-
-.player-review-list {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  text-align: left;
-  max-height: 240px;
-  overflow-y: auto;
-  padding-right: 4px;
-  box-sizing: border-box;
-}
-
-.player-review-list h4 {
-  margin: 0 0 4px 0;
-  font-size: var(--font-sm);
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.review-question-card {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 12px 14px;
+.ended-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.review-question-card.correct-border {
-  border-color: var(--color-success-border);
-  background: #f4fbf7;
-}
-
-.review-question-card.wrong-border {
-  border-color: var(--color-danger-border);
-  background: #fef7f7;
-}
-
-.review-q-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.review-q-num {
-  color: var(--primary);
-  font-size: var(--font-xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.review-q-title {
-  flex: 1;
-  font-size: var(--font-sm);
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.review-status-icon {
-  font-size: 15px;
-}
-
-.review-options {
+/* --- Reyting --- */
+.ended-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 2px;
 }
 
-.review-opt-item {
+.ended-row {
+  min-height: 56px;
+  padding: 8px 14px 8px 10px;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  font-size: var(--font-xs);
-  padding: 7px 12px;
-  border-radius: 8px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
+  gap: 10px;
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border: 1.5px solid transparent;
+  box-sizing: border-box;
 }
 
-.review-opt-item.opt-correct {
-  background: var(--color-success-bg);
-  border-color: var(--color-success-border);
-  color: var(--color-success-dark);
+/* Hamma qatorlar bir xil fonda; o'yinchining o'z qatori faqat chegara bilan ajraladi */
+.ended-row.is-me {
+  border-color: var(--primary);
+}
+
+.ended-row-rank {
+  width: 28px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.ended-row-avatar {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.ended-row-avatar.is-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.ended-row-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
   font-weight: 600;
 }
 
-.review-opt-item.opt-wrong {
-  background: var(--color-danger-bg);
-  border-color: var(--color-danger-border);
-  color: var(--color-danger-dark);
+.ended-row-name-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.badge-tag {
-  font-size: 10px;
+.ended-me-tag {
+  flex-shrink: 0;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  background: var(--color-success);
-  color: var(--text-white);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
 }
 
-.badge-tag.wrong {
-  background: var(--color-danger);
+.ended-row-score {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
 }
 
-.review-explanation {
-  font-size: var(--font-xs);
-  color: var(--text-secondary);
-  background: var(--bg-card);
+.ended-row-score strong {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.ended-row-xp {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.ended-rows-gap {
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 4px;
+  color: var(--text-light, var(--text-muted));
+}
+
+/* --- Javoblar tahlili --- */
+.ended-review-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ended-review-item {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 16px;
+  background: var(--bg-subtle);
+  border-left: 4px solid var(--color-danger);
+}
+
+.ended-review-item.is-correct {
+  border-left-color: var(--color-success);
+}
+
+.ended-review-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ended-review-num {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
   border: 1px solid var(--border-color);
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  line-height: 1.4;
+  box-sizing: border-box;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.ended-review-question {
+  flex: 1;
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ended-review-icon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  font-size: 18px;
+  color: var(--color-danger);
+}
+
+.ended-review-item.is-correct .ended-review-icon {
+  color: var(--color-success);
+}
+
+.ended-review-answers {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ended-review-answers > div {
+  padding-left: 36px; /* savol matni bilan bir chiziqda */
+}
+
+.ended-review-answers dt {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ended-review-answers dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ended-review-answers .is-correct dd {
+  color: var(--color-success-dark, var(--color-success));
+}
+
+.ended-review-answers .is-wrong dd {
+  color: var(--color-danger-dark, var(--color-danger));
+}
+
+.ended-review-explanation {
+  margin: 0;
+  padding-left: 36px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
 }
 
 .no-review-text {
-  font-size: var(--font-xs);
-  color: var(--text-light);
-  font-style: italic;
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* --- Tugmalar --- */
+.ended-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 2px;
 }
 
 .exit-game-btn {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: var(--primary);
-  color: var(--text-white);
   border: 1.5px solid var(--primary);
-  padding: 13px 24px;
   border-radius: var(--radius-pill);
-  font-size: var(--font-base);
+  background: var(--primary);
+  color: var(--text-white, #ffffff);
+  font-family: inherit;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  width: 100%;
-  margin-top: 6px;
-  transition: all var(--transition-fast);
-  font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease;
 }
 
-.exit-game-btn:hover {
-  background: var(--primary-hover);
+.exit-game-btn:active {
+  transform: scale(0.98);
+}
+
+.exit-game-btn.is-secondary {
+  background: transparent;
+  border-color: var(--border-color);
+  color: var(--text-secondary);
 }
 
 /* Keyframe animations */
@@ -1536,7 +1513,19 @@
 /* Mobile responsive */
 @media (max-width: 560px) {
   .player-ended-view {
-    padding: 10px;
+    padding: 10px 10px calc(20px + env(safe-area-inset-bottom));
+  }
+  .ended-card {
+    padding: 24px 14px 16px;
+    border-radius: 24px;
+    gap: 16px;
+  }
+  .ended-tab-btn {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .ended-row {
+    padding: 8px 12px 8px 8px;
   }
   .player-top-header {
     padding: 8px 12px;
@@ -1627,19 +1616,6 @@
   border-radius: 0;
   object-fit: contain;
   filter: drop-shadow(0 14px 22px rgba(6, 6, 20, 0.35));
-}
-
-.my-rank-avatar-wrapper {
-  width: 104px;
-  height: 104px;
-}
-
-.my-rank-avatar-img {
-  border: none;
-  border-radius: 0;
-  object-fit: contain;
-  box-shadow: none;
-  filter: drop-shadow(0 10px 16px rgba(6, 6, 20, 0.2));
 }
 
 /* Katta avatar va "Avatarni o'zgartirish" — ikkalasi ham studiyani ochadi */
