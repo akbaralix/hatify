@@ -1962,6 +1962,31 @@ export async function endGameByHost(sessionId, userId, targetSocket = null) {
   });
 }
 
+/**
+ * Admin panel uchun: o'yinni egasidan qat'i nazar yakunlaydi (ichki admin API orqali).
+ * O'yinchilar oddiy yakunlangandagi kabi natijalar ekranini ko'radi.
+ */
+export async function endGameByAdmin(sessionId) {
+  if (!sessionId) {
+    return { ok: false, status: 400, msg: "Sessiya identifikatori topilmadi" };
+  }
+  return withSessionLock(sessionId, async () => {
+    const session = await loadSessionRaw(sessionId);
+    if (!session) {
+      return { ok: false, status: 404, msg: "O'yin sessiyasi topilmadi" };
+    }
+    if (session.status === "ended") {
+      clearSessionTimers(sessionId);
+      return { ok: true, alreadyEnded: true };
+    }
+    const endedPayload = await endGameLocked(activeIo, sessionId);
+    if (!endedPayload) {
+      return { ok: false, status: 500, msg: "O'yinni yakunlab bo'lmadi" };
+    }
+    return { ok: true, alreadyEnded: false };
+  });
+}
+
 // ===================== KEYINGI O'YIN =====================
 // Host o'yin tugagach yangi viktorina boshlasa, oldingi o'yindagilar unga o'tadi.
 

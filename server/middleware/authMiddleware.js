@@ -70,6 +70,14 @@ export const authMiddleware = async (req, res, next) => {
       });
     }
 
+    if (user.isBanned === true) {
+      return res.status(401).json({
+        success: false,
+        code: "ACCOUNT_BANNED",
+        message: "Hisobingiz administrator tomonidan bloklangan.",
+      });
+    }
+
     req.user = user;
     req.authToken = token;
     req.authTokenSource = source;
@@ -89,7 +97,8 @@ export const optionalAuthMiddleware = async (req, res, next) => {
     if (token) {
       const decoded = verifyAuthToken(token);
       const user = decoded ? await resolveUserFromToken(decoded) : null;
-      if (user) {
+      // Bloklangan foydalanuvchi mehmon sifatida davom etadi
+      if (user && user.isBanned !== true) {
         req.user = user;
         req.authToken = token;
         req.authTokenSource = source;
@@ -112,13 +121,14 @@ async function resolveUserIdLean(decoded) {
   }
   let found = null;
   if (decoded?.userId && isValidObjectId(String(decoded.userId))) {
-    found = await User.findById(decoded.userId).select("_id").lean();
+    found = await User.findById(decoded.userId).select("_id isBanned").lean();
   }
   if (!found && decoded?.telegramId) {
     found = await User.findOne({ telegramId: String(decoded.telegramId) })
-      .select("_id")
+      .select("_id isBanned")
       .lean();
   }
+  if (found?.isBanned === true) return null;
   return found?._id ? String(found._id) : null;
 }
 

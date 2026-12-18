@@ -137,6 +137,15 @@ function isLoginSecretValid(session, secret) {
   return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
+/** Admin panel bloklagan hisobga token berilmaydi. */
+function sendBanned(res) {
+  return res.status(403).json({
+    success: false,
+    code: "ACCOUNT_BANNED",
+    message: "Hisobingiz administrator tomonidan bloklangan.",
+  });
+}
+
 function sendAlreadyRegistered(res) {
   return res.status(409).json({ success: false, message: ALREADY_REGISTERED_MSG });
 }
@@ -278,6 +287,7 @@ export const checkTelegramSession = async (req, res) => {
         session.isClaimed = true;
       }
 
+      if (user.isBanned === true) return sendBanned(res);
       const login = await issueLoginForUser(req, res, user);
       return res.json({
         success: true,
@@ -328,6 +338,7 @@ export const loginWithTelegramWebApp = async (req, res) => {
       : findMemoryUserByTelegramId(telegramId);
 
     if (user) {
+      if (user.isBanned === true) return sendBanned(res);
       const login = await issueLoginForUser(req, res, user);
       return res.json({ success: true, isNewUser: false, ...login });
     }
@@ -594,6 +605,7 @@ export const loginWithGoogle = async (req, res) => {
       : findMemoryUserByGoogleId(google.googleId);
 
     if (user) {
+      if (user.isBanned === true) return sendBanned(res);
       const login = await issueLoginForUser(req, res, user);
       return res.json({ success: true, isNewUser: false, ...login });
     }
