@@ -77,6 +77,20 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Admin panel tomonidan bloklash: bloklangan hisob bilan hech qanday API ishlamaydi
+    isBanned: {
+      type: Boolean,
+      default: false,
+    },
+    bannedReason: {
+      type: String,
+      default: "",
+      maxlength: 200,
+    },
+    bannedAt: {
+      type: Date,
+      default: null,
+    },
     // Saytdagi 🔔 bildirishnomalar: shu vaqtgacha joylanganlari o'qilgan hisoblanadi
     notificationsSeenAt: {
       type: Date,

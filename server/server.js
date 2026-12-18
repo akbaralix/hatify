@@ -17,6 +17,7 @@ import quizRoutes, { AI_QUIZ_GENERATE_PATH } from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import slideRoutes from "./routes/slideRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
+import internalAdminRoutes from "./routes/internalAdminRoutes.js";
 import {
   flushAllLiveSessions,
   initSocketIO,
@@ -135,6 +136,8 @@ app.use("/api/quiz", quizRoutes);
 app.use("/api/slides", slideRoutes);
 app.use("/api/ratings", ratingRoutes);
 app.use("/api/notifications", notificationRoutes);
+// Admin panel serveri uchun ichki API (INTERNAL_ADMIN_KEY bo'lmasa o'chiq)
+app.use("/api/internal/admin", internalAdminRoutes);
 
 app.get("/api/health", (req, res) => {
   res.json({
