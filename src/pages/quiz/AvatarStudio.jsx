@@ -14,7 +14,7 @@ import {
 } from "./hatifyAvatar.js";
 import "./AvatarStudio.css";
 
-const SLOT_EMOJI = { head: "🧢", face: "🕶️", neck: "🎀" };
+const SLOT_EMOJI = { head: "🧢", face: "🕶️", outfit: "👕" };
 const TABS = [
   { key: "hero", title: "Qahramon", emoji: "🙂" },
   ...ACCESSORY_SLOTS.map((slot) => ({ key: slot.key, title: slot.title, emoji: SLOT_EMOJI[slot.key] })),

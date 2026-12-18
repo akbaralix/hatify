@@ -29,9 +29,10 @@ const userSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    // Familiya ixtiyoriy
     lastName: {
       type: String,
-      required: true,
+      default: "",
       trim: true,
     },
     profilePic: {
