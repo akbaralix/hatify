@@ -724,7 +724,7 @@ function Profil() {
   // Boshqa foydalanuvchi profili: yuklanmaguncha yoki topilmasa soxta ma'lumot ko'rsatmaymiz
   if (!isMe && !u) {
     if (isOtherProfileLoading) {
-      return <PageLoader />;
+      return <PageLoader variant="profile" />;
     }
 
     const notFound = !otherProfileError || otherProfileError.status === 404;
@@ -1367,9 +1367,31 @@ function Profil() {
                 <IoArrowBack />
               </button>
               <h3>Profilni tahrirlash</h3>
+              <button
+                type="submit"
+                form="edit-profile-form"
+                className="edit-save-icon-btn"
+                title="Saqlash"
+                aria-label="Saqlash"
+                disabled={
+                  updateProfileMutation.isPending ||
+                  usernameStatus.available === false ||
+                  usernameStatus.loading
+                }
+              >
+                {updateProfileMutation.isPending ? (
+                  <span className="edit-save-spinner" />
+                ) : (
+                  <IoCheckmark />
+                )}
+              </button>
             </div>
 
-            <form onSubmit={handleSaveProfile} className="edit-profile-form">
+            <form
+              id="edit-profile-form"
+              onSubmit={handleSaveProfile}
+              className="edit-profile-form"
+            >
               <div className="edit-avatar-section">
                 <div
                   className="profil-set-img"
@@ -1408,13 +1430,12 @@ function Profil() {
                   required
                 />
 
-                <label>Familiya</label>
+                <label>Familiya (ixtiyoriy)</label>
                 <input
                   type="text"
                   value={editLastName}
                   onChange={(e) => setEditLastName(e.target.value)}
                   placeholder="Familiyangizni kiriting..."
-                  required
                 />
               </div>
 
@@ -1472,29 +1493,6 @@ function Profil() {
                 />
               </div>
 
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="cancel-btn"
-                  onClick={() => setIsEditModalOpen(false)}
-                >
-                  Bekor qilish
-                </button>
-                <button
-                  type="submit"
-                  className="save-btn"
-                  disabled={
-                    updateProfileMutation.isPending ||
-                    usernameStatus.available === false ||
-                    usernameStatus.loading
-                  }
-                >
-                  <IoCheckmark />{" "}
-                  {updateProfileMutation.isPending
-                    ? "Saqlanmoqda..."
-                    : "Saqlash"}
-                </button>
-              </div>
             </form>
           </div>
         </ModalOverlay>

@@ -275,6 +275,9 @@ function heroParts(i) {
       // Ko'zoynaklar ko'zlar ustiga tushishi uchun (ko'zlar o'ngroq va pastroqda)
       faceShift: "translate(52 36)",
       lensEyes: mascotLensEyes,
+      // Maskot ko'zlari tananing pastida — kiyim kiyganda yuz (ko'z va ko'zoynak) biroz
+      // ko'tariladi, aks holda kiyimga joy qolmaydi
+      outfitFaceLift: -22,
     };
   }
   const girl = GIRLS[i];
@@ -439,67 +442,176 @@ const FACE_ITEMS = {
   },
 };
 
-/** Bo'yin bezaklari (og'iz ostida, y≈392). Har biri ostida tanaga tushgan yumshoq soya bor. */
-const neckShadow = (rx, y = 400) =>
-  `<ellipse cx="256" cy="${y}" rx="${rx}" ry="12" fill="#1d1d2b" opacity=".14"/>`;
+/**
+ * Kiyimlar: tananing pastki qismiga (og'iz ostidan) kiyiladi va tana shakli bo'yicha
+ * qirqiladi (clipPath) — har qanday qahramon shaklida chetdan chiqmaydi.
+ * Yoqa chizig'i: yonlarda `top`, o'rtada (og'iz ostida) `dip` balandlikda.
+ */
+const collarCurve = (top, dip) =>
+  `M-10 ${top}C150 ${top + 10} 180 ${dip} 256 ${dip}C332 ${dip} 362 ${top + 10} 522 ${top}`;
+const collarArea = (top, dip, fill) =>
+  `<path d="${collarCurve(top, dip)}V540H-10Z" fill="${fill}"/>`;
+/** Yoqa ostidagi yumshoq soya — kiyim tanaga "kiyilgan" ko'rinadi. */
+const collarShade = (top, dip) =>
+  `<path d="${collarCurve(top + 6, dip + 6)}" stroke="#1d1d2b" stroke-width="10" fill="none" opacity=".12"/>`;
+const collarTrim = (top, dip, color, width = 9) =>
+  `<path d="${collarCurve(top, dip)}" stroke="${color}" stroke-width="${width}" fill="none" stroke-linecap="round"/>`;
+/** Kiyim pastidagi tus (tana pastidagi soya o'rnini bosadi). */
+const hemShade = `<rect x="-10" y="414" width="532" height="120" fill="#1d1d2b" opacity=".12"/>`;
 
-const NECK_ITEMS = {
-  bowtie: {
-    label: "Kapalak bo'yinbog'",
-    svg: `${neckShadow(70, 412)}
-      <g transform="translate(256 396)">
-        <path d="M-12 0-66-32Q-80 0-66 32Z" fill="#ff5a5f" stroke="#c9363c" stroke-width="5" stroke-linejoin="round"/>
-        <path d="M12 0 66-32Q80 0 66 32Z" fill="#ff5a5f" stroke="#c9363c" stroke-width="5" stroke-linejoin="round"/>
-        <path d="M-24-6-54-18M-24 6-54 18M24-6 54-18M24 6 54 18" stroke="#c9363c" stroke-width="5" stroke-linecap="round" opacity=".7"/>
-        <path d="M-58-18q4-8 12-8" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55" fill="none"/>
-        <rect x="-16" y="-17" width="32" height="34" rx="9" fill="#e0454b" stroke="#c9363c" stroke-width="5"/>
-      </g>`,
+/** Ikat (atlas/adras) naqshi: zigzag chetli vertikal bo'laklar. */
+function ikatBands(colors, width = 40) {
+  let out = "";
+  for (let i = 0, x = -20; x < 532; i += 1, x += width) {
+    let d = `M${x} 330`;
+    for (let y = 330; y <= 520; y += 16) d += `L${x + (((y - 330) / 16) % 2 ? 9 : 0)} ${y}`;
+    for (let y = 520; y >= 330; y -= 16) {
+      d += `L${x + width * 0.55 + (((y - 330) / 16) % 2 ? 9 : 0)} ${y}`;
+    }
+    out += `<path d="${d}Z" fill="${colors[i % colors.length]}"/>`;
+  }
+  return out;
+}
+
+const OUTFIT_ITEMS = {
+  tshirt: {
+    label: "Futbolka",
+    svg: `${collarArea(330, 392, "#ff5a5f")}${hemShade}${collarShade(330, 392)}
+      ${collarTrim(330, 392, "#ffffff", 10)}
+      <path d="M334 392l7 14 15 2-11 10 3 15-14-7-14 7 3-15-11-10 15-2z" fill="#ffffff"/>`,
   },
-  scarf: {
-    label: "Sharf",
-    svg: `${neckShadow(124, 392)}
-      <path d="M134 372Q256 420 378 372L384 408Q256 458 128 408Z" fill="#ff5a5f"/>
-      <path d="M131 394Q256 442 381 394L384 408Q256 458 128 408Z" fill="#e0454b"/>
-      <path d="M170 390l8 24M214 402l6 24M258 406v24M302 402l-6 24M346 390l-8 24" stroke="#ffd23f" stroke-width="7" stroke-linecap="round"/>
-      <path d="M296 412l24 64h-38l-12-58z" fill="#ff5a5f"/>
-      <path d="M296 412l24 64h-14l-16-58z" fill="#e0454b"/>
-      <path d="M284 478v12M296 478v14M308 478v12M318 476v10" stroke="#ffd23f" stroke-width="6" stroke-linecap="round"/>
-      <path d="M150 380Q200 398 236 402" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".3" fill="none"/>`,
+  sport: {
+    label: "Sport kostyum",
+    svg: `${collarArea(330, 388, "#3d6bff")}${hemShade}${collarShade(330, 388)}
+      ${collarTrim(330, 388, "#ffffff", 8)}
+      <path d="M256 392V540" stroke="#ffffff" stroke-width="5"/>
+      <rect x="249" y="394" width="14" height="20" rx="4" fill="#ffd23f"/>
+      <path d="M150 348V540M166 350V540M346 350V540M362 348V540" stroke="#ffffff" stroke-width="7"/>`,
   },
-  necklace: {
-    label: "Marjon",
+  suit: {
+    label: "Kostyum",
+    svg: `${collarArea(330, 380, "#2b2f4a")}${hemShade}
+      <path d="M214 376 256 452 298 376Z" fill="#ffffff"/>
+      <path d="M214 376 238 420 222 430 196 384ZM298 376 274 420 290 430 316 384Z" fill="#1d2036"/>
+      <path d="M248 386h16l6 42-14 12-14-12z" fill="#e0454b"/>
+      <rect x="248" y="380" width="16" height="10" rx="3" fill="#c9363c"/>
+      <rect x="318" y="404" width="34" height="8" rx="3" fill="#ffffff" opacity=".85"/>`,
+  },
+  football: {
+    label: "Futbol formasi",
+    svg: `${collarArea(334, 384, "#ffffff")}
+      <path d="M118 330V540M394 330V540" stroke="#1e7bff" stroke-width="22"/>
+      ${hemShade}${collarShade(334, 384)}${collarTrim(334, 384, "#1e7bff", 9)}
+      <text x="256" y="414" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="28" fill="#1e7bff">10</text>`,
+  },
+  chopon: {
+    label: "Chopon",
+    svg: `<g>${ikatBands(["#1f6f8b", "#2e9e6a", "#c93b3b", "#f2b632"], 26)}</g>
+      ${hemShade}${collarShade(330, 392)}
+      ${collarTrim(330, 392, "#f2b632", 12)}
+      <path d="M256 392V540" stroke="#f2b632" stroke-width="10"/>
+      <path d="M256 392V540" stroke="#8a2a2a" stroke-width="3"/>`,
+    // Naqsh to'rtburchak bo'lib chiziladi — yoqadan yuqorisi alohida qirqiladi
+    collarClip: [330, 392],
+  },
+  spider: {
+    label: "O'rgimchak libosi",
+    // To'liq kiyiladi: butun tana (boshi bilan) libos ostida, ko'z va og'iz niqob ustida
+    full: true,
     svg: (() => {
-      const beads = Array.from({ length: 9 }, (_, k) => {
-        const t = (k - 4) / 4;
-        const x = 256 + t * 96;
-        const y = 388 + (1 - t * t) * 20;
-        if (k === 4) return "";
-        const fill = ["#ff5ac4", "#ffffff", "#3ac9ff"][k % 3];
-        return `<circle cx="${x}" cy="${y}" r="10" fill="${fill}" stroke="#1d1d2b" stroke-opacity=".35" stroke-width="3"/><circle cx="${x - 3}" cy="${y - 3}" r="3" fill="#fff" opacity=".8"/>`;
-      }).join("");
-      return `${neckShadow(100, 404)}
-        <path d="M160 388Q256 432 352 388" stroke="#e0a800" stroke-width="5" fill="none"/>
-        ${beads}
-        <g transform="translate(256 424)">
-          <path d="M0 22C-20 6-28-4-28-14a14 14 0 0 1 28-6 14 14 0 0 1 28 6C28-4 20 6 0 22z" fill="#ff4f9a" stroke="#c2185b" stroke-width="4"/>
-          <circle cx="-10" cy="-12" r="4" fill="#fff" opacity=".8"/>
-          <circle cy="-22" r="6" fill="#ffd23f" stroke="#e0a800" stroke-width="3"/>
+      const cx = 256;
+      const cy = 262;
+      const n = 14;
+      const pts = (rad) =>
+        Array.from({ length: n }, (_, k) => {
+          const a = (k / n) * Math.PI * 2;
+          return [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad];
+        });
+      const rays = pts(330)
+        .map(([x, y]) => `M${cx} ${cy}L${x.toFixed(0)} ${y.toFixed(0)}`)
+        .join("");
+      // Halqalar: nurlar orasida markazga biroz egilgan yoylar — haqiqiy to'rdek
+      const rings = [46, 92, 140, 190, 240]
+        .map((rad) => {
+          const p = pts(rad);
+          return p
+            .map(([x, y], k) => {
+              const [nx, ny] = p[(k + 1) % n];
+              const a = ((k + 0.5) / n) * Math.PI * 2;
+              const qx = cx + Math.cos(a) * rad * 0.86;
+              const qy = cy + Math.sin(a) * rad * 0.86;
+              return `M${x.toFixed(0)} ${y.toFixed(0)}Q${qx.toFixed(0)} ${qy.toFixed(0)} ${nx.toFixed(0)} ${ny.toFixed(0)}`;
+            })
+            .join("");
+        })
+        .join("");
+      return `<rect x="-10" y="-10" width="532" height="560" fill="#e0262f"/>
+        <path d="M-10 360Q70 330 130 372 150 420 140 540H-10ZM522 360Q442 330 382 372 362 420 372 540H522Z" fill="#2457d6"/>
+        <path d="${rays}${rings}" stroke="#1d1d2b" stroke-width="3" fill="none" opacity=".55"/>
+        <g transform="translate(256 404)">
+          <ellipse rx="10" ry="13" fill="#1d1d2b"/><circle cy="-14" r="7" fill="#1d1d2b"/>
+          <path d="M-6-6-22-18-26-30M6-6 22-18 26-30M-8 0-26-2-34-10M8 0 26-2 34-10M-8 4-24 14-28 26M8 4 24 14 28 26M-6 8-16 22-16 34M6 8 16 22 16 34" stroke="#1d1d2b" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
         </g>`;
     })(),
+  },
+  puffer: {
+    label: "Qishki kurtka",
+    svg: `${collarArea(330, 386, "#ff8a3d")}
+      <path d="M-10 402Q256 430 522 402M-10 426Q256 454 522 426" stroke="#e0682a" stroke-width="6" fill="none"/>
+      ${hemShade}
+      <path d="M256 392V540" stroke="#c9561f" stroke-width="5"/>
+      ${collarTrim(330, 386, "#ffffff", 22)}
+      <path d="${collarCurve(338, 380)}" stroke="#e9ecf5" stroke-width="5" fill="none" stroke-dasharray="2 14" stroke-linecap="round"/>`,
+  },
+  hero: {
+    label: "Qahramon libosi",
+    // To'liq kiyiladi: ko'k libos, ko'z atrofida niqob, belbog' va ko'krak nishoni
+    full: true,
+    // Ko'z niqobi yuz bilan birga siljiydi (maskotda ko'zlar boshqa joyda)
+    mask: `<path d="M150 236Q150 222 168 220H344Q362 222 362 236V286Q362 304 340 302 300 296 256 304 212 296 172 302 150 304 150 286Z" fill="#e0262f"/>`,
+    svg: `<rect x="-10" y="-10" width="532" height="560" fill="#2f6fff"/>
+      <path d="M-10 120Q256 60 522 120V150Q256 96-10 150Z" fill="#ffffff" opacity=".08"/>
+      <path d="M-10 418Q256 452 522 418V442Q256 476-10 442Z" fill="#ffd23f"/>
+      <rect x="240" y="426" width="32" height="26" rx="6" fill="#e0a800"/>
+      <path d="M256 362 282 376 273 398H239L230 376Z" fill="#ffd23f" stroke="#e0262f" stroke-width="5" stroke-linejoin="round"/>
+      <text x="256" y="393" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="20" fill="#e0262f">H</text>`,
+  },
+  doctor: {
+    label: "Shifokor xalati",
+    svg: `${collarArea(330, 386, "#f4f7ff")}${hemShade}${collarShade(330, 386)}
+      <path d="M220 384 256 430 292 384" stroke="#c9d2ea" stroke-width="7" fill="none" stroke-linejoin="round"/>
+      <path d="M256 430V540" stroke="#c9d2ea" stroke-width="5"/>
+      <rect x="318" y="398" width="40" height="30" rx="6" fill="#e6ebf8"/>
+      <rect x="328" y="386" width="6" height="22" rx="3" fill="#3d6bff"/>
+      <path d="M176 376Q178 414 204 418" stroke="#6b7186" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <circle cx="210" cy="418" r="10" fill="#9aa1b8" stroke="#6b7186" stroke-width="4"/>`,
+  },
+  school: {
+    label: "Maktab formasi",
+    svg: `${collarArea(330, 388, "#ffffff")}
+      <path d="M-10 338C150 348 196 440 256 470 316 440 362 348 522 338V540H-10Z" fill="#23315f"/>
+      ${hemShade}${collarShade(330, 388)}
+      <path d="M222 384 246 406 256 392 266 406 290 384" stroke="#d6dbea" stroke-width="5" fill="none" stroke-linejoin="round"/>
+      <path d="M256 400 236 390v20zM256 400l20-10v20z" fill="#e0454b"/><circle cx="256" cy="400" r="6" fill="#c9363c"/>
+      <circle cx="330" cy="418" r="9" fill="#ffd23f" stroke="#e0a800" stroke-width="3"/>`,
   },
 };
 
 export const ACCESSORY_SLOTS = [
   { key: "head", title: "Bosh kiyim", items: HEAD_ITEMS },
   { key: "face", title: "Ko'zoynak", items: FACE_ITEMS },
-  { key: "neck", title: "Bo'yinga", items: NECK_ITEMS },
+  { key: "outfit", title: "Kiyim", items: OUTFIT_ITEMS },
 ];
 
 // ==================== Retsept (descriptor) ====================
 const isValid = (items, key) =>
   Boolean(key && key !== NONE && Object.hasOwn(items, key));
 
-/** "/hatify-avatar/2/cap.glasses.-" -> { hero: 2, head: "cap", face: "glasses", neck: null }; boshqa matn -> null. */
+/**
+ * "/hatify-avatar/2/cap.glasses.suit" -> { hero: 2, head: "cap", face: "glasses", outfit: "suit" };
+ * boshqa matn -> null. Uchinchi o'rindagi eski bo'yin bezaklari (bowtie, scarf...) endi
+ * yo'q — ular shunchaki e'tiborsiz qoldiriladi.
+ */
 export function parseAvatar(src) {
   if (typeof src !== "string") return null;
   // Avvalgi versiyadagi statik fayl (/assets/hatify-avatar-03-xxxx.svg) — o'sha qahramon
@@ -507,26 +619,26 @@ export function parseAvatar(src) {
   if (legacy) {
     const hero = Number(legacy[1]);
     return hero >= 1 && hero <= HERO_COUNT
-      ? { hero, head: null, face: null, neck: null }
+      ? { hero, head: null, face: null, outfit: null }
       : null;
   }
   if (!src.startsWith(AVATAR_PREFIX)) return null;
   const [heroPart, outfit = ""] = src.slice(AVATAR_PREFIX.length).split("/");
   const hero = Number(heroPart);
   if (!Number.isInteger(hero) || hero < 1 || hero > HERO_COUNT) return null;
-  const [head, face, neck] = outfit.split(".");
+  const [head, face, wear] = outfit.split(".");
   return {
     hero,
     head: isValid(HEAD_ITEMS, head) ? head : null,
     face: isValid(FACE_ITEMS, face) ? face : null,
-    neck: isValid(NECK_ITEMS, neck) ? neck : null,
+    outfit: isValid(OUTFIT_ITEMS, wear) ? wear : null,
   };
 }
 
-export function buildAvatarId({ hero, head = null, face = null, neck = null }) {
+export function buildAvatarId({ hero, head = null, face = null, outfit = null }) {
   const base = `${AVATAR_PREFIX}${hero}`;
-  if (!head && !face && !neck) return base;
-  return `${base}/${head || NONE}.${face || NONE}.${neck || NONE}`;
+  if (!head && !face && !outfit) return base;
+  return `${base}/${head || NONE}.${face || NONE}.${outfit || NONE}`;
 }
 
 export const DEFAULT_AVATAR = buildAvatarId({ hero: 1 });
@@ -544,7 +656,12 @@ function anim(type, values, dur, begin, extra = "") {
   return `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${dur}s" begin="${begin}s" repeatCount="indefinite" ${extra}/>`;
 }
 
-function renderAvatarSvg({ hero, head, face, neck }) {
+/** Tana shakli clipPath uchun: clipPath ichida <g> bo'lishi mumkin emas — transform yo'lning o'ziga o'tkaziladi. */
+function bodyClipShape(bodySvg) {
+  return bodySvg.replace(/^<g transform="([^"]+)"><path /, '<path transform="$1" ').replace(/<\/g>$/, "");
+}
+
+function renderAvatarSvg({ hero, head, face, outfit }) {
   const i = hero - 1;
   const parts = heroParts(i);
   const fit = HEAD_FIT[parts.body];
@@ -597,6 +714,24 @@ function renderAvatarSvg({ hero, head, face, neck }) {
         'keyTimes="0;0.9;0.94;0.98;1"',
       )
     : "";
+  const bodySvg = BODIES[parts.body](parts.color, parts.shade);
+  const outfitItem = outfit ? OUTFIT_ITEMS[outfit] : null;
+  const isFullOutfit = Boolean(outfitItem?.full);
+  // To'liq libosda yoqa yo'q — maskot yuzini ko'tarish shart emas
+  const faceLift = outfitItem && !isFullOutfit ? parts.outfitFaceLift || 0 : 0;
+  let outfitSvg = "";
+  if (outfitItem) {
+    const [cTop, cDip] = outfitItem.collarClip || [];
+    // Naqshli kiyim (chopon, o'rgimchak to'ri) to'rtburchak chiziladi — yoqa chizig'idan yuqorisi kesiladi
+    const collarClip = outfitItem.collarClip
+      ? `<clipPath id="oc"><path d="${collarCurve(cTop, cDip)}V540H-10Z"/></clipPath>`
+      : "";
+    const inner = outfitItem.collarClip
+      ? `<g clip-path="url(#oc)">${outfitItem.svg}</g>`
+      : outfitItem.svg;
+    outfitSvg = `<defs><clipPath id="bc">${bodyClipShape(bodySvg)}</clipPath>${collarClip}</defs>
+      <g clip-path="url(#bc)">${inner}</g>`;
+  }
   const top = [ornament, head ? fitHead(HEAD_ITEMS[head]) : ""].join("");
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
@@ -605,15 +740,17 @@ function renderAvatarSvg({ hero, head, face, neck }) {
     <g transform="translate(256 470)"><g>${anim("scale", "1.04 0.96;0.98 1.02;1.04 0.96", bob, begin, EASE)}
       <g transform="translate(-256 -470)"><g transform="translate(256 300) scale(1.15) translate(-256 -272)">
         <g>${sway}${back}</g>
-        ${BODIES[parts.body](parts.color, parts.shade)}
-        <ellipse cx="256" cy="402" rx="120" ry="28" fill="${parts.shade}" opacity=".35"/>
+        ${bodySvg}
+        ${isFullOutfit ? outfitSvg : ""}
+        ${outfitItem?.mask ? `<g transform="${parts.faceShift || ""}">${outfitItem.mask}</g>` : ""}
+        <ellipse cx="256" cy="402" rx="120" ry="28" fill="${isFullOutfit ? "#1d1d2b" : parts.shade}" opacity="${isFullOutfit ? ".14" : ".35"}"/>
         <ellipse cx="196" cy="190" rx="44" ry="24" fill="#fff" opacity=".24" transform="rotate(-24 196 190)"/>
         ${parts.cheeks}
-        <g transform="translate(256 ${eyeY})"><g>${blink}<g transform="translate(-256 -${eyeY})"><g transform="${eyesShift}">${eyes()}</g></g></g></g>
+        <g transform="translate(0 ${faceLift})"><g transform="translate(256 ${eyeY})"><g>${blink}<g transform="translate(-256 -${eyeY})"><g transform="${eyesShift}">${eyes()}</g></g></g></g></g>
         ${parts.mouth()}
         ${parts.hair}
-        ${faceItem ? `<g transform="${parts.faceShift || ""}">${faceItem.svg}</g>` : ""}
-        ${neck ? NECK_ITEMS[neck].svg : ""}
+        ${faceItem ? `<g transform="translate(0 ${faceLift})"><g transform="${parts.faceShift || ""}">${faceItem.svg}</g></g>` : ""}
+        ${isFullOutfit ? "" : outfitSvg}
         ${top ? `<g>${sway}${top}</g>` : ""}
       </g></g>
     </g></g>

@@ -372,8 +372,9 @@ function Login() {
     const firstName = userData.firstName.trim();
     const lastName = userData.lastName.trim();
 
-    if (!firstName || !lastName) {
-      toast.warning("Iltimos, ism va familiyangizni kiriting.");
+    // Familiya ixtiyoriy, ism majburiy
+    if (!firstName) {
+      toast.warning("Iltimos, ismingizni kiriting.");
       return;
     }
 
@@ -382,7 +383,7 @@ function Login() {
       return;
     }
 
-    if (firstName.length < NAME_MIN_LENGTH || lastName.length < NAME_MIN_LENGTH) {
+    if (firstName.length < NAME_MIN_LENGTH || (lastName && lastName.length < NAME_MIN_LENGTH)) {
       toast.warning(`Ism va familiya ${NAME_MIN_LENGTH} ta belgidan kam bo'lmasligi kerak.`);
       return;
     }
@@ -597,9 +598,8 @@ function Login() {
               }
               type="text"
               placeholder=" "
-              required
             />
-            <label>Familiyangiz</label>
+            <label>Familiyangiz (ixtiyoriy)</label>
           </div>
 
           <button type="submit" className="next-stemp-btn">

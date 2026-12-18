@@ -216,7 +216,7 @@ export default function startBot() {
           const startExtra = { parse_mode: "HTML", ...getWebAppKeyboard() };
           if (existingUser) {
             await ctx.reply(
-              `Assalomu alaykum, <b>${escapeHtml(existingUser.firstName)} ${escapeHtml(existingUser.lastName)}</b>! 👋\n\n` +
+              `Assalomu alaykum, <b>${escapeHtml(`${existingUser.firstName || ""} ${existingUser.lastName || ""}`.trim())}</b>! 👋\n\n` +
                 `Siz Hatify platformasidan ro‘yxatdan o‘tgansiz.\n\n` +
                 `👇 Platformani <b>shu yerning o‘zida boshlash</b> uchun quyidagi tugmani bosing.`,
               startExtra,

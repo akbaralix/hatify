@@ -396,11 +396,9 @@ function parseRegistrationProfile(body) {
   const { firstName, lastName, profilePic, studyPlace, course } = body || {};
   if (
     typeof firstName !== "string" ||
-    typeof lastName !== "string" ||
     typeof studyPlace !== "string" ||
     typeof course !== "string" ||
     !firstName.trim() ||
-    !lastName.trim() ||
     !studyPlace.trim() ||
     !course.trim()
   ) {
@@ -414,7 +412,8 @@ function parseRegistrationProfile(body) {
   return {
     profile: {
       firstName: firstName.trim().slice(0, 50),
-      lastName: lastName.trim().slice(0, 50),
+      // Familiya ixtiyoriy
+      lastName: typeof lastName === "string" ? lastName.trim().slice(0, 50) : "",
       profilePic: typeof profilePic === "string" ? sanitizeMediaUrl(profilePic, "") : "",
       studyPlace,
       course: course.trim().slice(0, 40),
@@ -793,7 +792,8 @@ export const updateProfile = async (req, res) => {
     if (typeof firstName === "string" && firstName.trim()) {
       user.firstName = firstName.trim().slice(0, 50);
     }
-    if (typeof lastName === "string" && lastName.trim()) {
+    // Familiya ixtiyoriy: bo'sh yuborilsa o'chiriladi
+    if (typeof lastName === "string") {
       user.lastName = lastName.trim().slice(0, 50);
     }
     if (typeof profilePic === "string" && profilePic.trim()) {
