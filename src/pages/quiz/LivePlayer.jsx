@@ -36,6 +36,7 @@ import {
   randomHeroAvatar,
 } from "./hatifyAvatar.js";
 import AvatarStudio from "./AvatarStudio.jsx";
+import PageLoader from "../../components/PageLoader/PageLoader.jsx";
 
 
 import { joinByPin } from "../../api/quizApi.js";
@@ -111,6 +112,26 @@ function clearSavedLivePlayer() {
     // storage yopiq bo'lsa tozalash shart emas
   }
   clearResumableLivePlayer();
+}
+
+/**
+ * /live/:pin ochilganda shu o'yin uchun saqlangan o'yinchi sessiyasi (bo'lmasa null).
+ * Avval shu tabdagi nusxa, u bo'lmasa (Telegram/tab yopilgan bo'lsa) localStorage'dagisi.
+ */
+function findRestorableSession(urlPin) {
+  const isSameGame = (data) =>
+    Boolean(
+      data &&
+        data.sessionId &&
+        data.playerId &&
+        data.playerToken &&
+        data.pin &&
+        urlPin &&
+        urlPin.trim() === data.pin,
+    );
+  const tabSaved = readSavedLivePlayer();
+  const saved = isSameGame(tabSaved) ? tabSaved : readResumableLivePlayer();
+  return isSameGame(saved) ? saved : null;
 }
 
 /** Natijalar jadvalida o'yinchining o'rni: avval ID bo'yicha, ID bo'lmasa ism bo'yicha. */
@@ -210,6 +231,11 @@ export default function LivePlayer() {
     urlPin ? null : readResumableLivePlayer(),
   );
   const [isVerifyingPin, setIsVerifyingPin] = useState(false);
+  // Sahifa yangilanganda / qayta kirilganda saqlangan sessiya bilan qayta ulanish:
+  // shu vaqtda ism formasi emas, "O'yinga qaytilmoqda" ekrani ko'rsatiladi
+  const [isRestoring, setIsRestoring] = useState(() =>
+    Boolean(findRestorableSession(urlPin)),
+  );
 
   // Lobby ism tahrirlash
   const [isEditingName, setIsEditingName] = useState(false);
@@ -559,6 +585,7 @@ export default function LivePlayer() {
         });
 
         setIsJoining(false);
+        setIsRestoring(false);
         setErrorMsg("");
 
         if (data.status === "active") {
@@ -680,6 +707,7 @@ export default function LivePlayer() {
         setErrorMsg(msg);
         toast.error(msg);
         setIsJoining(false);
+        setIsRestoring(false);
         if (sessionInfoRef.current.carryFrom) {
           // Yangi o'yinga avtomatik o'tib bo'lmadi — ism kiritib odatdagidek qo'shilsin
           sessionInfoRef.current.carryFrom = null;
@@ -1037,21 +1065,10 @@ export default function LivePlayer() {
   // URL orqali kirilganda va sessiyani qayta tiklash
   useEffect(() => {
     let cancelled = false;
-    const isSameGame = (data) =>
-      Boolean(
-        data &&
-          data.sessionId &&
-          data.playerId &&
-          data.playerToken &&
-          data.pin &&
-          urlPin &&
-          urlPin.trim() === data.pin,
-      );
-    // Shu tabdagi sessiya, bo'lmasa (Telegram/tab yopilgan bo'lsa) saqlangan nusxa
-    const tabSaved = readSavedLivePlayer();
-    const saved = isSameGame(tabSaved) ? tabSaved : readResumableLivePlayer();
+    const saved = findRestorableSession(urlPin);
 
-    if (isSameGame(saved)) {
+    if (saved) {
+      setIsRestoring(true);
       setPin(saved.pin);
       if (saved.name) setName(saved.name);
       // Faqat Hatify qahramoni qabul qilinadi (boshlang'ich holatdagi kabi)
@@ -1081,6 +1098,7 @@ export default function LivePlayer() {
       };
     }
 
+    setIsRestoring(false);
     if (urlPin) {
       const cleanPin = urlPin.trim();
       setPin(cleanPin);
@@ -1257,6 +1275,7 @@ export default function LivePlayer() {
     setResumeOffer(null);
   };
 
+
   return (
     <div className="live-player-layout theme-light">
       {/* ==================== HATIFY LIVE COUNTDOWN OVERLAY ==================== */}
@@ -1298,8 +1317,11 @@ export default function LivePlayer() {
         </header>
       )}
 
+      {/* ==================== 0. QAYTA ULANISH ==================== */}
+      {playerState === "join" && isRestoring && <PageLoader variant="live" />}
+
       {/* ==================== 1. JOIN SCREEN ==================== */}
-      {playerState === "join" && (
+      {playerState === "join" && !isRestoring && (
         <div className="player-join-container">
           <div className="player-join-card" key={joinStep}>
             <img src={hatifyLogo} alt="Hatify" />
@@ -1690,241 +1712,270 @@ export default function LivePlayer() {
       )}
 
       {/* ==================== 5. GAME ENDED PODIUM & REVIEW ==================== */}
-      {playerState === "ended" && (
-        <div className="player-ended-view">
-          <motion.div
-            className="ended-card"
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-          >
-            <div className="ended-trophy-icon">🏆</div>
-            <h2>O'yin yakunlandi!</h2>
-            <div className="my-rank-banner">
-              <div className="my-rank-avatar-wrapper">
-                <img
-                  src={avatarImageSrc(profilePic || DEFAULT_AVATAR)}
-                  alt={name}
-                  className="my-rank-avatar-img"
-                />
-                {myRank === 1 && <span className="my-rank-crown">👑</span>}
-              </div>
-              {myRank ? (
-                <>
-                  <span className="rank-highlight">{formatPlaceLabel(myRank)}</span>
-                </>
-              ) : (
-                <span className="rank-title">Ishtirokingiz uchun rahmat!</span>
-              )}
-              <span className="final-points">
-                To'plangan ball: {totalScore}
+      {playerState === "ended" && (() => {
+        // Har bir savol bo'yicha o'yinchining javobi (tahlil va hisob uchun)
+        const reviewItems = questionsReview.map((q, idx) => {
+          const qIdx = q.questionIndex ?? idx;
+          const myAns = myAnswerHistory.find((a) => a.questionIndex === qIdx);
+          const chosen = Number.isInteger(myAns?.chosenIndex) ? myAns.chosenIndex : null;
+          return {
+            ...q,
+            key: qIdx,
+            num: idx + 1,
+            chosen,
+            isCorrect: chosen !== null && chosen === q.correctIndex,
+          };
+        });
+        const correctCount = reviewItems.filter((q) => q.isCorrect).length;
+        const totalPlayers = finalLeaderboard.length;
+        const myIndex = findMyLeaderboardIndex(finalLeaderboard, playerId, name);
+        const previewRows = finalLeaderboard.slice(0, LEADERBOARD_PREVIEW_SIZE);
+        // O'yinchi top ro'yxatda bo'lmasa, uning qatori pastda alohida ko'rsatiladi
+        const myExtraRow =
+          myIndex >= LEADERBOARD_PREVIEW_SIZE ? finalLeaderboard[myIndex] : null;
+
+        const renderRow = (p, idx, isCurrent) => {
+          const rank = p.rank || idx + 1;
+          const pAvatar = isCurrent ? profilePic || p.profilePic : p.profilePic;
+          return (
+            <li
+              key={p.id || `${idx}-${p.name}`}
+              className={`ended-row ${rank === 1 ? "is-first" : ""} ${
+                isCurrent ? "is-me" : ""
+              }`}
+            >
+              <span className="ended-row-rank">
+                {RANK_MEDALS[rank - 1] || rank}
               </span>
-            </div>
-
-            {xpReward && (
-              <div
-                className={`player-xp-reward-card ${
-                  xpReward.duplicate ? "is-duplicate" : ""
-                }`}
-              >
-                <div className="xp-reward-badge-header">
-                  <div className="xp-bubble-pill">
-                    <FaBolt className="xp-lightning-icon" />
-                    <span className="xp-bubble-amount">
-                      {xpReward.duplicate ? "+0 XP" : `+${xpReward.total} XP`}
-                    </span>
-                  </div>
-                  <div className="xp-badge-info">
-                    <span className="xp-badge-title">
-                      {xpReward.duplicate
-                        ? "Takroriy o'yin (XP berilmaydi)"
-                        : "O'yindan yutilgan XP"}
-                    </span>
-                  </div>
-                </div>
-
-                {xpReward.duplicate ? (
-                  <div className="xp-duplicate-notice">
-                    <FaShieldAlt className="xp-shield-icon" />
-                    <span>
-                      Ushbu o'yin uchun XP avval hisoblangan. Qayta o'ynash
-                      orqali XP farm qilishdan himoyalangan.
-                    </span>
-                  </div>
-                ) : (
-                  <div className="xp-breakdown-details">
-                    <div className="xp-breakdown-row">
-                      <span className="xp-breakdown-name">
-                        🎮 Ishtirok uchun:
-                      </span>
-                      <span className="xp-breakdown-value">
-                        +{xpReward.participation} XP
-                      </span>
-                    </div>
-                    <div className="xp-breakdown-row">
-                      <span className="xp-breakdown-name">
-                        🎯 Ballning 3% ulushi:
-                      </span>
-                      <span className="xp-breakdown-value">
-                        +{xpReward.scoreXp} XP
-                      </span>
-                    </div>
-                    {xpReward.rankBonus > 0 && (
-                      <div className="xp-breakdown-row rank-bonus-row">
-                        <span className="xp-breakdown-name">
-                          {myRank === 1
-                            ? "🥇 1-o'rin bonusi:"
-                            : "🥈 2-o'rin bonusi:"}
-                        </span>
-                        <span className="xp-breakdown-value bonus-val">
-                          +{xpReward.rankBonus} XP
-                        </span>
-                      </div>
-                    )}
-                  </div>
+              {pAvatar ? (
+                <img
+                  src={avatarImageSrc(pAvatar)}
+                  alt=""
+                  className="ended-row-avatar"
+                  loading="lazy"
+                  decoding="async"
+                />
+              ) : (
+                <span className="ended-row-avatar is-fallback" aria-hidden="true">
+                  {p.name?.charAt(0).toUpperCase()}
+                </span>
+              )}
+              <span className="ended-row-name">
+                <span className="ended-row-name-text">{p.name}</span>
+                {isCurrent && <span className="ended-me-tag">Siz</span>}
+                <StreakBadge streak={p.streak} />
+              </span>
+              <span className="ended-row-score">
+                <strong>{p.score}</strong>
+                {p.xpEarned?.total > 0 && (
+                  <span className="ended-row-xp">
+                    <FaBolt aria-hidden="true" /> +{p.xpEarned.total} XP
+                  </span>
                 )}
-              </div>
-            )}
+              </span>
+            </li>
+          );
+        };
 
-            <div className="ended-subtabs">
-              <button
-                type="button"
-                className={`ended-tab-btn ${
-                  endViewTab === "leaderboard" ? "active" : ""
-                }`}
-                onClick={() => setEndViewTab("leaderboard")}
-              >
-                <FaListOl /> Top ishtirokchilar
-              </button>
-              <button
-                type="button"
-                className={`ended-tab-btn ${
-                  endViewTab === "review" ? "active" : ""
-                }`}
-                onClick={() => setEndViewTab("review")}
-              >
-                <FaBookOpen /> Xatolar ustida ishlash
-              </button>
-            </div>
-
-            {endViewTab === "leaderboard" && (
-              <div className="player-top3-list">
-                <h4>Top ishtirokchilar reytingi:</h4>
-                {finalLeaderboard.slice(0, LEADERBOARD_PREVIEW_SIZE).map((p, idx) => {
-                  const isCurrent = playerId
-                    ? Boolean(p.id && String(p.id) === String(playerId))
-                    : Boolean(
-                        name &&
-                        p.name?.trim().toLowerCase() ===
-                          name?.trim().toLowerCase(),
-                      );
-                  const pAvatar = isCurrent
-                    ? profilePic || p.profilePic
-                    : p.profilePic;
-
-                  return (
-                    <div
-                      key={p.id || idx}
-                      className={`top3-item ${
-                        idx === 0 ? "first" : ""
-                      } ${isCurrent ? "me-highlight" : ""}`}
-                    >
-                      <div className="top3-item-left">
-                        <span className="top3-rank-icon">
-                          {RANK_MEDALS[(p.rank || idx + 1) - 1] || `${p.rank || idx + 1}.`}
-                        </span>
-                        {pAvatar ? (
-                          <img
-                            src={avatarImageSrc(pAvatar)}
-                            alt={p.name}
-                            className="top3-player-avatar"
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        ) : (
-                          <span className="top3-player-avatar-fallback">
-                            {p.name?.charAt(0).toUpperCase()}
-                          </span>
-                        )}
-                        <span className="top3-player-name">
-                          {p.name}
-                          {isCurrent && <span className="me-label"> (Siz)</span>}
-                        </span>
-                        <StreakBadge streak={p.streak} />
-                      </div>
-                      <div className="top3-item-right">
-                        <strong>{p.score} ball</strong>
-                        {p.xpEarned?.total > 0 && (
-                          <span className="top3-xp-pill">
-                            <FaBolt className="top3-xp-icon" /> +
-                            {p.xpEarned.total} XP
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {endViewTab === "review" && (
-              <div className="player-review-list">
-                <h4>Savollar va tahlil:</h4>
-                {questionsReview.length > 0 ? (
-                  questionsReview.map((q, idx) => {
-                    const myAns = myAnswerHistory.find(
-                      (a) => a.questionIndex === idx,
-                    );
-                    const isMyCorrect = myAns?.chosenIndex === q.correctIndex;
-
-                    return (
-                      <div
-                        key={idx}
-                        className={`review-question-card ${
-                          isMyCorrect ? "correct-border" : "wrong-border"
-                        }`}
-                      >
-                        <div className="review-q-header">
-                          <span className="review-q-num">#{idx + 1}</span>
-                          <span className="review-q-title">{q.text}</span>
-                          <span className="review-status-icon">
-                            {isMyCorrect ? (
-                              <FaCheckCircle style={{ color: "var(--color-success)" }} />
-                            ) : (
-                              <FaTimesCircle style={{ color: "var(--color-danger)" }} />
-                            )}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <p className="no-review-text">
-                    Tahlil ma'lumotlari mavjud emas.
+        return (
+          <div className="player-ended-view">
+            <motion.div
+              className="ended-card"
+              initial={{ y: 24, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ duration: 0.35, ease: "easeOut" }}
+            >
+              <header className="ended-hero">
+                <div className="my-rank-avatar-wrapper">
+                  <img
+                    src={avatarImageSrc(profilePic || DEFAULT_AVATAR)}
+                    alt={name}
+                    className="my-rank-avatar-img"
+                  />
+                  {myRank === 1 && (
+                    <span className="my-rank-crown" aria-hidden="true">
+                      👑
+                    </span>
+                  )}
+                </div>
+                <p className="ended-kicker">O'yin yakunlandi</p>
+                <h2 className="ended-title">
+                  {myRank ? formatPlaceLabel(myRank) : "Ishtirokingiz uchun rahmat!"}
+                </h2>
+                {myRank && totalPlayers > 1 && (
+                  <p className="ended-subtitle">
+                    {totalPlayers} ta ishtirokchi orasida
                   </p>
                 )}
+              </header>
+
+              <dl className="ended-stats">
+                <div className="ended-stat">
+                  <dt>Ball</dt>
+                  <dd>{totalScore}</dd>
+                </div>
+                {reviewItems.length > 0 && (
+                  <div className="ended-stat">
+                    <dt>To'g'ri</dt>
+                    <dd>
+                      {correctCount}
+                      <small>/{reviewItems.length}</small>
+                    </dd>
+                  </div>
+                )}
+                {xpReward && (
+                  <div className="ended-stat is-xp">
+                    <dt>XP</dt>
+                    <dd>+{xpReward.duplicate ? 0 : xpReward.total}</dd>
+                  </div>
+                )}
+              </dl>
+
+              {xpReward &&
+                (xpReward.duplicate ? (
+                  <p className="ended-xp-note">
+                    <FaShieldAlt aria-hidden="true" />
+                    Bu o'yin uchun XP avval berilgan — qayta o'ynaganda XP qo'shilmaydi.
+                  </p>
+                ) : (
+                  <ul className="ended-xp-breakdown" aria-label="XP tarkibi">
+                    <li>
+                      <span>Ishtirok uchun</span>
+                      <strong>+{xpReward.participation}</strong>
+                    </li>
+                    <li>
+                      <span>Ballning 3% ulushi</span>
+                      <strong>+{xpReward.scoreXp}</strong>
+                    </li>
+                    {xpReward.rankBonus > 0 && (
+                      <li>
+                        <span>{myRank === 1 ? "1-o'rin bonusi" : "2-o'rin bonusi"}</span>
+                        <strong>+{xpReward.rankBonus}</strong>
+                      </li>
+                    )}
+                  </ul>
+                ))}
+
+              <div className="ended-subtabs" role="tablist" aria-label="Natijalar">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={endViewTab === "leaderboard"}
+                  className={`ended-tab-btn ${endViewTab === "leaderboard" ? "active" : ""}`}
+                  onClick={() => setEndViewTab("leaderboard")}
+                >
+                  <FaListOl aria-hidden="true" /> Reyting
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={endViewTab === "review"}
+                  className={`ended-tab-btn ${endViewTab === "review" ? "active" : ""}`}
+                  onClick={() => setEndViewTab("review")}
+                >
+                  <FaBookOpen aria-hidden="true" /> Javoblar tahlili
+                  {reviewItems.length - correctCount > 0 && (
+                    <span className="ended-tab-count">
+                      {reviewItems.length - correctCount}
+                    </span>
+                  )}
+                </button>
               </div>
-            )}
 
-            {nextGameOffer && isNextGameDismissed && (
-              <button
-                type="button"
-                className="exit-game-btn next-game-rejoin-btn"
-                onClick={handleJoinNextGame}
-              >
-                🎮 Yangi o'yinga qo'shilish
-              </button>
-            )}
+              {endViewTab === "leaderboard" && (
+                <div role="tabpanel" className="ended-panel">
+                  <ol className="ended-rows">
+                    {previewRows.map((p, idx) => renderRow(p, idx, idx === myIndex))}
+                  </ol>
+                  {myExtraRow && (
+                    <>
+                      <div className="ended-rows-gap" aria-hidden="true">
+                        •••
+                      </div>
+                      <ol className="ended-rows">
+                        {renderRow(myExtraRow, myIndex, true)}
+                      </ol>
+                    </>
+                  )}
+                </div>
+              )}
 
-            <button
-              type="button"
-              className="exit-game-btn"
-              onClick={handleExitGame}
-            >
-              <FaArrowLeft /> Asosiy sahifaga qaytish
-            </button>
-          </motion.div>
-        </div>
-      )}
+              {endViewTab === "review" && (
+                <div role="tabpanel" className="ended-panel">
+                  {reviewItems.length > 0 ? (
+                    <ol className="ended-review-list">
+                      {reviewItems.map((q) => (
+                        <li
+                          key={q.key}
+                          className={`ended-review-item ${q.isCorrect ? "is-correct" : "is-wrong"}`}
+                        >
+                          <div className="ended-review-head">
+                            <span className="ended-review-num">{q.num}</span>
+                            <p className="ended-review-question">{q.text}</p>
+                            {q.isCorrect ? (
+                              <FaCheckCircle
+                                className="ended-review-icon"
+                                aria-label="To'g'ri"
+                              />
+                            ) : (
+                              <FaTimesCircle
+                                className="ended-review-icon"
+                                aria-label="Noto'g'ri"
+                              />
+                            )}
+                          </div>
+                          <dl className="ended-review-answers">
+                            <div className={q.isCorrect ? "is-correct" : "is-wrong"}>
+                              <dt>Sizning javobingiz</dt>
+                              <dd>
+                                {q.chosen !== null
+                                  ? q.options?.[q.chosen] ?? "—"
+                                  : "Javob berilmagan"}
+                              </dd>
+                            </div>
+                            {!q.isCorrect && q.options?.[q.correctIndex] !== undefined && (
+                              <div className="is-correct">
+                                <dt>To'g'ri javob</dt>
+                                <dd>{q.options[q.correctIndex]}</dd>
+                              </div>
+                            )}
+                          </dl>
+                          {q.explanation && (
+                            <p className="ended-review-explanation">{q.explanation}</p>
+                          )}
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="no-review-text">Tahlil ma'lumotlari mavjud emas.</p>
+                  )}
+                </div>
+              )}
+
+              <div className="ended-actions">
+                {nextGameOffer && isNextGameDismissed && (
+                  <button
+                    type="button"
+                    className="exit-game-btn next-game-rejoin-btn"
+                    onClick={handleJoinNextGame}
+                  >
+                    🎮 Yangi o'yinga qo'shilish
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`exit-game-btn ${
+                    nextGameOffer && isNextGameDismissed ? "is-secondary" : ""
+                  }`}
+                  onClick={handleExitGame}
+                >
+                  <FaArrowLeft aria-hidden="true" /> Asosiy sahifaga qaytish
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        );
+      })()}
 
       <AnimatePresence>
         {playerState === "ended" && nextGameOffer && !isNextGameDismissed && (

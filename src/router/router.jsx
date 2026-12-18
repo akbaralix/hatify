@@ -2,10 +2,9 @@ import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import ProtectedRoute from "../components/ProtectedRoute/ProtectedRoute.jsx";
 import ErrorBoundary from "../components/ErrorBoundary/ErrorBoundary.jsx";
-import PageLoader from "../components/PageLoader/PageLoader.jsx";
+import PageLoader, { getLoaderVariant } from "../components/PageLoader/PageLoader.jsx";
 import { useAuthToken } from "../hooks/useAuth.js";
 import { usePageMeta } from "../hooks/usePageMeta.js";
-import { isFullscreenRoute, isLandingRoute } from "./routeConfig.js";
 
 // Har bir sahifa alohida chunk sifatida yuklanadi — dastlabki JS hajmi keskin kamayadi
 const Login = lazy(() => import("../pages/login/login.jsx"));
@@ -86,13 +85,11 @@ function Router() {
   const token = useAuthToken();
   const location = useLocation();
   usePageMeta(location.pathname);
-  const isFullScreen =
-    isFullscreenRoute(location.pathname) ||
-    isLandingRoute(location.pathname, token);
+  const loaderVariant = getLoaderVariant(location.pathname, token);
 
   return (
     <ErrorBoundary resetKey={location.pathname}>
-      <Suspense fallback={<PageLoader fullScreen={isFullScreen} />}>
+      <Suspense fallback={<PageLoader variant={loaderVariant} />}>
         <Routes>
           <Route path="/login" element={<LoginRoute />} />
           <Route path="/" element={token ? <Home /> : <Landing />} />

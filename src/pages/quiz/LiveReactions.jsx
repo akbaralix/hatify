@@ -286,11 +286,11 @@ export default function LiveReactions({
                 : "Reaksiya bildirish"
             }
             disabled={cooldownTime > 0}
+            aria-label={isOpen ? "Reaksiyalarni yopish" : "Reaksiya bildirish"}
+            aria-expanded={isOpen}
           >
             {cooldownTime > 0 ? (
-              <span style={{ fontSize: "14px", fontWeight: "bold" }}>
-                {cooldownTime}s
-              </span>
+              <span className="live-reaction-cooldown">{cooldownTime}s</span>
             ) : isOpen ? (
               <FaTimes />
             ) : (

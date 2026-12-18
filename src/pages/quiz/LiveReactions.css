@@ -83,31 +83,56 @@
   gap: 10px;
 }
 
-/* Round trigger button */
+/* Round trigger button — qorong'i sahna ustida brend rangidagi doira */
 .live-reaction-trigger-btn {
-  width: 50px;
-  height: 50px;
+  width: 52px;
+  height: 52px;
+  padding: 0;
   border-radius: 50%;
-  border: none;
-  background: linear-gradient(135deg, #6f56f2 0%, var(--primary) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--primary, #6161ff);
   color: #ffffff;
-  font-size: 1.55rem;
+  font-size: 1.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  box-shadow: var(--glass-shadow);
-  transition: transform 0.15s ease;
+  box-shadow: 0 8px 22px rgba(6, 6, 20, 0.4);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.15s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.live-reaction-trigger-btn:active {
+.live-reaction-trigger-btn:not(:disabled):active {
   transform: scale(0.92);
 }
 
+.live-reaction-trigger-btn:focus-visible {
+  outline: 3px solid rgba(255, 255, 255, 0.85);
+  outline-offset: 3px;
+}
+
+/* Tanlagich ochiq: tugma "yopish"ga aylanadi */
 .live-reaction-trigger-btn.active {
-  background: var(--tg-deep, #151426);
-  color: #ffffff;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  background: rgba(21, 20, 38, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+/* Juda tez bosilgan: qolgan soniyalar ko'rinadi, tugma bosilmaydi */
+.live-reaction-trigger-btn.cooldown {
+  background: rgba(21, 20, 38, 0.9);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.live-reaction-cooldown {
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .live-reaction-picker {
@@ -188,9 +213,9 @@
     overflow-x: auto;
   }
   .live-reaction-trigger-btn {
-    width: 45px;
-    height: 45px;
-    font-size: 1.2rem;
+    width: 46px;
+    height: 46px;
+    font-size: 1.3rem;
   }
   .reaction-emoji-btn {
     font-size: 1.5rem;
