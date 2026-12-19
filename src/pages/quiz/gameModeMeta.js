@@ -1,8 +1,8 @@
-import { CircleCheck, Layers, Zap } from "lucide-react";
+import { CircleCheck, Layers, Radio } from "lucide-react";
 
 const DEFAULT_GAME_MODE_META = {
   className: "mode-live",
-  Icon: Zap,
+  Icon: Radio,
   label: "Hatify Live",
 };
 

@@ -339,7 +339,7 @@
 .ommaviy-mode-icon-box {
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: 0.625rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;

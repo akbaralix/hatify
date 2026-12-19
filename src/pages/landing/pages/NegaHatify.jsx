@@ -16,6 +16,9 @@ import {
 import LandingShell, { PageHero, SectionHead } from "../LandingShell.jsx";
 import { CardGrid, Faq, FactStrip, Tile } from "./blocks.jsx";
 import "./landingPages.css";
+import artOzbekSinf from "../../../assets/images/illustrations/stickers/ozbek-sinf.webp";
+import artOldinKeyin from "../../../assets/images/illustrations/stickers/oldin-keyin.webp";
+import artOylayotgan from "../../../assets/images/illustrations/stickers/oylayotgan.webp";
 
 const FACTS = [
   { value: "0 so'm", label: "boshlash uchun" },
@@ -124,6 +127,12 @@ export default function NegaHatify() {
         lead="Xorijiy xizmatlarning tarjimasi emas — o'qituvchilarimizning haqiqiy ehtiyojlaridan kelib chiqib qurilgan. Mana bizning eng kuchli tomonlarimiz."
       >
         <FactStrip items={FACTS} />
+        <img
+          className="lp-hero-art"
+          src={artOzbekSinf}
+          alt="O'qituvchi Hatify'ni ekranda ko'rsatmoqda, o'quvchilar telefonda javob bermoqda"
+          decoding="async"
+        />
       </PageHero>
 
       <section className="landing-section lp-section-tight">
@@ -149,6 +158,13 @@ export default function NegaHatify() {
             eyebrow="Taqqoslash"
             title="Oddiy dars va Hatify bilan dars"
             text="Bir xil 45 daqiqa — butunlay boshqa natija."
+          />
+          <img
+            className="lp-compare-art"
+            src={artOldinKeyin}
+            alt="Oldin: zerikkan sinf. Keyin: Hatify bilan quvnoq va faol sinf"
+            loading="lazy"
+            decoding="async"
           />
           <div className="lp-compare-wrap">
             <table className="lp-compare">
@@ -203,6 +219,14 @@ export default function NegaHatify() {
       <section className="landing-section landing-section--soft">
         <div className="landing-container lp-faq-wrap">
           <div className="lp-faq-side">
+            <img
+              className="lp-faq-art"
+              src={artOylayotgan}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+            />
             <SectionHead eyebrow="Savol-javob" title="Hali ham ikkilanyapsizmi?" />
           </div>
           <Faq items={FAQ} />

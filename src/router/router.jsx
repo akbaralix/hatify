@@ -5,6 +5,7 @@ import ErrorBoundary from "../components/ErrorBoundary/ErrorBoundary.jsx";
 import PageLoader, { getLoaderVariant } from "../components/PageLoader/PageLoader.jsx";
 import { useAuthToken } from "../hooks/useAuth.js";
 import { usePageMeta } from "../hooks/usePageMeta.js";
+import { useTelegramAuthPending } from "../hooks/useTelegramWebApp.js";
 
 // Har bir sahifa alohida chunk sifatida yuklanadi — dastlabki JS hajmi keskin kamayadi
 const Login = lazy(() => import("../pages/login/login.jsx"));
@@ -74,8 +75,14 @@ function UsernameRoute() {
 function LoginRoute() {
   const token = useAuthToken();
   const location = useLocation();
+  const telegramAuthPending = useTelegramAuthPending();
   if (token) {
     return <Navigate to={location.state?.from || "/"} replace />;
+  }
+  // Telegram Mini App'da avtomatik kirish tugashini kutamiz: kirish usullari bir lahza
+  // ko'rinib, keyin akkaunt yoki ro'yxatdan o'tish bosqichiga sakramasin
+  if (telegramAuthPending && !location.state?.telegramRegistration) {
+    return <PageLoader variant="login" />;
   }
   // key: login ochiq turganda Telegram ma'lumoti kelsa (navigate state bilan) sahifa yangilansin
   return <Login key={location.key} />;
@@ -84,6 +91,7 @@ function LoginRoute() {
 function Router() {
   const token = useAuthToken();
   const location = useLocation();
+  const telegramAuthPending = useTelegramAuthPending();
   usePageMeta(location.pathname);
   const loaderVariant = getLoaderVariant(location.pathname, token);
 
@@ -92,7 +100,19 @@ function Router() {
       <Suspense fallback={<PageLoader variant={loaderVariant} />}>
         <Routes>
           <Route path="/login" element={<LoginRoute />} />
-          <Route path="/" element={token ? <Home /> : <Landing />} />
+          <Route
+            path="/"
+            element={
+              token ? (
+                <Home />
+              ) : telegramAuthPending ? (
+                // Mini App'da avtomatik kirish kutilmoqda — landing o'rniga bosh sahifa skeleti
+                <PageLoader variant="home" />
+              ) : (
+                <Landing />
+              )
+            }
+          />
           {INFO_ROUTES.map(([path, Page]) => (
             <Route key={path} path={path} element={<Page />} />
           ))}

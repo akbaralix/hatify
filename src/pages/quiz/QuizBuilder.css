@@ -1710,3 +1710,45 @@
   cursor: pointer;
   text-decoration: underline;
 }
+
+/* Saqlanmagan qoralama taklifi */
+.builder-draft-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 10px 16px;
+  background: var(--primary-light, #eef0ff);
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-color, #e2e4f0);
+  font-size: var(--font-sm);
+}
+
+.builder-draft-text {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.builder-draft-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.builder-draft-btn {
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-color, #d9dcef);
+  background: var(--bg-card, #fff);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.builder-draft-btn.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}

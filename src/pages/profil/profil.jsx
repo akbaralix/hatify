@@ -821,15 +821,7 @@ function Profil() {
                     </span>
                   )}
 
-                  <span
-                    className={`profile-education-badge ${
-                      isTeacher
-                        ? "teacher-badge"
-                        : isSchool
-                          ? "school-badge"
-                          : "institute-badge"
-                    }`}
-                  >
+                  <span className="profile-education-badge">
                     <MdSchool className="edu-icon" />
                     <span>{profileData.studyLabel}</span>
                   </span>

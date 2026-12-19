@@ -4,6 +4,7 @@ import { TbArrowRight, TbTrophy } from "react-icons/tb";
 import { DEFAULT_USER_AVATAR as userPic } from "../../utils/defaultAvatars.js";
 import { getRatings } from "../../api/ratingApi.js";
 import { SectionHead } from "./LandingShell.jsx";
+import artReyting from "../../assets/images/illustrations/stickers/reyting-quvonch.webp";
 
 const TOP_COUNT = 5;
 
@@ -56,6 +57,14 @@ export default function LiveLeaderboard({
               Reytingga qo'shilish
             </Link>
           </div>
+          <img
+            className="lb-art"
+            src={artReyting}
+            alt=""
+            aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+          />
         </div>
 
         <div className="landing-card lb-card" aria-busy={isLoading}>

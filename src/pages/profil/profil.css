@@ -112,18 +112,39 @@
   font-weight: 500;
 }
 
-.profile-level-chip {
+/* Daraja va ta'lim nishonlari — bir xil ko'rinishda */
+.profile-level-chip,
+.profile-education-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   background: var(--primary-light);
   color: var(--primary-text);
-  padding: 4px 10px;
+  padding: 4px 11px;
   border-radius: var(--radius-full);
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.4;
   width: fit-content;
   border: 1px solid var(--primary-border);
+}
+
+.profile-level-chip svg,
+.profile-education-badge .edu-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+/* Light mode: oq fon va to'q matn, ikonka binafsha urg'u bo'lib qoladi */
+:root:not([data-theme="dark"]) :is(.profile-level-chip, .profile-education-badge) {
+  background: #ffffff;
+  color: var(--text-primary);
+  border-color: var(--border-color);
+  box-shadow: var(--shadow-xs);
+}
+
+:root:not([data-theme="dark"]) :is(.profile-level-chip svg, .profile-education-badge .edu-icon) {
+  color: var(--primary);
 }
 
 .profile-badges-row {
@@ -132,39 +153,6 @@
   gap: 8px;
   flex-wrap: wrap;
   margin-top: 6px;
-}
-
-.profile-education-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 11px;
-  border-radius: var(--radius-full);
-  font-size: 12px;
-  font-weight: 600;
-  width: fit-content;
-}
-
-.profile-education-badge.school-badge {
-  background: var(--primary-light);
-  color: var(--primary-text);
-  border: 1px solid var(--primary-border);
-}
-
-.profile-education-badge.institute-badge {
-  background: #eef2ff;
-  color: #3730a3;
-  border: 1px solid #c7d2fe;
-}
-
-.teacher-badge {
-  background: var(--color-success-bg);
-  color: var(--color-success-dark);
-  border: 1px solid var(--color-success-border);
-}
-
-.profile-education-badge .edu-icon {
-  font-size: 14px;
 }
 
 /* Action buttons (Telegram Light Mode pills) */
@@ -1667,12 +1655,6 @@
 }
 
 /* ==================== DARK MODE ==================== */
-:root[data-theme="dark"] .profile-education-badge.institute-badge {
-  background: var(--primary-soft);
-  color: var(--primary-text);
-  border-color: var(--primary-border);
-}
-
 :root[data-theme="dark"] .username-input.is-valid {
   background-color: var(--color-success-bg) !important;
 }
