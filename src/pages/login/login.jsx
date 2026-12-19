@@ -7,6 +7,7 @@ import { toast } from "../../components/Toast/toast.js";
 import {
   initTelegramSession,
   checkTelegramSession,
+  loginWithTelegramWebApp,
   registerTelegramUser,
   loginWithGoogle,
   registerGoogleUser,
@@ -23,7 +24,9 @@ import { getAuthToken, setAuthSession } from "../../utils/authSession.js";
 import {
   clearPendingTelegramRegistration,
   readPendingTelegramRegistration,
+  savePendingTelegramRegistration,
 } from "../../telegram/pendingRegistration.js";
+import { getTelegramWebApp } from "../../telegram/telegramWebApp.js";
 import {
   DEFAULT_AVATAR_IMAGES,
   DEFAULT_USER_AVATAR as defaultUserPic,
@@ -192,9 +195,59 @@ function Login() {
     };
   }, [stepTelegram, isWaitingTg]);
 
+  // Telegram Mini App ichida: botga yubormasdan, Telegram imzolagan initData bilan kirish.
+  // Avtomatik kirish o'tmay qolgan bo'lsa (tarmoq, eskirgan sessiya) ham shu yo'l ishlaydi.
+  const handleTelegramWebAppAuth = async (webApp) => {
+    setLoading(true);
+    try {
+      const res = await loginWithTelegramWebApp(webApp.initData);
+      if (!res?.success) {
+        toast.error(res?.message || "Telegram orqali kirib bo'lmadi.");
+        return;
+      }
+      if (!res.isNewUser && res.token) {
+        clearPendingTelegramRegistration();
+        setAuthSession(res.token, res.user);
+        toast.success(`Xush kelibsiz! ${res.user?.firstName || "Foydalanuvchi"} 🎉`);
+        navigate("/", { replace: true });
+        return;
+      }
+      if (res.isNewUser && res.token && res.secret && res.telegramData) {
+        savePendingTelegramRegistration({
+          token: res.token,
+          secret: res.secret,
+          telegramData: res.telegramData,
+        });
+        setAuthProvider("telegram");
+        setSessionToken(res.token);
+        setSessionSecret(res.secret);
+        setTelegramInfo({
+          telegramId: res.telegramData.telegramId,
+          username: res.telegramData.username || "",
+        });
+        setUserData((prev) => ({
+          ...prev,
+          firstName: normalizeTelegramText(res.telegramData.firstName || ""),
+          lastName: normalizeTelegramText(res.telegramData.lastName || ""),
+        }));
+        setLoginStep(1);
+      }
+    } catch (err) {
+      toast.error(err.message || "Telegram orqali kirishda xatolik yuz berdi.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // Telegram login jarayonini boshlash
   const handleStartTelegramAuth = async () => {
     if (loading) return;
+    const webApp = getTelegramWebApp();
+    if (webApp) {
+      stopPolling();
+      await handleTelegramWebAppAuth(webApp);
+      return;
+    }
     stopPolling();
     setSessionToken("");
     setSessionSecret("");

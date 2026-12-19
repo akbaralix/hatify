@@ -7,13 +7,17 @@ import {
   TbFileText,
   TbHandClick,
   TbSchool,
-  TbSparkles,
   TbUsersGroup,
 } from "react-icons/tb";
 import LandingShell, { SectionHead } from "../LandingShell.jsx";
-import { CardGrid, CheckList, Faq, Steps, Tile } from "./blocks.jsx";
+import { CardGrid, CheckList, Faq, Steps } from "./blocks.jsx";
 import { LiveQuizMock } from "./mocks.jsx";
 import "./landingPages.css";
+import artOylayotgan from "../../../assets/images/illustrations/stickers/oylayotgan.webp";
+import artKiring from "../../../assets/images/illustrations/steps/kiring.webp";
+import artYarating from "../../../assets/images/illustrations/steps/yarating.webp";
+import artBoshlang from "../../../assets/images/illustrations/steps/boshlang.webp";
+import artNatija from "../../../assets/images/illustrations/steps/natija.webp";
 
 const BENEFITS = [
   {
@@ -83,18 +87,22 @@ const LESSON_FLOW = [
 
 const STEPS = [
   {
+    art: artKiring,
     title: "Kiring",
     text: "Google yoki Telegram orqali bir daqiqada ro'yxatdan o'ting.",
   },
   {
+    art: artYarating,
     title: "Viktorina yarating",
     text: "Savollarni o'zingiz yozing, AI'dan so'rang yoki slayd/PDF yuklang.",
   },
   {
+    art: artBoshlang,
     title: "O'yinni boshlang",
     text: "Ekranni proyektorga chiqaring — o'quvchilar PIN-kodni kiritadi.",
   },
   {
+    art: artNatija,
     title: "Natijani ko'ring",
     text: "G'oliblar e'lon qilinadi, siz esa sinf bilimining manzarasini olasiz.",
   },
@@ -143,21 +151,24 @@ export default function Oqituvchilar() {
               <TbSchool aria-hidden="true" />
               O'qituvchilar uchun
             </span>
-            <h1>
-              Darsga tayyorlanish — <span className="landing-accent">daqiqalarda</span>,
-              natija — darhol
-            </h1>
+            <h1>Darsga tayyorlanish — daqiqalarda, natija — darhol</h1>
             <p className="landing-lead">
-              Hatify o'qituvchining eng qimmat resursi — vaqtni tejaydi. Savollarni
-              AI tuzadi, o'yinni sinf o'ynaydi, siz esa kim nimani o'zlashtirganini
-              real vaqtda ko'rasiz.
+              Hatify o'qituvchining eng qimmat resursi — vaqtni tejaydi.
+              Savollarni AI tuzadi, o'yinni sinf o'ynaydi, siz esa kim nimani
+              o'zlashtirganini real vaqtda ko'rasiz.
             </p>
             <div className="landing-hero-actions">
-              <Link to="/login" className="landing-btn landing-btn--primary landing-btn--lg">
+              <Link
+                to="/login"
+                className="landing-btn landing-btn--primary landing-btn--lg"
+              >
                 Bepul boshlash
                 <TbArrowRight aria-hidden="true" />
               </Link>
-              <Link to="/imkoniyatlar" className="landing-btn landing-btn--ghost landing-btn--lg">
+              <Link
+                to="/imkoniyatlar"
+                className="landing-btn landing-btn--ghost landing-btn--lg"
+              >
                 Imkoniyatlarni ko'rish
               </Link>
             </div>
@@ -189,7 +200,7 @@ export default function Oqituvchilar() {
         <div className="landing-container">
           <SectionHead
             eyebrow="Darsda qo'llash"
-            title="45 daqiqalik darsning har bir bosqichida"
+            title="Darsning har bir bosqichida"
             text="Hatify'ni darsning istalgan qismiga moslashtirish mumkin."
           />
           <ol className="lp-timeline">
@@ -209,7 +220,10 @@ export default function Oqituvchilar() {
 
       <section className="landing-section landing-section--soft">
         <div className="landing-container">
-          <SectionHead eyebrow="Qanday boshlash" title="To'rt qadamda birinchi jonli dars" />
+          <SectionHead
+            eyebrow="Qanday boshlash"
+            title="To'rt qadamda birinchi jonli dars"
+          />
           <Steps items={STEPS} />
         </div>
       </section>
@@ -217,7 +231,14 @@ export default function Oqituvchilar() {
       <section className="landing-section">
         <div className="landing-container lp-faq-wrap">
           <div className="lp-faq-side">
-            <Tile Icon={TbSparkles} tile="violet" size="lg" />
+            <img
+              className="lp-faq-art"
+              src={artOylayotgan}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+            />
             <SectionHead
               eyebrow="Savol-javob"
               title="Ko'p so'raladigan savollar"

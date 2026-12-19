@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   FaPlus,
@@ -58,9 +58,30 @@ import {
   validateQuizForSave,
 } from "./quizBuilderUtils.js";
 
+import {
+  clearDraft,
+  draftDiffersFrom,
+  draftKey,
+  loadDraft,
+  saveDraft,
+  serializeBuilderState,
+} from "./quizDraft.js";
+import { useAuthUser } from "../../hooks/useAuth.js";
+
 import "./QuizBuilder.css";
 
 const SAVE_REDIRECT_DELAY_MS = 1200;
+const DRAFT_SAVE_DELAY_MS = 500;
+
+/** Qoralama vaqti: bugun bo'lsa "14:05", aks holda "12.12 14:05". */
+function formatDraftTime(ts) {
+  const d = new Date(ts);
+  const pad = (n) => String(n).padStart(2, "0");
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${time}`;
+}
 
 /**
  * AI so'ralganidan kam savol qaytarishi mumkin. Saqlash uchun kamida MIN_QUESTIONS kerak —
@@ -126,6 +147,116 @@ export default function QuizBuilder() {
   const [errorMsg, setErrorMsg] = useState("");
   const [saveSuccess, setSaveSuccess] = useState(false);
   const saveNavTimerRef = useRef(null);
+
+  // ---------- Saqlanmagan qoralama ----------
+  // baseline — muharrir ochilgandagi (yoki serverdan yuklangan) holat; undan farq = saqlanmagan o'zgarish.
+  const authUser = useAuthUser();
+  const draftStorageKey = draftKey(
+    authUser?._id || authUser?.id || authUser?.username,
+    id,
+  );
+  const [baseline, setBaseline] = useState(null);
+  const [draftOffer, setDraftOffer] = useState(null);
+  const offeredKeyRef = useRef(null);
+  // Taklif state'i keyingi renderda keladi — shu orada avtosaqlash qoralamani o'chirib yubormasligi uchun
+  const offerPendingRef = useRef(false);
+  const currentSerialized = useMemo(
+    () => serializeBuilderState({ title, description, isPublic, questions }),
+    [title, description, isPublic, questions],
+  );
+  const isDirty =
+    baseline !== null && !saveSuccess && currentSerialized !== baseline;
+
+  // Yangi viktorina: boshlang'ich holat darhol baseline bo'ladi (tahrirda — yuklangach)
+  useEffect(() => {
+    if (!isEditing) setBaseline(currentSerialized);
+    // faqat birinchi ochilishda
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isEditing]);
+
+  // Baseline tayyor bo'lgach, avvalgi qoralama bo'lsa tiklashni taklif qilamiz
+  useEffect(() => {
+    if (baseline === null || offeredKeyRef.current === draftStorageKey) return;
+    offeredKeyRef.current = draftStorageKey;
+    const draft = loadDraft(draftStorageKey);
+    if (draftDiffersFrom(draft, baseline)) {
+      offerPendingRef.current = true;
+      setDraftOffer(draft);
+    } else if (draft) {
+      clearDraft(draftStorageKey);
+    }
+  }, [baseline, draftStorageKey]);
+
+  // So'nggi holat — sahifadan chiqishda darhol yozib qo'yish uchun
+  const draftStateRef = useRef(null);
+  draftStateRef.current = {
+    key: draftStorageKey,
+    dirty: isDirty && !draftOffer && !offerPendingRef.current,
+    state: { title, description, isPublic, questions },
+  };
+  const flushDraft = () => {
+    const cur = draftStateRef.current;
+    if (cur?.dirty) saveDraft(cur.key, cur.state);
+  };
+
+  // O'zgarishlarni kichik kechikish bilan avtomatik saqlash
+  useEffect(() => {
+    if (baseline === null || draftOffer || offerPendingRef.current || saveSuccess) {
+      return undefined;
+    }
+    if (!isDirty) {
+      clearDraft(draftStorageKey);
+      return undefined;
+    }
+    const timer = setTimeout(flushDraft, DRAFT_SAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentSerialized, baseline, draftOffer, saveSuccess, draftStorageKey]);
+
+  // Yangilash / tabni yopish: qoralamani darhol yozamiz va brauzer ogohlantirishini chiqaramiz
+  useEffect(() => {
+    const onBeforeUnload = (e) => {
+      if (!draftStateRef.current?.dirty) return;
+      flushDraft();
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener("pagehide", flushDraft);
+    return () => {
+      window.removeEventListener("beforeunload", onBeforeUnload);
+      window.removeEventListener("pagehide", flushDraft);
+      flushDraft(); // sayt ichida boshqa sahifaga o'tilganda
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const restoreDraft = () => {
+    if (!draftOffer) return;
+    setTitle(draftOffer.title);
+    setDescription(draftOffer.description);
+    setIsPublic(draftOffer.isPublic !== false);
+    setQuestions(draftOffer.questions.map(normalizeLoadedQuestion));
+    setCurrentIndex(0);
+    setErrorMsg("");
+    offerPendingRef.current = false;
+    setDraftOffer(null);
+    toast.success("Qoralama tiklandi");
+  };
+
+  const discardDraft = () => {
+    clearDraft(draftStorageKey);
+    offerPendingRef.current = false;
+    setDraftOffer(null);
+  };
+
+  const handleBack = () => {
+    if (isDirty && !draftOffer) {
+      flushDraft();
+      toast.info("O'zgarishlar qoralama sifatida saqlandi — muharrirga qaytsangiz tiklashingiz mumkin.");
+    }
+    navigate(-1);
+  };
 
   useEffect(() => {
     return () => {
@@ -344,9 +475,19 @@ export default function QuizBuilder() {
             setTitle(res.quiz.title || "");
             setDescription(res.quiz.description || "");
             setIsPublic(res.quiz.isPublic !== false);
-            if (res.quiz.questions?.length > 0) {
-              setQuestions(res.quiz.questions.map(normalizeLoadedQuestion));
-            }
+            const loadedQuestions =
+              res.quiz.questions?.length > 0
+                ? res.quiz.questions.map(normalizeLoadedQuestion)
+                : null;
+            if (loadedQuestions) setQuestions(loadedQuestions);
+            setBaseline(
+              serializeBuilderState({
+                title: res.quiz.title || "",
+                description: res.quiz.description || "",
+                isPublic: res.quiz.isPublic !== false,
+                questions: loadedQuestions || questions,
+              }),
+            );
           }
         })
         .catch(() => {
@@ -498,6 +639,7 @@ export default function QuizBuilder() {
         toast.success("Viktorina muvaffaqiyatli yaratildi! 🎉");
       }
 
+      clearDraft(draftStorageKey);
       setSaveSuccess(true);
       if (saveNavTimerRef.current) {
         clearTimeout(saveNavTimerRef.current);
@@ -584,7 +726,7 @@ export default function QuizBuilder() {
           <button
             type="button"
             className="builder-back-btn"
-            onClick={() => navigate(-1)}
+            onClick={handleBack}
             aria-label="Orqaga"
             title="Orqaga"
           >
@@ -625,6 +767,27 @@ export default function QuizBuilder() {
       </header>
 
       {errorMsg && <div className="builder-error-banner">{errorMsg}</div>}
+
+      {draftOffer && (
+        <div className="builder-draft-banner" role="status">
+          <span className="builder-draft-text">
+            Saqlanmagan qoralama topildi ({formatDraftTime(draftOffer.savedAt)}
+            {draftOffer.title ? ` · ${draftOffer.title}` : ""}). Tiklaysizmi?
+          </span>
+          <div className="builder-draft-actions">
+            <button
+              type="button"
+              className="builder-draft-btn primary"
+              onClick={restoreDraft}
+            >
+              Tiklash
+            </button>
+            <button type="button" className="builder-draft-btn" onClick={discardDraft}>
+              O'chirish
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="builder-body">
         {/* Left Sidebar: Questions list navigator */}

@@ -96,8 +96,27 @@
 }
 
 /* ---------------- PODIUM TOP 3 SECTION ---------------- */
-/* Binafsha panel ichida yarim shaffof 3D bloklar */
+/* Yarim shaffof 3D bloklar. Ranglar o'zgaruvchilarda: light — to'q matn va
+   och binafsha bloklar, dark — oq matn va shaffof oq bloklar (pastda). */
 .reyting-page .podium-section {
+  --pod-name: var(--text-primary);
+  --pod-handle: var(--text-muted);
+  --pod-level-bg: var(--bg-muted);
+  --pod-level-fg: var(--text-secondary);
+  --pod-avatar-bg: var(--bg-muted);
+  --pod-avatar-shadow: 0 8px 20px rgba(60, 50, 140, 0.18);
+  --pod-text-shadow: none;
+  --pod-face-a: rgba(var(--primary-rgb), 0.2);
+  --pod-face-b: rgba(var(--primary-rgb), 0.13);
+  --pod-face-1a: rgba(var(--primary-rgb), 0.3);
+  --pod-face-1b: rgba(var(--primary-rgb), 0.19);
+  --pod-base: rgba(var(--primary-rgb), 0.38);
+  --pod-top: rgba(var(--primary-rgb), 0.24);
+  --pod-top-1: rgba(var(--primary-rgb), 0.36);
+  --pod-num: var(--primary);
+  --pod-num-shadow: 0 6px 18px rgba(var(--primary-rgb), 0.22);
+  --pod-label: var(--text-muted);
+  --pod-focus: var(--primary);
   margin-top: 8px;
   margin-bottom: 28px;
   padding: 36px 16px 0;
@@ -129,7 +148,7 @@
 }
 
 .reyting-page .podium-item:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--pod-focus);
   outline-offset: -2px;
 }
 
@@ -159,8 +178,8 @@
   border-radius: var(--radius-full);
   object-fit: cover;
   border: 3px solid #ffffff;
-  box-shadow: 0 8px 20px rgba(20, 10, 70, 0.3);
-  background: rgba(255, 255, 255, 0.22);
+  box-shadow: var(--pod-avatar-shadow);
+  background: var(--pod-avatar-bg);
   box-sizing: border-box;
 }
 
@@ -179,14 +198,14 @@
   font-size: var(--font-md);
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: #ffffff;
+  color: var(--pod-name);
   margin: 0 0 2px 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
   width: 100%;
-  text-shadow: 0 2px 6px rgba(20, 10, 70, 0.3);
+  text-shadow: var(--pod-text-shadow);
 }
 
 .reyting-page .podium-first .podium-user-name {
@@ -195,7 +214,7 @@
 
 .reyting-page .podium-user-handle {
   font-size: var(--font-xs);
-  color: rgba(255, 255, 255, 0.72);
+  color: var(--pod-handle);
   margin-bottom: 6px;
   white-space: nowrap;
   overflow: hidden;
@@ -209,8 +228,8 @@
   font-weight: 600;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+  background: var(--pod-level-bg);
+  color: var(--pod-level-fg);
   margin-bottom: 8px;
   white-space: nowrap;
   overflow: hidden;
@@ -246,13 +265,15 @@
   justify-content: flex-start;
   padding-top: 18px;
   box-sizing: border-box;
-  color: #ffffff;
+  color: var(--pod-num);
   font-weight: 600;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.26) 0%,
-    rgba(255, 255, 255, 0.12) 100%
+    var(--pod-face-a) 0%,
+    var(--pod-face-b) 100%
   );
+  /* Pastki asos chizig'i: bloklar fonga singib ketmasin */
+  box-shadow: inset 0 -3px 0 var(--pod-base);
 }
 
 /* Pedestals — tepa yuza (3D) */
@@ -263,7 +284,7 @@
   right: 0;
   bottom: 100%;
   height: 16px;
-  background: rgba(255, 255, 255, 0.42);
+  background: var(--pod-top);
   clip-path: polygon(8% 0, 92% 0, 100% 100%, 0 100%);
 }
 
@@ -273,7 +294,7 @@
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  text-shadow: 0 4px 14px rgba(20, 10, 70, 0.3);
+  text-shadow: var(--pod-num-shadow);
 }
 
 .reyting-page .pedestal-label {
@@ -282,7 +303,7 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   margin-top: 6px;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--pod-label);
 }
 
 .reyting-page .pedestal-1 {
@@ -290,13 +311,13 @@
   height: 160px;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 255, 255, 0.16) 100%
+    var(--pod-face-1a) 0%,
+    var(--pod-face-1b) 100%
   );
 }
 
 .reyting-page .pedestal-1::before {
-  background: rgba(255, 255, 255, 0.55);
+  background: var(--pod-top-1);
 }
 
 .reyting-page .pedestal-1 .pedestal-number {
@@ -821,6 +842,27 @@
 }
 
 /* ==================== DARK MODE ==================== */
+
+:root[data-theme="dark"] .reyting-page .podium-section {
+  --pod-name: #ffffff;
+  --pod-handle: rgba(255, 255, 255, 0.72);
+  --pod-level-bg: rgba(255, 255, 255, 0.18);
+  --pod-level-fg: #ffffff;
+  --pod-avatar-bg: rgba(255, 255, 255, 0.22);
+  --pod-avatar-shadow: 0 8px 20px rgba(20, 10, 70, 0.3);
+  --pod-text-shadow: 0 2px 6px rgba(20, 10, 70, 0.3);
+  --pod-face-a: rgba(255, 255, 255, 0.26);
+  --pod-face-b: rgba(255, 255, 255, 0.12);
+  --pod-face-1a: rgba(255, 255, 255, 0.34);
+  --pod-face-1b: rgba(255, 255, 255, 0.16);
+  --pod-base: rgba(255, 255, 255, 0.22);
+  --pod-top: rgba(255, 255, 255, 0.42);
+  --pod-top-1: rgba(255, 255, 255, 0.55);
+  --pod-num: #ffffff;
+  --pod-num-shadow: 0 4px 14px rgba(20, 10, 70, 0.3);
+  --pod-label: rgba(255, 255, 255, 0.78);
+  --pod-focus: #ffffff;
+}
 
 :root[data-theme="dark"] .reyting-page .podium-xp-pill {
   background: var(--bg-card);

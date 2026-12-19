@@ -6,8 +6,10 @@
  * ortiqcha tashqi so'rov qilmaydi.
  */
 
+import { getAuthToken } from "../utils/authSession.js";
+
 /** Sayt Telegram Mini App ichida ochilganmi (skript yuklanishidan oldin ham ishlaydi). */
-function isTelegramEnvironment() {
+export function isTelegramEnvironment() {
   if (typeof window === "undefined") return false;
   try {
     if (window.location.hash.includes("tgWebApp")) return true;
@@ -42,6 +44,33 @@ export function whenTelegramWebApp() {
     script.addEventListener("error", () => resolve(null), { once: true });
   });
   return readyPromise;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mini App'da avtomatik kirish kutilmoqdami                           */
+/* ------------------------------------------------------------------ */
+
+// null — hali hisoblanmagan. Telegram ichida, token yo'q holatda ochilsa, server
+// javobi kelguncha "kutilmoqda" bo'ladi: landing bir lahza ko'rinib, keyin akkauntga
+// sakrab o'tmasligi uchun shu vaqtda yuklanish ekrani ko'rsatiladi.
+let authPending = null;
+const authPendingListeners = new Set();
+
+export function getTelegramAuthPending() {
+  if (authPending === null) authPending = isTelegramEnvironment() && !getAuthToken();
+  return authPending;
+}
+
+export function setTelegramAuthPending(value) {
+  const next = Boolean(value);
+  if (getTelegramAuthPending() === next) return;
+  authPending = next;
+  authPendingListeners.forEach((listener) => listener());
+}
+
+export function subscribeTelegramAuthPending(listener) {
+  authPendingListeners.add(listener);
+  return () => authPendingListeners.delete(listener);
 }
 
 /** BackButton va boshqa API'lar shu versiyadan boshlab mavjud. */

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { loginWithTelegramWebApp } from "../api/authApi.js";
@@ -9,7 +9,10 @@ import {
 } from "../utils/authSession.js";
 import { useTheme } from "../theme/theme.js";
 import {
+  getTelegramAuthPending,
   getTelegramBackGuard,
+  setTelegramAuthPending,
+  subscribeTelegramAuthPending,
   subscribeTelegramBackGuard,
   supportsVersion,
   whenTelegramWebApp,
@@ -18,6 +21,18 @@ import {
   clearPendingTelegramRegistration,
   savePendingTelegramRegistration,
 } from "../telegram/pendingRegistration.js";
+
+// SDK yuklanmasa yoki server javob bermasa, yuklanish ekrani shundan uzoq turmaydi
+const AUTH_PENDING_TIMEOUT_MS = 8000;
+
+// Yangi foydalanuvchi shu sahifalarda bo'lsa, darhol ro'yxatdan o'tishga o'tkaziladi.
+// /live (PIN bilan o'yinga qo'shilish) va boshqa sahifalar to'xtatilmaydi.
+const REGISTER_REDIRECT_PATHS = new Set(["/", "/login"]);
+
+/** Mini App'da avtomatik kirish hali tugamaganmi (Router yuklanish ekrani uchun). */
+export function useTelegramAuthPending() {
+  return useSyncExternalStore(subscribeTelegramAuthPending, getTelegramAuthPending, () => false);
+}
 
 // Kompyuterdagi Telegram ilovalari — u yerda mini ilova to'liq ekranda ochiladi
 const DESKTOP_PLATFORMS = new Set(["tdesktop", "macos"]);
@@ -49,30 +64,46 @@ export function useTelegramWebApp() {
 
   useEffect(() => {
     let cancelled = false;
+    // Himoya: nima bo'lishidan qat'i nazar, yuklanish ekrani cheksiz turib qolmaydi
+    const pendingTimer = setTimeout(() => setTelegramAuthPending(false), AUTH_PENDING_TIMEOUT_MS);
     whenTelegramWebApp().then((app) => {
-      if (cancelled || !app) return;
+      if (cancelled) return;
+      if (!app) {
+        setTelegramAuthPending(false);
+        return;
+      }
       app.ready();
       app.expand();
       setWebApp(app);
     });
     return () => {
       cancelled = true;
+      clearTimeout(pendingTimer);
     };
   }, []);
 
   // Mini ilova ochilganda foydalanuvchi o'zining Telegram akkaunti bilan avtomatik kiradi.
   // initData'ni Telegram imzolaydi, server uni tekshiradi — soxtalashtirib bo'lmaydi.
   useEffect(() => {
-    if (!webApp?.initData) return;
+    if (!webApp) return;
     const telegramId = String(webApp.initDataUnsafe?.user?.id || "");
-    if (!telegramId) return;
+    if (!webApp.initData || !telegramId) {
+      setTelegramAuthPending(false);
+      return;
+    }
     const storedUser = getStoredAuthUser(null);
     // Allaqachon aynan shu Telegram akkaunti bilan kirilgan — hech narsa qilinmaydi
-    if (getAuthToken() && String(storedUser?.telegramId || "") === telegramId) return;
+    if (getAuthToken() && String(storedUser?.telegramId || "") === telegramId) {
+      setTelegramAuthPending(false);
+      return;
+    }
     // Telegram'ga bog'lanmagan (masalan, faqat Google bilan kirilgan) akkaunt ochiq bo'lsa,
     // u jimgina boshqa akkauntga almashtirilmaydi. Boshqa Telegram akkaunti bilan kirilgan
     // bo'lsa esa (bitta qurilmada boshqa odam) — joriy Telegram foydalanuvchisiga o'tiladi.
-    if (getAuthToken() && storedUser && !storedUser.telegramId) return;
+    if (getAuthToken() && storedUser && !storedUser.telegramId) {
+      setTelegramAuthPending(false);
+      return;
+    }
 
     let cancelled = false;
     loginWithTelegramWebApp(webApp.initData)
@@ -87,22 +118,28 @@ export function useTelegramWebApp() {
         }
         if (res.isNewUser && res.token && res.secret) {
           // Ro'yxatdan o'tmagan: Telegram tasdiqlagan, faqat ism va ta'lim bosqichlari qoladi.
-          // Foydalanuvchi turgan sahifadan (landing, /live) majburan olib ketilmaydi —
-          // ma'lumot saqlanadi va "Kirish" bosilganda login shu bosqichdan boshlanadi.
+          // Bosh sahifa yoki login'da bo'lsa — darhol shu bosqichlarga o'tkaziladi.
+          // /live kabi sahifalardan (PIN bilan o'yin) majburan olib ketilmaydi: ma'lumot
+          // saqlanadi va "Kirish" bosilganda login shu bosqichdan boshlanadi.
           const telegramRegistration = {
             token: res.token,
             secret: res.secret,
             telegramData: res.telegramData,
           };
           savePendingTelegramRegistration(telegramRegistration);
-          // Login sahifasi allaqachon ochiq bo'lsa — darhol ism bosqichiga o'tkaziladi
-          if (window.location.pathname === "/login") {
-            navigate("/login", { replace: true, state: { telegramRegistration } });
+          if (REGISTER_REDIRECT_PATHS.has(window.location.pathname)) {
+            navigate("/login", {
+              replace: window.location.pathname === "/login",
+              state: { telegramRegistration },
+            });
           }
         }
       })
       .catch(() => {
         // Tasdiqlanmasa foydalanuvchi odatdagidek saytdan kiradi
+      })
+      .finally(() => {
+        if (!cancelled) setTelegramAuthPending(false);
       });
     return () => {
       cancelled = true;

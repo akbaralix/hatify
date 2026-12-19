@@ -117,12 +117,6 @@
 .landing-btn--primary {
   background: var(--primary);
   color: #ffffff;
-  box-shadow: 0 6px 20px rgba(var(--primary-rgb), 0.3);
-}
-
-.landing-btn--primary:hover {
-  background: var(--primary-hover);
-  box-shadow: 0 8px 26px rgba(var(--primary-rgb), 0.38);
 }
 
 .landing-btn--ghost {
@@ -375,26 +369,9 @@
   color: var(--text-muted);
 }
 
-.lm-settings {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.lm-settings .theme-toggle-segmented {
-  flex: 1;
-}
-
 .lm-bottom {
   margin-top: auto;
   padding-top: 24px;
-}
-
-.lm-socials {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin-bottom: 16px;
 }
 
 .lm-actions {
@@ -452,27 +429,6 @@
   isolation: isolate;
 }
 
-/* Yumshoq binafsha "nur" fon */
-.landing-hero::before {
-  content: "";
-  position: absolute;
-  inset: -120px 0 auto;
-  height: 620px;
-  z-index: -1;
-  background:
-    radial-gradient(
-      520px 320px at 78% 30%,
-      rgba(var(--primary-rgb), 0.18),
-      transparent 70%
-    ),
-    radial-gradient(
-      420px 260px at 10% 10%,
-      rgba(58, 201, 255, 0.12),
-      transparent 70%
-    );
-  pointer-events: none;
-}
-
 .landing-hero-inner {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
@@ -503,13 +459,6 @@
   font-size: clamp(2.25rem, 4.6vw, 3.5rem);
   line-height: 1.08;
   font-weight: 700;
-}
-
-.landing-accent {
-  background: linear-gradient(90deg, var(--primary) 0%, #3ac9ff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
 
 .landing-lead {
@@ -1041,7 +990,6 @@
   color: #ffffff;
   font-size: var(--font-xl);
   font-weight: 700;
-  box-shadow: 0 6px 16px rgba(var(--primary-rgb), 0.3);
 }
 
 .landing-step h3 {
@@ -1881,6 +1829,21 @@
   }
 
   .lf-made::before {
+    display: none;
+  }
+}
+
+/* Peshqadamlar bloki: matn ostidagi quvnoq stiker */
+.lb-art {
+  display: block;
+  width: min(380px, 100%);
+  height: auto;
+  margin-top: 32px;
+  filter: drop-shadow(0 18px 30px rgba(40, 20, 120, 0.16));
+}
+
+@media (max-width: 1024px) {
+  .lb-art {
     display: none;
   }
 }

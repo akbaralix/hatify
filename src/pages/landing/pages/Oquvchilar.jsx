@@ -15,17 +15,24 @@ import LiveLeaderboard from "../LiveLeaderboard.jsx";
 import { CardGrid, Faq, Steps } from "./blocks.jsx";
 import { LeaderboardMock } from "./mocks.jsx";
 import "./landingPages.css";
+import artPin from "../../../assets/images/illustrations/stickers/qadam-pin.webp";
+import artIsm from "../../../assets/images/illustrations/stickers/qadam-ism.webp";
+import artJavob from "../../../assets/images/illustrations/stickers/qadam-javob.webp";
+import artOylayotgan from "../../../assets/images/illustrations/stickers/oylayotgan.webp";
 
 const STEPS = [
   {
+    art: artPin,
     title: "Kodni kiriting",
     text: "O'qituvchingiz ekranda ko'rsatgan PIN-kodni shu sahifada yoki hatify-uz.web.app/live da kiriting.",
   },
   {
+    art: artIsm,
     title: "Avatar tanlang",
     text: "Ismingizni yozing va o'zingizga yoqqan avatarni yarating — u reytingda ko'rinadi.",
   },
   {
+    art: artJavob,
     title: "Javob bering",
     text: "Savol chiqishi bilan to'g'ri variantni bosing. Qanchalik tez bo'lsangiz, shuncha ko'p ball!",
   },
@@ -105,7 +112,7 @@ export default function Oquvchilar() {
               O'quvchilar uchun
             </span>
             <h1>
-              O'qish ham <span className="landing-accent">o'yin bo'lsa</span> qanday
+              O'qish ham o'yin bo'lsa qanday
               yaxshi!
             </h1>
             <p className="landing-lead">
@@ -160,6 +167,14 @@ export default function Oquvchilar() {
       <section className="landing-section">
         <div className="landing-container lp-faq-wrap">
           <div className="lp-faq-side">
+            <img
+              className="lp-faq-art"
+              src={artOylayotgan}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+            />
             <SectionHead eyebrow="Savol-javob" title="Ko'p beriladigan savollar" />
           </div>
           <Faq items={FAQ} />

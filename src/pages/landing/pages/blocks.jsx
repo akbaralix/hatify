@@ -81,10 +81,23 @@ export function Steps({ items }) {
   return (
     <ol className={`landing-steps lp-steps--${items.length}`}>
       {items.map((s, i) => (
-        <li key={s.title} className="landing-card landing-step">
+        <li
+          key={s.title}
+          className={`landing-card landing-step ${s.art ? "has-art" : ""}`.trim()}
+        >
           <span className="landing-step-num" aria-hidden="true">
             {i + 1}
           </span>
+          {s.art && (
+            <img
+              className="lp-step-art"
+              src={s.art}
+              alt=""
+              aria-hidden="true"
+              loading="lazy"
+              decoding="async"
+            />
+          )}
           <h3>{s.title}</h3>
           <p>{s.text}</p>
         </li>

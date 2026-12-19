@@ -209,7 +209,7 @@
 
   /* --- Yuzalar --- */
   --bg-main: #0f0f0f; /* sahifa foni */
-  --bg-card: #212121; /* panel / sidebar / pufakcha */
+  --bg-card: #1b1b1b; /* panel / sidebar / pufakcha */
   --bg-subtle: #181818; /* qidiruv, input */
   --bg-muted: #2c2c2c;
   --bg-hover: #2c2c2c;
@@ -282,7 +282,8 @@ html[data-theme="dark"]
  * yengil gradient fon, oq ikonka, chegarasiz. Light va dark mode'da bir xil.
  * "html" prefiksi sahifa CSS'idagi asosiy qoidalarni bosib o'tish uchun.
  */
-html :is(
+html
+  :is(
     .empty-state__icon,
     .ommaviy-header-icon,
     .ommaviy-section-icon,
@@ -298,7 +299,8 @@ html .card-games .home-card-icon {
 }
 
 html .profile-section-icon-box,
-html :is(
+html
+  :is(
     .ommaviy-section-icon.community,
     .ommaviy-mode-icon-box.mode-tf,
     .quiz-mode-icon-box.mode-tf
@@ -314,7 +316,8 @@ html :is(.ommaviy-mode-icon-box.mode-mixed, .quiz-mode-icon-box.mode-mixed) {
   border-color: transparent;
 }
 
-html :is(
+html
+  :is(
     .profile-section-icon-box.baraban-section-icon,
     .quiz-mode-icon-box.mode-baraban
   ),
@@ -798,7 +801,6 @@ img {
     transform: translateY(0);
   }
 }
-
 
 /* Telegram mini ilovasi kompyuterda to'liq ekranda: tepada Telegram tugmalari uchun joy */
 html.tg-fullscreen body {

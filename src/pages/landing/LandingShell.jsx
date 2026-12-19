@@ -151,27 +151,7 @@ function MobileMenu({ open, onClose, token }) {
           <JoinForm variant="menu" />
         </div>
 
-        <div className="lm-section lm-settings">
-          <ThemeToggle variant="segmented" />
-          <SnowToggle />
-        </div>
-
         <div className="lm-bottom">
-          <div className="lm-socials">
-            {SOCIAL_LINKS.map(({ href, label, Icon, tone }) => (
-              <a
-                key={href}
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`lf-social lf-social--${tone}`}
-                aria-label={label}
-                title={label}
-              >
-                <Icon aria-hidden="true" />
-              </a>
-            ))}
-          </div>
           <div className="lm-actions">
             {token ? (
               <Link to="/" className="landing-btn landing-btn--primary landing-btn--lg" onClick={onClose}>
@@ -471,7 +451,7 @@ export function PageHero({ badge, BadgeIcon, title, accent, lead, children }) {
             {badge}
           </span>
           <h1>
-            {title} {accent && <span className="landing-accent">{accent}</span>}
+            {title} {accent}
           </h1>
           <p className="landing-lead">{lead}</p>
           {children}
