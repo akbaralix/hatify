@@ -73,8 +73,8 @@
 }
 
 .studio-preview {
-  width: min(58vw, 240px);
-  height: min(58vw, 240px);
+  width: min(64vw, 268px);
+  height: min(64vw, 268px);
   object-fit: contain;
   filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.35));
 }

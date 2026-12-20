@@ -1602,8 +1602,8 @@
    Avatarlar doira ichiga qirqilmaydi: personaj o'zi "tik turadi", soyasi bilan.
    (Rasm yo'q — ism harfi ko'rsatilganda — doira saqlanadi.) */
 .pulse-avatar-circle:has(.pulse-avatar-img) {
-  width: 164px;
-  height: 164px;
+  width: 180px;
+  height: 180px;
   background: transparent;
   border: none;
   border-radius: 0;

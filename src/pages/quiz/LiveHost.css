@@ -2619,8 +2619,9 @@
 }
 
 .lobby-player-chip.is-hero .player-avatar-circle {
-  width: 104px;
-  height: 104px;
+  /* Qahramon endi qo'l-oyoqli — kadrda biroz kichikroq, shuning uchun rasm kattaroq */
+  width: 112px;
+  height: 112px;
   margin: -6px 0 -4px;
   border: none;
   border-radius: 0;
