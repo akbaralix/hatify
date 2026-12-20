@@ -255,8 +255,22 @@ const GIRLS = {
   },
 };
 
+/**
+ * Har bir qahramonning krossovkasi — tana rangiga zid, o'ziga xos rang (indeks: qahramon - 1).
+ * Oq krossovkaga tana rangidagi chiziq tushadi.
+ */
+const HERO_SHOES = [
+  "#ffd23f", "#2b2b33", "#3d6bff", "#ffffff", "#ff5a5f", "#ffffff",
+  "#6161ff", "#ff6fae", "#ff8a3d", "#ffd23f", "#2b2b33", "#b98cff",
+  "#ffffff", "#ffd23f", "#3d6bff", "#ffd23f", "#6161ff",
+];
+
 /** 0..15 indeksdagi qahramonning asosiy ko'rinishi. */
 function heroParts(i) {
+  return { shoe: HERO_SHOES[i], ...heroLook(i) };
+}
+
+function heroLook(i) {
   const pick = (arr, k) =>
     arr[(i * k + Math.floor(i / arr.length)) % arr.length];
   if (i === MASCOT_HERO - 1) {
@@ -275,6 +289,8 @@ function heroParts(i) {
       // Ko'zoynaklar ko'zlar ustiga tushishi uchun (ko'zlar o'ngroq va pastroqda)
       faceShift: "translate(52 36)",
       lensEyes: mascotLensEyes,
+      // Oq tana kabi qo'l-oyoqlar ham binafsha hoshiyali
+      limbOutline: true,
       // Maskot ko'zlari tananing pastida — kiyim kiyganda yuz (ko'z va ko'zoynak) biroz
       // ko'tariladi, aks holda kiyimga joy qolmaydi
       outfitFaceLift: -22,
@@ -597,6 +613,60 @@ const OUTFIT_ITEMS = {
   },
 };
 
+/**
+ * Kiyim qo'l-oyoqqa ham kiyiladi: yeng (kalta/uzun), qo'lqop, shim (yoki shorti va paypoq),
+ * oyoq kiyim. Ko'rsatilmagan qism qahramonning o'zinikicha qoladi.
+ */
+const OUTFIT_LIMBS = {
+  tshirt: { sleeve: { color: "#ff5a5f", cuff: "#ffffff" }, pants: { color: "#3b5ba5" } },
+  sport: {
+    sleeve: { color: "#3d6bff", long: true, stripe: "#ffffff" },
+    pants: { color: "#3d6bff", stripe: "#ffffff" },
+    shoe: "#ffffff",
+  },
+  suit: {
+    sleeve: { color: "#2b2f4a", long: true, cuff: "#ffffff" },
+    pants: { color: "#2b2f4a" },
+    shoe: "#1d1d2b",
+  },
+  football: {
+    sleeve: { color: "#ffffff", cuff: "#1e7bff" },
+    pants: { color: "#ffffff", shorts: true, socks: "#1e7bff" },
+    shoe: "#1d1d2b",
+  },
+  chopon: {
+    sleeve: { color: "#1f6f8b", long: true, cuff: "#f2b632" },
+    pants: { color: "#2b2f4a" },
+    shoe: "#7a4a2a",
+  },
+  spider: {
+    sleeve: { color: "#e0262f", long: true },
+    glove: "#e0262f",
+    pants: { color: "#2457d6" },
+    shoe: "#e0262f",
+  },
+  puffer: {
+    sleeve: { color: "#ff8a3d", long: true, cuff: "#ffffff", puffy: true },
+    pants: { color: "#2b2f4a" },
+  },
+  hero: {
+    sleeve: { color: "#2f6fff", long: true },
+    glove: "#e0262f",
+    pants: { color: "#2f6fff" },
+    shoe: "#e0262f",
+  },
+  doctor: {
+    sleeve: { color: "#f4f7ff", long: true, cuff: "#c9d2ea" },
+    pants: { color: "#7fb2ff" },
+    shoe: "#ffffff",
+  },
+  school: {
+    sleeve: { color: "#ffffff", long: true, cuff: "#d6dbea" },
+    pants: { color: "#23315f" },
+    shoe: "#1d1d2b",
+  },
+};
+
 export const ACCESSORY_SLOTS = [
   { key: "head", title: "Bosh kiyim", items: HEAD_ITEMS },
   { key: "face", title: "Ko'zoynak", items: FACE_ITEMS },
@@ -648,9 +718,124 @@ export function randomHeroAvatar() {
   return buildAvatarId({ hero: 1 + Math.floor(Math.random() * HERO_COUNT) });
 }
 
+// ==================== Qo'l va oyoqlar ====================
+/**
+ * Tana shakllari bo'yicha qo'l-oyoq ulanadigan joylar (yumaloq tana koordinatasida):
+ * half — yelka balandligida tananing yarim kengligi, bottom — oyoqlar chiqadigan pastki chiziq.
+ */
+const BODY_FRAMES = [
+  { half: 150, bottom: 426 },
+  { half: 156, bottom: 414 },
+  { half: 150, bottom: 420 },
+  { half: 164, bottom: 418 },
+  { half: 166, bottom: 404 },
+];
+const SHOULDER_Y = 306;
+/** Yelka tana chetidan shuncha ichkarida — qo'l tana ortidan chiqib turadi. */
+const SHOULDER_INSET = 20;
+/** Taglik pastki chizig'i (yer). */
+const GROUND_Y = 498;
+const HIP_X = 44;
+const LEG_WIDTH = 34;
+const ARM_LEN = 90;
+const ARM_WIDTH = 30;
+const HAND_R = 21;
+/** Qo'lning tinch holatdagi burchagi (gradus, pastdan tashqariga). */
+const ARM_REST = 38;
+
+/** Kvadrat Bezye qo'lning boshidan `t` ulushigacha bo'lgan qismi (yeng uchun). */
+function armCurve(t) {
+  const L = ARM_LEN;
+  const [cx, cy] = [8, L * 0.55];
+  const ex = 2 * (1 - t) * t * cx;
+  const ey = 2 * (1 - t) * t * cy + t * t * L;
+  return { d: `M0 0Q${(cx * t).toFixed(1)} ${(cy * t).toFixed(1)} ${ex.toFixed(1)} ${ey.toFixed(1)}`, ex, ey };
+}
+
+/**
+ * Chap qo'l (pastga qaragan, yelka koordinata boshida). O'ng qo'l shuning ko'zgu aksi.
+ * Qo'l tana ortida chiziladi: yelka qismi tana ostida yashirinadi.
+ */
+function armSvg(parts, limbs) {
+  const full = armCurve(1);
+  const outline = parts.limbOutline ? parts.shade : null;
+  const hand = limbs.glove || parts.color;
+  const stroke = (d, color, width, cap = "round") =>
+    `<path d="${d}" stroke="${color}" stroke-width="${width}" fill="none" stroke-linecap="${cap}"/>`;
+  const band = (x, y, width, height, fill, extra = "") =>
+    `<rect x="${(x - width / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${width}" height="${height}" rx="${height / 2}" fill="${fill}" ${extra}/>`;
+  let svg = "";
+  if (outline) {
+    svg += stroke(full.d, outline, ARM_WIDTH + 8);
+    svg += `<circle cx="0" cy="${ARM_LEN}" r="${HAND_R + 4}" fill="${outline}"/>`;
+  }
+  svg += stroke(full.d, parts.color, ARM_WIDTH);
+  const { sleeve } = limbs;
+  if (sleeve) {
+    const part = armCurve(sleeve.long ? 0.78 : 0.5);
+    const width = ARM_WIDTH + (sleeve.puffy ? 14 : 6);
+    svg += stroke(part.d, sleeve.color, width, "butt");
+    if (sleeve.puffy) {
+      // Qishki kurtka yengi: o'rtasida tikilgan chok
+      const mid = armCurve(0.5);
+      svg += band(mid.ex, mid.ey - 2, width, 4, "#1d1d2b", 'opacity=".14"');
+    }
+    if (sleeve.stripe) {
+      svg += `<path d="${part.d}" transform="translate(${-width / 2 + 6} 0)" stroke="${sleeve.stripe}" stroke-width="5" fill="none"/>`;
+    }
+    if (sleeve.cuff) svg += band(part.ex, part.ey - 9, width + 2, 10, sleeve.cuff);
+  }
+  svg += `<circle cx="0" cy="${ARM_LEN}" r="${HAND_R}" fill="${hand}"/>`;
+  // Bosh barmoq va yaltiroq — qo'l "qo'lqop"dek o'qiladi
+  svg += `<circle cx="${HAND_R - 6}" cy="${ARM_LEN - 10}" r="9" fill="${hand}"/>`;
+  svg += `<circle cx="-7" cy="${ARM_LEN - 8}" r="6" fill="#ffffff" opacity=".35"/>`;
+  return svg;
+}
+
+function shoeSvg(color, accent) {
+  const white = color === "#ffffff";
+  const sole = white ? "#dfe3f0" : "#ffffff";
+  const lace = white ? "#c3c9dc" : "#ffffff";
+  return `<path d="M-37-12C-37-38-20-46 0-46S37-38 37-12Z" fill="${color}"/>
+    ${white ? `<path d="M-30-20Q0-30 30-20" stroke="${accent}" stroke-width="7" fill="none" stroke-linecap="round"/>` : ""}
+    <path d="M-13-36q13-7 26 0M-11-28q11-6 22 0" stroke="${lace}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/>
+    <ellipse cx="-18" cy="-32" rx="9" ry="5" fill="#ffffff" opacity=".35" transform="rotate(-24 -18 -32)"/>
+    <path d="M-39-15H39V-6A8 8 0 0 1 31 2H-31A8 8 0 0 1-39-6Z" fill="${sole}"/>`;
+}
+
+/**
+ * Chap oyoq (son markazi koordinata boshida). O'ng oyoq — ko'zgu aksi, shuning uchun oyoq
+ * uchlari ikki tomonga biroz ochilib turadi. Yuqori qismi tana ostida yashirinadi.
+ * Oyoq rangi — tananing to'qroq tusi (hoshiyali maskotda — tana rangi).
+ */
+function legSvg(parts, limbs, frame) {
+  const top = frame.bottom - 40;
+  const footY = GROUND_Y - 20;
+  const { pants } = limbs;
+  const outline = parts.limbOutline ? `stroke="${parts.shade}" stroke-width="7"` : "";
+  const legFill = pants?.color || (parts.limbOutline ? parts.color : parts.shade);
+  const w = LEG_WIDTH;
+  let svg = `<rect x="${-w / 2}" y="${top}" width="${w}" height="${footY - top}" rx="${w / 2}" fill="${legFill}" ${outline}/>`;
+  if (pants?.shorts) {
+    // Paypoq oyoqning ko'rinadigan qismi (tana osti — krossovka usti) o'rtasidan boshlanadi
+    const shoeTop = GROUND_Y - 46;
+    const mid = Math.round(frame.bottom + (shoeTop - frame.bottom) * 0.45);
+    svg += `<rect x="${-w / 2}" y="${mid}" width="${w}" height="${footY - mid}" fill="${pants.socks}"/>`;
+    svg += `<rect x="${-w / 2}" y="${mid}" width="${w}" height="6" fill="#ffffff" opacity=".6"/>`;
+  } else if (pants?.stripe) {
+    svg += `<path d="M${-w / 2 + 6} ${top}V${footY}" stroke="${pants.stripe}" stroke-width="5"/>`;
+  }
+  // Shim/oyoq ustidagi yumshoq soya — tana ostidan chiqqani bilinadi
+  svg += `<rect x="${-w / 2}" y="${top}" width="${w}" height="${frame.bottom - top + 12}" rx="${w / 2}" fill="#1d1d2b" opacity=".12"/>`;
+  const shoe = limbs.shoe || parts.shoe;
+  svg += `<g transform="translate(0 ${GROUND_Y}) rotate(-5)">${shoeSvg(shoe, parts.color)}</g>`;
+  return svg;
+}
+
 // ==================== Chizish ====================
 const EASE =
   'calcMode="spline" keyTimes="0;0.5;1" keySplines="0.45 0 0.55 1;0.45 0 0.55 1"';
+const SMOOTH = "0.45 0 0.55 1";
 
 function anim(type, values, dur, begin, extra = "") {
   return `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${dur}s" begin="${begin}s" repeatCount="indefinite" ${extra}/>`;
@@ -661,10 +846,22 @@ function bodyClipShape(bodySvg) {
   return bodySvg.replace(/^<g transform="([^"]+)"><path /, '<path transform="$1" ').replace(/<\/g>$/, "");
 }
 
-function renderAvatarSvg({ hero, head, face, outfit }) {
+/** Qahramon kadrga joylashuvi: tana koordinatasi (y=272 markaz) -> 512x512 kadr. */
+const FRAME_SCALE = 1;
+const FRAME_Y = 264;
+
+/**
+ * Portret: kichik joylar (ro'yxat qatori, doiracha) uchun kadr qahramonning yuqori qismiga
+ * yaqinlashtiriladi — oyoqlar kesilib, yuz kattaroq ko'rinadi.
+ */
+const FULL_VIEWBOX = "0 0 512 512";
+const PORTRAIT_VIEWBOX = "46 34 420 420";
+
+function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
   const i = hero - 1;
   const parts = heroParts(i);
   const fit = HEAD_FIT[parts.body];
+  const frame = BODY_FRAMES[parts.body];
   // Ko'z yumish markazi — ko'zlar qayerda bo'lsa o'sha yerda (maskotda pastroqda)
   const eyeY = parts.eyeY || 262;
   // Bosh kiyim ostidagi yumshoq soya — kiyim boshga "o'tirgandek" ko'rinadi
@@ -722,38 +919,75 @@ function renderAvatarSvg({ hero, head, face, outfit }) {
   let outfitSvg = "";
   if (outfitItem) {
     const [cTop, cDip] = outfitItem.collarClip || [];
-    // Naqshli kiyim (chopon, o'rgimchak to'ri) to'rtburchak chiziladi — yoqa chizig'idan yuqorisi kesiladi
+    // Naqshli kiyim (chopon, o'rgimchak to'ri) to'rtburchak chiziladi — yoqadan yuqorisi kesiladi
     const collarClip = outfitItem.collarClip
       ? `<clipPath id="oc"><path d="${collarCurve(cTop, cDip)}V540H-10Z"/></clipPath>`
       : "";
     const inner = outfitItem.collarClip
       ? `<g clip-path="url(#oc)">${outfitItem.svg}</g>`
       : outfitItem.svg;
-    outfitSvg = `<defs><clipPath id="bc">${bodyClipShape(bodySvg)}</clipPath>${collarClip}</defs>
+    outfitSvg = `${collarClip ? `<defs>${collarClip}</defs>` : ""}
       <g clip-path="url(#bc)">${inner}</g>`;
   }
   const top = [ornament, head ? fitHead(HEAD_ITEMS[head]) : ""].join("");
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <g transform="translate(256 492)"><g>${anim("scale", "1;0.82;1", bob, begin, EASE)}<ellipse cx="0" cy="0" rx="150" ry="16" fill="#1d1d2b" opacity=".26"/></g></g>
-  <g>${anim("translate", "0 0;0 -18;0 0", bob, begin, EASE)}
-    <g transform="translate(256 470)"><g>${anim("scale", "1.04 0.96;0.98 1.02;1.04 0.96", bob, begin, EASE)}
-      <g transform="translate(-256 -470)"><g transform="translate(256 300) scale(1.15) translate(-256 -272)">
-        <g>${sway}${back}</g>
-        ${bodySvg}
-        ${isFullOutfit ? outfitSvg : ""}
-        ${outfitItem?.mask ? `<g transform="${parts.faceShift || ""}">${outfitItem.mask}</g>` : ""}
-        <ellipse cx="256" cy="402" rx="120" ry="28" fill="${isFullOutfit ? "#1d1d2b" : parts.shade}" opacity="${isFullOutfit ? ".14" : ".35"}"/>
-        <ellipse cx="196" cy="190" rx="44" ry="24" fill="#fff" opacity=".24" transform="rotate(-24 196 190)"/>
-        ${parts.cheeks}
-        <g transform="translate(0 ${faceLift})"><g transform="translate(256 ${eyeY})"><g>${blink}<g transform="translate(-256 -${eyeY})"><g transform="${eyesShift}">${eyes()}</g></g></g></g></g>
-        ${parts.mouth()}
-        ${parts.hair}
-        ${faceItem ? `<g transform="translate(0 ${faceLift})"><g transform="${parts.faceShift || ""}">${faceItem.svg}</g></g>` : ""}
-        ${isFullOutfit ? "" : outfitSvg}
-        ${top ? `<g>${sway}${top}</g>` : ""}
+  // ----- Qo'l va oyoqlar -----
+  const limbs = (outfit && OUTFIT_LIMBS[outfit]) || {};
+  const arm = armSvg(parts, limbs);
+  const leg = legSvg(parts, limbs, frame);
+  const shoulderX = frame.half - SHOULDER_INSET;
+  // Chap qo'l tana bilan birga yengil tebranadi; o'ng qo'l vaqti-vaqti bilan salom beradi
+  const armSwing = anim(
+    "rotate",
+    `${ARM_REST};${ARM_REST - 9};${ARM_REST}`,
+    bob,
+    begin,
+    EASE,
+  );
+  const waveDur = (6 + (i % 4) * 0.9).toFixed(1);
+  const waveBegin = (-((i * 1.3) % Number(waveDur))).toFixed(2);
+  const R = ARM_REST;
+  const armWave = anim(
+    "rotate",
+    `${R};${R};142;120;150;120;142;${R};${R}`,
+    waveDur,
+    waveBegin,
+    `calcMode="spline" keyTimes="0;0.6;0.68;0.73;0.78;0.83;0.88;0.96;1" keySplines="${Array(8).fill(SMOOTH).join(";")}"`,
+  );
+  // Qo'l va oyoq bir marta chiziladi, ikkinchisi — ko'zgu aksi (<use>)
+  const arms = `<g transform="translate(${256 - shoulderX} ${SHOULDER_Y})"><g>${armSwing}<use href="#arm"/></g></g>
+    <g transform="translate(${256 + shoulderX} ${SHOULDER_Y}) scale(-1 1)"><g>${armWave}<use href="#arm"/></g></g>`;
+  const legs = `<g transform="translate(${256 - HIP_X} 0)"><use href="#leg"/></g>
+    <g transform="translate(${256 + HIP_X} 0) scale(-1 1)"><use href="#leg"/></g>`;
+  // Yerdagi soya: oyoqlar ostida (kadr koordinatasida)
+  const groundY = Math.round(FRAME_Y + (GROUND_Y - 272) * FRAME_SCALE);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${portrait ? PORTRAIT_VIEWBOX : FULL_VIEWBOX}" width="512" height="512">
+  <defs><clipPath id="bc">${bodyClipShape(bodySvg)}</clipPath><g id="arm">${arm}</g><g id="leg">${leg}</g></defs>
+  <g transform="translate(256 ${groundY})"><g>${anim("scale", "1;0.9;1", bob, begin, EASE)}<ellipse cx="0" cy="0" rx="132" ry="14" fill="#1d1d2b" opacity=".26"/></g></g>
+  <g transform="translate(256 ${FRAME_Y}) scale(${FRAME_SCALE}) translate(-256 -272)">
+    ${legs}
+    <g>${anim("translate", "0 0;0 -12;0 0", bob, begin, EASE)}
+      <g transform="translate(256 ${frame.bottom})"><g>${anim("scale", "1.03 0.97;0.99 1.01;1.03 0.97", bob, begin, EASE)}
+        <g transform="translate(-256 -${frame.bottom})">
+          <ellipse cx="256" cy="${frame.bottom - 4}" rx="72" ry="14" fill="#1d1d2b" opacity=".22"/>
+          <g>${sway}${back}</g>
+          ${arms}
+          ${bodySvg}
+          ${isFullOutfit ? outfitSvg : ""}
+          ${outfitItem?.mask ? `<g transform="${parts.faceShift || ""}">${outfitItem.mask}</g>` : ""}
+          <ellipse cx="256" cy="402" rx="120" ry="28" fill="${isFullOutfit ? "#1d1d2b" : parts.shade}" opacity="${isFullOutfit ? ".14" : ".35"}" clip-path="url(#bc)"/>
+          <ellipse cx="196" cy="190" rx="44" ry="24" fill="#fff" opacity=".24" transform="rotate(-24 196 190)" clip-path="url(#bc)"/>
+          ${parts.cheeks}
+          <g transform="translate(0 ${faceLift})"><g transform="translate(256 ${eyeY})"><g>${blink}<g transform="translate(-256 -${eyeY})"><g transform="${eyesShift}">${eyes()}</g></g></g></g></g>
+          ${parts.mouth()}
+          ${parts.hair}
+          ${faceItem ? `<g transform="translate(0 ${faceLift})"><g transform="${parts.faceShift || ""}">${faceItem.svg}</g></g>` : ""}
+          ${isFullOutfit ? "" : outfitSvg}
+          ${top ? `<g>${sway}${top}</g>` : ""}
+        </g>
       </g></g>
-    </g></g>
+    </g>
   </g>
 </svg>`;
 }
@@ -763,15 +997,16 @@ const srcCache = new Map();
 /**
  * <img src> uchun manzil: Hatify retsepti bo'lsa — tayyor SVG (data URL, keshlanadi),
  * aks holda (eski rasm, profil surati) — o'zgarishsiz.
+ * `portrait: true` — kichik joylar uchun yuqori qismga yaqinlashtirilgan kadr.
  */
-export function avatarImageSrc(src) {
+export function avatarImageSrc(src, { portrait = false } = {}) {
   const parsed = parseAvatar(src);
   if (!parsed) return src;
-  const key = buildAvatarId(parsed);
+  const key = `${buildAvatarId(parsed)}${portrait ? "#p" : ""}`;
   if (!srcCache.has(key)) {
     srcCache.set(
       key,
-      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderAvatarSvg(parsed))}`,
+      `data:image/svg+xml;charset=utf-8,${encodeURIComponent(renderAvatarSvg(parsed, portrait))}`,
     );
   }
   return srcCache.get(key);

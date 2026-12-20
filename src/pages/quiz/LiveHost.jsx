@@ -1919,7 +1919,7 @@ function LiveHostScreen() {
                       <div className="lb-player-cell">
                         {item.profilePic ? (
                           <img
-                            src={avatarImageSrc(item.profilePic)}
+                            src={avatarImageSrc(item.profilePic, { portrait: true })}
                             alt={item.name}
                             className={`lb-avatar ${heroClass(item.profilePic)}`}
                           />
@@ -2021,7 +2021,7 @@ function LiveHostScreen() {
                     <div className="ranking-player-cell">
                       {player.profilePic ? (
                         <img
-                          src={avatarImageSrc(player.profilePic)}
+                          src={avatarImageSrc(player.profilePic, { portrait: true })}
                           alt={player.name}
                           className={`ranking-table-avatar ${heroClass(player.profilePic)}`}
                         />

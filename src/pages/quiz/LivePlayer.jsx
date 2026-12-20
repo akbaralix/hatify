@@ -1296,7 +1296,7 @@ export default function LivePlayer() {
             <span className="player-badge-avatar-wrap">
               {profilePic ? (
                 <img
-                  src={avatarImageSrc(profilePic)}
+                  src={avatarImageSrc(profilePic, { portrait: true })}
                   alt={name}
                   className="player-badge-avatar"
                 />
@@ -1749,7 +1749,7 @@ export default function LivePlayer() {
               </span>
               {pAvatar ? (
                 <img
-                  src={avatarImageSrc(pAvatar)}
+                  src={avatarImageSrc(pAvatar, { portrait: true })}
                   alt=""
                   className="ended-row-avatar"
                   loading="lazy"
