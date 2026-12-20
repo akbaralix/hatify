@@ -1,0 +1,249 @@
+/* ==========================================================================
+   O'yin yakuni — o'yinchining natija sahnasi (ism, qahramon, lenta va medal, ballar)
+   Qorong'i sahna ustida turadi; medal ranglari o'ringa qarab (oltin, kumush, bronza, brend).
+   ========================================================================== */
+
+.end-showcase {
+  --medal-edge: #4b4bc9;
+  --medal-face: #7b7bff;
+  --medal-text: #ffffff;
+  --medal-text-shadow: rgba(24, 20, 96, 0.55);
+  --showcase-glow: rgba(97, 97, 255, 0.5);
+
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 12px 14px;
+  box-sizing: border-box;
+  text-align: center;
+  color: #ffffff;
+  isolation: isolate;
+}
+
+.end-showcase.tier-gold {
+  --medal-edge: #e08e00;
+  --medal-face: #ffc21a;
+  --medal-text: #ffffff;
+  --medal-text-shadow: rgba(140, 72, 0, 0.6);
+  --showcase-glow: rgba(255, 196, 0, 0.45);
+}
+
+.end-showcase.tier-silver {
+  --medal-edge: #8d97b2;
+  --medal-face: #dfe4ef;
+  --medal-text: #4a5372;
+  --medal-text-shadow: rgba(255, 255, 255, 0.7);
+  --showcase-glow: rgba(214, 222, 240, 0.4);
+}
+
+.end-showcase.tier-bronze {
+  --medal-edge: #a0552a;
+  --medal-face: #e08c4e;
+  --medal-text: #ffffff;
+  --medal-text-shadow: rgba(92, 40, 10, 0.6);
+  --showcase-glow: rgba(255, 150, 80, 0.4);
+}
+
+/* ---------- Ism ---------- */
+.end-showcase-name {
+  max-width: 100%;
+  margin: 0;
+  /* Eng uzun so'z (--name-fit harf) bir qatorga sig'adigan o'lcham: mavjud kenglik
+     (sahifa chetlari 56px) / (harflar soni x o'rtacha qalin harf kengligi ~0.75em) */
+  font-size: clamp(
+    20px,
+    calc((min(100vw, 480px) - 56px) / (var(--name-fit, 8) * 0.75)),
+    44px
+  );
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  overflow-wrap: break-word;
+  /* Juda uzun ism ikki qatordan oshmaydi */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow:
+    0 3px 0 rgba(12, 8, 44, 0.45),
+    0 10px 26px rgba(12, 8, 44, 0.4);
+}
+
+/* ---------- Qahramon, lenta, medal ----------
+   Kadr kvadrat (W x W); o'lchamlar W ga nisbatan. Qahramonning "kalla" ko'rinishida
+   tana pastki chegarasi kadrning ~84% balandligida: lenta og'iz ostidan, tananing pastki
+   qismini (ko'krak) o'raydi, medal esa lenta o'rtasidan biroz pastga osilib turadi. */
+.end-showcase-figure {
+  position: relative;
+  width: min(78vw, 300px);
+  aspect-ratio: 1;
+  margin: 2px 0 8px;
+}
+
+/* Orqadagi nurlar: chetlari so'nib boradigan aylanuvchi tolalar */
+.end-showcase-rays {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 200%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    rgba(255, 255, 255, 0.1) 0deg 8deg,
+    rgba(255, 255, 255, 0) 8deg 20deg
+  );
+  -webkit-mask-image: radial-gradient(closest-side, #000 12%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 12%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
+  transform: translate(-50%, -50%);
+  animation: end-rays-spin 60s linear infinite;
+  pointer-events: none;
+}
+
+.end-showcase-glow {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 84%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--showcase-glow), transparent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.end-showcase-stack {
+  position: absolute;
+  inset: 0;
+  animation: end-showcase-float 3.4s ease-in-out 2s infinite;
+}
+
+.end-showcase-hero {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 8%;
+  width: 84%;
+}
+
+.end-showcase-hero img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 16px 24px rgba(6, 6, 20, 0.4));
+}
+
+.end-showcase-ribbon {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  top: 67%;
+  filter: drop-shadow(0 10px 16px rgba(6, 6, 20, 0.35));
+}
+
+.end-showcase-ribbon svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.end-showcase-medal {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 71.5%;
+  width: 31%;
+  margin-left: -15.5%;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 8px 12px rgba(6, 6, 20, 0.35));
+}
+
+.end-showcase-medal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.end-medal-edge {
+  fill: var(--medal-edge);
+}
+
+.end-medal-face {
+  fill: var(--medal-face);
+}
+
+.end-showcase-rank {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 2%;
+  font-size: clamp(30px, 9.5vw, 44px);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--medal-text);
+  text-shadow: 0 2px 0 var(--medal-text-shadow);
+}
+
+/* Uch xonali o'rin (100+) medalga sig'sin */
+.end-showcase-rank.is-long {
+  font-size: clamp(22px, 7vw, 32px);
+  letter-spacing: -0.03em;
+}
+
+/* ---------- Ballar va gap ---------- */
+.end-showcase-points {
+  margin: 14px 0 0;
+  font-size: clamp(17px, 5vw, 21px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 2px 12px rgba(12, 8, 44, 0.45);
+}
+
+.end-showcase-message {
+  margin: 2px 0 0;
+  font-size: clamp(26px, 7.6vw, 34px);
+  font-weight: 800;
+  line-height: 1.15;
+  text-shadow:
+    0 3px 0 rgba(12, 8, 44, 0.45),
+    0 10px 26px rgba(12, 8, 44, 0.4);
+}
+
+.end-showcase-sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+@keyframes end-rays-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes end-showcase-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+/* Cheksiz harakatlar to'xtatiladi; bir martalik kirish animatsiyalari qoladi */
+@media (prefers-reduced-motion: reduce) {
+  .end-showcase-rays,
+  .end-showcase-stack {
+    animation: none;
+  }
+}
