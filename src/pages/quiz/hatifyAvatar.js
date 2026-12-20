@@ -851,11 +851,13 @@ const FRAME_SCALE = 1;
 const FRAME_Y = 264;
 
 /**
- * Portret: kichik joylar (ro'yxat qatori, doiracha) uchun kadr qahramonning yuqori qismiga
- * yaqinlashtiriladi — oyoqlar kesilib, yuz kattaroq ko'rinadi.
+ * Ikki ko'rinish (Kahoot'dagidek):
+ *  - to'liq — qo'l-oyoqli, sakrab turadigan qahramon (lobbi, podium, studiya, kutish ekrani);
+ *  - kalla (portrait) — faqat kalla va bosh kiyim, qo'l-oyoqsiz va joyida turadi; kadr kallaga
+ *    yaqinlashtiriladi (ro'yxat qatorlari, o'yinchi nishoni kabi kichik joylar uchun).
  */
 const FULL_VIEWBOX = "0 0 512 512";
-const PORTRAIT_VIEWBOX = "46 34 420 420";
+const HEAD_VIEWBOX = "56 24 400 400";
 
 function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
   const i = hero - 1;
@@ -930,6 +932,33 @@ function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
       <g clip-path="url(#bc)">${inner}</g>`;
   }
   const top = [ornament, head ? fitHead(HEAD_ITEMS[head]) : ""].join("");
+  const clipDefs = `<clipPath id="bc">${bodyClipShape(bodySvg)}</clipPath>`;
+
+  /** Kalla (tana) qatlamlari; qo'llar faqat to'liq ko'rinishda — tana ortida chiziladi. */
+  const headLayers = (arms = "") => `
+          <g>${sway}${back}</g>
+          ${arms}
+          ${bodySvg}
+          ${isFullOutfit ? outfitSvg : ""}
+          ${outfitItem?.mask ? `<g transform="${parts.faceShift || ""}">${outfitItem.mask}</g>` : ""}
+          <ellipse cx="256" cy="402" rx="120" ry="28" fill="${isFullOutfit ? "#1d1d2b" : parts.shade}" opacity="${isFullOutfit ? ".14" : ".35"}" clip-path="url(#bc)"/>
+          <ellipse cx="196" cy="190" rx="44" ry="24" fill="#fff" opacity=".24" transform="rotate(-24 196 190)" clip-path="url(#bc)"/>
+          ${parts.cheeks}
+          <g transform="translate(0 ${faceLift})"><g transform="translate(256 ${eyeY})"><g>${blink}<g transform="translate(-256 -${eyeY})"><g transform="${eyesShift}">${eyes()}</g></g></g></g></g>
+          ${parts.mouth()}
+          ${parts.hair}
+          ${faceItem ? `<g transform="translate(0 ${faceLift})"><g transform="${parts.faceShift || ""}">${faceItem.svg}</g></g>` : ""}
+          ${isFullOutfit ? "" : outfitSvg}
+          ${top ? `<g>${sway}${top}</g>` : ""}`;
+
+  // Kalla ko'rinishi: qo'l-oyoq, soya va sakrash yo'q — ro'yxatlarda ko'zni charchatmaydi
+  if (portrait) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${HEAD_VIEWBOX}" width="512" height="512">
+  <defs>${clipDefs}</defs>
+  <g transform="translate(256 ${FRAME_Y}) scale(${FRAME_SCALE}) translate(-256 -272)">${headLayers()}
+  </g>
+</svg>`;
+  }
 
   // ----- Qo'l va oyoqlar -----
   const limbs = (outfit && OUTFIT_LIMBS[outfit]) || {};
@@ -962,8 +991,8 @@ function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
   // Yerdagi soya: oyoqlar ostida (kadr koordinatasida)
   const groundY = Math.round(FRAME_Y + (GROUND_Y - 272) * FRAME_SCALE);
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${portrait ? PORTRAIT_VIEWBOX : FULL_VIEWBOX}" width="512" height="512">
-  <defs><clipPath id="bc">${bodyClipShape(bodySvg)}</clipPath><g id="arm">${arm}</g><g id="leg">${leg}</g></defs>
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${FULL_VIEWBOX}" width="512" height="512">
+  <defs>${clipDefs}<g id="arm">${arm}</g><g id="leg">${leg}</g></defs>
   <g transform="translate(256 ${groundY})"><g>${anim("scale", "1;0.9;1", bob, begin, EASE)}<ellipse cx="0" cy="0" rx="132" ry="14" fill="#1d1d2b" opacity=".26"/></g></g>
   <g transform="translate(256 ${FRAME_Y}) scale(${FRAME_SCALE}) translate(-256 -272)">
     ${legs}
@@ -971,20 +1000,7 @@ function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
       <g transform="translate(256 ${frame.bottom})"><g>${anim("scale", "1.03 0.97;0.99 1.01;1.03 0.97", bob, begin, EASE)}
         <g transform="translate(-256 -${frame.bottom})">
           <ellipse cx="256" cy="${frame.bottom - 4}" rx="72" ry="14" fill="#1d1d2b" opacity=".22"/>
-          <g>${sway}${back}</g>
-          ${arms}
-          ${bodySvg}
-          ${isFullOutfit ? outfitSvg : ""}
-          ${outfitItem?.mask ? `<g transform="${parts.faceShift || ""}">${outfitItem.mask}</g>` : ""}
-          <ellipse cx="256" cy="402" rx="120" ry="28" fill="${isFullOutfit ? "#1d1d2b" : parts.shade}" opacity="${isFullOutfit ? ".14" : ".35"}" clip-path="url(#bc)"/>
-          <ellipse cx="196" cy="190" rx="44" ry="24" fill="#fff" opacity=".24" transform="rotate(-24 196 190)" clip-path="url(#bc)"/>
-          ${parts.cheeks}
-          <g transform="translate(0 ${faceLift})"><g transform="translate(256 ${eyeY})"><g>${blink}<g transform="translate(-256 -${eyeY})"><g transform="${eyesShift}">${eyes()}</g></g></g></g></g>
-          ${parts.mouth()}
-          ${parts.hair}
-          ${faceItem ? `<g transform="translate(0 ${faceLift})"><g transform="${parts.faceShift || ""}">${faceItem.svg}</g></g>` : ""}
-          ${isFullOutfit ? "" : outfitSvg}
-          ${top ? `<g>${sway}${top}</g>` : ""}
+          ${headLayers(arms)}
         </g>
       </g></g>
     </g>
@@ -997,7 +1013,7 @@ const srcCache = new Map();
 /**
  * <img src> uchun manzil: Hatify retsepti bo'lsa — tayyor SVG (data URL, keshlanadi),
  * aks holda (eski rasm, profil surati) — o'zgarishsiz.
- * `portrait: true` — kichik joylar uchun yuqori qismga yaqinlashtirilgan kadr.
+ * `portrait: true` — kichik joylar uchun faqat kalla (qo'l-oyoqsiz, kallaga yaqinlashtirilgan).
  */
 export function avatarImageSrc(src, { portrait = false } = {}) {
   const parsed = parseAvatar(src);
