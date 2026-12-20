@@ -2,8 +2,6 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import NextGameOffer from "./NextGameOffer.jsx";
-import confetti from "canvas-confetti";
-import { getFestiveConfettiOptions } from "../../season/newYear.js";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   FaCheckCircle,
@@ -46,6 +44,7 @@ import LiveCountdown from "./countdown.jsx";
 import { useTelegramBackGuard } from "../../hooks/useTelegramBackGuard.js";
 import LiveReactions from "./LiveReactions.jsx";
 import StreakBadge from "./StreakBadge.jsx";
+import EndShowcase from "./EndShowcase.jsx";
 import {
   DEFAULT_COUNTDOWN_MS,
   COUNTDOWN_RESYNC_DELAY_MS,
@@ -144,10 +143,6 @@ function findMyLeaderboardIndex(leaderboard, myPlayerId, myName) {
   return leaderboard.findIndex(
     (p) => normalizedName && p.name?.trim().toLowerCase() === normalizedName,
   );
-}
-
-function formatPlaceLabel(rank) {
-  return RANK_MEDALS[rank - 1] ? `${RANK_MEDALS[rank - 1]} ${rank}-o'rin` : `#${rank}-o'rin`;
 }
 
 /** Javob natijasi ekranidagi joriy o'rin bloki. */
@@ -654,6 +649,7 @@ export default function LivePlayer() {
           if (data.leaderboard) setFinalLeaderboard(data.leaderboard);
           if (data.questionsReview) setQuestionsReview(data.questionsReview);
           if (data.myRank) setMyRank(data.myRank);
+          if (data.totalPlayers) setTotalPlayersCount(data.totalPlayers);
           if (data.nextSession?.sessionId) setNextGameOffer(data.nextSession);
         } else {
           stopCountdown();
@@ -853,6 +849,8 @@ export default function LivePlayer() {
         clearResumableLivePlayer(); // tugagan o'yinga "Davom etish" kerak emas
         setPlayerState("ended");
         setFinalLeaderboard(data.leaderboard || []);
+        // Katta o'yinda ro'yxat qisqa (top-5) — umumiy son serverdan olinadi
+        setTotalPlayersCount(data.totalPlayers || data.leaderboard?.length || 0);
         if (data.questionsReview) {
           setQuestionsReview(data.questionsReview);
         }
@@ -876,15 +874,8 @@ export default function LivePlayer() {
           if (Array.isArray(me?.answers)) {
             setMyAnswerHistory(me.answers);
           }
-          // Taqdirlash ovozi faqat boshlovchi ekranida chalinadi — o'yinchida faqat konfetti
-          if (rank <= PODIUM_SIZE) {
-            confetti({
-              particleCount: 100,
-              spread: 70,
-              origin: { y: 0.6 },
-              ...getFestiveConfettiOptions(confetti),
-            });
-          }
+          // Taqdirlash ovozi faqat boshlovchi ekranida chalinadi; konfetti — natija sahnasida
+          // (EndShowcase), medal lentaga tushgan paytda
 
           // ===== XP =====
           // XP ni faqat server hisoblaydi va beradi (anti-farm ham serverda). Mehmon o'yinchiga
@@ -1289,8 +1280,8 @@ export default function LivePlayer() {
         />
       )}
 
-      {/* Top mini header */}
-      {name && playerState !== "join" && (
+      {/* Top mini header (o'yin tugaganda ism, o'rin va ball natija sahnasida katta ko'rsatiladi) */}
+      {name && playerState !== "join" && playerState !== "ended" && (
         <header className="player-top-header">
           <div className="player-name-badge">
             <span className="player-badge-avatar-wrap">
@@ -1727,7 +1718,7 @@ export default function LivePlayer() {
           };
         });
         const correctCount = reviewItems.filter((q) => q.isCorrect).length;
-        const totalPlayers = finalLeaderboard.length;
+        const totalPlayers = Math.max(totalPlayersCount, finalLeaderboard.length);
         const myIndex = findMyLeaderboardIndex(finalLeaderboard, playerId, name);
         const previewRows = finalLeaderboard.slice(0, LEADERBOARD_PREVIEW_SIZE);
         // O'yinchi top ro'yxatda bo'lmasa, uning qatori pastda alohida ko'rsatiladi
@@ -1779,36 +1770,19 @@ export default function LivePlayer() {
 
         return (
           <div className="player-ended-view">
+            <EndShowcase
+              name={name}
+              profilePic={profilePic}
+              rank={myRank}
+              totalPlayers={totalPlayers}
+              score={totalScore}
+            />
             <motion.div
               className="ended-card"
               initial={{ y: 24, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ duration: 0.35, ease: "easeOut" }}
+              transition={{ duration: 0.35, ease: "easeOut", delay: 0.9 }}
             >
-              <header className="ended-hero">
-                <div className="my-rank-avatar-wrapper">
-                  <img
-                    src={avatarImageSrc(profilePic || DEFAULT_AVATAR)}
-                    alt={name}
-                    className="my-rank-avatar-img"
-                  />
-                  {myRank === 1 && (
-                    <span className="my-rank-crown" aria-hidden="true">
-                      👑
-                    </span>
-                  )}
-                </div>
-                <p className="ended-kicker">O'yin yakunlandi</p>
-                <h2 className="ended-title">
-                  {myRank ? formatPlaceLabel(myRank) : "Ishtirokingiz uchun rahmat!"}
-                </h2>
-                {myRank && totalPlayers > 1 && (
-                  <p className="ended-subtitle">
-                    {totalPlayers} ta ishtirokchi orasida
-                  </p>
-                )}
-              </header>
-
               <dl className="ended-stats">
                 <div className="ended-stat">
                   <dt>Ball</dt>

@@ -971,16 +971,17 @@
 .player-ended-view {
   flex: 1;
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding: 20px 16px calc(28px + env(safe-area-inset-bottom));
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 16px calc(28px + env(safe-area-inset-bottom));
   box-sizing: border-box;
 }
 
 .ended-card {
   width: 100%;
   max-width: 480px;
-  margin: auto 0;
+  margin: 0;
   padding: 28px 20px 20px;
   display: flex;
   flex-direction: column;
@@ -991,62 +992,6 @@
   border-radius: 28px;
   box-shadow: var(--player-card-shadow);
   color: var(--text-primary);
-}
-
-/* --- Yuqori qism: avatar, o'rin --- */
-.ended-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 4px;
-}
-
-.my-rank-avatar-wrapper {
-  position: relative;
-  width: 104px;
-  height: 104px;
-  margin-bottom: 8px;
-}
-
-.my-rank-avatar-img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 10px 16px rgba(6, 6, 20, 0.2));
-}
-
-.my-rank-crown {
-  position: absolute;
-  top: -18px;
-  left: 50%;
-  margin-left: -14px;
-  font-size: 28px;
-  line-height: 1;
-  animation: player-bounce 1.5s infinite;
-}
-
-.ended-kicker {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.ended-title {
-  margin: 0;
-  font-size: clamp(24px, 7vw, 30px);
-  font-weight: 700;
-  line-height: 1.15;
-  color: var(--text-primary);
-}
-
-.ended-subtitle {
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-muted);
 }
 
 /* --- Asosiy ko'rsatkichlar --- */
@@ -1592,8 +1537,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pulse-avatar-circle,
-  .player-timer-chip.urgent,
-  .my-rank-crown {
+  .player-timer-chip.urgent {
     animation: none;
   }
 }
