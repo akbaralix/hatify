@@ -34,6 +34,7 @@ import {
 } from "lucide-react";
 import { toast } from "../../components/Toast/toast.js";
 import { sfx } from "../../utils/soundEffects.js";
+import { endSong } from "../../utils/endSongPlayer.js";
 import {
   getAuthToken,
   getCurrentUserId,
@@ -134,11 +135,16 @@ const PODIUM_PILLARS = [
  * podiumStage: 0 — hech kim ko'rinmaydi, 1 — 3-o'rin, 2 — 2-o'rin, 3 — 1-o'rin, 4 — hammasi tayyor.
  */
 const PODIUM_DONE_STAGE = 4;
+/** Ustunlar ko'tarilib bo'lgach birinchi o'rin shuncha vaqtdan keyin ochiladi. */
 const PODIUM_FIRST_REVEAL_MS = 1300;
-const PODIUM_STEP_MS = 1900;
 /** 1-o'rin navbati: nur va quyosh darhol chiqadi, g'olib shuncha kutishdan keyin ochiladi. */
-const PODIUM_WINNER_SUSPENSE_MS = 4500;
+const PODIUM_WINNER_SUSPENSE_MS = 4000;
 const PODIUM_AFTER_WINNER_MS = 1800;
+/**
+ * "Game end song.mp3" dagi zarb nuqtalari (soniya): har bir o'rin musiqaning yangi bo'limi
+ * boshlangan zarbda ochiladi — 4.27 s yangi qatlam, 8.27 s kuchliroq qatlam, 14.27 s asosiy "drop".
+ */
+const PODIUM_SONG_CUES = { 3: 4.27, 2: 8.27, 1: 14.27 };
 
 /** O'rin shu bosqichda ochilganmi (3-o'rin 1-bosqichda, 1-o'rin 3-bosqichda). */
 const isPlaceRevealed = (place, stage) => stage >= 4 - place;
@@ -476,6 +482,8 @@ function LiveHostScreen() {
   const audioRef = useRef(null); // lobby join musiqasi (liveResponseWait)
   const waitAudios = useRef([]); // question musiqalari (lobbyAudio 0,1,2)
   const audioStatsRef = useRef(null);
+  /** E'lon musiqasi bilan ketyaptimi (aks holda sintez tovushlar ishlatilgan). */
+  const podiumSongActiveRef = useRef(false);
 
   const safePlay = useCallback(
     (audio) => {
@@ -516,15 +524,24 @@ function LiveHostScreen() {
     audioStatsRef.current = new Audio(lobbyStatsAudio);
     audioStatsRef.current.preload = "auto";
 
+    // E'lon musiqasi o'yin davomida oldindan dekodlanadi — e'lon kechikmasin
+    endSong.preload().catch(() => {});
+
     return () => {
       audioRef.current?.pause();
       waitAudios.current.forEach((a) => a.pause());
       audioStatsRef.current?.pause();
+      endSong.stop();
       audioRef.current = null;
       waitAudios.current = [];
       audioStatsRef.current = null;
     };
   }, []);
+
+  // Ovoz o'chirilsa yoki o'yin yakunlanish ekranidan chiqilsa e'lon musiqasi to'xtaydi
+  useEffect(() => {
+    if (isMuted || gameState !== "ended") endSong.pause();
+  }, [isMuted, gameState]);
 
   const toggleAudio = useCallback(() => {
     const muted = sfx.toggleMute();
@@ -534,8 +551,11 @@ function LiveHostScreen() {
         safePlay(audioRef.current);
       } else if (gameState === "question") {
         safePlay(waitAudios.current[waitAudioIndex]);
-      } else if (gameState === "answer" || gameState === "ended") {
+      } else if (gameState === "answer") {
         safePlay(audioStatsRef.current);
+      } else if (gameState === "ended") {
+        // E'lon musiqasi to'xtagan joyidan davom etadi
+        if (podiumSongActiveRef.current) endSong.resume().catch(() => {});
       }
     }
   }, [gameState, isCountingDown, safePlay, waitAudioIndex]);
@@ -649,61 +669,125 @@ function LiveHostScreen() {
     })();
   }, []);
 
-  /** 1-o'rin ochilgan payt: fanfara va konfetti (bir marta). */
-  const celebrateWinner = useCallback(() => {
-    if (winnerCelebratedRef.current) return;
-    winnerCelebratedRef.current = true;
-    sfx.playFanfare();
-    triggerConfetti();
-  }, [triggerConfetti]);
+  /**
+   * 1-o'rin ochilgan payt: konfetti (bir marta). E'lon musiqasi chalinayotgan bo'lsa
+   * uning "drop"i o'zi bayram — sintez fanfara faqat musiqa yo'q bo'lganda chalinadi.
+   */
+  const celebrateWinner = useCallback(
+    (withSong = false) => {
+      if (winnerCelebratedRef.current) return;
+      winnerCelebratedRef.current = true;
+      if (!withSong) sfx.playFanfare();
+      triggerConfetti();
+    },
+    [triggerConfetti],
+  );
 
   const podiumCount = Math.min(3, finalLeaderboard.length);
+  const hasPodium = podiumCount > 0;
+  const podiumCountRef = useRef(podiumCount);
+  podiumCountRef.current = podiumCount;
+  /** E'lon qaysi podiumRun uchun boshlangan — bir o'yinda faqat bir marta ijro etiladi. */
+  const podiumPlayedRunRef = useRef(0);
 
-  // G'oliblarni e'lon qilish: 3-o'rin → 2-o'rin → baraban sadosi → 1-o'rin
+  // Sahifadan chiqilganda e'lon taymerlari to'xtatiladi
+  useEffect(
+    () => () => {
+      podiumTimersRef.current.forEach(clearTimeout);
+      podiumTimersRef.current = [];
+    },
+    [],
+  );
+
+  // G'oliblarni e'lon qilish "Game end song" zarblariga moslab: 3-o'rin → 2-o'rin → 1-o'rin.
+  // Natijalar qayta kelsa (host:end javobi + game:ended, qayta ulanish) e'lon va musiqa
+  // boshidan takrorlanmaydi: har bir o'yin uchun faqat bir marta ijro etiladi.
   useEffect(() => {
-    if (podiumRun === 0) return undefined;
-    if (podiumCount === 0) {
+    if (podiumRun === 0 || podiumPlayedRunRef.current === podiumRun) return;
+    if (!hasPodium) {
       setPodiumStage(PODIUM_DONE_STAGE);
-      return undefined;
+      return;
     }
+    podiumPlayedRunRef.current = podiumRun;
+    const podiumCount = podiumCountRef.current;
 
     setPodiumStage(0);
     setWinnerSuspense(false);
     const timers = [];
-    const at = (ms, fn) => timers.push(setTimeout(fn, ms));
-    let t = PODIUM_FIRST_REVEAL_MS;
-    for (const place of [3, 2, 1].filter((p) => p <= podiumCount)) {
-      if (place === 1) {
-        at(t, () => {
-          setWinnerSuspense(true);
-          sfx.playDrumroll(PODIUM_WINNER_SUSPENSE_MS / 1000);
-        });
-        t += PODIUM_WINNER_SUSPENSE_MS;
-        at(t, () => {
-          setPodiumStage(3);
-          celebrateWinner();
-        });
-        t += PODIUM_AFTER_WINNER_MS;
-      } else {
-        at(t, () => {
-          setPodiumStage(4 - place);
-          sfx.playPodiumReveal(place);
-        });
-        t += PODIUM_STEP_MS;
-      }
-    }
-    at(t, () => setPodiumStage(PODIUM_DONE_STAGE));
     podiumTimersRef.current = timers;
+    podiumSongActiveRef.current = false;
+    const places = [3, 2, 1].filter((p) => p <= podiumCount);
 
-    return () => timers.forEach(clearTimeout);
-  }, [podiumRun, podiumCount, celebrateWinner]);
+    // Musiqa shunday joydan boshlanadi: birinchi ochiladigan o'rin zarbi ustunlar ko'tarilib
+    // bo'lgan paytga (PODIUM_FIRST_REVEAL_MS) to'g'ri keladi. Faqat 1 o'yinchi bo'lsa —
+    // birinchi voqea g'olib oldidan kutish.
+    const firstEventSec =
+      places[0] === 1
+        ? PODIUM_SONG_CUES[1] - PODIUM_WINNER_SUSPENSE_MS / 1000
+        : PODIUM_SONG_CUES[places[0]];
+    const songOffsetSec = Math.max(0, firstEventSec - PODIUM_FIRST_REVEAL_MS / 1000);
+    const cueMs = (place) => (PODIUM_SONG_CUES[place] - songOffsetSec) * 1000;
 
-  /** Host kutishni xohlamasa — hammasini darhol ko'rsatadi. */
+    const schedule = (withSong) => {
+      // Sahifadan chiqilgan yoki host e'lonni o'tkazib yuborgan bo'lsa — hech narsa rejalashtirilmaydi
+      if (!isMountedRef.current || podiumTimersRef.current !== timers) return;
+      podiumSongActiveRef.current = withSong;
+      const at = (ms, fn) => timers.push(setTimeout(fn, Math.max(0, ms)));
+      for (const place of places) {
+        if (place === 1) {
+          at(cueMs(1) - PODIUM_WINNER_SUSPENSE_MS, () => {
+            setWinnerSuspense(true);
+            if (!withSong) sfx.playDrumroll(PODIUM_WINNER_SUSPENSE_MS / 1000);
+          });
+          at(cueMs(1), () => {
+            setPodiumStage(3);
+            celebrateWinner(withSong);
+          });
+        } else {
+          at(cueMs(place), () => {
+            setPodiumStage(4 - place);
+            if (!withSong) sfx.playPodiumReveal(place);
+          });
+        }
+      }
+      at(cueMs(1) + PODIUM_AFTER_WINNER_MS, () => setPodiumStage(PODIUM_DONE_STAGE));
+    };
+
+    if (!sfx.isMuted) {
+      // Taymerlar musiqa haqiqatan yangray boshlagan paytdan hisoblanadi — shunda zarblar
+      // yuklanish kechikishidan qat'i nazar aniq tushadi. Musiqa bloklansa yoki 2 soniyada
+      // boshlanmasa — sintez tovushlar ishlatiladi (kech boshlangan musiqa to'xtatiladi).
+      let started = false;
+      const startOnce = (withSong) => {
+        if (started) return;
+        started = true;
+        schedule(withSong);
+      };
+      endSong
+        .play(songOffsetSec)
+        .then(() => {
+          if (started) endSong.stop();
+          else startOnce(true);
+        })
+        .catch(() => startOnce(false));
+      timers.push(setTimeout(() => startOnce(false), 2000));
+    } else {
+      schedule(false);
+    }
+    // Tozalash yo'q ataylab: natijalar qayta kelib effekt qayta ishlaganda boshlangan e'lon
+    // uzilmasin. Taymerlar sahifadan chiqilganda yoki "O'tkazib yuborish"da to'xtatiladi.
+  }, [podiumRun, hasPodium, celebrateWinner]);
+
+  /** Host kutishni xohlamasa — hammasini darhol ko'rsatadi (musiqa "drop"ga o'tadi). */
   const skipPodiumReveal = useCallback(() => {
     podiumTimersRef.current.forEach(clearTimeout);
     podiumTimersRef.current = [];
     setPodiumStage(PODIUM_DONE_STAGE);
-    celebrateWinner();
+    const withSong = podiumSongActiveRef.current && endSong.isPlaying;
+    if (withSong && endSong.currentTime < PODIUM_SONG_CUES[1]) {
+      endSong.seek(PODIUM_SONG_CUES[1]).catch(() => {});
+    }
+    celebrateWinner(withSong);
   }, [celebrateWinner]);
 
   /** Countdown tugagach yoki darhol savolni ekranga chiqaradi. */
