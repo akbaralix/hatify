@@ -1,0 +1,927 @@
+/* Jonli ovozli dars ekrani */
+.live-lesson {
+  --live-stage-bg: radial-gradient(120% 90% at 50% 0%, #ecebff 0%, #f6f6ff 45%, var(--bg-main, #fff) 100%);
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  /* Hech bir qatordagi keng kontent butun ekranni kengaytirib yubormasin */
+  grid-template-columns: minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  background: var(--bg-main, #fff);
+  color: var(--text-primary);
+  overflow: hidden;
+}
+
+/* --- yuqori panel --- */
+.live-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+
+.live-top__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.live-top__back:hover {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.live-top__back svg {
+  font-size: 1.15rem;
+}
+
+.live-top__title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.live-top__lesson {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+}
+
+.live-top__topic {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+
+.live-top__topic em {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--pastel-lavender);
+  color: var(--primary);
+  font-style: normal;
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+
+.live-top__right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.live-top__finish {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+}
+
+.live-conn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.live-conn__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.live-conn--ok {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.live-conn--ok .live-conn__dot {
+  animation: live-pulse 1.8s ease-in-out infinite;
+}
+
+.live-conn--wait {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.live-conn--wait .live-conn__dot {
+  animation: live-blink 1s ease-in-out infinite;
+}
+
+.live-conn--bad {
+  color: var(--color-danger);
+  background: var(--color-danger-bg);
+}
+
+/* --- progress --- */
+.live-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 8px var(--space-4);
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.live-progress__track {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+}
+
+.live-progress__seg {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--bg-muted);
+  overflow: hidden;
+}
+
+.live-progress__seg.is-done {
+  background: var(--primary);
+}
+
+.live-progress__seg.is-current {
+  background: rgba(var(--primary-rgb), 0.25);
+}
+
+.live-progress__seg.is-current::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  border-radius: inherit;
+  background: var(--primary);
+  animation: live-progress-run 1.6s ease-in-out infinite alternate;
+}
+
+.live-progress__seg--exam {
+  flex: 1.4;
+  background: var(--bg-muted);
+}
+
+.live-progress__seg--exam::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: var(--fill, 0%);
+  background: var(--color-success);
+  transition: width 0.5s var(--ease-out);
+}
+
+.live-progress__seg--exam.is-current::after {
+  display: none;
+}
+
+.live-progress__text {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  white-space: nowrap;
+}
+
+/* --- asosiy qism --- */
+.live-main {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.85fr) minmax(0, 1.15fr);
+  min-height: 0;
+}
+
+.live-lesson.has-transcript .live-main {
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1fr) 320px;
+}
+
+.live-stage {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /*
+   * "safe": past noutbuk ekranida (masalan 1366x768) uzun subtitr bilan kontent sig'masa, u ikki tomondan
+   * kesilmaydi (avatarning tepasi yo'qolmaydi) — yuqoridan boshlanadi va bo'lim aylantiriladi.
+   */
+  justify-content: safe center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-5);
+  background: var(--live-stage-bg);
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.live-stage__avatar {
+  width: min(300px, 42vh, 80%);
+  flex: none;
+}
+
+.live-stage__status {
+  margin: 0;
+  min-height: 1.5em;
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  text-align: center;
+  transition: color var(--transition-fast);
+}
+
+.live-stage__status--listening {
+  color: var(--color-success);
+}
+
+.live-stage__status--speaking {
+  color: var(--primary);
+}
+
+.live-captions {
+  width: min(520px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.live-captions p {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: var(--font-sm);
+  line-height: 1.5;
+  animation: ui-fade-up 0.25s var(--ease-out) both;
+}
+
+.live-captions__tutor {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-top-left-radius: 6px;
+  box-shadow: var(--shadow-sm);
+  max-height: 9.5em;
+  overflow: hidden;
+}
+
+.live-captions__student {
+  align-self: flex-end;
+  max-width: 90%;
+  background: var(--primary);
+  color: #fff;
+  border-bottom-right-radius: 6px;
+}
+
+.live-stage__toggles {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-size: var(--font-xs);
+  font-weight: 500;
+  transition: all var(--transition-fast);
+}
+
+.live-chip.is-on {
+  border-color: var(--primary);
+  background: var(--pastel-lavender);
+  color: var(--primary);
+}
+
+.live-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  background: color-mix(in srgb, var(--bg-main, #fff) 78%, transparent);
+  backdrop-filter: blur(6px);
+  text-align: center;
+  animation: ui-fade-up 0.25s var(--ease-out) both;
+}
+
+.live-overlay p {
+  margin: 0;
+  max-width: 360px;
+  font-size: var(--font-md, 1rem);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.live-overlay__icon {
+  font-size: 2rem;
+  color: var(--color-danger);
+}
+
+.live-overlay__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* --- o'ng panel --- */
+.live-panel {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-6);
+  border-left: 1px solid var(--border-color);
+  background: var(--bg-card);
+  overscroll-behavior: contain;
+}
+
+.live-panel__intro h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-xl);
+}
+
+.live-panel__intro p {
+  margin: 0 0 var(--space-4);
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.live-panel__intro ol {
+  margin: 0;
+  padding-left: 1.2em;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-primary);
+}
+
+.live-exam {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.live-exam__question {
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  background: var(--tile-violet);
+  color: #fff;
+  box-shadow: 0 16px 32px rgba(var(--primary-rgb), 0.25);
+  animation: ui-fade-up 0.4s var(--ease-out) both;
+}
+
+.live-exam__question p {
+  margin: var(--space-2) 0;
+  font-size: clamp(1.05rem, 1rem + 0.5vw, 1.3rem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.live-exam__question small {
+  opacity: 0.85;
+  font-size: var(--font-xs);
+}
+
+.live-exam__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.live-exam__evaluating {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+}
+
+/* --- suhbat matni --- */
+.live-transcript {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+
+.live-transcript__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.live-transcript__head h3 {
+  margin: 0;
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+
+.live-transcript__list {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.live-transcript__empty {
+  color: var(--text-muted);
+  font-size: var(--font-sm);
+}
+
+.live-transcript__divider {
+  margin: var(--space-2) 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+
+.live-line {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.live-line__who {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+
+.live-line p {
+  margin: 0;
+  font-size: var(--font-sm);
+  line-height: 1.5;
+}
+
+.live-line--student .live-line__who {
+  color: var(--primary);
+}
+
+.live-line.is-history {
+  opacity: 0.6;
+}
+
+/* --- mikrofon ogohlantirishi va matn kiritish --- */
+.live-mic-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-dark, var(--color-warning));
+  font-size: var(--font-sm);
+  line-height: 1.45;
+}
+
+.live-mic-note span {
+  flex: 1;
+}
+
+.live-mic-note button {
+  flex: none;
+  min-height: 34px;
+}
+
+.live-text {
+  display: flex;
+  gap: var(--space-2);
+  padding: 10px var(--space-4);
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+
+.live-text .tutor-input {
+  flex: 1;
+}
+
+.live-text .ui-btn {
+  min-width: 48px;
+  border-radius: var(--radius-md);
+}
+
+/* --- boshqaruv paneli --- */
+.live-dock {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 10px var(--space-4);
+  padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+
+.live-dock__group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.live-dock__group:last-child {
+  justify-content: flex-end;
+}
+
+.live-dock__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 64px;
+  padding: 6px 8px;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.live-dock__btn:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.live-dock__btn.is-active {
+  color: var(--primary);
+  background: var(--pastel-lavender);
+}
+
+.live-dock__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.live-dock__icon {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.live-dock__label {
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/*
+ * Mikrofon joyidan siljimaydi: "To'xtatish" oqimdan chiqarilib mikrofonning chap yoniga qo'yiladi.
+ * Aks holda u paydo bo'lganda mikrofon siljib, bosish noto'g'ri tugmaga tushishi mumkin edi.
+ * (Vertikal markazlash transform bilan emas — tugmaning paydo bo'lish animatsiyasi transform'dan foydalanadi.)
+ */
+.live-dock__center {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.live-dock__center > .live-stop {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + var(--space-3));
+  height: 44px;
+  margin-top: -22px;
+  white-space: nowrap;
+}
+
+.live-volume {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.live-volume__range {
+  width: 84px;
+  accent-color: var(--primary);
+}
+
+.live-mic {
+  --level: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  font-size: 1.7rem;
+  color: #fff;
+  background: var(--tile-violet);
+  box-shadow: 0 10px 24px rgba(var(--primary-rgb), 0.35);
+  transition: transform var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.live-mic:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.live-mic:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.live-mic:disabled {
+  opacity: 0.5;
+}
+
+.live-mic__ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 3px solid rgba(0, 200, 117, 0.65);
+  opacity: calc(0.15 + var(--level) * 0.85);
+  transform: scale(calc(1 + var(--level) * 0.28));
+  transition: transform 0.08s linear, opacity 0.08s linear;
+  pointer-events: none;
+}
+
+.live-mic.is-off {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  box-shadow: none;
+}
+
+.live-mic.is-off .live-mic__ring {
+  opacity: 0;
+}
+
+.live-mic.is-unavailable {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.live-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-ink, #121212);
+  color: #fff;
+  font-size: var(--font-sm);
+  font-weight: 500;
+  animation: ui-fade-up 0.2s var(--ease-out) both;
+}
+
+.live-stop svg {
+  font-size: 1.1rem;
+}
+
+@keyframes live-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 133, 77, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(0, 133, 77, 0);
+  }
+}
+
+@keyframes live-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes live-progress-run {
+  from {
+    transform: translateX(-30%);
+  }
+  to {
+    transform: translateX(150%);
+  }
+}
+
+/* --- planshet va telefon --- */
+@media (max-width: 1100px) {
+  .live-lesson.has-transcript .live-main {
+    grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
+  }
+
+  .live-lesson.has-transcript .live-transcript {
+    position: fixed;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 20;
+    width: min(360px, 92vw);
+    box-shadow: var(--shadow-xl);
+    animation: live-slide-in 0.25s var(--ease-out) both;
+  }
+
+  /* Tor noutbuk yoki yarim ekran: boshqaruv paneli bir qatorga sig'ishi uchun */
+  .live-volume__range,
+  .live-stop span {
+    display: none;
+  }
+
+  .live-dock__center > .live-stop {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+@keyframes live-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .live-main,
+  .live-lesson.has-transcript .live-main {
+    /* minmax(0, …): uzun formula yoki jadval ustunni ekrandan kengaytirmaydi — o'z ichida aylanadi */
+    grid-template-columns: minmax(0, 1fr);
+    /*
+     * max-content: har bir qator to'liq balandlikda (sahifa aylanadi). "auto" + min-height:0 bilan
+     * grid balandlikni ikkiga bo'lib berardi — sahna siqilib, subtitr qo'shni elementlar ustiga chiqardi.
+     */
+    grid-template-rows: max-content max-content;
+    overflow-y: auto;
+    align-content: start;
+  }
+
+  .live-stage {
+    padding: var(--space-4) var(--space-4) var(--space-3);
+    overflow: visible;
+    min-height: 0;
+  }
+
+  .live-stage__avatar {
+    width: min(210px, 52vw, 30vh);
+  }
+
+  .live-panel {
+    overflow: visible;
+    border-left: 0;
+    border-top: 1px solid var(--border-color);
+    padding: var(--space-4);
+  }
+
+  .live-overlay {
+    position: fixed;
+    z-index: 15;
+  }
+
+  .live-top__finish span,
+  .live-top__back span {
+    display: none;
+  }
+
+  /* Planshet va yotiq telefon: bir qator, faqat belgilar (nomlar title orqali) */
+  .live-dock__btn {
+    min-width: 44px;
+    min-height: 40px;
+    padding: 6px 4px;
+    justify-content: center;
+  }
+
+  .live-dock__label {
+    display: none;
+  }
+
+  .live-progress__text {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  /*
+   * Telefonda 9 ta boshqaruv bir qatorga sig'maydi (ekranni kengaytirib, o'ng tomonini kesib yuborardi):
+   * yuqori qatorda asboblar, pastda — bosh barmoq yetadigan joyda — mikrofon.
+   */
+  .live-dock {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "tools-a . tools-b"
+      "center center center";
+    row-gap: 4px;
+    column-gap: 4px;
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .live-dock__group:first-child {
+    grid-area: tools-a;
+  }
+
+  .live-dock__group:last-child {
+    grid-area: tools-b;
+  }
+
+  .live-dock__center {
+    grid-area: center;
+    justify-self: center;
+  }
+
+  .live-mic {
+    width: 58px;
+    height: 58px;
+  }
+
+  .live-top {
+    padding-left: var(--space-2);
+    padding-right: var(--space-2);
+  }
+
+  .live-conn {
+    padding: 5px 8px;
+  }
+
+  .live-lesson.has-transcript .live-transcript {
+    top: auto;
+    left: 0;
+    width: 100%;
+    height: 72dvh;
+    border-left: 0;
+    border-radius: 20px 20px 0 0;
+    animation-name: live-sheet-in;
+  }
+}
+
+/* Juda tor telefonlar (320–374px) */
+@media (max-width: 374px) {
+  .live-dock__group {
+    gap: 2px;
+  }
+
+  .live-dock__btn {
+    min-width: 38px;
+  }
+}
+
+@keyframes live-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* --- tungi rejim --- */
+:root[data-theme="dark"] .live-lesson {
+  --live-stage-bg: radial-gradient(120% 90% at 50% 0%, #241d52 0%, #15122a 50%, var(--bg-main, #0f0f0f) 100%);
+}
+
+:root[data-theme="dark"] .live-chip.is-on,
+:root[data-theme="dark"] .live-dock__btn.is-active,
+:root[data-theme="dark"] .live-top__topic em {
+  background: rgba(var(--primary-rgb), 0.2);
+  color: #c9c2ff;
+}
+
+:root[data-theme="dark"] .live-captions__tutor {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-progress__seg.is-current::after,
+  .live-conn__dot {
+    animation: none;
+  }
+}

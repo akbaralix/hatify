@@ -1,5 +1,11 @@
 import { Type } from "@google/genai";
 import { createGeminiClient } from "../utils/geminiClient.js";
+import {
+  GEMINI_NOT_CONFIGURED_ERROR,
+  formatGeminiError,
+  generateContentWithRetry,
+  stripJsonCodeFence,
+} from "../utils/geminiHelpers.js";
 import { env } from "../config/env.js";
 import { hasActivePro } from "../db/User/User.js";
 import { clampInt } from "../utils/validators.js";
@@ -8,8 +14,6 @@ import { clampTimeLimitSec } from "../utils/quizRules.js";
 import { QUIZ_GAME_MODES } from "../config/constants.js";
 
 const PRIMARY_MODEL = env.geminiModel;
-const FALLBACK_MODEL = env.geminiFallbackModel;
-const RETRY_BASE_DELAY_MS = 400;
 const AI_QUESTION_POINTS = 100;
 const MAX_AI_QUESTIONS = 25;
 const FREE_MAX_SLIDES = 12;
@@ -21,10 +25,6 @@ const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 // Slayddan tuzilgan savollar uzun chiqmasin: jonli o'yinda telefon ekranida o'qiladi
 const SOURCE_QUESTION_MAX_CHARS = 100;
 const SOURCE_OPTION_MAX_CHARS = 40;
-
-// Foydalanuvchiga ko'rinadi — texnik tafsilot (kalit nomi) faqat server logida
-const GEMINI_NOT_CONFIGURED_ERROR =
-  "AI yordamchi hozircha ishlamayapti. Birozdan so'ng qayta urinib ko'ring.";
 
 const DIFFICULTY_TEXT = new Map([
   ["oson", "oson darajadagi"],
@@ -253,114 +253,6 @@ Javobni FAQAT toza JSON massiv ko'rinishida qaytar (markdown va izohsiz). Namuna
   { "id": ${slideCount}, "layout": "conclusion", "badge": "Xulosa", "title": "Xulosa", "subtitle": "...", "quote": "...", "bullets": ["...", "..."] }
 ]
 Matnlar mazmunli, o'zbek tilida (lotin yozuvida) bexato bo'lsin.`;
-}
-
-/** AI ba'zan JSON ni ```json ... ``` bloki ichida qaytaradi — o'rovchi belgilarni olib tashlaydi. */
-function stripJsonCodeFence(rawText) {
-  return rawText
-    .replace(/^```json\s*/i, "")
-    .replace(/^```\s*/, "")
-    .replace(/```$/, "")
-    .trim();
-}
-
-function getErrorStatus(err) {
-  return Number(err?.status) || 0;
-}
-
-function isTransientError(err) {
-  const status = getErrorStatus(err);
-  const msg = String(err?.message || "");
-  return (
-    status === 503 ||
-    status === 502 ||
-    status === 504 ||
-    msg.includes("UNAVAILABLE") ||
-    msg.includes("high demand")
-  );
-}
-
-function isQuotaError(err) {
-  return (
-    getErrorStatus(err) === 429 ||
-    String(err?.message || "").includes("RESOURCE_EXHAUSTED")
-  );
-}
-
-async function generateContentWithRetry(ai, params, maxAttempts = 2) {
-  let lastErr;
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    try {
-      return await ai.models.generateContent(params);
-    } catch (err) {
-      lastErr = err;
-      if (!isTransientError(err) || attempt === maxAttempts) {
-        break;
-      }
-      await new Promise((r) => setTimeout(r, RETRY_BASE_DELAY_MS * attempt));
-    }
-  }
-
-  // Asosiy model band yoki limiti tugagan bo'lsa — yengilroq zaxira modelga o'tamiz
-  if (
-    params.model === PRIMARY_MODEL &&
-    (isTransientError(lastErr) || isQuotaError(lastErr))
-  ) {
-    console.warn(
-      `${PRIMARY_MODEL} failed (${getErrorStatus(lastErr) || "transient"}); falling back to ${FALLBACK_MODEL}`,
-    );
-    return await ai.models.generateContent({
-      ...params,
-      model: FALLBACK_MODEL,
-    });
-  }
-
-  throw lastErr;
-}
-
-function formatGeminiError(err, fallbackMsg) {
-  const rawMsg = String(err?.message || "");
-  const status = Number(err?.status) || 500;
-  if (
-    rawMsg.includes("API_KEY_INVALID") ||
-    rawMsg.includes("API key not valid") ||
-    status === 403 ||
-    rawMsg.includes("PERMISSION_DENIED")
-  ) {
-    // Sozlash xatosi — foydalanuvchiga ichki tafsilot emas, umumiy xabar; adminga logda
-    console.error("Gemini API kaliti noto'g'ri yoki ruxsati yo'q (GEMINI_API_KEY):", rawMsg);
-    return {
-      status: 503,
-      error: "AI xizmati vaqtincha ishlamayapti. Birozdan so'ng qayta urinib ko'ring.",
-    };
-  }
-  if (status === 429 || rawMsg.includes("RESOURCE_EXHAUSTED")) {
-    return {
-      status: 429,
-      error: "AI so'rovlari limiti vaqtincha tugagan. Birozdan keyin qayta urinib ko'ring.",
-    };
-  }
-  if (
-    err?.name === "AbortError" ||
-    err?.name === "TimeoutError" ||
-    /aborted|timed? ?out/i.test(rawMsg)
-  ) {
-    return {
-      status: 504,
-      error: "AI javob berishga ulgurmadi. Kichikroq hajm bilan qayta urinib ko'ring.",
-    };
-  }
-  if (status === 503 || rawMsg.includes("UNAVAILABLE")) {
-    return {
-      status: 503,
-      error:
-        "AI xizmati hozirda yuklama ostida. Iltimos, bir necha soniyadan so'ng qayta urinib ko'ring.",
-    };
-  }
-  return {
-    status: status >= 400 && status < 600 ? status : 500,
-    error: fallbackMsg,
-  };
 }
 
 function cleanExplanation(item) {

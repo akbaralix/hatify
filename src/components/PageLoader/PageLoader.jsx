@@ -13,6 +13,7 @@ export function getLoaderVariant(pathname = "", token = null) {
   if (pathname.startsWith("/quiz/builder")) return "builder";
   if (pathname.startsWith("/oyinlar/baraban/create")) return "wheelCreate";
   if (pathname.startsWith("/oyinlar/baraban/play")) return "wheel";
+  if (pathname.startsWith("/oyinlar/ai-tutor")) return "aiTutor";
   if (pathname.startsWith("/slayd")) return "slides";
   if (pathname.startsWith("/oyinlar")) return "games";
   if (pathname.startsWith("/reytinglar")) return "ranking";
@@ -32,6 +33,7 @@ const LABELS = {
   slides: "Slaydlar yuklanmoqda...",
   wheel: "Baraban tayyorlanmoqda...",
   wheelCreate: "Baraban muharriri ochilmoqda...",
+  aiTutor: "AI ustoz tayyorlanmoqda...",
 };
 
 const S = ({ className = "", style }) => (
@@ -114,6 +116,18 @@ const VARIANTS = {
             <S className="skeleton--line skeleton--short" />
             <S className="pl-btn" />
           </div>
+        ))}
+      </div>
+    </div>
+  ),
+
+  aiTutor: () => (
+    <div className="pl-page">
+      <div className="pl-stack pl-gap-4">
+        <S style={{ height: 220, borderRadius: 28 }} />
+        <S style={{ height: 280, borderRadius: 24 }} />
+        {repeat(2, (i) => (
+          <S key={i} style={{ height: 84, borderRadius: 24 }} />
         ))}
       </div>
     </div>

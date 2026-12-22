@@ -76,7 +76,8 @@
 }
 
 .game-card__category,
-.game-card__soon-badge {
+.game-card__soon-badge,
+.game-card__new-badge {
   position: absolute;
   top: 14px;
   z-index: 1;
@@ -101,6 +102,14 @@
   right: 14px;
   color: #ffffff;
   background: rgba(29, 29, 31, 0.68);
+}
+
+/* Yangi o'yin belgisi (masalan, AI Tutor) */
+.game-card__new-badge {
+  right: 14px;
+  color: #ffffff;
+  background: var(--accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 /* Body */

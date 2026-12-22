@@ -9,7 +9,7 @@
     "start": "node server/server.js",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node --test server/config/env.test.js server/utils/telegramInitData.test.js server/utils/resilience.test.js src/pages/oyinlar/baraban/barabanUtils.test.js server/utils/slideDeck.test.js server/bot/support.test.js server/utils/playerAvatar.test.js src/pages/quiz/quizDraft.test.js"
+    "test": "node --test server/config/env.test.js server/utils/telegramInitData.test.js server/utils/resilience.test.js src/pages/oyinlar/baraban/barabanUtils.test.js server/utils/slideDeck.test.js server/bot/support.test.js server/utils/playerAvatar.test.js src/pages/quiz/quizDraft.test.js server/services/aiTutor/aiTutor.test.js src/pages/oyinlar/aiTutor/tutorUtils.test.js"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",

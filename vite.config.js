@@ -19,6 +19,8 @@ export default defineConfig({
       "socket.io-client",
       "framer-motion",
       "lucide-react",
+      // AI Tutor jonli darsi (Gemini Live) — faqat dars boshlanganda dinamik yuklanadi
+      "@google/genai",
     ],
   },
   server: {

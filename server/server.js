@@ -18,6 +18,7 @@ import ratingRoutes from "./routes/ratingRoutes.js";
 import slideRoutes from "./routes/slideRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import internalAdminRoutes from "./routes/internalAdminRoutes.js";
+import aiTutorRoutes from "./routes/aiTutorRoutes.js";
 import {
   flushAllLiveSessions,
   initSocketIO,
@@ -136,6 +137,8 @@ app.use("/api/quiz", quizRoutes);
 app.use("/api/slides", slideRoutes);
 app.use("/api/ratings", ratingRoutes);
 app.use("/api/notifications", notificationRoutes);
+// Hatify AI Tutor: material yuklash, tahlil, ovozli dars tokeni, baholash va hisobot
+app.use("/api/ai-tutor", aiTutorRoutes);
 // Admin panel serveri uchun ichki API (INTERNAL_ADMIN_KEY bo'lmasa o'chiq)
 app.use("/api/internal/admin", internalAdminRoutes);
 
