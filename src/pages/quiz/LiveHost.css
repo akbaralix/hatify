@@ -1697,7 +1697,6 @@
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(var(--primary-rgb), 0.4);
   transition: background-color var(--transition-fast);
 }
 
@@ -1708,7 +1707,7 @@
 .finish-btn.is-secondary {
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: none;
+  backdrop-filter: blur(6px);
 }
 
 .finish-btn.is-secondary:hover {
