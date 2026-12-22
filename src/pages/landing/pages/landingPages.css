@@ -128,6 +128,31 @@
   margin: 0;
 }
 
+/* Yangi qo'shilgan imkoniyat belgisi */
+.lp-showcase-new {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  /* bosh sahifadagi "Yangi" belgisi (.lh-new) bilan bir xil gradient */
+  background: linear-gradient(
+    110deg,
+    #6d4aff 0%,
+    #6161ff 22%,
+    #9b5cff 45%,
+    #c04cf0 62%,
+    #7d6bff 82%,
+    #6d4aff 100%
+  );
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 6px 14px -4px rgba(0, 0, 0, 0.25);
+}
+
 .lp-showcase-text h3 {
   margin: 18px 0 12px;
   font-size: clamp(1.5rem, 2.6vw, 2rem);
@@ -698,6 +723,49 @@
 .lp-timeline-dot--violet {
   background: var(--tile-violet);
 }
+.lp-timeline-dot--pink {
+  background: linear-gradient(180deg, #ff8fcf 0%, #f2559f 100%);
+}
+
+/* 5 bosqichli variant: keng ekranda bir qatorda, o'rtacha ekranda 3 + 2 (markazda) */
+.lp-timeline--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.lp-timeline--5::before {
+  background: linear-gradient(
+    90deg,
+    #5cc461,
+    #3aa8fb,
+    #ffa726,
+    #f2559f,
+    var(--primary)
+  );
+}
+
+.lp-timeline--5 .lp-timeline-card {
+  padding: 20px;
+}
+
+@media (min-width: 1025px) and (max-width: 1199px) {
+  .lp-timeline--5 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .lp-timeline--5::before {
+    display: none;
+  }
+
+  .lp-timeline--5 .lp-timeline-item {
+    grid-column: span 2;
+  }
+
+  .lp-timeline--5 .lp-timeline-item:nth-child(4) {
+    grid-column: 2 / span 2;
+  }
+}
 
 .lp-timeline-time {
   margin: 14px 0 10px;
@@ -985,6 +1053,11 @@
 
   .lp-timeline::before {
     display: none;
+  }
+
+  /* 2 ustunda beshinchi bosqich butun qatorni egallaydi */
+  .lp-timeline--5 .lp-timeline-item:last-child {
+    grid-column: 1 / -1;
   }
 
   .lp-faq-wrap {

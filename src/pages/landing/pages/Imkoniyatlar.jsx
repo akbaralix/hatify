@@ -6,6 +6,7 @@ import {
   TbDeviceMobile,
   TbFileText,
   TbFlame,
+  TbMicrophone,
   TbMoon,
   TbMoodSmile,
   TbPresentation,
@@ -25,6 +26,7 @@ import {
   SlidesMock,
   SourceMock,
   TrueFalseMock,
+  TutorMock,
   WheelMock,
 } from "./mocks.jsx";
 import "./landingPages.css";
@@ -63,7 +65,7 @@ const SHOWCASE = [
     id: "slayddan",
     Icon: TbFileText,
     tile: "red",
-    eyebrow: "Yangi",
+    eyebrow: "Fayldan viktorina",
     title: "Slayd yoki PDF'dan viktorina",
     text: "Tayyor dars taqdimotingiz yoki darslik bobingiz bormi? PowerPoint (.pptx) yoki PDF faylni yuklang — AI uning mazmunidan savollar tuzib beradi.",
     points: [
@@ -72,6 +74,24 @@ const SHOWCASE = [
       "Hatify'da yaratilgan slaydlardan ham savol tuzish",
     ],
     Mock: SourceMock,
+  },
+  {
+    id: "ai-tutor",
+    Icon: TbMicrophone,
+    tile: "violet",
+    eyebrow: "Hatify AI Tutor",
+    badge: "Yangi",
+    title: "Shaxsiy AI\u00a0ustoz bilan ovozli dars",
+    text: "Dars materialini — PDF yoki PowerPoint faylni — yuklang. AI uni tahlil qilib dars rejasini tuzadi, so'ng AI ustoz mavzuni jonli ovozli suhbatda tushuntiradi, savollar beradi va og'zaki imtihon oladi.",
+    points: [
+      "PDF, PPTX va PPT fayllar: bitta darsga 5 tagacha",
+      "O'zbek, rus yoki ingliz tilida, uch xil murakkablik darajasi",
+      "Ustozning gapini istalgan payt bo'lib, savol berish mumkin",
+      "Javobni ovoz bilan yoki yozib berasiz",
+      "Yakunda 100 ballik hisobot va takrorlash bo'yicha tavsiyalar",
+    ],
+    link: { to: "/oyinlar/ai-tutor", label: "AI Tutor'ni sinab ko'rish" },
+    Mock: TutorMock,
   },
   {
     id: "baraban",
@@ -190,7 +210,7 @@ export default function Imkoniyatlar() {
         BadgeIcon={TbSparkles}
         title="Qiziqarli dars uchun"
         accent="bitta platforma"
-        lead="Viktorina, baraban, slaydlar va reyting — hammasi bir joyda, o'zbek tilida. Quyida har bir vosita qanday ishlashini ko'ring."
+        lead="Viktorina, baraban, slaydlar, AI ustoz va reyting — hammasi bir joyda, o'zbek tilida. Quyida har bir vosita qanday ishlashini ko'ring."
       >
         <nav className="lp-jump" aria-label="Imkoniyatlar bo'yicha o'tish">
           {SHOWCASE.map((s) => (
