@@ -25,6 +25,7 @@ import TutorAvatar from "../avatar/TutorAvatar.jsx";
 import VisualCard from "./VisualCard.jsx";
 import EvaluationCard from "./EvaluationCard.jsx";
 import TutorConfirm from "./TutorConfirm.jsx";
+import { formatClock } from "../live/lecturePacing.js";
 import { useTelegramBackGuard } from "../../../../hooks/useTelegramBackGuard.js";
 import "./LiveLesson.css";
 
@@ -36,6 +37,8 @@ function avatarActivity(s) {
   return s.micState === "on" ? "listening" : "idle";
 }
 
+const inLecturePhase = (s) => s.phase === "overview" || s.phase === "teaching";
+
 function activityLabel(s) {
   if (s.status === "error") return "Xatolik yuz berdi";
   if (s.status === "finishing") return "Natijalar tayyorlanmoqda…";
@@ -43,6 +46,13 @@ function activityLabel(s) {
   if (s.status === "reconnecting") return "Aloqa tiklanmoqda…";
   if (s.status === "offline") return "Aloqa uzildi";
   if (s.paused) return "Dars pauzada";
+  if (inLecturePhase(s) && !s.finishRequested) {
+    // Ma'ruzada o'quvchidan javob kutilmaydi — u faqat xohlasa savol beradi
+    if (s.tutorSpeaking) return "Ustoz dars o‘tmoqda — savolingiz bo‘lsa, gapirib to‘xtating";
+    if (s.studentSpeaking) return "Sizni eshityapti…";
+    if (s.lectureListening) return "Tinglayapti — savolingiz bo‘lsa, ayting";
+    return "Ustoz darsni davom ettirmoqda…";
+  }
   if (s.tutorSpeaking) return "Ustoz gapirmoqda — istalgan payt gapirib to‘xtatishingiz mumkin";
   if (s.evaluating) return "Javobingiz baholanmoqda…";
   if (s.thinking) return "O‘ylayapti…";
@@ -69,6 +79,16 @@ function captionTail(text, max = 260) {
   const cut = text.slice(-max);
   const firstSpace = cut.indexOf(" ");
   return `…${cut.slice(firstSpace > 0 ? firstSpace + 1 : 0)}`;
+}
+
+/** Ma'ruza vaqti (ustoz gapirgan vaqt). Har soniyada faqat shu kichik komponent qayta chiziladi. */
+function LectureClock({ controller }) {
+  const [seconds, setSeconds] = useState(() => Math.floor(controller.getLectureSeconds()));
+  useEffect(() => {
+    const t = setInterval(() => setSeconds(Math.floor(controller.getLectureSeconds())), 500);
+    return () => clearInterval(t);
+  }, [controller]);
+  return <span className="live-progress__clock">{formatClock(seconds)}</span>;
 }
 
 function MicButton({ controller, s }) {
@@ -202,9 +222,14 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
   // Hozir nechanchi savol: javob berilganlar + (joriy savol hali baholanmagan bo'lsa) 1
   const currentUnanswered = currentQuestion && !s.evaluations.some((e) => e.questionId === currentQuestion.id);
   const questionNumber = Math.min(examAnswered + (currentUnanswered ? 1 : 0), examTarget);
+  // Joriy savolga javob berib bo'lingan (baholanmoqda yoki baholandi) — ustoz keyingisini beradi
+  const currentDone = Boolean(currentQuestion && (!currentUnanswered || s.evaluating === currentQuestion.id));
   const currentSection = sections[s.sectionIndex];
   const inExam = s.phase === "exam";
-  const topic = inExam ? "Og‘zaki imtihon" : s.phase === "teaching" ? currentSection?.title : "Tanishuv";
+  const topic = inExam ? "Savol-javob" : s.phase === "teaching" ? currentSection?.title : "Tanishuv";
+  const lectureTarget = Math.round(controller.lecturePlan.targetSeconds / 60);
+  const lastSection = s.phase === "teaching" && s.sectionIndex >= sections.length - 1;
+  const nextLabel = inExam ? "Keyingi savol" : lastSection ? "Savollarga o‘tish" : "Keyingi mavzu";
   const conn = CONNECTION[s.status] || CONNECTION.idle;
   const activity = avatarActivity(s);
   const shownEvaluation = s.lastEvaluation;
@@ -279,13 +304,19 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
           {examTarget > 0 && (
             <span
               className={`live-progress__seg live-progress__seg--exam ${inExam ? "is-current" : ""} ${examAnswered >= examTarget ? "is-done" : ""}`}
-              title="Og‘zaki imtihon"
+              title="Savol-javob"
               style={{ "--fill": `${Math.min(100, (examAnswered / examTarget) * 100)}%` }}
             />
           )}
         </div>
         <span className="live-progress__text">
-          {s.completedSections.length}/{sections.length} mavzu · imtihon {examAnswered}/{examTarget}
+          <span className="live-progress__time" title="Ustoz dars o‘tgan vaqt">
+            Dars <LectureClock controller={controller} />
+            {!inExam && <> / ~{lectureTarget} daq</>}
+          </span>
+          <span className="live-progress__count">
+            {inExam ? `savol-javob ${examAnswered}/${examTarget}` : `${s.completedSections.length}/${sections.length} mavzu`}
+          </span>
         </span>
       </div>
 
@@ -361,31 +392,51 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
           )}
         </section>
 
-        <section className="live-panel" aria-label={inExam ? "Imtihon" : "Mavzu ko‘rgazmasi"}>
+        <section className="live-panel" aria-label={inExam ? "Savol-javob" : "Mavzu ko‘rgazmasi"}>
           {inExam ? (
             <div className="live-exam">
               {currentQuestion ? (
-                <article className="live-exam__question" key={currentQuestion.id}>
+                <article
+                  className={`live-exam__question${currentDone ? " live-exam__question--done" : ""}`}
+                  key={`question-${currentQuestion.id}`}
+                >
                   <span className="live-exam__eyebrow">
-                    <TbFileCertificate aria-hidden="true" /> Savol
+                    <TbFileCertificate aria-hidden="true" /> Savol {questionNumber}/{examTarget}
+                    {currentDone && " · javob berildi"}
                   </span>
                   <p>{currentQuestion.question}</p>
-                  <small>Javobingizni ovoz bilan ayting — misol keltirsangiz, yanada yaxshi.</small>
+                  <small>
+                    {currentDone
+                      ? "Ustoz javobingiz haqida fikr bildiradi, so‘ng keyingi savolni beradi."
+                      : "Javobingizni ovoz bilan ayting — misol keltirsangiz, yanada yaxshi."}
+                  </small>
+                </article>
+              ) : examAnswered > 0 ? (
+                <article className="live-exam__question">
+                  <span className="live-exam__eyebrow">
+                    <TbFileCertificate aria-hidden="true" /> Savol-javob
+                  </span>
+                  <p>Ustoz keyingi savolni tayyorlamoqda…</p>
                 </article>
               ) : (
                 <article className="live-exam__question">
                   <span className="live-exam__eyebrow">
-                    <TbFileCertificate aria-hidden="true" /> Og‘zaki imtihon
+                    <TbMessageCircle aria-hidden="true" /> Savol-javob
                   </span>
-                  <p>Ustoz birinchi savolni tayyorlamoqda…</p>
+                  <p>Dars tugadi. Tushunmagan joyingiz bo‘lsa, ustozdan so‘rang.</p>
+                  <small>
+                    Savolingiz bo‘lmasa, “savolim yo‘q” deng — ustoz sizga {examTarget} ta savol beradi va javoblaringizni baholaydi.
+                  </small>
                 </article>
               )}
               {s.evaluating && (
                 <div className="live-exam__evaluating" role="status">
-                  <span className="tutor-spinner" aria-hidden="true" /> Oldingi javobingiz baholanmoqda…
+                  <span className="tutor-spinner" aria-hidden="true" />{" "}
+                  {s.evaluating === currentQuestion?.id ? "Javobingiz baholanmoqda…" : "Oldingi javobingiz baholanmoqda…"}
                 </div>
               )}
-              {shownEvaluation && <EvaluationCard evaluation={shownEvaluation} key={shownEvaluation.questionId} />}
+              {/* Kalitlar savol kartasinikidan farq qilishi shart: aks holda React eski kartani qoldirib yuboradi */}
+              {shownEvaluation && <EvaluationCard evaluation={shownEvaluation} key={`evaluation-${shownEvaluation.questionId}`} />}
             </div>
           ) : currentSection ? (
             <VisualCard
@@ -490,18 +541,10 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
         <div className="live-dock__group">
           <DockButton
             icon={<TbPlayerSkipForward />}
-            label={inExam ? "Keyingi savol" : "Keyingi"}
+            label={nextLabel}
             onClick={() => controller.next()}
             disabled={s.status !== "live" || s.paused}
           />
-          {!inExam && (
-            <DockButton
-              icon={<TbFileCertificate />}
-              label="Imtihon"
-              onClick={() => controller.startExam()}
-              disabled={s.status !== "live" || s.paused}
-            />
-          )}
           <DockButton
             icon={<TbMessageCircle />}
             label="Yozish"
@@ -537,7 +580,7 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
         }}
       >
         {examAnswered < examTarget
-          ? `Imtihonda ${examTarget} ta savoldan ${examAnswered} tasiga javob berdingiz. Yakunlasangiz, hisobot faqat shu javoblar asosida tuziladi.`
+          ? `Savol-javobda ${examTarget} ta savoldan ${examAnswered} tasiga javob berdingiz. Yakunlasangiz, hisobot faqat shu javoblar asosida tuziladi.`
           : "Ustoz qisqa xulosa qilib xayrlashadi, so‘ng hisobotingiz tayyorlanadi."}
       </TutorConfirm>
     </div>

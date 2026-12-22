@@ -32,6 +32,11 @@ export function preloadLiveSdk() {
 }
 
 const RETRY_DELAYS_MS = [600, 1500, 3000, 6000, 10000];
+// Dev rejimida ulanish voqealari konsolga yoziladi (production'da o'chiq)
+const DEBUG = Boolean(import.meta.env?.DEV);
+export function liveDebug(...args) {
+  if (DEBUG) console.debug("[ai-tutor]", ...args);
+}
 const FATAL_HTTP = new Set([400, 401, 403, 404, 409, 413, 429]);
 
 export class LiveClientError extends Error {
@@ -53,7 +58,8 @@ function parseSeconds(value) {
 /** WebSocket yopilish sababidan tushunarli xato (kvota, noto'g'ri so'rov va h.k.). */
 function closeError(event) {
   const reason = String(event?.reason || "");
-  if (/quota|resource[_ ]?exhausted|rate/i.test(reason)) {
+  // Faqat haqiqiy kvota/tezlik chegarasi ("generate", "operate" kabi so'zlar mos kelmasin)
+  if (/quota|resource[_ ]?exhausted|rate[ _-]?limit|too many requests/i.test(reason)) {
     return new LiveClientError("AI xizmati hozir juda band. Bir necha daqiqadan so'ng qayta urinib ko'ring.", {
       code: "LIVE_QUOTA",
       fatal: true,
@@ -201,6 +207,7 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
             onerror: () => {},
             onclose: (event) => {
               clearTimeout(timeout);
+              if (!conn.closing) liveDebug("close", { code: event?.code, reason: String(event?.reason || "").slice(0, 300), ready: conn.ready });
               if (!settled) {
                 settled = true;
                 reject(closeError(event));
@@ -239,6 +246,7 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
     }
     if (msg.goAway) {
       const left = parseSeconds(msg.goAway.timeLeft);
+      liveDebug("goAway", { left, modelTurnActive });
       pendingRotate = true;
       clearTimeout(rotateTimer);
       // Jim lahza kelmasa ham, server uzishidan oldin almashtiramiz
@@ -277,6 +285,7 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
     pendingRotate = false;
     clearTimeout(rotateTimer);
     const midTurn = modelTurnActive;
+    liveDebug("rotate", { midTurn });
     onStatus?.("reconnecting");
     closeCurrent();
     try {
@@ -304,6 +313,7 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
       return;
     }
     const delay = RETRY_DELAYS_MS[retries];
+    liveDebug("reconnect scheduled", { delay, attempt: retries + 1, midTurn });
     retries += 1;
     onStatus?.("reconnecting");
     reconnectTimer = setTimeout(() => {
@@ -359,6 +369,7 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
     /** "Qayta ulanish" tugmasi (bir necha urinishdan keyin). */
     reconnectNow() {
       if (destroyed || connecting) return;
+      liveDebug("reconnectNow");
       retries = 0;
       clearTimeout(reconnectTimer);
       onStatus?.("reconnecting");

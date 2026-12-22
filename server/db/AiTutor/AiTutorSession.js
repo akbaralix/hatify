@@ -28,6 +28,8 @@ const progressSchema = new mongoose.Schema(
     sectionIndex: { type: Number, default: 0 },
     completedSections: { type: [Number], default: [] },
     currentQuestionId: { type: String, default: "" },
+    // Ma'ruza qismida ustoz qancha gapirgani (soniya) — kamida 6, ko'pi bilan 15 daqiqa
+    lectureSeconds: { type: Number, default: 0, min: 0 },
     // Gemini Live seansini uzilishdan keyin davom ettirish uchun (taxminan 2 soat amal qiladi)
     resumeHandle: { type: String, default: "" },
     resumeHandleAt: { type: Date, default: null },

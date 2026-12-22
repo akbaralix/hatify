@@ -188,7 +188,7 @@ function buildPlanPrompt({ session, materials, images }) {
   const imageList = images.length
     ? images.map((img) => `- ${img.id}: material ${img.materialIndex + 1}, slide ${img.unit}`).join("\n")
     : "- (no images)";
-  return `You are an expert teacher and instructional designer. Prepare a personalised spoken lesson for "Hatify AI Tutor", where a voice AI teacher explains the uploaded materials to one student, checks understanding and finishes with an oral exam.
+  return `You are an expert teacher and instructional designer. Prepare a personalised spoken lesson for "Hatify AI Tutor", where a voice AI teacher first explains the uploaded materials to one student in one continuous spoken lecture of about 7-14 minutes, and then holds a question-and-answer part that ends with an oral exam.
 
 LESSON
 - Title given by the student: "${session.title}"
@@ -211,10 +211,10 @@ GROUNDING RULES (very important)
 
 WHAT TO PRODUCE
 - "concepts": the 4-12 most important ideas. Mark difficulty relative to the student's level; hard concepts need extra care.
-- "sections": 3-8 sections in a sensible teaching order (simple to complex, prerequisites first), together covering the core of the materials. For difficult concepts fill "steps" with a step-by-step breakdown. Choose "visual" to help understanding: steps or cycle for processes, comparison for contrasts (columns + values per item), keyterms for definitions, timeline for chronology, formula for formulas; use "none" only when nothing fits. Visual texts must be short (labels up to 5 words, details up to 15 words).
+- "sections": 3-8 sections in a sensible teaching order (simple to complex, prerequisites first), together covering the core of the materials. Each section is about 1-3 minutes of the lecture, so make "explanation" rich enough for that: what it is, why and how it works, in a natural teaching order. For difficult concepts fill "steps" with a step-by-step breakdown. Choose "visual" to help understanding: steps or cycle for processes, comparison for contrasts (columns + values per item), keyterms for definitions, timeline for chronology, formula for formulas; use "none" only when nothing fits. Visual texts must be short (labels up to 5 words, details up to 15 words).
 - "examQuestions": 5-8 open questions for an ORAL exam, answerable from the materials, covering the most important concepts and mixing types (definition, explanation, application, comparison, example, process) and difficulty (easy to hard). Questions must check understanding, not memorised wording. "expectedAnswer" is a complete model answer from the materials; "keyPoints" are what a good answer must contain.
 - "imageNotes": one entry per slide image id listed above (empty if none).
-Keep texts compact: they will be read aloud and shown on small screens.`;
+Keep visual texts, key points and questions compact: they are shown on small screens.`;
 }
 
 function buildDigestPrompt({ session, material, pageHint }) {

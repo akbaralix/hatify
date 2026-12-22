@@ -17,7 +17,7 @@ import {
 } from "../services/aiTutor/materialIntake.js";
 import { AnalysisError } from "../services/aiTutor/lessonAnalysis.js";
 import { enqueueAnalysis, isAnalysisActive, queuePosition } from "../services/aiTutor/analysisQueue.js";
-import { EXAM_QUESTION_TARGET, buildLiveConfig } from "../services/aiTutor/livePrompt.js";
+import { EXAM_QUESTION_TARGET, buildLiveConfig, planLecture } from "../services/aiTutor/livePrompt.js";
 import { EvaluationError, buildReport, evaluateAnswer } from "../services/aiTutor/evaluation.js";
 
 /**
@@ -39,6 +39,8 @@ const LIVE_TOKEN_TTL_MS = 30 * 60 * 1000;
 const LIVE_NEW_SESSION_WINDOW_MS = 2 * 60 * 1000;
 const MAX_MESSAGES_PER_BATCH = 80;
 const MAX_HANDLE_LENGTH = 4096;
+// Ma'ruza vaqti hisoblagichining yuqori chegarasi (qayta ulanishlar bilan ham bir soatdan oshmaydi)
+const MAX_LECTURE_SECONDS = 3600;
 // Live API resumption handle ~2 soat yashaydi; sahifa yangilanganda esa faqat yaqin uzilishni tiklaymiz
 const QUICK_RESUME_WINDOW_MS = 10 * 60 * 1000;
 
@@ -108,6 +110,8 @@ function publicSession(s) {
     queuePosition: s.status === "analyzing" ? queuePosition(s._id) : 0,
     materialCount: s.materialCount || 0,
     lesson: s.lesson || null,
+    // Ma'ruza vaqti rejasi (rejadan har safar hisoblanadi — eski darslarda ham bor)
+    lecturePlan: s.lesson ? planLecture(s.lesson, s.level) : null,
     progress,
     // Faqat yaqinda uzilgan suhbat (sahifa tasodifan yangilangan) aynan shu joyidan davom etadi;
     // kechroq qaytganda yangi suhbat "xush kelibsiz" bilan boshlanadi (tarix tizim ko'rsatmasida).
@@ -572,6 +576,10 @@ export const saveMessages = handle(async (req, res) => {
     if (typeof p.currentQuestionId === "string") {
       fields["progress.currentQuestionId"] = questionIds.has(p.currentQuestionId) ? p.currentQuestionId : "";
     }
+    const lectureSeconds = Number(p.lectureSeconds);
+    if (Number.isFinite(lectureSeconds) && lectureSeconds >= 0) {
+      fields["progress.lectureSeconds"] = Math.min(MAX_LECTURE_SECONDS, Math.round(lectureSeconds));
+    }
     if (typeof p.resumeHandle === "string" && p.resumeHandle.length <= MAX_HANDLE_LENGTH) {
       fields["progress.resumeHandle"] = p.resumeHandle;
       fields["progress.resumeHandleAt"] = p.resumeHandle ? new Date() : null;
@@ -648,6 +656,7 @@ export const restartSession = handle(async (req, res) => {
         sectionIndex: 0,
         completedSections: [],
         currentQuestionId: "",
+        lectureSeconds: 0,
         resumeHandle: "",
         resumeHandleAt: null,
         lastActiveAt: null,

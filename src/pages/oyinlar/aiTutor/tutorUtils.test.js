@@ -15,6 +15,16 @@ import {
   validateTutorFile,
 } from "./tutorUtils.js";
 import { base64ToBuffer, bufferToBase64, createEchoGate } from "./live/audioCapture.js";
+import {
+  DEFAULT_LECTURE_PLAN,
+  WRAP_UP_LEAD_SECONDS,
+  formatClock,
+  judgeLectureEnd,
+  lectureRejection,
+  lectureStep,
+  normalizeLecturePlan,
+  tutorMovedToQa,
+} from "./live/lecturePacing.js";
 
 const MB = 1024 * 1024;
 const file = (name, size = 1000, type = "") => ({ name, size, type });
@@ -116,6 +126,24 @@ test("cleanTranscript: Gemini transkriptidagi ichki belgilash kesiladi", () => {
   assert.equal(cleanTranscript(undefined), "");
 });
 
+test("cleanTranscript: ustoz o'zicha yozgan ilova xabarlari olib tashlanadi", () => {
+  // Haqiqiy sinovda kelgan ko'rinishlar (2026-12-22)
+  assert.equal(
+    cleanTranscript("ko'rib chiqamiz. <!-- [HATIFY] CONTINUE (lecture 1:12; target ~7:00, minimum 6:00) --> Ya'ni, birinchi bosqich"),
+    "ko'rib chiqamiz. Ya'ni, birinchi bosqich",
+  );
+  assert.equal(cleanTranscript("kunlaymiz.  [HATIFY] WRAP_UP  Shu bilan"), "kunlaymiz. Shu bilan");
+  assert.equal(cleanTranscript("bilib olamiz.  [HATIFY] QA").trim(), "bilib olamiz.");
+  assert.equal(cleanTranscript("Matn. [HATIFY] CONTINUE (lecture 1:12; target ~7:00)").trim(), "Matn.");
+  // Oqim davomida — hali yopilmagan bo'laklar ko'rinmaydi
+  assert.equal(cleanTranscript("Matn <!-- [HATIFY] CONT").trim(), "Matn");
+  assert.equal(cleanTranscript("Matn [HATIFY] CONTINUE (lecture 1:1").trim(), "Matn");
+  assert.equal(cleanTranscript("Matn [HATI").trim(), "Matn");
+  // Oddiy matn o'zgarmaydi
+  assert.equal(cleanTranscript("Formula (6CO2 + 6H2O) va [1] manba"), "Formula (6CO2 + 6H2O) va [1] manba");
+  assert.equal(cleanTranscript("Suv [H2O] molekulasi"), "Suv [H2O] molekulasi");
+});
+
 // ------------------------------------ Exo darvozasi ------------------------------------
 
 const chunk = (id, level) => ({ id, level, pcm: new ArrayBuffer(4) });
@@ -167,4 +195,120 @@ test("bufferToBase64 / base64ToBuffer: katta bufer ham to'liq qaytadi", () => {
   assert.equal(back.length, bytes.length);
   assert.deepEqual(back, bytes);
   assert.equal(bufferToBase64(new Uint8Array([104, 105]).buffer), "aGk=");
+});
+
+// ------------------------------- Ma'ruza sur'ati -------------------------------
+
+const PLAN = normalizeLecturePlan({ minSeconds: 360, maxSeconds: 900, targetSeconds: 540, sectionSeconds: [120, 180] });
+
+test("normalizeLecturePlan: buzilgan yoki yo'q reja standart qiymatlarga keltiriladi", () => {
+  assert.deepEqual(normalizeLecturePlan(null), { ...DEFAULT_LECTURE_PLAN, sectionSeconds: [] });
+  const fixed = normalizeLecturePlan({ minSeconds: 360, maxSeconds: 100, targetSeconds: 5000, sectionSeconds: [60, "x"] });
+  assert.equal(fixed.maxSeconds, 420, "yuqori chegara pastkidan kichik bo'lmaydi");
+  assert.equal(fixed.targetSeconds, 420, "maqsad chegaralar ichida");
+  assert.deepEqual(fixed.sectionSeconds, [60, 60]);
+  assert.deepEqual(PLAN.sectionSeconds, [120, 180]);
+});
+
+test("formatClock: daqiqa:soniya", () => {
+  assert.equal(formatClock(0), "0:00");
+  assert.equal(formatClock(59.9), "0:59");
+  assert.equal(formatClock(250), "4:10");
+  assert.equal(formatClock(900), "15:00");
+  assert.equal(formatClock(Number.NaN), "0:00");
+});
+
+test("lectureStep: davom, oxirida yakunlash, chegarada savol-javobga o'tish", () => {
+  const cont = lectureStep({ seconds: 250, plan: PLAN });
+  assert.equal(cont.type, "continue");
+  assert.equal(cont.text, "CONTINUE (lecture 4:10; target ~9:00, minimum 6:00)", "eng kam vaqtgacha u ham aytiladi");
+  assert.equal(lectureStep({ seconds: 400, plan: PLAN }).text, "CONTINUE (lecture 6:40; target ~9:00)");
+  assert.equal(lectureStep({ seconds: 900 - WRAP_UP_LEAD_SECONDS - 1, plan: PLAN }).type, "continue");
+  assert.equal(lectureStep({ seconds: 900 - WRAP_UP_LEAD_SECONDS, plan: PLAN }).type, "wrap_up");
+  assert.equal(lectureStep({ seconds: 860, plan: PLAN, wrapUpSent: true }).type, "continue", "yakunlash bir marta aytiladi");
+  assert.equal(lectureStep({ seconds: 880, plan: PLAN, wrapUpSent: true }).type, "qa");
+  assert.equal(lectureStep({ seconds: 1200, plan: PLAN }).type, "qa");
+});
+
+test("lectureStep: ustoz savol bilan to'xtagan bo'lsa — bu o'quvchi javobi emasligi aytiladi", () => {
+  const early = lectureStep({ seconds: 300, plan: PLAN, tutorAsked: true }).text;
+  assert.ok(early.startsWith("CONTINUE (lecture 5:00; target ~9:00, minimum 6:00) — this is the app, not the student's answer"));
+  assert.ok(early.includes("the lecture is not over yet") && early.includes("keep teaching"));
+  assert.ok(!early.includes("end_lecture"), "eng kam vaqtgacha tugatish taklif qilinmaydi");
+  const late = lectureStep({ seconds: 420, plan: PLAN, tutorAsked: true }).text;
+  assert.ok(late.includes("call end_lecture now") && late.includes("otherwise keep teaching"));
+  assert.equal(lectureStep({ seconds: 900 - WRAP_UP_LEAD_SECONDS, plan: PLAN, tutorAsked: true }).text, "WRAP_UP");
+});
+
+test("lectureStep: ilova tugatishni rad etgan bo'lsa — sababi ustozga aytiladi", () => {
+  const text = lectureStep({ seconds: 400, plan: PLAN, tutorAsked: true, notOver: "Teach section 2 now." }).text;
+  assert.equal(
+    text,
+    "CONTINUE (lecture 6:40; target ~9:00) — this is the app, not the student's answer: the lecture is not over yet. Teach section 2 now.",
+  );
+});
+
+test("tutorMovedToQa: ustoz end_lecture'siz savol-javobga o'tib ketganini aniqlaydi", () => {
+  // Haqiqiy sinovdagi navbatlar (2026-12-22)
+  const claimed = "butun mavzu bo'yicha qisqacha xulosa qilsak: ... shuni bilib olamiz.  [HATIFY] QA";
+  assert.equal(tutorMovedToQa({ raw: claimed, text: "butun mavzu bo'yicha qisqacha xulosa qilsak: ... shuni bilib olamiz." }), true);
+  const invites = [
+    "Bugungi mavzu bo'yicha tushunarsiz joylari qolmadimi? Bemalol so'rashingiz mumkin, javob berishga tayyorman.",
+    "Sizni qiziqtirgan har qanday savolga javob berishdan xursand bo'laman. Marhamat, maruzamiz yuzasidan fikrlaringiz yoki savollaringiz bo'lsa, bemalol ayting.",
+    "Shu bilan ma'ruzamiz tugadi. Savollaringiz bormi?",
+    "Ma'ruza yakunlandi. Mavzu bo‘yicha savolingiz bo‘lsa, marhamat.",
+    "Лекция окончена. Есть ли у вас вопросы?",
+    "That is the end of the lecture. Do you have any questions?",
+  ];
+  for (const text of invites) assert.equal(tutorMovedToQa({ raw: text, text }), true, text);
+
+  // Oddiy ma'ruza qismlari — o'tib ketmagan
+  const lecture = [
+    "Xlorofill asosan qizil va ko'k nurlarni yutadi, yashil nurni esa qaytaradi. Bu juda o'rinli savol edi! Yaxshi, davom etamiz.",
+    "Xo'sh, nima uchun barglar yashil? Gap shundaki, xlorofill yashil nurni qaytaradi.",
+    "Savolingiz bo'lsa, istalgan payt to'xtatib so'rashingiz mumkin. Keling, boshlaymiz. Fotosintez — bu o'simliklarda kechadigan jarayon. Uning ikki bosqichi bor.",
+    "Many questions arise here. Let us look at the first stage.",
+    "",
+  ];
+  for (const text of lecture) assert.equal(tutorMovedToQa({ raw: text, text }), false, text);
+  // Ustoz ilovaning boshqa xabarini o'ylab topgan bo'lsa (masalan WRAP_UP) — hali o'tib ketmagan
+  assert.equal(tutorMovedToQa({ raw: "kunlaymiz. [HATIFY] WRAP_UP Shu bilan", text: "kunlaymiz. Shu bilan" }), false);
+});
+
+test("judgeLectureEnd: 6 daqiqadan oldin tugatilmaydi, o'tilmagan bo'lim qaytariladi", () => {
+  const all = { plan: PLAN, reason: "completed", untaught: [], tracked: true, sectionRejections: 0 };
+  assert.deepEqual(judgeLectureEnd({ ...all, seconds: 200 }), { ok: false, reason: "too_early", missingSeconds: 160 });
+  assert.deepEqual(judgeLectureEnd({ ...all, seconds: 359.2 }), { ok: false, reason: "too_early", missingSeconds: 1 });
+  assert.deepEqual(judgeLectureEnd({ ...all, seconds: 360 }), { ok: true });
+
+  // O'quvchi o'zi so'rasa — vaqtidan oldin ham
+  assert.deepEqual(judgeLectureEnd({ ...all, seconds: 100, reason: "student_request", studentAsked: true }), { ok: true });
+  // Ustoz "o'quvchi so'radi" desa-yu, o'quvchi hech narsa demagan bo'lsa — oddiy tekshiruv
+  assert.equal(judgeLectureEnd({ ...all, seconds: 100, reason: "student_request", studentAsked: false }).ok, false);
+
+  const left = { ...all, seconds: 500, untaught: [{ index: 2, title: "Kalvin sikli" }] };
+  assert.deepEqual(judgeLectureEnd(left), { ok: false, reason: "sections_left" });
+  assert.deepEqual(judgeLectureEnd({ ...left, sectionRejections: 2 }), { ok: true }, "ikki marta qaytarilgach qabul qilinadi");
+  assert.deepEqual(judgeLectureEnd({ ...left, tracked: false }), { ok: true }, "bo'limlar kuzatilmagan bo'lsa tekshirilmaydi");
+  // Vaqt tugay deb qolganda — har qanday holatda qabul
+  assert.deepEqual(judgeLectureEnd({ ...left, seconds: 900 - WRAP_UP_LEAD_SECONDS }), { ok: true });
+});
+
+test("lectureRejection: ustozga aniq ko'rsatma", () => {
+  const early = lectureRejection({ ok: false, reason: "too_early", missingSeconds: 150 }, { seconds: 210, plan: PLAN, focus: ["Kalvin sikli"] });
+  assert.equal(early.ok, false);
+  assert.equal(early.lecture_time, "3:30");
+  assert.equal(early.minimum, "6:00");
+  assert.ok(early.instruction.includes("at least 6 minutes"));
+  assert.ok(early.instruction.includes("about 3 more minute(s)"));
+  assert.ok(early.instruction.includes("Kalvin sikli"));
+  assert.ok(early.instruction.includes("call end_lecture again"));
+
+  const left = lectureRejection(
+    { ok: false, reason: "sections_left" },
+    { seconds: 500, plan: PLAN, untaught: [{ index: 2, title: "Kalvin sikli" }, { index: 3, title: "Xulosa" }] },
+  );
+  assert.equal(left.reason, "sections_left");
+  assert.ok(left.instruction.includes('2 "Kalvin sikli", 3 "Xulosa"'));
+  assert.ok(left.instruction.includes("call start_section first"));
 });

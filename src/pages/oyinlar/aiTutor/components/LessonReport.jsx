@@ -118,6 +118,11 @@ export default function LessonReport({ session, onRestart, onBack }) {
             <span>
               <strong>{report.sectionsCompleted ?? 0}</strong>/{report.sectionCount ?? lesson.sections?.length ?? 0} mavzu
             </span>
+            {report.lectureSeconds >= 60 && (
+              <span>
+                <strong>{Math.round(report.lectureSeconds / 60)}</strong> daqiqa dars
+              </span>
+            )}
             {counts.correct > 0 && <span className="is-ok">{counts.correct} to‘g‘ri</span>}
             {counts.partial > 0 && <span className="is-mid">{counts.partial} qisman</span>}
             {counts.incorrect > 0 && <span className="is-bad">{counts.incorrect} noto‘g‘ri</span>}

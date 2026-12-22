@@ -48,10 +48,11 @@ import "./aiTutor.css";
 import "./AiTutorSession.css";
 
 const TIPS = [
+  "Avval ustoz mavzuni to‘liq tushuntirib beradi, so‘ng savol-javob boshlanadi.",
   "Dars davomida ustozni istalgan payt gapirib to‘xtatishingiz va savol berishingiz mumkin.",
   "Tushunmagan joyingizni “yana bir bor tushuntiring” deb so‘rang — ustoz boshqa misol bilan tushuntiradi.",
   "Quloqchin bilan ovoz sifati yaxshiroq bo‘ladi va ustoz sizni aniqroq eshitadi.",
-  "Imtihonda javobingizga misol qo‘shsangiz, yuqoriroq baho olasiz.",
+  "Savol-javobda javobingizga misol qo‘shsangiz, yuqoriroq baho olasiz.",
   "Dars joyingiz saqlanadi — istalgan payt chiqib, keyinroq davom ettirishingiz mumkin.",
 ];
 
@@ -146,7 +147,9 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
   const completed = new Set(progress.completedSections || []);
   const started = session.status === "in_progress" && (completed.size > 0 || (session.evaluations || []).length > 0 || progress.phase !== "overview");
   const examTarget = Math.min(session.examTarget || 5, (lesson.examQuestions || []).length);
-  const minutes = Math.max(10, sections.length * 4 + examTarget * 2);
+  // Ma'ruza (server rejasi bo'yicha) + savol-javob (har savolga ~2 daqiqa)
+  const lectureMinutes = Math.round((session.lecturePlan?.targetSeconds || 540) / 60);
+  const minutes = lectureMinutes + examTarget * 2;
   const percent = lessonProgress({
     sectionCount: sections.length,
     completedSections: completed.size,
@@ -204,6 +207,10 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
           </div>
           <ul className="tutor-overview__hints">
             <li>
+              <TbClock aria-hidden="true" /> Avval ustoz mavzuni ~{lectureMinutes} daqiqa davomida to‘liq tushuntiradi — savolingiz
+              bo‘lsa, istalgan payt to‘xtatib so‘rashingiz mumkin. Dars tugagach savol-javob boshlanadi.
+            </li>
+            <li>
               <TbMicrophone aria-hidden="true" />
               {micOk
                 ? "Mikrofonga ruxsat so‘raladi — ustoz bilan ovozda gaplashasiz. Ruxsat bermasangiz, javoblarni yozib ham yuborishingiz mumkin."
@@ -239,9 +246,10 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
                   <TbCheck />
                 </span>
                 <div>
-                  <strong>Og‘zaki imtihon</strong>
+                  <strong>Savol-javob</strong>
                   <p>
-                    {examTarget} ta savol — javoblaringiz mazmuni bo‘yicha baholanadi, oxirida batafsil hisobot.
+                    Dars tugagach: avval savollaringizga javob beriladi, so‘ng ustoz {examTarget} ta savol beradi — javoblaringiz
+                    mazmuni bo‘yicha baholanadi, oxirida batafsil hisobot.
                   </p>
                 </div>
               </li>

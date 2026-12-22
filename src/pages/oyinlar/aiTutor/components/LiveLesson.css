@@ -203,9 +203,21 @@
 
 .live-progress__text {
   flex: none;
+  display: flex;
+  gap: 6px;
   color: var(--text-muted);
   font-size: var(--font-xs);
   white-space: nowrap;
+}
+
+.live-progress__count::before {
+  content: "·";
+  margin-right: 6px;
+}
+
+/* Ma'ruza vaqti soniyalar o'zgarganda matn "sakramasin" */
+.live-progress__clock {
+  font-variant-numeric: tabular-nums;
 }
 
 /* --- asosiy qism --- */
@@ -414,6 +426,15 @@
 .live-exam__question small {
   opacity: 0.85;
   font-size: var(--font-xs);
+}
+
+/* Javob berilgan savol: keyingisi kelguncha xira ko'rinadi */
+.live-exam__question--done {
+  box-shadow: none;
+}
+
+.live-exam__question--done p {
+  opacity: 0.75;
 }
 
 .live-exam__eyebrow {
@@ -824,7 +845,8 @@
     display: none;
   }
 
-  .live-progress__text {
+  /* Kichik ekranda faqat dars vaqti qoladi */
+  .live-progress__count {
     display: none;
   }
 }
