@@ -299,6 +299,7 @@ export function computeReportStats(session) {
     mastery: conceptMastery(lesson, answered),
     sectionsCompleted: (progress.completedSections || []).length,
     sectionCount: lesson.sections.length,
+    lectureSeconds: Math.max(0, Math.round(Number(progress.lectureSeconds) || 0)),
     questions: answered.map((e) => ({
       questionId: e.questionId,
       question: e.question || questionById.get(e.questionId)?.question || "",
@@ -353,6 +354,7 @@ export async function buildReport({ session }) {
 
 Lesson: "${session.title}" (level: ${session.level}). Summary: ${lesson.summary}
 Sections completed: ${stats.sectionsCompleted} of ${stats.sectionCount}: ${lesson.sections.map((s) => s.title).join("; ")}
+Lecture listened to: about ${Math.round(stats.lectureSeconds / 60)} minutes
 Key concepts: ${lesson.concepts.map((c) => c.name).join("; ")}
 Oral exam results (overall ${stats.overallScore ?? "—"}/100):
 ${evalText}

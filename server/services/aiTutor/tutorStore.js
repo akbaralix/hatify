@@ -246,6 +246,7 @@ export async function createSession(ownerId, { title, level, language }) {
         sectionIndex: 0,
         completedSections: [],
         currentQuestionId: "",
+        lectureSeconds: 0,
         resumeHandle: "",
         resumeHandleAt: null,
         lastActiveAt: null,

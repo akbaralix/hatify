@@ -3,7 +3,11 @@
   min-height: 100vh;
   min-height: 100dvh;
   background:
-    radial-gradient(80% 50% at 50% 0%, rgba(var(--primary-rgb), 0.08) 0%, transparent 70%),
+    radial-gradient(
+      80% 50% at 50% 0%,
+      rgba(var(--primary-rgb), 0.08) 0%,
+      transparent 70%
+    ),
     var(--bg-main, #fff);
   color: var(--text-primary);
 }
@@ -86,10 +90,7 @@
   align-items: center;
   text-align: center;
   gap: var(--space-3);
-  padding: var(--space-8) var(--space-5);
-  border-radius: 28px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-card);
+
   animation: ui-fade-up 0.45s var(--ease-out) both;
 }
 
@@ -231,7 +232,11 @@
   border-radius: 28px;
   border: 1px solid var(--border-color);
   background:
-    radial-gradient(80% 120% at 0% 0%, rgba(var(--primary-rgb), 0.14) 0%, transparent 60%),
+    radial-gradient(
+      80% 120% at 0% 0%,
+      rgba(var(--primary-rgb), 0.14) 0%,
+      transparent 60%
+    ),
     var(--bg-card);
   animation: ui-fade-up 0.45s var(--ease-out) both;
 }

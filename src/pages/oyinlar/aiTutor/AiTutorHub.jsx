@@ -164,7 +164,7 @@ export default function AiTutorHub() {
               <TbMicrophone2 aria-hidden="true" /> Ovozli dars
             </li>
             <li>
-              <TbReportAnalytics aria-hidden="true" /> Imtihon va hisobot
+              <TbReportAnalytics aria-hidden="true" /> Savol-javob va hisobot
             </li>
           </ol>
         </div>

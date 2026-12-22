@@ -1,4 +1,4 @@
-import { createLiveTutorClient, preloadLiveSdk } from "./liveTutorClient.js";
+import { createLiveTutorClient, liveDebug, preloadLiveSdk } from "./liveTutorClient.js";
 import {
   startMicCapture,
   describeMicError,
@@ -10,23 +10,64 @@ import {
 import { createPlayback, getOutputLatency } from "./audioPlayback.js";
 import { saveTutorMessages, submitTutorAnswer, completeTutorSession } from "../../../../api/aiTutorApi.js";
 import { cleanTranscript } from "../tutorUtils.js";
+import {
+  FORCE_QA_GRACE_SECONDS,
+  STUDENT_REQUEST_WINDOW_MS,
+  formatClock,
+  judgeLectureEnd,
+  lectureRejection,
+  lectureStep,
+  normalizeLecturePlan,
+  tutorMovedToQa,
+} from "./lecturePacing.js";
 
 /**
  * Jonli dars boshqaruvchisi: mikrofon, ustoz ovozi, Gemini Live ulanishi, vositalar (tool calls),
  * imtihon baholash, suhbat matnini saqlash. React'dan mustaqil — UI useSyncExternalStore orqali
  * faqat "snapshot" ni o'qiydi, shuning uchun eskirgan closure muammolari bo'lmaydi.
+ *
+ * Dars ikki qismli: avval ma'ruza — ustoz mavzuni o'zi uzluksiz o'tadi, har bir navbati tugagach
+ * ilova "davom eting" deydi (o'quvchi javobini kutmaydi); ma'ruza vaqti ustozning eshitilgan
+ * ovozi bo'yicha o'lchanadi (lecturePacing.js). So'ng savol-javob: o'quvchining savollari va imtihon.
  */
 
 const SAVE_INTERVAL_MS = 8000;
 const QUIET_NUDGE_MS = 30000;
+// Savol-javob boshida ("savolingiz bormi?") o'quvchi jim tursa — tezroq imtihonga o'tiladi
+const QA_OPEN_NUDGE_MS = 12000;
+// Ma'ruza navbatlari orasidagi tabiiy tanaffus
+const LECTURE_GAP_MS = 500;
+// O'quvchi savol bergan/gapirgan bo'lsa — ustoz javobidan keyin qo'shimcha savol uchun kutiladi
+const LECTURE_REPLY_GRACE_MS = 6000;
+// "To'xtatish" bosilgach o'quvchi gapirishi kutiladi; jim qolsa ma'ruza davom etadi
+const LECTURE_STOP_HOLD_MS = 20000;
+// O'quvchi yozayotgan bo'lsa ma'ruza kutib turadi
+const LECTURE_TYPING_HOLD_MS = 4000;
+const LECTURE_RETRY_MS = 1500;
+const TOOL_RESUME_MS = 2500;
+const LECTURE_WATCH_MS = 2000;
+// Ma'ruza vaqti shunchaga o'zgarsa, progress serverga saqlanadi
+const LECTURE_SAVE_STEP_S = 10;
+// Ilova yoki o'quvchi xabaridan keyin ustozdan shuncha vaqt hech narsa kelmasa (server ba'zan javobsiz
+// "qotib" qoladi): avval xabar qayta yuboriladi, yana javob bo'lmasa ulanish yangilanadi
+const REPLY_STALL_MS = 15000;
+// Ma'ruzada ustoz odatda 1-5 s ichida davom etadi — jimlik uzoq cho'zilmasin
+const LECTURE_STALL_MS = 12000;
+const MAX_STALL_STRIKES = 4;
+// Ma'ruzada ustoz bo'sh navbat qaytarsa — keyingi "davom eting" kechiktiriladi (tez takrorlanmasin)
+const EMPTY_TURN_BACKOFF_MS = 3000;
+// Ma'ruzani imtihon vositasi tugatdi, o'quvchi esa shu vaqt ichida gapirmagan — avval uning savollari so'raladi
+const STUDENT_REPLY_WINDOW_MS = 45000;
 const MAX_UNANSWERED_NUDGES = 2;
 const EVAL_WAIT_MS = 14000;
 const FINISH_FALLBACK_MS = 35000;
 const KEEPALIVE_MS = 25000;
 const THINKING_AFTER_SPEECH_MS = 700;
-// O'quvchi ustozni bo'lganda eski navbatning yo'ldagi ovozi/matni tashlanadigan eng uzoq vaqt
-// (odatda server 0.1-0.3 s ichida "interrupted" yoki "turnComplete" yuboradi)
-const SKIP_OLD_TURN_MAX_MS = 2000;
+// O'quvchi ustozni bo'lganda eski navbatning yo'ldagi ovozi/matni tashlanadigan eng uzoq vaqt.
+// Odatda server 0.3-1 s ichida "interrupted" yoki "turnComplete" yuboradi, lekin ba'zan bir necha soniya
+// kechikadi — shu orada kelgan eski gap o'quvchi savolidan keyin eshitilib qolmasin. (Tashlash faqat navbat
+// serverda ochiq bo'lsa boshlanadi va o'sha xabarlar yoki qayta ulanish bilan darhol tugaydi.)
+const SKIP_OLD_TURN_MAX_MS = 8000;
 // Shuncha vaqt ustozdan hech narsa kelmagan bo'lsa, "ochiq navbat" belgisi eskirgan deb hisoblanadi
 const OPEN_TURN_STALE_MS = 4000;
 const MAX_PENDING_AUDIO_CHUNKS = 100; // ~4 soniya (40 ms bo'laklar)
@@ -93,7 +134,32 @@ export class LiveTutorController {
       canReplay: false,
       finishRequested: false,
       nudgePaused: false,
+      // Ma'ruzada ilova o'quvchini kutyapti ("To'xtatish" bosilgan yoki u savol bergan)
+      lectureListening: false,
     };
+
+    this.lecturePlan = normalizeLecturePlan(session.lecturePlan);
+    // Oldingi ulanishlarda yig'ilgan ma'ruza vaqti + shu boshqaruvchida o'lchangani
+    this.lectureBase = Math.max(0, Number(progress.lectureSeconds) || 0);
+    this.lectureAcc = 0;
+    this.speechStartedAt = null; // AudioContext vaqti (pauzada to'xtaydi)
+    this.savedLectureSeconds = this.lectureBase;
+    this.replaying = false;
+    this.wrapUpSent = false;
+    this.tutorMovedOn = false; // ustozning oxirgi navbati savol-javobga o'tib ketgan (end_lecture'siz)
+    this.continueTimer = 0;
+    this.continuePending = false;
+    this.holdForStudent = false;
+    this.studentSinceContinue = false;
+    this.lastStudentAt = 0;
+    this.lastTypingAt = 0;
+    this.studentQaRequestAt = 0;
+    this.sectionRejections = 0;
+    this.toolsInFlight = 0;
+    this.awaitReply = null; // { since, text } — ustozning javobi kutilmoqda
+    this.stallStrikes = 0;
+    this.turnHadAudio = false;
+    this.emptyLectureTurns = 0;
 
     this.pendingLines = [];
     this.progressDirty = false;
@@ -133,6 +199,18 @@ export class LiveTutorController {
   getAnalyser = () => this.playback?.analyser || null;
   getOutputLatency = () => getOutputLatency(this.ctx);
   getMicLevel = () => (this.snap.micState === "on" && !this.snap.paused ? Math.min(1, this.micLevel * 7) : 0);
+
+  /** Ma'ruzada ustoz gapirgan vaqt, soniya (hozir eshitilayotgan gap ham kiradi). */
+  getLectureSeconds = () => {
+    let seconds = this.lectureBase + this.lectureAcc;
+    if (this.speechStartedAt != null && this.ctx) seconds += Math.max(0, this.ctx.currentTime - this.speechStartedAt);
+    return seconds;
+  };
+
+  /** Darsning birinchi qismi (tanishuv ham shunga kiradi) — savol-javob hali boshlanmagan. */
+  inLecture() {
+    return this.snap.phase === "overview" || this.snap.phase === "teaching";
+  }
 
   set(partial) {
     this.snap = { ...this.snap, ...partial };
@@ -180,10 +258,17 @@ export class LiveTutorController {
       beforeConnect: () => this.flushMessages(),
     });
 
-    this.saveTimer = setInterval(() => this.flushMessages(), SAVE_INTERVAL_MS);
+    this.saveTimer = setInterval(() => {
+      if (Math.abs(this.getLectureSeconds() - this.savedLectureSeconds) >= LECTURE_SAVE_STEP_S) this.progressDirty = true;
+      this.flushMessages();
+    }, SAVE_INTERVAL_MS);
     this.keepaliveTimer = setInterval(() => {
       if (this.snap.paused || this.snap.micState !== "on") this.client?.sendAudio(SILENCE_B64);
     }, KEEPALIVE_MS);
+    this.lectureWatchTimer = setInterval(() => {
+      this.watchLecture();
+      this.watchReply();
+    }, LECTURE_WATCH_MS);
     window.addEventListener("pagehide", this.onPageHide);
     document.addEventListener("visibilitychange", this.onVisibility);
 
@@ -242,8 +327,11 @@ export class LiveTutorController {
       await this.ctx.resume().catch(() => {});
       this.unansweredNudges = 0;
       this.set({ paused: false, nudgePaused: false });
+      // Ma'ruza navbatlar orasida to'xtatilgan bo'lsa — davom ettiramiz
+      if (this.inLecture() && !this.playback?.isActive()) this.scheduleLectureContinue();
     } else {
       this.clearQuietNudge();
+      this.clearLectureContinue();
       this.client?.sendAudioStreamEnd();
       this.gate.reset();
       await this.ctx.suspend().catch(() => {});
@@ -254,24 +342,31 @@ export class LiveTutorController {
   /** "To'xtat" — ustozni bo'lib, o'quvchi gapirmoqchi. */
   interrupt() {
     if (!this.playback?.isActive()) return;
+    if (this.inLecture()) {
+      // O'quvchi gapirib bo'lguncha ma'ruza davom etmaydi
+      this.holdForStudent = true;
+      this.clearLectureContinue();
+    }
     this.cutTutorTurn();
-    this.sendControl("STOP");
+    // Ustoz qisqa "eshitaman" deyishi ham, jim kutishi ham mumkin — javob shart emas
+    this.sendControl("STOP", { expectReply: false });
   }
 
   replay() {
     if (this.playback?.isActive() || this.snap.paused) return;
     this.clearQuietNudge();
-    this.playback?.replay();
+    this.clearLectureContinue();
+    // Qayta eshitilgan gap ma'ruza vaqtiga qo'shilmaydi
+    this.replaying = true;
+    if (!this.playback?.replay()) this.replaying = false;
   }
 
   next() {
+    // Oxirgi bo'limda "keyingi" — o'quvchi savol-javobga o'tmoqchi
+    if (this.inLecture() && this.snap.sectionIndex >= this.sections.length - 1) this.studentQaRequestAt = Date.now();
+    this.clearLectureContinue();
     this.cutTutorTurn();
     this.sendControl("NEXT");
-  }
-
-  startExam() {
-    this.cutTutorTurn();
-    this.sendControl("EXAM");
   }
 
   /** O'quvchi darsni tugatmoqchi: ustoz xayrlashib end_lesson chaqiradi; bo'lmasa o'zimiz yakunlaymiz. */
@@ -305,6 +400,7 @@ export class LiveTutorController {
   }
 
   endSkipOldTurn() {
+    if (this.skipOldTurn) liveDebug("skipOldTurn end");
     this.skipOldTurn = false;
     clearTimeout(this.skipOldTurnTimer);
   }
@@ -320,12 +416,14 @@ export class LiveTutorController {
     this.noteStudentActivity();
     this.pushLine({ role: "student", text, mode: "text" });
     this.client.sendText(text);
+    this.expectReply();
     this.setThinking();
     return true;
   }
 
-  /** O'quvchi yozayotganini bildiradi — "jimlik" eslatmasi kechiktiriladi. */
+  /** O'quvchi yozayotganini bildiradi — "jimlik" eslatmasi kechiktiriladi, ma'ruza kutib turadi. */
   noteTyping() {
+    this.lastTypingAt = Date.now();
     if (this.quietTimer) this.armQuietNudge();
   }
 
@@ -335,6 +433,8 @@ export class LiveTutorController {
       this.complete();
       return;
     }
+    this.stallStrikes = 0;
+    this.awaitReply = null;
     this.client?.reconnectNow();
   }
 
@@ -344,6 +444,8 @@ export class LiveTutorController {
     this.flushMessages({ keepalive: true });
     clearInterval(this.saveTimer);
     clearInterval(this.keepaliveTimer);
+    clearInterval(this.lectureWatchTimer);
+    clearTimeout(this.continueTimer);
     clearTimeout(this.finishFallback);
     clearTimeout(this.moodTimer);
     clearTimeout(this.thinkingTimer);
@@ -363,6 +465,7 @@ export class LiveTutorController {
 
   onConnected({ resumed, reason, midTurn }) {
     if (this.completing) return;
+    liveDebug("connected", { resumed, reason, midTurn, heardTutor: Boolean(this.heardTutor) });
     // Yangi ulanishda eski navbatning yopilish xabari kelmaydi — tashlashni to'xtatamiz
     this.endSkipOldTurn();
     this.set({ status: "live", error: null });
@@ -370,9 +473,14 @@ export class LiveTutorController {
       // Yangi suhbat: tizim ko'rsatmasida dars holati bor — ustoz o'zi davom ettiradi.
       // Ulanish ustozning birinchi javobidan oldin uzilgan bo'lsa ham START: o'quvchi hali hech narsa
       // eshitmagan — "aloqa uzildi" deb boshlash o'rinsiz.
+      this.continuePending = false;
       this.sendControl("START");
     } else if (reason !== "rotate" || midTurn) {
+      this.continuePending = false;
       this.sendControl("RECONNECTED");
+    } else if (this.continuePending && this.inLecture()) {
+      // Ulanish almashinuvi paytida ma'ruzaning navbatdagi qismi so'ralmay qolgan edi
+      this.scheduleLectureContinue();
     }
     // Ulanish almashinuvi paytida o'quvchi gapirgan bo'lsa — yetkazamiz
     const pending = reason === "rotate" ? this.pendingAudio.splice(0) : [];
@@ -383,15 +491,75 @@ export class LiveTutorController {
 
   onFatal(err) {
     if (this.completing) return;
+    liveDebug("fatal", { code: err.code, message: err.message });
     this.set({
       status: "error",
       error: { code: err.code || "LIVE_ERROR", message: err.message, retry: err.code === "DAILY_LIMIT" ? "" : "reconnect" },
     });
   }
 
-  sendControl(command) {
+  sendControl(command, { expectReply = true } = {}) {
     this.clearQuietNudge();
-    return this.client?.sendText(`[HATIFY] ${command}`);
+    const text = `[HATIFY] ${command}`;
+    const sent = this.client?.sendText(text);
+    liveDebug("send", command, { sent: Boolean(sent), lecture: Math.round(this.getLectureSeconds()) });
+    if (sent && expectReply) this.expectReply(text);
+    return sent;
+  }
+
+  // ---- javob kutish nazorati ------------------------------------------------
+
+  /** Ustozning javobi kutiladi (ilova xabari, yozma xabar yoki vosita javobidan keyin). */
+  expectReply(text = null) {
+    if (this.awaitReply) {
+      // Kutish davom etmoqda: vaqt eng birinchi xabardan hisoblanadi, qayta yuborish uchun oxirgisi
+      if (text) this.awaitReply.text = text;
+      return;
+    }
+    this.awaitReply = { since: Date.now(), text };
+  }
+
+  /** Ustozdan javob keldi (ovoz, matn yoki vosita chaqiruvi). */
+  noteModelOutput() {
+    this.awaitReply = null;
+    this.stallStrikes = 0;
+  }
+
+  /** Server javobsiz qotib qolsa: avval xabarni qayta yuboramiz, so'ng ulanishni yangilaymiz. */
+  watchReply() {
+    const wait = this.awaitReply;
+    if (!wait) return;
+    if (this.ending || this.completing || this.destroyed || this.snap.finishRequested) {
+      this.awaitReply = null;
+      return;
+    }
+    const now = Date.now();
+    const busy =
+      this.snap.paused ||
+      this.snap.status !== "live" ||
+      !this.client?.isReady() ||
+      this.playback?.isActive() ||
+      this.toolsInFlight > 0 ||
+      this.snap.studentSpeaking;
+    if (busy) {
+      wait.since = now;
+      return;
+    }
+    if (now - wait.since < (this.inLecture() ? LECTURE_STALL_MS : REPLY_STALL_MS)) return;
+    if (this.stallStrikes >= MAX_STALL_STRIKES) {
+      this.awaitReply = null;
+      this.clearLectureContinue();
+      this.set({
+        status: "error",
+        error: { code: "LIVE_STALLED", message: "Ustoz javob bermayapti. Qayta ulanib ko‘ring.", retry: "reconnect" },
+      });
+      return;
+    }
+    this.stallStrikes += 1;
+    wait.since = now;
+    liveDebug("stall", { strike: this.stallStrikes, resend: Boolean(wait.text && this.stallStrikes % 2 === 1), text: wait.text });
+    if (wait.text && this.stallStrikes % 2 === 1) this.client.sendText(wait.text);
+    else this.client.reconnectNow();
   }
 
   // ---- audio --------------------------------------------------------------
@@ -420,12 +588,176 @@ export class LiveTutorController {
   onPlaybackActive(active) {
     if (active) {
       this.clearQuietNudge();
+      this.clearLectureContinue();
+      this.startSpeechClock();
       this.set({ tutorSpeaking: true, thinking: false });
     } else {
+      this.stopSpeechClock();
+      this.replaying = false;
       this.gate.reset();
       this.set({ tutorSpeaking: false });
-      if (!this.tutorTurnOpen) this.armQuietNudge();
+      if (!this.tutorTurnOpen) this.afterTutorTurn();
     }
+  }
+
+  /** Ustoz navbati tugadi va ovozi eshitilib bo'ldi: ma'ruzada — davom, savol-javobda — o'quvchini kutish. */
+  afterTutorTurn() {
+    if (this.inLecture()) this.scheduleLectureContinue();
+    else this.armQuietNudge();
+  }
+
+  // ---- ma'ruza vaqti -------------------------------------------------------
+
+  startSpeechClock() {
+    if (this.speechStartedAt != null || !this.ctx || this.replaying || !this.inLecture()) return;
+    this.speechStartedAt = this.ctx.currentTime;
+  }
+
+  stopSpeechClock() {
+    if (this.speechStartedAt == null) return;
+    if (this.ctx) this.lectureAcc += Math.max(0, this.ctx.currentTime - this.speechStartedAt);
+    this.speechStartedAt = null;
+  }
+
+  // ---- ma'ruza oqimi -------------------------------------------------------
+
+  lectureBlocked() {
+    return !this.inLecture() || this.ending || this.completing || this.destroyed || this.snap.finishRequested;
+  }
+
+  clearLectureContinue() {
+    clearTimeout(this.continueTimer);
+    this.continueTimer = 0;
+    if (this.snap.lectureListening) this.set({ lectureListening: false });
+  }
+
+  /** Ma'ruzaning navbatdagi qismini so'rashni rejalashtiradi (o'quvchi savol bergan bo'lsa — kutib). */
+  scheduleLectureContinue() {
+    clearTimeout(this.continueTimer);
+    this.continueTimer = 0;
+    if (this.lectureBlocked()) return;
+    const waitForStudent = this.holdForStudent || this.studentSinceContinue;
+    const delay = this.holdForStudent ? LECTURE_STOP_HOLD_MS : this.studentSinceContinue ? LECTURE_REPLY_GRACE_MS : LECTURE_GAP_MS;
+    if (this.snap.lectureListening !== waitForStudent) this.set({ lectureListening: waitForStudent });
+    const backoff = Math.min(3, this.emptyLectureTurns) * EMPTY_TURN_BACKOFF_MS;
+    this.continueTimer = setTimeout(() => this.continueLecture(), delay + backoff);
+  }
+
+  continueLecture() {
+    this.continueTimer = 0;
+    if (this.lectureBlocked()) return;
+    if (this.snap.paused || this.snap.status !== "live" || !this.client?.isReady()) {
+      // Pauzadan chiqqanda yoki ulanish tiklangach davom ettiriladi
+      this.continuePending = true;
+      return;
+    }
+    const now = Date.now();
+    const turnOpen = this.tutorTurnOpen && now - (this.lastModelOutputAt || 0) < OPEN_TURN_STALE_MS;
+    const typing = now - this.lastTypingAt < LECTURE_TYPING_HOLD_MS;
+    // Vosita javobidan keyin ustoz o'z gapini davom ettiradi — uni bo'lib qo'ymaylik
+    const afterTool = now - (this.lastToolResponseAt || 0) < TOOL_RESUME_MS;
+    if (this.playback?.isActive() || turnOpen || this.toolsInFlight > 0 || afterTool || this.snap.studentSpeaking || typing) {
+      this.continueTimer = setTimeout(() => this.continueLecture(), LECTURE_RETRY_MS);
+      return;
+    }
+    this.continuePending = false;
+    this.holdForStudent = false;
+    this.studentSinceContinue = false;
+    if (this.snap.lectureListening) this.set({ lectureListening: false });
+    // Ustoz o'quvchidan javob kutib qolgan bo'lsa (gapi savol bilan tugagan) — xabarda bu aniq aytiladi
+    let lastTutor = null;
+    for (let i = this.snap.lines.length - 1; i >= 0 && !lastTutor; i -= 1) {
+      const line = this.snap.lines[i];
+      if (!line.history && line.role === "tutor") lastTutor = line;
+    }
+    const movedOn = this.tutorMovedOn;
+    this.tutorMovedOn = false;
+    const tutorAsked = movedOn || Boolean(lastTutor && /\?\s*$/.test(lastTutor.text));
+    const seconds = this.getLectureSeconds();
+    let step = lectureStep({ seconds, plan: this.lecturePlan, wrapUpSent: this.wrapUpSent, tutorAsked });
+    // O'quvchi yaqinda gapirgan bo'lsa, "yana savolingiz bormi?" — uning savoliga javobning davomi, ma'ruza oxiri emas
+    if (step.type === "continue" && movedOn && seconds >= this.lecturePlan.minSeconds && !this.studentSpokeRecently()) {
+      // Ustoz ma'ruzani o'zi yakunlab, o'quvchini savolga chorladi (end_lecture'siz). Eng kam vaqt o'tgan —
+      // ilova ham savol-javobga o'tadi: "davom eting" yuborilmaydi, o'quvchi javob bera oladi.
+      const ended = this.endLecture("completed");
+      liveDebug("tutor moved to Q&A", { ok: ended.ok, reason: ended.reason || "" });
+      if (ended.ok) {
+        this.armQuietNudge();
+        return;
+      }
+      step = lectureStep({ seconds, plan: this.lecturePlan, wrapUpSent: this.wrapUpSent, tutorAsked, notOver: ended.instruction });
+    }
+    if (step.type === "qa") {
+      this.enterQa();
+      this.sendControl("QA");
+      return;
+    }
+    if (step.type === "wrap_up") this.wrapUpSent = true;
+    this.sendControl(step.text);
+  }
+
+  /** Ustoz chegaradan keyin ham to'xtamasa — ilova o'zi savol-javobga o'tkazadi. */
+  watchLecture() {
+    if (this.lectureBlocked() || this.snap.paused) return;
+    if (this.getLectureSeconds() < this.lecturePlan.maxSeconds + FORCE_QA_GRACE_SECONDS) return;
+    this.cutTutorTurn();
+    this.enterQa();
+    this.sendControl("QA");
+  }
+
+  /** Ma'ruza tugadi — savol-javob qismi. */
+  enterQa() {
+    if (!this.inLecture()) return;
+    this.clearLectureContinue();
+    this.stopSpeechClock();
+    this.holdForStudent = false;
+    this.studentSinceContinue = false;
+    const { phase, sectionIndex, completedSections } = this.snap;
+    const completed = new Set(completedSections);
+    if (phase === "teaching") completed.add(sectionIndex);
+    this.set({ phase: "exam", completedSections: [...completed].sort((a, b) => a - b), lectureListening: false });
+    this.progressDirty = true;
+  }
+
+  untaughtSections() {
+    const { phase, sectionIndex, completedSections } = this.snap;
+    const tracked = phase === "teaching";
+    const taught = new Set(completedSections);
+    if (tracked) taught.add(sectionIndex);
+    const untaught = this.sections.map((s, index) => ({ index, title: s.title })).filter((s) => !taught.has(s.index));
+    return { untaught, tracked };
+  }
+
+  /** Ustoz ma'ruzani tugatmoqchi (end_lecture yoki ma'ruza paytida imtihon vositalari). */
+  endLecture(rawReason) {
+    if (!this.inLecture()) return { ok: true, note: "The lecture is already over: continue the question-and-answer part." };
+    const reason = rawReason === "student_request" ? "student_request" : "completed";
+    const seconds = this.getLectureSeconds();
+    const lastRequest = Math.max(this.lastStudentAt, this.studentQaRequestAt);
+    const { untaught, tracked } = this.untaughtSections();
+    const verdict = judgeLectureEnd({
+      seconds,
+      plan: this.lecturePlan,
+      reason,
+      studentAsked: Date.now() - lastRequest < STUDENT_REQUEST_WINDOW_MS,
+      untaught,
+      tracked,
+      sectionRejections: this.sectionRejections,
+    });
+    if (!verdict.ok) {
+      if (verdict.reason === "sections_left") this.sectionRejections += 1;
+      const focus = (this.session.lesson?.concepts || [])
+        .filter((c) => c.importance === "high" || c.difficulty === "hard")
+        .slice(0, 3)
+        .map((c) => c.name);
+      return lectureRejection(verdict, { seconds, plan: this.lecturePlan, untaught, focus });
+    }
+    this.enterQa();
+    return {
+      ok: true,
+      lecture_time: formatClock(seconds),
+      next: "Start PART 2 now: say that the lecture is over and ask whether the student has any questions about the lesson. Later call start_exam() before the first exam question and ask_exam_question(question_id) before EVERY exam question, so the app shows it.",
+    };
   }
 
   // ---- server xabarlari ---------------------------------------------------
@@ -437,6 +769,7 @@ export class LiveTutorController {
       const staleOutput = this.skipOldTurn;
       if (staleOutput && (sc.interrupted || sc.turnComplete)) this.endSkipOldTurn();
       if (sc.interrupted) {
+        liveDebug("interrupted", { stale: staleOutput });
         this.playback?.flush();
         this.finalizeTutor({ interrupted: true });
       }
@@ -450,7 +783,11 @@ export class LiveTutorController {
         }
         if (sc.outputTranscription?.text) this.onTutorTranscript(sc.outputTranscription.text);
       }
-      if (sc.turnComplete) this.onTurnComplete();
+      if (sc.turnComplete) {
+        // Ma'ruzada bo'sh navbat javob hisoblanmaydi — ustoz darsni davom ettirishi kerak edi
+        if (!staleOutput && !this.inLecture()) this.noteModelOutput();
+        this.onTurnComplete({ stale: staleOutput });
+      }
     }
     if (msg.toolCall?.functionCalls?.length) this.enqueueToolCalls(msg.toolCall.functionCalls);
     if (msg.toolCallCancellation?.ids?.length) {
@@ -484,11 +821,14 @@ export class LiveTutorController {
     clearTimeout(this.thinkingTimer);
     this.tutorTurnOpen = true;
     this.heardTutor = true;
+    this.turnHadAudio = true;
+    this.noteModelOutput();
     this.lastModelOutputAt = Date.now();
     this.playback?.enqueue(base64ToBuffer(base64));
   }
 
   onTutorTranscript(text) {
+    this.noteModelOutput();
     this.lastModelOutputAt = Date.now();
     this.finalizeStudent();
     if (!this.tutorTurnOpen || !this.tutorBuffer) {
@@ -504,7 +844,10 @@ export class LiveTutorController {
     this.set({ tutorCaption: cleanTranscript(this.tutorBuffer).trim(), thinking: false });
   }
 
-  onTurnComplete() {
+  onTurnComplete({ stale = false } = {}) {
+    liveDebug("turnComplete", { stale, audio: this.turnHadAudio, phase: this.snap.phase, lecture: Math.round(this.getLectureSeconds()) });
+    if (!stale && this.inLecture()) this.emptyLectureTurns = this.turnHadAudio ? 0 : this.emptyLectureTurns + 1;
+    this.turnHadAudio = false;
     this.finalizeStudent();
     this.finalizeTutor();
     this.playback?.endTurn();
@@ -513,7 +856,7 @@ export class LiveTutorController {
     const waiters = this.turnWaiters;
     this.turnWaiters = [];
     waiters.forEach((w) => w());
-    if (!this.playback?.isActive()) this.armQuietNudge();
+    if (!this.playback?.isActive()) this.afterTutorTurn();
   }
 
   waitTurnComplete(timeoutMs) {
@@ -562,9 +905,12 @@ export class LiveTutorController {
   }
 
   finalizeTutor({ interrupted = false } = {}) {
-    const text = cleanTranscript(this.tutorBuffer).trim();
+    const raw = this.tutorBuffer;
+    const text = cleanTranscript(raw).trim();
     this.tutorBuffer = "";
     this.tutorTurnOpen = false;
+    const movedOn = !interrupted && tutorMovedToQa({ raw, text });
+    if (text || movedOn) this.tutorMovedOn = movedOn;
     if (!text) return;
     this.pushLine({ role: "tutor", text: interrupted ? `${text} …` : text, mode: "voice", interrupted });
     if (!interrupted && /\?\s*$/.test(text) && this.moodPriority() < 1) this.setMood("curious", 6000, 0);
@@ -592,6 +938,14 @@ export class LiveTutorController {
   noteStudentActivity() {
     this.unansweredNudges = 0;
     this.clearQuietNudge();
+    this.lastStudentAt = Date.now();
+    if (this.inLecture()) {
+      // O'quvchi gapirdi/yozdi: ustoz javob beradi, so'ng qo'shimcha savol uchun biroz kutiladi.
+      // Ustoz javob bermasa ham (masalan, shovqin edi) — shu kutishdan keyin ma'ruza davom etadi.
+      this.holdForStudent = false;
+      this.studentSinceContinue = true;
+      if (!this.playback?.isActive()) this.scheduleLectureContinue();
+    }
   }
 
   clearQuietNudge() {
@@ -601,7 +955,10 @@ export class LiveTutorController {
 
   armQuietNudge() {
     this.clearQuietNudge();
-    if (this.snap.paused || this.ending || this.completing || this.snap.status !== "live") return;
+    // Ma'ruzada o'quvchidan javob kutilmaydi — eslatma faqat savol-javobda
+    if (this.inLecture() || this.snap.paused || this.ending || this.completing || this.snap.status !== "live") return;
+    // "Savolingiz bormi?" bosqichida jimlik — imtihonga tezroq o'tiladi
+    const delay = this.snap.phase === "exam" && !this.snap.currentQuestionId ? QA_OPEN_NUDGE_MS : QUIET_NUDGE_MS;
     this.quietTimer = setTimeout(() => {
       this.quietTimer = 0;
       if (this.snap.paused || this.playback?.isActive() || !this.client?.isReady()) return;
@@ -612,24 +969,35 @@ export class LiveTutorController {
       }
       this.unansweredNudges += 1;
       this.sendControl("QUIET");
-    }, QUIET_NUDGE_MS);
+    }, delay);
   }
 
   // ---- vositalar (tool calls) ---------------------------------------------
 
   enqueueToolCalls(calls) {
+    this.noteModelOutput();
     this.finalizeStudent();
+    // Vosita javobi kutilayotganda ma'ruzaning keyingi qismi so'ralmaydi
+    this.toolsInFlight += calls.length;
     this.toolQueue = this.toolQueue.then(async () => {
       for (const fc of calls) {
-        if (this.destroyed || this.cancelledTools.has(fc.id)) continue;
-        let response;
         try {
-          response = await this.runTool(fc);
-        } catch (err) {
-          response = { ok: false, error: String(err?.message || err) };
+          if (this.destroyed || this.cancelledTools.has(fc.id)) continue;
+          let response;
+          try {
+            response = await this.runTool(fc);
+          } catch (err) {
+            response = { ok: false, error: String(err?.message || err) };
+          }
+          if (this.destroyed || this.cancelledTools.has(fc.id)) continue;
+          liveDebug("tool", fc.name, fc.args || {}, { ok: response?.ok !== false, reason: response?.reason || response?.error || "" });
+          this.client?.sendToolResponse([{ id: fc.id, name: fc.name, response }]);
+          this.lastToolResponseAt = Date.now();
+          // Vosita javobidan keyin ustoz gapirishi kerak
+          if (!this.ending) this.expectReply();
+        } finally {
+          this.toolsInFlight = Math.max(0, this.toolsInFlight - 1);
         }
-        if (this.destroyed || this.cancelledTools.has(fc.id)) continue;
-        this.client?.sendToolResponse([{ id: fc.id, name: fc.name, response }]);
       }
     });
   }
@@ -639,26 +1007,45 @@ export class LiveTutorController {
     switch (fc.name) {
       case "start_section": {
         if (!this.sections.length) return { ok: false, error: "no sections" };
+        if (!this.inLecture()) {
+          return { ok: false, error: "The lecture is over. Stay in the question-and-answer part and answer briefly." };
+        }
         const index = clampInt(args.section_index, 0, this.sections.length - 1);
         const { phase, sectionIndex, completedSections } = this.snap;
         const completed = new Set(completedSections);
         if (phase === "teaching" && index !== sectionIndex) completed.add(sectionIndex);
         this.set({ phase: "teaching", sectionIndex: index, completedSections: [...completed].sort((a, b) => a - b) });
         this.progressDirty = true;
-        return { ok: true, section_index: index, title: this.sections[index].title };
+        const budget = this.lecturePlan.sectionSeconds[index];
+        return {
+          ok: true,
+          section_index: index,
+          title: this.sections[index].title,
+          ...(budget ? { time_budget: formatClock(budget) } : {}),
+          lecture_time: formatClock(this.getLectureSeconds()),
+        };
       }
+      case "end_lecture":
+        return this.endLecture(args.reason);
       case "start_exam": {
-        const { phase, sectionIndex, completedSections } = this.snap;
-        const completed = new Set(completedSections);
-        if (phase === "teaching") completed.add(sectionIndex);
-        this.set({ phase: "exam", completedSections: [...completed].sort((a, b) => a - b) });
-        this.progressDirty = true;
+        // Ma'ruza paytida imtihonga o'tish — xuddi ma'ruzani tugatish kabi tekshiriladi
+        if (this.inLecture()) {
+          const ended = this.endLecture("completed");
+          if (!ended.ok) return examNotStarted(ended);
+          // Ma'ruza shu chaqiruv bilan tugadi — o'quvchi o'z savollarini bera olmagan bo'lsa, avval shu qism
+          if (!this.studentSpokeRecently()) return studentQuestionsFirst();
+        }
         const answered = this.snap.evaluations.length;
         return { ok: true, questions_target: this.examTarget, already_answered: answered };
       }
       case "ask_exam_question": {
         const q = this.questions.find((item) => item.id === args.question_id);
         if (!q) return { ok: false, error: "unknown question_id" };
+        if (this.inLecture()) {
+          const ended = this.endLecture("completed");
+          if (!ended.ok) return examNotStarted(ended);
+          if (!this.studentSpokeRecently()) return studentQuestionsFirst();
+        }
         this.set({ phase: "exam", currentQuestionId: q.id });
         this.progressDirty = true;
         if (this.moodPriority() < 1) this.setMood("curious", 9000, 0);
@@ -677,7 +1064,14 @@ export class LiveTutorController {
   async finishQuestion(args) {
     const q = this.questions.find((item) => item.id === args.question_id);
     if (!q) return { ok: false, error: "unknown question_id" };
-    const answerLines = this.snap.lines.filter((l) => l.role === "student" && !l.history && l.questionId === q.id);
+    let answerLines = this.snap.lines.filter((l) => l.role === "student" && !l.history && l.questionId === q.id);
+    if (!answerLines.length) {
+      // Ustoz savolni ask_exam_question'siz bergan: savol-javobdagi oxirgi belgilanmagan javoblarni olamiz
+      answerLines = this.snap.lines
+        .filter((l) => l.role === "student" && !l.history && l.phase === "exam" && !l.questionId)
+        .slice(-3);
+    }
+    if (this.snap.currentQuestionId !== q.id) this.set({ currentQuestionId: q.id });
     const answerText = answerLines.map((l) => l.text).join(" ").slice(0, 4000);
     const modes = new Set(answerLines.map((l) => l.mode));
     const mode = modes.size > 1 ? "mixed" : modes.has("text") ? "text" : "voice";
@@ -702,6 +1096,7 @@ export class LiveTutorController {
       return {
         ok: false,
         note: "The written evaluation is not ready yet. Give short, kind feedback based on your own judgement and continue.",
+        next: this.examNextStep(q.id),
       };
     }
     this.applyEvaluation(evaluation);
@@ -714,7 +1109,24 @@ export class LiveTutorController {
       improvements: evaluation.improvements,
       betterExample: evaluation.betterExample,
       recommendation: evaluation.recommendation,
+      next: this.examNextStep(q.id),
     };
+  }
+
+  /** O'quvchi so'nggi daqiqa ichida gapirgan yoki yozganmi (masalan, "savollaringiz bormi?"ga javob bergan). */
+  studentSpokeRecently() {
+    return Date.now() - this.lastStudentAt < STUDENT_REPLY_WINDOW_MS;
+  }
+
+  /** finish_exam_question javobiga keyingi qadam: ustoz navbatdagi savolni ekranga chiqarishni unutmasin. */
+  examNextStep(finishedId) {
+    const answered = new Set(this.snap.evaluations.map((e) => e.questionId));
+    answered.add(finishedId);
+    if (answered.size >= this.examTarget) {
+      return "That was the last exam question: after the feedback, summarise the result, say goodbye and then call end_lesson.";
+    }
+    const left = this.questions.filter((item) => !answered.has(item.id)).map((item) => item.id);
+    return `After the feedback, choose the next question and call ask_exam_question(question_id) before you ask it, so the app shows it on screen. Not asked yet: ${left.join(", ")}.`;
   }
 
   applyEvaluation(evaluation) {
@@ -743,6 +1155,8 @@ export class LiveTutorController {
     this.completing = true;
     clearTimeout(this.finishFallback);
     this.clearQuietNudge();
+    this.clearLectureContinue();
+    this.stopSpeechClock();
     this.set({ status: "finishing", thinking: false });
     this.client?.destroy();
     this.mic?.stop();
@@ -769,7 +1183,9 @@ export class LiveTutorController {
 
   progressPayload() {
     const { phase, sectionIndex, completedSections, currentQuestionId } = this.snap;
-    return { phase, sectionIndex, completedSections, currentQuestionId, resumeHandle: this.resumeHandle };
+    const lectureSeconds = Math.round(this.getLectureSeconds());
+    this.savedLectureSeconds = lectureSeconds;
+    return { phase, sectionIndex, completedSections, currentQuestionId, lectureSeconds, resumeHandle: this.resumeHandle };
   }
 
   flushMessages({ keepalive = false } = {}) {
@@ -794,4 +1210,21 @@ export class LiveTutorController {
     });
     return this.flushing;
   }
+}
+
+/** Ma'ruza paytida imtihon boshlanmoqchi bo'ldi, lekin rad etildi: savol ro'yxatga olinmaganini aniq aytamiz. */
+function studentQuestionsFirst() {
+  return {
+    ok: false,
+    reason: "student_questions_first",
+    instruction:
+      "The lecture is over now, but the exam has not started and no question was registered. First say in one sentence that the lecture is over, ask whether the student has any questions about the lesson and wait for the answer. Call start_exam only after that, and ask_exam_question before each exam question.",
+  };
+}
+
+function examNotStarted(rejection) {
+  return {
+    ...rejection,
+    instruction: `${rejection.instruction} The exam has not started and no question was registered: ask exam questions only later, in the question-and-answer part, calling ask_exam_question before each one.`,
+  };
 }

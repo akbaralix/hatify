@@ -8,7 +8,16 @@ import { MAX_PDF_PAGES, PdfError, inspectPdf, looksLikePdf } from "./pdfInspect.
 import { IntakeError, MATERIAL_LIMITS, cleanFileName, inspectMaterial } from "./materialIntake.js";
 import { RUBRIC_WEIGHTS, computeReportStats, computeScore, verdictFor } from "./evaluation.js";
 import { AnalysisError, normalizeDigest, normalizeLessonPlan } from "./lessonAnalysis.js";
-import { LIVE_TOOL_NAMES, buildLiveConfig, buildSourceExcerpt } from "./livePrompt.js";
+import {
+  LECTURE_MAX_SECONDS,
+  LECTURE_MIN_SECONDS,
+  LIVE_TOOL_NAMES,
+  buildLiveConfig,
+  buildSourceExcerpt,
+  buildSystemInstruction,
+  formatClock,
+  planLecture,
+} from "./livePrompt.js";
 
 // ------------------------------- yordamchi fayl yasovchilar -------------------------------
 
@@ -527,9 +536,11 @@ test("buildLiveConfig: faqat audio, vositalar, transkripsiya va davom ettirish",
     config.tools[0].functionDeclarations.map((t) => t.name),
     [...LIVE_TOOL_NAMES],
   );
-  for (const name of ["start_section", "start_exam", "ask_exam_question", "finish_exam_question", "end_lesson"]) {
+  for (const name of ["start_section", "end_lecture", "start_exam", "ask_exam_question", "finish_exam_question", "end_lesson"]) {
     assert.ok(LIVE_TOOL_NAMES.includes(name), name);
   }
+  const endLecture = config.tools[0].functionDeclarations.find((t) => t.name === "end_lecture");
+  assert.deepEqual(endLecture.parameters.properties.reason.enum, ["completed", "student_request"]);
   const prompt = config.systemInstruction.parts[0].text;
   assert.ok(prompt.includes("Fotosintez"));
   assert.ok(prompt.includes("Savol 1?"), "imtihon savollari ko'rsatmada bor");
@@ -538,6 +549,84 @@ test("buildLiveConfig: faqat audio, vositalar, transkripsiya va davom ettirish",
   const fresh = buildLiveConfig({ session, materials, messages: [] });
   assert.deepEqual(fresh.sessionResumption, {});
   assert.equal(fresh.speechConfig.voiceConfig, undefined);
+});
+
+const lectureSection = (chars) => ({ ...LESSON.sections[0], explanation: "x".repeat(chars), keyPoints: [], steps: [] });
+
+test("planLecture: ma'ruza 7-14 daqiqaga rejalanadi, bo'limlarga hajmiga qarab bo'linadi", () => {
+  const short = planLecture({ sections: [lectureSection(100)] }, "beginner");
+  assert.equal(short.minSeconds, LECTURE_MIN_SECONDS);
+  assert.equal(short.maxSeconds, LECTURE_MAX_SECONDS);
+  assert.equal(short.targetSeconds, 7 * 60, "kichik material ham kamida 7 daqiqalik ma'ruza");
+  assert.ok(short.targetSeconds >= LECTURE_MIN_SECONDS + 60, "maqsad pastki chegaradan yuqorida");
+
+  const huge = planLecture({ sections: Array.from({ length: 8 }, () => lectureSection(2400)) }, "intermediate");
+  assert.equal(huge.targetSeconds, 14 * 60, "katta material ham 14 daqiqadan oshmaydi");
+  assert.ok(huge.targetSeconds < LECTURE_MAX_SECONDS);
+
+  const mixed = planLecture({ sections: [lectureSection(300), lectureSection(1800), lectureSection(900)] }, "intermediate");
+  assert.equal(mixed.sectionSeconds.length, 3);
+  assert.ok(mixed.sectionSeconds[1] > mixed.sectionSeconds[2] && mixed.sectionSeconds[2] > mixed.sectionSeconds[0], "kattaroq bo'limga ko'proq vaqt");
+  const sum = mixed.sectionSeconds.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(sum - mixed.targetSeconds) <= 3 * 15, `bo'limlar yig'indisi maqsadga yaqin: ${sum} / ${mixed.targetSeconds}`);
+  assert.equal(mixed.targetSeconds % 30, 0);
+
+  // Chegaraga tegmaydigan hajm (~12 daqiqa): daraja sur'atga ta'sir qiladi
+  const pace = (level) => planLecture({ sections: [lectureSection(2000), lectureSection(2000), lectureSection(2000)] }, level).targetSeconds;
+  assert.ok(pace("beginner") > pace("intermediate") && pace("intermediate") > pace("advanced"), "boshlang'ich daraja sekinroq");
+
+  const empty = planLecture({ sections: [] }, "beginner");
+  assert.equal(empty.targetSeconds, 7 * 60);
+  assert.deepEqual(empty.sectionSeconds, []);
+  assert.equal(formatClock(250), "4:10");
+  assert.equal(formatClock(-3), "0:00");
+});
+
+test("buildSystemInstruction: avval to'liq ma'ruza, so'ng savol-javob; qaytgan o'quvchi uchun ma'ruza vaqti", () => {
+  const materials = [{ name: "a.pdf", unitType: "page", units: [{ n: 1, title: "Kirish", text: "Matn" }] }];
+  const base = { title: "Fotosintez", level: "beginner", language: "uz", lesson: LESSON, evaluations: [] };
+  const target = planLecture(LESSON, "beginner").targetSeconds / 60;
+
+  const first = buildSystemInstruction({ session: { ...base, progress: {} }, materials, messages: [] });
+  assert.ok(first.includes("# PART 1 — THE LECTURE") && first.includes("# PART 2 — QUESTIONS AND ANSWERS"));
+  assert.ok(first.indexOf("PART 1") < first.indexOf("PART 2"), "ma'ruza savol-javobdan oldin");
+  assert.ok(first.includes("Never ask the student a question during the lecture"), "ma'ruzada javob kutilmaydi");
+  assert.ok(first.includes("[HATIFY] CONTINUE"), "ilova ma'ruzani davom ettiradi");
+  assert.ok(first.includes("call end_lecture"), "ma'ruza end_lecture bilan tugaydi");
+  assert.ok(first.includes("Only end_lecture can end the lecture"), "ustoz ma'ruzani o'zicha tugatmaydi");
+  assert.ok(first.includes("minimum m:ss"), "CONTINUE eng kam vaqtni ko'rsatadi");
+  assert.ok(first.includes("Call ask_exam_question before EVERY exam question"), "har bir imtihon savoli ro'yxatga olinadi");
+  assert.ok(first.includes("never say or write [HATIFY] yourself"), "ustoz ilova xabarlarini o'zi o'ylab topmaydi");
+  assert.ok(!first.includes("no need to call end_lecture"), "QA xabarisiz ma'ruza end_lecture'siz tugamaydi");
+  assert.ok(first.includes(`about ${target} minutes`), "rejalashtirilgan uzunlik ko'rsatmada");
+  assert.ok(first.includes("at least 6 and at most 15 minutes"));
+  assert.ok(/### Section 0 \(about [\d.]+ min\)/.test(first), "bo'lim vaqti ko'rsatmada");
+  assert.ok(first.includes("This is the first meeting") && first.includes("Do not ask the student anything yet"));
+  assert.ok(!first.includes("ask ONE short warm-up question"), "eski 'avval savol' oqimi yo'q");
+
+  const midLecture = buildSystemInstruction({
+    session: { ...base, startedAt: new Date(), progress: { phase: "teaching", sectionIndex: 1, completedSections: [0], lectureSeconds: 250 } },
+    materials,
+    messages: [{ role: "tutor", text: "Avvalgi gap" }],
+  });
+  assert.ok(midLecture.includes("you are in PART 1 (the lecture)"));
+  assert.ok(midLecture.includes("Lecture time so far: 4:10"));
+  assert.ok(midLecture.includes("do not wait for an answer"));
+  assert.ok(midLecture.includes("call start_section(1) first"));
+  assert.ok(midLecture.includes("Teacher: Avvalgi gap"));
+
+  const inQa = buildSystemInstruction({
+    session: {
+      ...base,
+      startedAt: new Date(),
+      progress: { phase: "exam", lectureSeconds: 600 },
+      evaluations: [{ questionId: "q2", score: 80 }],
+    },
+    materials,
+    messages: [],
+  });
+  assert.ok(inQa.includes("The lecture is already finished"));
+  assert.ok(inQa.includes("q2 (score 80/100)"));
 });
 
 // ------------------------------------- Gemini xatolari -------------------------------------

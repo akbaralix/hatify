@@ -158,9 +158,16 @@ export function sourceLabel(source, materials = []) {
  * Gemini Live ba'zan nutq transkripti oxiriga ichki belgilash qo'shib yuboradi
  * (masalan: `<speaker {"id": 1, "start": 0.44, "text": "..."}`). U ovozda yo'q — subtitr,
  * suhbat matni va hisobotga tushmasligi uchun shu joydan boshlab kesib tashlanadi.
+ * Ustoz ba'zan ilova xabarlarini o'zicha "jim eslatma" qilib yozadi (`<!-- [HATIFY] CONTINUE (...) -->`,
+ * `[HATIFY] QA`) — ular ham olib tashlanadi. Oqim davomida hali yopilmagan bo'lagi ham yashiriladi.
  */
 export function cleanTranscript(text) {
-  const value = String(text ?? "");
+  let value = String(text ?? "");
   const cut = value.search(/<\s*\/?\s*speaker\b/i);
-  return cut === -1 ? value : value.slice(0, cut);
+  if (cut !== -1) value = value.slice(0, cut);
+  return value
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
+    .replace(/\[\s*HATIFY\s*\]\s*(?:[A-Z_]+\b)?(?:\s*\([^)]*(?:\)|$))?/g, "")
+    .replace(/\[\s*H(?:A(?:T(?:I(?:F(?:Y[^\]]*)?)?)?)?)?$/, "")
+    .replace(/[ \t]{2,}/g, " ");
 }
