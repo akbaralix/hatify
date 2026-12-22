@@ -48,7 +48,7 @@ const BENEFITS = [
     Icon: TbFileText,
     tile: "red",
     title: "Mavjud materiallaringiz ishlaydi",
-    text: "Yillar davomida tayyorlagan PowerPoint taqdimotlaringiz endi bir bosishda interaktiv viktorinaga aylanadi.",
+    text: "Yillar davomida tayyorlagan PowerPoint va PDF materiallaringizdan bir bosishda viktorina tuziladi, AI ustoz esa ular asosida ovozli dars o'tadi.",
   },
   {
     Icon: TbHandClick,
@@ -76,6 +76,12 @@ const LESSON_FLOW = [
     tile: "orange",
     title: "Mustahkamlash",
     text: "Jonli viktorina bilan yangi mavzuni tekshiring — natijalar kim nimani tushunganini ko'rsatadi.",
+  },
+  {
+    time: "Darsdan keyin",
+    tile: "pink",
+    title: "Uyda takrorlash",
+    text: "O'quvchilar dars materialini Hatify AI Tutor'ga yuklab, AI ustoz bilan ovozli takrorlaydi va o'zini sinaydi.",
   },
   {
     time: "Imtihon oldidan",
@@ -124,6 +130,10 @@ const FAQ = [
   {
     q: "AI tuzgan savollar to'g'riligiga ishonsa bo'ladimi?",
     a: "AI odatda sifatli savollar tuzadi, ammo har doim ko'zdan kechirishni tavsiya qilamiz. Har bir savol, variant va to'g'ri javobni o'yindan oldin tahrirlash mumkin.",
+  },
+  {
+    q: "O'quvchilar mavzuni uyda qanday takrorlaydi?",
+    a: "Hatify AI Tutor bilan. O'quvchi dars slaydi yoki PDF faylini yuklaydi — AI ustoz mavzuni ovozli suhbatda tushuntiradi, savollar beradi va og'zaki imtihon oladi, oxirida esa 100 ballik hisobot chiqaradi. Buning uchun o'quvchiga Hatify akkaunti kerak.",
   },
   {
     q: "Qaysi fanlar uchun mos?",
@@ -203,7 +213,7 @@ export default function Oqituvchilar() {
             title="Darsning har bir bosqichida"
             text="Hatify'ni darsning istalgan qismiga moslashtirish mumkin."
           />
-          <ol className="lp-timeline">
+          <ol className="lp-timeline lp-timeline--5">
             {LESSON_FLOW.map(({ time, tile, title, text }) => (
               <li key={time} className="lp-timeline-item">
                 <span className={`lp-timeline-dot lp-timeline-dot--${tile}`} />

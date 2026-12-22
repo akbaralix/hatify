@@ -5,6 +5,7 @@ import {
   TbBolt,
   TbDeviceMobile,
   TbFlame,
+  TbMicrophone,
   TbMoodSmile,
   TbTrophy,
   TbUserCircle,
@@ -12,8 +13,8 @@ import {
 import LandingShell, { SectionHead } from "../LandingShell.jsx";
 import JoinForm from "../JoinForm.jsx";
 import LiveLeaderboard from "../LiveLeaderboard.jsx";
-import { CardGrid, Faq, Steps } from "./blocks.jsx";
-import { LeaderboardMock } from "./mocks.jsx";
+import { CardGrid, Faq, Showcase, Steps } from "./blocks.jsx";
+import { LeaderboardMock, TutorMock } from "./mocks.jsx";
 import "./landingPages.css";
 import artPin from "../../../assets/images/illustrations/stickers/qadam-pin.webp";
 import artIsm from "../../../assets/images/illustrations/stickers/qadam-ism.webp";
@@ -77,6 +78,25 @@ const FUN = [
   },
 ];
 
+const TUTOR = [
+  {
+    id: "ai-tutor",
+    Icon: TbMicrophone,
+    tile: "violet",
+    eyebrow: "Hatify AI Tutor",
+    badge: "Yangi",
+    title: "Mavzu tushunarsiz qoldimi? AI\u00a0ustozdan so'rang",
+    text: "Dars slaydi yoki darslik PDF'ini yuklang — AI ustoz mavzuni sizga oddiy tilda, jonli ovozli suhbatda tushuntiradi va hayotiy misollar keltiradi. Tushunmagan joyingizni istalgancha qayta so'rang.",
+    points: [
+      "Ustozning gapini istalgan payt bo'lib, savol berasiz",
+      "Javobni ovoz bilan yoki yozib berasiz",
+      "Og'zaki imtihon va 100 ballik hisobot: nimani takrorlash kerakligini bilib olasiz",
+    ],
+    link: { to: "/oyinlar/ai-tutor", label: "AI ustoz bilan dars boshlash" },
+    Mock: TutorMock,
+  },
+];
+
 const FAQ = [
   {
     q: "O'yinga qo'shilish uchun ro'yxatdan o'tishim kerakmi?",
@@ -93,6 +113,10 @@ const FAQ = [
   {
     q: "O'zim ham viktorina yarata olamanmi?",
     a: "Albatta! Ro'yxatdan o'ting va do'stlaringiz uchun viktorina tuzing — AI savollarni tuzishga yordam beradi.",
+  },
+  {
+    q: "Mavzuni uyda qanday takrorlasam bo'ladi?",
+    a: "Hatify AI Tutor bilan: dars slaydi yoki PDF faylni yuklang — AI ustoz mavzuni ovozli suhbatda tushuntiradi, savollar beradi va og'zaki imtihon oladi. Buning uchun Hatify akkaunti kerak, ro'yxatdan o'tish esa bir daqiqa vaqt oladi.",
   },
 ];
 
@@ -165,6 +189,17 @@ export default function Oquvchilar() {
       />
 
       <section className="landing-section">
+        <div className="landing-container">
+          <SectionHead
+            eyebrow="Uyda o'qish"
+            title="Darsni uyda ham davom ettiring"
+            text="Imtihon yaqinmi yoki mavzu tushunarsiz qoldimi? Shaxsiy AI ustoz yordam beradi."
+          />
+          <Showcase items={TUTOR} />
+        </div>
+      </section>
+
+      <section className="landing-section landing-section--soft">
         <div className="landing-container lp-faq-wrap">
           <div className="lp-faq-side">
             <img

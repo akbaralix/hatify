@@ -16,9 +16,9 @@ const PAGES = {
       "O‘zbek tilida jonli viktorina yarating, o‘quvchilar va do‘stlar bilan onlayn bellashing. Matematika, ingliz tili, tarix va boshqa fanlar bo‘yicha bepul quiz platformasi.",
   },
   "/imkoniyatlar": {
-    title: "Imkoniyatlar – jonli viktorina, AI, baraban va slaydlar | Hatify",
+    title: "Imkoniyatlar – jonli viktorina, AI ustoz, baraban va slaydlar | Hatify",
     description:
-      "Hatify imkoniyatlari: jonli viktorina, AI yordamida savol tuzish, PowerPoint va PDF’dan viktorina, aylanuvchi baraban, To‘g‘ri/Noto‘g‘ri, AI slaydlar, XP va reyting.",
+      "Hatify imkoniyatlari: jonli viktorina, AI yordamida savol tuzish, PowerPoint va PDF’dan viktorina, ovozli AI ustoz (Hatify AI Tutor), aylanuvchi baraban, To‘g‘ri/Noto‘g‘ri, AI slaydlar, XP va reyting.",
   },
   "/oqituvchilar": {
     title: "O‘qituvchilar uchun – darsni jonli o‘yinga aylantiring | Hatify",
@@ -28,7 +28,7 @@ const PAGES = {
   "/oquvchilar": {
     title: "O‘quvchilar uchun – PIN bilan qo‘shiling va bellashing | Hatify",
     description:
-      "PIN-kodni kiriting, avatar yarating va sinfdoshlaringiz bilan jonli viktorinada bellashing. XP to‘plang, 🔥 seriya qiling va reytingda ko‘tariling.",
+      "PIN-kodni kiriting, avatar yarating va sinfdoshlaringiz bilan jonli viktorinada bellashing. XP to‘plang, reytingda ko‘tariling, uyda esa mavzuni AI ustoz bilan takrorlang.",
   },
   "/nega-hatify": {
     title: "Nega Hatify? – o‘zbek sinfi uchun interaktiv dars platformasi",

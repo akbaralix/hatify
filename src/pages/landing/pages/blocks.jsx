@@ -33,7 +33,7 @@ export function CheckList({ items }) {
 export function Showcase({ items }) {
   return (
     <div className="lp-showcase">
-      {items.map(({ id, Icon, tile, eyebrow, title, text, points, link, Mock }, i) => (
+      {items.map(({ id, Icon, tile, eyebrow, badge, title, text, points, link, Mock }, i) => (
         <article
           key={title}
           id={id}
@@ -43,6 +43,7 @@ export function Showcase({ items }) {
             <div className="lp-showcase-label">
               <Tile Icon={Icon} tile={tile} />
               <span className="landing-eyebrow">{eyebrow}</span>
+              {badge && <span className="lp-showcase-new">{badge}</span>}
             </div>
             <h3>{title}</h3>
             <p>{text}</p>

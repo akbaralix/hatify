@@ -82,8 +82,12 @@ function App() {
     if (resolvedToken) setAuthSession(resolvedToken, meResponse.user);
   }, [meResponse]);
 
-  // Sahifa almashganda yuqoriga qaytish
+  // Sahifa almashganda yuqoriga qaytish. Havola mavjud bo'limga olib borsa (/imkoniyatlar#ai-tutor),
+  // unga sahifaning o'zi o'tkazadi (LandingShell) — bu effekt undan keyin ishlagani uchun
+  // o'sha joyni tepaga qaytarib yubormasligi kerak.
   useEffect(() => {
+    const sectionId = window.location.hash.slice(1);
+    if (sectionId && document.getElementById(sectionId)) return;
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [location.pathname]);
 

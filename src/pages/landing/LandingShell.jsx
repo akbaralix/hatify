@@ -287,6 +287,7 @@ const PLATFORM_LINKS = [
   { to: "/ommaviy", label: "Ommaviy viktorinalar" },
   { to: "/reytinglar", label: "Reytinglar" },
   { to: "/live", label: "O'yinga qo'shilish" },
+  { to: "/oyinlar/ai-tutor", label: "Hatify AI Tutor" },
   { to: "/login", label: "Kirish / ro'yxatdan o'tish" },
 ];
 
@@ -338,7 +339,7 @@ export function LandingFooter() {
             </Link>
             <p>
               Darsni jonli o'yinga aylantiruvchi o'zbek tilidagi platforma:
-              viktorina, baraban, AI slaydlar va reyting — bir joyda.
+              viktorina, baraban, AI&nbsp;slaydlar, AI&nbsp;ustoz va reyting — bir joyda.
             </p>
             <ul className="lf-socials" aria-label="Ijtimoiy tarmoqlar">
               {SOCIAL_LINKS.map(({ href, label, Icon, tone }) => (
@@ -473,12 +474,15 @@ export function SectionHead({ eyebrow, title, text }) {
 
 /** Ichki landing sahifalari uchun umumiy qobiq: header, kontent, CTA va footer. */
 export default function LandingShell({ children, cta }) {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
 
-  // Sahifalar orasida o'tilganda yuqoridan boshlansin
+  // Sahifalar orasida o'tilganda yuqoridan boshlansin; havolada bo'lim ko'rsatilgan bo'lsa
+  // (masalan, /imkoniyatlar#ai-tutor) — to'g'ridan-to'g'ri o'sha bo'limdan
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [pathname]);
+    const target = hash.length > 1 && document.getElementById(hash.slice(1));
+    if (target) target.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [pathname, hash]);
 
   return (
     <div className="landing">

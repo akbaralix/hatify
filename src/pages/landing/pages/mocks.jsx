@@ -9,6 +9,7 @@ import {
   TbSparkles,
   TbX,
 } from "react-icons/tb";
+import TutorLessonMock from "../TutorLessonMock.jsx";
 
 /*
  * Imkoniyatlar sahifasidagi "jonli" UI namunalari (bezak: aria-hidden) — rasm emas, sof HTML/CSS,
@@ -235,4 +236,9 @@ export function LeaderboardMock() {
       </div>
     </div>
   );
+}
+
+/** Hatify AI Tutor: jonli ovozli dars (markazda ilovadagi jonli logo). */
+export function TutorMock() {
+  return <TutorLessonMock tone="light" />;
 }

@@ -7,10 +7,14 @@ import {
   TbChristmasTree,
   TbClock,
   TbDeviceMobile,
+  TbFileTypePdf,
+  TbFileUpload,
   TbGift,
   TbLibrary,
+  TbMicrophone,
   TbPlus,
   TbPresentation,
+  TbReportAnalytics,
   TbSchool,
   TbSparkles,
   TbSquareCheck,
@@ -21,9 +25,11 @@ import {
 } from "react-icons/tb";
 import { NEW_YEAR_ACTIVE } from "../../season/newYear.js";
 import { useNewYearCountdown } from "../../components/NewYear/NewYearDecor.jsx";
+import TutorAvatar from "../oyinlar/aiTutor/avatar/TutorAvatar.jsx";
 import JoinForm from "./JoinForm.jsx";
 import { LandingFooter, LandingHeader } from "./LandingShell.jsx";
 import LiveLeaderboard from "./LiveLeaderboard.jsx";
+import TutorLessonMock from "./TutorLessonMock.jsx";
 import "./landing.css";
 import "./home.css";
 import artOylayotgan from "../../assets/images/illustrations/stickers/oylayotgan.webp";
@@ -39,9 +45,9 @@ import artHammasiBirda from "../../assets/images/illustrations/outcomes/hammasi-
    ========================================================================== */
 
 const FACTS = [
-  { Icon: TbBolt, tile: "violet", value: "6 xil", label: "o'yin va dars vositasi" },
+  { Icon: TbBolt, tile: "violet", value: "7 xil", label: "o'yin va dars vositasi" },
   { Icon: TbDeviceMobile, tile: "blue", value: "PIN-kod", label: "bilan ro'yxatdan o'tmasdan qo'shilish" },
-  { Icon: TbSparkles, tile: "pink", value: "AI", label: "savollarni soniyalarda tuzadi" },
+  { Icon: TbSparkles, tile: "pink", value: "AI", label: "savol tuzadi va ovozli dars o'tadi" },
   { Icon: TbGift, tile: "green", value: "Bepul", label: "boshlash, karta shart emas" },
 ];
 
@@ -69,7 +75,7 @@ const OUTCOMES = [
   {
     art: artHammasiBirda,
     title: "Hammasi bitta joyda",
-    text: "Viktorina, baraban, slaydlar va kutubxona: boshqa ilova kerak emas.",
+    text: "Viktorina, baraban, slaydlar, AI ustoz va kutubxona: boshqa ilova kerak emas.",
   },
 ];
 
@@ -95,8 +101,8 @@ const AUDIENCES = [
     points: [
       "PIN-kod bilan qo'shilish, ro'yxatdan o'tish shart emas",
       "Istalgan telefon yoki kompyuterdan ishlaydi",
-      "Har bir to'g'ri javob uchun XP va yangi darajalar",
-      "Peshqadamlar jadvalida o'z o'rningizni ko'ring",
+      "Har bir to'g'ri javob uchun XP, darajalar va reytingda o'rin",
+      "Dars materialini shaxsiy AI ustoz bilan ovozli takrorlash",
     ],
     cta: { to: "/oquvchilar", label: "O'quvchilar uchun batafsil" },
   },
@@ -139,6 +145,10 @@ const FAQ = [
   {
     q: "AI savollarni qanday tuzadi?",
     a: "Mavzu va savollar sonini kiritasiz, AI savollar hamda javob variantlarini tayyorlaydi. Natijani o'zingiz tahrirlab, keyin saqlaysiz.",
+  },
+  {
+    q: "Hatify AI Tutor nima?",
+    a: "Shaxsiy AI ustoz. PDF yoki PowerPoint dars materialingizni yuklaysiz, AI uni tahlil qilib dars rejasini tuzadi. So'ng AI ustoz siz bilan o'zbek, rus yoki ingliz tilida jonli ovozli suhbatda mavzuni tushuntiradi, savollar beradi va og'zaki imtihon oladi. Oxirida 100 ballik hisobot va nimani takrorlash kerakligi bo'yicha tavsiyalar olasiz. Javobni ovoz bilan yoki yozib berasiz; buning uchun Hatify akkaunti kerak.",
   },
   {
     q: "Tayyor viktorinalar bormi?",
@@ -308,10 +318,14 @@ function Hero() {
         {NEW_YEAR_ACTIVE ? (
           <NewYearBadge />
         ) : (
-          <span className="lh-badge">
+          <a href="#ai-tutor" className="lh-badge lh-badge--link">
             <span className="lh-badge-dot" aria-hidden="true" />
-            Yangi: AI bilan viktorina yaratish
-          </span>
+            <span>
+              Yangi: Hatify AI Tutor
+              <span className="lh-badge-more"> — ovozli AI ustoz</span>
+            </span>
+            <TbArrowRight aria-hidden="true" />
+          </a>
         )}
 
         <h1 className="lh-title">
@@ -426,6 +440,104 @@ function Outcomes() {
   );
 }
 
+/* ==========================================================================
+   Hatify AI Tutor — yangi imkoniyat
+   ========================================================================== */
+
+const TUTOR_STEPS = [
+  {
+    Icon: TbFileUpload,
+    tone: "violet",
+    title: "Materialni yuklang",
+    text: "PDF, PPTX yoki PPT: bitta darsga 5 tagacha fayl.",
+  },
+  {
+    Icon: TbSparkles,
+    tone: "pink",
+    title: "AI dars rejasini tuzadi",
+    text: "Asosiy mavzular, muhim tushunchalar, misol va savollar.",
+  },
+  {
+    Icon: TbMicrophone,
+    tone: "blue",
+    title: "Ovozli dars",
+    text: "Ustoz tushuntiradi va so'raydi, siz istalgan payt gapini bo'la olasiz.",
+  },
+  {
+    Icon: TbReportAnalytics,
+    tone: "green",
+    title: "Imtihon va hisobot",
+    text: "Og'zaki savollar, 100 ballik baho va takrorlash uchun tavsiyalar.",
+  },
+];
+
+function TutorSpotlight() {
+  return (
+    <section id="ai-tutor" className="lh-sec lh-tutor-sec">
+      <div className="landing-container">
+        <div className="lh-tutor">
+          <div className="lh-tutor-text">
+            <Head
+              center={false}
+              eyebrow={
+                <>
+                  <TbSparkles aria-hidden="true" /> Yangi · Hatify AI Tutor
+                </>
+              }
+              title="Dars materialingiz bo'yicha"
+              accent={"shaxsiy AI\u00a0ustoz"}
+              text="PDF yoki PowerPoint faylni yuklang — AI ustoz mavzuni siz bilan jonli ovozli suhbatda tushuntiradi, real hayotdan misollar keltiradi va tushunganingizni savollar bilan tekshiradi."
+            />
+            <ol className="lh-tutor-steps">
+              {TUTOR_STEPS.map(({ Icon, tone, title, text }) => (
+                <li key={title} className={`lh-tutor-step lh-tone--${tone}`}>
+                  <span className="lh-tutor-step-icon" aria-hidden="true">
+                    <Icon />
+                  </span>
+                  <span className="lh-tutor-step-text">
+                    <strong>{title}</strong>
+                    <span>{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <div className="lh-tutor-actions">
+              <Link to="/oyinlar/ai-tutor" className="lh-btn lh-btn--primary">
+                AI Tutor'ni sinab ko'rish
+                <TbArrowRight aria-hidden="true" />
+              </Link>
+              <Link to="/imkoniyatlar#ai-tutor" className="lh-link">
+                Batafsil
+                <TbArrowRight aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="lh-tutor-visual">
+            <div className="lh-tutor-glow" aria-hidden="true" />
+            <TutorLessonMock tone="dark" />
+            <div className="landing-float lh-tutor-float lh-tutor-float--file" aria-hidden="true">
+              <span className="landing-tile landing-tile--red landing-tile--sm">
+                <TbFileTypePdf />
+              </span>
+              <span className="lh-tutor-float-text">
+                <b>Biologiya 7-sinf.pdf</b>
+                <small>Tahlil qilindi · 4 bo'lim</small>
+              </span>
+            </div>
+            <div className="landing-float lh-tutor-float lh-tutor-float--score" aria-hidden="true">
+              <span className="landing-tile landing-tile--orange landing-tile--sm">
+                <TbTrophy />
+              </span>
+              Imtihon: 92/100
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ---------- Bento kartalar ichidagi kichik "jonli" ko'rinishlar ---------- */
 
 function VisQuiz() {
@@ -498,6 +610,35 @@ function VisXP() {
   );
 }
 
+// Karta kengligi ekranga qarab 260–700px oralig'ida o'zgaradi: tartibni container query boshqaradi
+function VisTutor() {
+  return (
+    <div className="lv-tutor">
+      <div className="lv-tutor-row">
+        <span className="lv-tutor-files">
+          <span className="lv-tutor-file lv-tutor-file--pdf">
+            <TbFileTypePdf /> PDF
+          </span>
+          <span className="lv-tutor-file lv-tutor-file--ppt">
+            <TbPresentation /> PPTX
+          </span>
+        </span>
+        <div className="lv-tutor-avatar">
+          <TutorAvatar activity="idle" mood="happy" />
+        </div>
+        <span className="lv-tutor-say">
+          <span className="lv-tutor-bars">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <i key={i} style={{ "--i": i }} />
+            ))}
+          </span>
+          <span className="lv-tutor-say-text">Keling, mavzuni birga o'rganamiz!</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
 const BENTO = [
   {
     Icon: TbBolt,
@@ -538,10 +679,18 @@ const BENTO = [
   {
     Icon: TbTrophy,
     tone: "gold",
-    size: "full",
     title: "Reyting va XP",
     text: "Har bir to'g'ri javob XP beradi. Peshqadamlar jadvali o'quvchilarni yana o'ynashga undaydi.",
     Vis: VisXP,
+  },
+  {
+    Icon: TbMicrophone,
+    tone: "purple",
+    size: "wide-lg",
+    badge: "Yangi",
+    title: "Hatify AI Tutor",
+    text: "PDF yoki slaydingizni yuklang: shaxsiy AI ustoz mavzuni ovozli suhbatda tushuntiradi va og'zaki imtihon oladi.",
+    Vis: VisTutor,
   },
 ];
 
@@ -556,7 +705,7 @@ function Bento() {
           text="Tayyorlash, o'tkazish va natijalarni kuzatish — bitta platformada."
         />
         <div className="lh-bento">
-          {BENTO.map(({ Icon, tone, size, title, text, Vis }) => (
+          {BENTO.map(({ Icon, tone, size, badge, title, text, Vis }) => (
             <article key={title} className={`lh-bcard lh-tone--${tone} ${size ? `is-${size}` : ""}`}>
               <div className="lh-bcard-vis" aria-hidden="true">
                 <Vis />
@@ -565,7 +714,10 @@ function Bento() {
                 <span className="lh-bcard-icon" aria-hidden="true">
                   <Icon />
                 </span>
-                <h3>{title}</h3>
+                <h3>
+                  {title}
+                  {badge && <span className="lh-new">{badge}</span>}
+                </h3>
                 <p>{text}</p>
               </div>
             </article>
@@ -719,6 +871,7 @@ function Landing() {
       <Hero />
       <Facts />
       <Outcomes />
+      <TutorSpotlight />
       <Bento />
       <Audiences />
       <LiveLeaderboard soft />
