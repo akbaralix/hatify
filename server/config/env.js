@@ -117,6 +117,23 @@ export function parseEnvConfig(rawEnv = process.env) {
   const geminiModel = cleanString(rawEnv.GEMINI_MODEL) || "gemini-4-hydrogen";
   const geminiFallbackModel =
     cleanString(rawEnv.GEMINI_FALLBACK_MODEL) || "gemini-3.1-flash-lite";
+  // AI Tutor ovozli darsi: Gemini Live (real vaqtli audio) modeli va ixtiyoriy ovoz nomi
+  const geminiLiveModel = cleanString(rawEnv.GEMINI_LIVE_MODEL) || "gemini-4-live";
+  const geminiLiveVoice = cleanString(rawEnv.GEMINI_LIVE_VOICE);
+  const positiveInt = (raw, fallback) => {
+    const num = Number(cleanString(raw));
+    return Number.isInteger(num) && num > 0 ? num : fallback;
+  };
+  const aiTutor = Object.freeze({
+    // Yuklangan asl fayllar MongoDB GridFS'da saqlanadimi (false — faqat ajratilgan matn qoladi)
+    storeOriginals: cleanString(rawEnv.AI_TUTOR_STORE_ORIGINALS).toLowerCase() !== "false",
+    // Bitta foydalanuvchining AI Tutor fayllari uchun joy (MB)
+    userStorageMb: positiveInt(rawEnv.AI_TUTOR_USER_STORAGE_MB, 200),
+    // Bir kunda bitta foydalanuvchiga beriladigan ovozli ulanishlar (Live token) soni
+    dailyLiveSessions: positiveInt(rawEnv.AI_TUTOR_DAILY_LIVE_SESSIONS, 40),
+    // Bir vaqtda bajariladigan hujjat tahlillari (qolganlari navbatda kutadi)
+    maxConcurrentAnalyses: positiveInt(rawEnv.AI_TUTOR_MAX_ANALYSES, 3),
+  });
   // Ixtiyoriy: bo'sh bo'lsa "Google orqali kirish" o'chiq turadi
   const googleClientId = cleanString(rawEnv.GOOGLE_CLIENT_ID);
   const botToken = cleanString(rawEnv.TELEGRAM_BOT_TOKEN);
@@ -155,6 +172,9 @@ export function parseEnvConfig(rawEnv = process.env) {
     geminiApiKey,
     geminiModel,
     geminiFallbackModel,
+    geminiLiveModel,
+    geminiLiveVoice,
+    aiTutor,
     google: Object.freeze({
       clientId: googleClientId,
     }),

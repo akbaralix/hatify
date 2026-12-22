@@ -45,6 +45,11 @@ const PAGES = {
     description:
       "Hatify’dagi ommaviy viktorinalar: tayyor quizlarni tanlang, jonli o‘yin boshlang yoki hozir davom etayotgan o‘yinga qo‘shiling.",
   },
+  "/oyinlar/ai-tutor": {
+    title: "Hatify AI Tutor – shaxsiy AI ustoz bilan ovozli dars | Hatify",
+    description:
+      "PDF yoki PowerPoint dars materiallaringizni yuklang va shaxsiy AI ustozingiz bilan tabiiy ovozli suhbat orqali o‘rganing. Og‘zaki imtihon va batafsil hisobot.",
+  },
   "/live": {
     title: "O‘yinga qo‘shilish – PIN kodni kiriting | Hatify",
     description:
@@ -64,7 +69,11 @@ function setMeta(selector, attr, value) {
 
 export function usePageMeta(pathname) {
   useEffect(() => {
-    const key = pathname.startsWith("/live") ? "/live" : pathname;
+    const key = pathname.startsWith("/live")
+      ? "/live"
+      : pathname.startsWith("/oyinlar/ai-tutor")
+        ? "/oyinlar/ai-tutor"
+        : pathname;
     const page = PAGES[key] || DEFAULT;
     const url = SITE + (PAGES[key] ? key : pathname);
 

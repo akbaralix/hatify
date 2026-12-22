@@ -4,10 +4,12 @@ import {
   TbBolt,
   TbGhost2,
   TbLock,
+  TbSparkles,
   TbSquareCheck,
   TbWheel,
 } from "react-icons/tb";
 import { toast } from "../../components/Toast/toast.js";
+import AiTutorCardArt from "./aiTutor/AiTutorCardArt.jsx";
 import quiz from "../../assets/images/game/quiz.jpg";
 import baraban from "../../assets/images/game/baraban.jpg";
 import arvoh from "../../assets/images/game/arvoh.jpg";
@@ -15,8 +17,24 @@ import trueFalseImg from "../../assets/images/quiz/true_false_uz_1795882501921.j
 
 import "./oyinlar.css";
 
-// `accent` — kartaning asosiy rangi (rasm palitrasiga mos)
+// `accent` — kartaning asosiy rangi (rasm palitrasiga mos).
+// Ixtiyoriy: `Art` — rasm o'rniga jonli muqova, `badge` — burchakdagi belgi, `ctaLabel` — tugma matni.
 const GAMES = [
+  {
+    id: "ai_tutor",
+    title: "Hatify AI Tutor",
+    href: "/oyinlar/ai-tutor",
+    Art: AiTutorCardArt,
+    description:
+      "PDF yoki PowerPoint dars materiallaringizni yuklang va shaxsiy AI ustozingiz bilan tabiiy ovozli suhbat orqali o‘rganing.",
+    Icon: TbSparkles,
+    category: "AI ustoz",
+    tags: ["Ovozli suhbat", "PDF va PPT", "Og‘zaki imtihon"],
+    accent: "#6161ff",
+    badge: "Yangi",
+    ctaLabel: "Darsni boshlash",
+    isReady: true,
+  },
   {
     id: "quiz",
     title: "Hatify Quiz",
@@ -72,7 +90,8 @@ const GAMES = [
 ];
 
 function GameCard({ game, index, onOpen }) {
-  const { Icon } = game;
+  const { Icon, Art } = game;
+  const ctaLabel = game.ctaLabel || "Yaratishni boshlash";
   const classes = ["game-card", !game.isReady && "game-card--soon"]
     .filter(Boolean)
     .join(" ");
@@ -83,13 +102,23 @@ function GameCard({ game, index, onOpen }) {
       style={{ "--accent": game.accent, "--delay": `${index * 70}ms` }}
     >
       <div className="game-card__media">
-        <img
-          src={game.image}
-          alt=""
-          loading={index < 4 ? "eager" : "lazy"}
-          decoding="async"
-        />
+        {Art ? (
+          <Art />
+        ) : (
+          <img
+            src={game.image}
+            alt=""
+            loading={index < 4 ? "eager" : "lazy"}
+            decoding="async"
+          />
+        )}
         <span className="game-card__category">{game.category}</span>
+        {game.isReady && game.badge && (
+          <span className="game-card__new-badge">
+            <TbSparkles aria-hidden="true" />
+            {game.badge}
+          </span>
+        )}
         {!game.isReady && (
           <span className="game-card__soon-badge">
             <TbLock aria-hidden="true" />
@@ -124,11 +153,11 @@ function GameCard({ game, index, onOpen }) {
           aria-disabled={!game.isReady}
           aria-label={
             game.isReady
-              ? `${game.title}: yaratishni boshlash`
+              ? `${game.title}: ${ctaLabel.toLowerCase()}`
               : `${game.title}: tez kunda`
           }
         >
-          <span>{game.isReady ? "Yaratishni boshlash" : "Tez kunda"}</span>
+          <span>{game.isReady ? ctaLabel : "Tez kunda"}</span>
           {game.isReady ? (
             <TbArrowRight className="game-card__cta-arrow" aria-hidden="true" />
           ) : (
