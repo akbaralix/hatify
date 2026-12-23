@@ -100,7 +100,7 @@ const CONFETTI_DURATION_MS = 3500;
 const CONFETTI_COLORS = ["#6161ff", "#ffffff", "#fdab3d", "#ff7575", "#00c875"];
 const LEADERBOARD_ROW_STAGGER_SEC = 0.1;
 
-/** PIN kelguncha: 6 ta nuqta tepadan pastga silliq, bir tekis to'lqin bo'lib oqadi. */
+/** PIN kelguncha: 6 ta nuqta birin-ketin tepadan tushib, joyiga qo'nadi. */
 function PinLoadingDots() {
   return (
     <span
