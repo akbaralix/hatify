@@ -1,12 +1,17 @@
 import { Type } from "@google/genai";
 import { env } from "../../config/env.js";
 import { createGeminiClient } from "../../utils/geminiClient.js";
+
 import {
   GEMINI_NOT_CONFIGURED_ERROR,
   formatGeminiError,
   generateContentWithRetry,
   stripJsonCodeFence,
 } from "../../utils/geminiHelpers.js";
+
+// Sinf rejimi: 4 talaba x 2 savol + zaxira (bir savol ikki talabaga berilmaydi)
+const CLASS_MIN_QUESTIONS = 8;
+const CLASS_MAX_QUESTIONS = 10;
 
 /**
  * Dars materiallarini Gemini bilan tahlil qilish:
@@ -188,7 +193,7 @@ function buildPlanPrompt({ session, materials, images }) {
   const imageList = images.length
     ? images.map((img) => `- ${img.id}: material ${img.materialIndex + 1}, slide ${img.unit}`).join("\n")
     : "- (no images)";
-  return `You are an expert teacher and instructional designer. Prepare a personalised spoken lesson for "Hatify AI Tutor", where a voice AI teacher first explains the uploaded materials to one student in one continuous spoken lecture of about 7-14 minutes, and then holds a question-and-answer part that ends with an oral exam.
+  return `You are an expert teacher and instructional designer. Prepare a personalised spoken lesson for "Hatify AI Tutor", where a voice AI teacher first explains the uploaded materials ${session.audience === "class" ? "to a whole class (the teacher switches it on during a lesson; the room listens through speakers)" : "to one student"} in one continuous spoken lecture of about 7-14 minutes, and then holds a question-and-answer part that ends with an oral exam${session.audience === "class" ? " in which several students answer in turn, each getting their own questions" : ""}.
 
 LESSON
 - Title given by the student: "${session.title}"
@@ -212,7 +217,7 @@ GROUNDING RULES (very important)
 WHAT TO PRODUCE
 - "concepts": the 4-12 most important ideas. Mark difficulty relative to the student's level; hard concepts need extra care.
 - "sections": 3-8 sections in a sensible teaching order (simple to complex, prerequisites first), together covering the core of the materials. Each section is about 1-3 minutes of the lecture, so make "explanation" rich enough for that: what it is, why and how it works, in a natural teaching order. For difficult concepts fill "steps" with a step-by-step breakdown. Choose "visual" to help understanding: steps or cycle for processes, comparison for contrasts (columns + values per item), keyterms for definitions, timeline for chronology, formula for formulas; use "none" only when nothing fits. Visual texts must be short (labels up to 5 words, details up to 15 words).
-- "examQuestions": 5-8 open questions for an ORAL exam, answerable from the materials, covering the most important concepts and mixing types (definition, explanation, application, comparison, example, process) and difficulty (easy to hard). Questions must check understanding, not memorised wording. "expectedAnswer" is a complete model answer from the materials; "keyPoints" are what a good answer must contain.
+- "examQuestions": ${session.audience === "class" ? `${CLASS_MIN_QUESTIONS}-${CLASS_MAX_QUESTIONS} open questions (several students answer in turn and no question may be repeated, so make them distinct and of comparable difficulty in pairs)` : "5-8 open questions"} for an ORAL exam, answerable from the materials, covering the most important concepts and mixing types (definition, explanation, application, comparison, example, process) and difficulty (easy to hard). Questions must check understanding, not memorised wording. "expectedAnswer" is a complete model answer from the materials; "keyPoints" are what a good answer must contain.
 - "imageNotes": one entry per slide image id listed above (empty if none).
 Keep visual texts, key points and questions compact: they are shown on small screens.`;
 }
@@ -360,7 +365,7 @@ function normalizeVisual(raw) {
  * @param {Array} materials  tahlil qilingan materiallar (tartib — "material" raqamlari)
  * @param {Array} images  [{ id, materialIndex, materialId, unit }]
  */
-export function normalizeLessonPlan(raw, materials, images = []) {
+export function normalizeLessonPlan(raw, materials, images = [], { maxQuestions = 8 } = {}) {
   const conceptIdMap = new Map();
   const concepts = [];
   for (const c of Array.isArray(raw?.concepts) ? raw.concepts : []) {
@@ -436,7 +441,7 @@ export function normalizeLessonPlan(raw, materials, images = []) {
   for (const q of Array.isArray(raw?.examQuestions) ? raw.examQuestions : []) {
     const question = clean(q?.question, 400);
     const expectedAnswer = clean(q?.expectedAnswer, 1500);
-    if (!question || !expectedAnswer || examQuestions.length >= 8) continue;
+    if (!question || !expectedAnswer || examQuestions.length >= maxQuestions) continue;
     const key = question.toLowerCase();
     if (seenQuestions.has(key)) continue;
     seenQuestions.add(key);
@@ -630,7 +635,9 @@ export async function analyzeLesson({ session, materials, loadOriginal, loadImag
       const digest = digests.get(String(m._id));
       return digest ? { ...m, unitCount: digest.unitCount || m.unitCount } : m;
     });
-    const lesson = normalizeLessonPlan(parseJson(planResponse, "dars rejasi"), resolvedMaterials, images);
+    const lesson = normalizeLessonPlan(parseJson(planResponse, "dars rejasi"), resolvedMaterials, images, {
+      maxQuestions: session.audience === "class" ? CLASS_MAX_QUESTIONS : 8,
+    });
     console.log(
       `AI Tutor: tahlil tayyor — ${materials.length} material, ${lesson.sections.length} bo'lim, ${Math.round((Date.now() - startedAt) / 1000)}s`,
     );

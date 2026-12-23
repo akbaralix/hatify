@@ -571,6 +571,23 @@
     width: 100%;
   }
 
+  /* Telefonda katta maskot sahifaning yarmini egallardi — kichik bo'lib burchakda turadi,
+     dars nomi va "Darsni boshlash" tugmasi birinchi ekranga sig'adi */
+  .tutor-overview__hero {
+    position: relative;
+  }
+
+  .tutor-overview__avatar {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+    width: 64px;
+  }
+
+  .tutor-overview__chips {
+    padding-right: 72px;
+  }
+
   .tutor-analysis {
     padding: var(--space-6) var(--space-4);
   }

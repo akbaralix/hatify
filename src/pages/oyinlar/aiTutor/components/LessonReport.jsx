@@ -11,12 +11,13 @@ import {
   TbStar,
   TbTargetArrow,
   TbTrendingUp,
+  TbUsersGroup,
 } from "react-icons/tb";
 import ScoreRing from "./ScoreRing.jsx";
 import EvaluationCard from "./EvaluationCard.jsx";
 import TutorAvatar from "../avatar/TutorAvatar.jsx";
 import { getTutorTranscript } from "../../../../api/aiTutorApi.js";
-import { formatTutorDate, scoreTone } from "../tutorUtils.js";
+import { GRADE_BANDS, GRADE_LABELS, formatTutorDate, scoreTone } from "../tutorUtils.js";
 import "./LessonReport.css";
 
 const CRITERIA = [
@@ -29,9 +30,10 @@ const CRITERIA = [
 
 function headline(score) {
   if (score == null) return "Dars yakunlandi";
-  if (score >= 85) return "Ajoyib natija!";
-  if (score >= 70) return "Yaxshi natija!";
-  if (score >= 50) return "Yomon emas — yana biroz mashq qilamiz";
+  // Chegaralar 5 ballik baho bilan bir xil (86 / 71 / 55)
+  if (score >= 86) return "Ajoyib natija!";
+  if (score >= 71) return "Yaxshi natija!";
+  if (score >= 55) return "Yomon emas — yana biroz mashq qilamiz";
   return "Boshlanish yaxshi — mavzuni birga mustahkamlaymiz";
 }
 
@@ -87,16 +89,138 @@ function TranscriptBlock({ sessionId }) {
   );
 }
 
+/** Katta baho belgisi: 2 / 3 / 4 / 5 yoki "baho qo'yilmadi". */
+function GradeBadge({ grade }) {
+  if (!grade) return null;
+  if (grade.grade == null) {
+    return (
+      <div className="report-grade report-grade--none" role="img" aria-label="Baho qo‘yilmadi">
+        <span className="report-grade__caption">Baho</span>
+        <strong>—</strong>
+        <span className="report-grade__label">qo‘yilmadi</span>
+      </div>
+    );
+  }
+  const label = GRADE_LABELS[grade.grade] || "";
+  return (
+    <div className={`report-grade report-grade--${grade.grade}`} role="img" aria-label={`Baho: ${grade.grade}, ${label}`}>
+      <span className="report-grade__caption">Baho</span>
+      <strong>{grade.grade}</strong>
+      <span className="report-grade__label">{label}</span>
+    </div>
+  );
+}
+
+/** Baho qanday qo'yilgani — o'quvchi va ota-ona uchun shaffof izoh. */
+function GradeExplain({ grade }) {
+  if (!grade || !grade.answered) return null;
+  const missed = Math.max(0, grade.total - grade.answered);
+  return (
+    <section className="report-grade-explain" aria-label="Baho qanday qo‘yildi">
+      <p>
+        {grade.grade == null ? (
+          <>
+            <strong>Baho qo‘yilmadi.</strong> Haqqoniy baho uchun kamida {grade.required} ta savolga javob berish kerak, siz{" "}
+            {grade.answered} tasiga javob berdingiz. Darsni qayta o‘tib, savol-javobni oxirigacha topshiring.
+          </>
+        ) : (
+          <>
+            Baho savol-javobdagi <strong>{grade.total} ta savolning hammasi</strong> bo‘yicha qo‘yildi: o‘rtacha{" "}
+            <strong>{grade.score}/100</strong>.
+            {missed > 0 && ` Javob berilmagan ${missed} ta savol 0 ball hisoblandi.`}
+          </>
+        )}
+      </p>
+      <ul className="report-grade-explain__scale" aria-label="Baholash shkalasi">
+        {GRADE_BANDS.map(([g, range]) => (
+          <li key={g} className={grade.grade === g ? "is-current" : ""}>
+            <strong>{g}</strong> {range}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Sinf darsi: har bir talabaning bahosi (o'qituvchi uchun). */
+function StudentsTable({ students, plan }) {
+  const perStudent = plan?.perStudent || 1;
+  return (
+    <section className="report-students" aria-labelledby="report-students-title">
+      <h3 id="report-students-title">
+        <TbUsersGroup aria-hidden="true" /> Talabalar natijalari
+      </h3>
+      {students.length ? (
+        <div className="report-students__scroll">
+          <table className="report-students__table">
+            <thead>
+              <tr>
+                <th scope="col">Talaba</th>
+                <th scope="col">Javoblar</th>
+                <th scope="col">Ball</th>
+                <th scope="col">Baho</th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.map((st) => {
+                const g = st.grade || {};
+                return (
+                  <tr key={st.name}>
+                    <th scope="row">{st.name}</th>
+                    <td>
+                      {st.answered}/{g.total || perStudent}
+                    </td>
+                    <td>{g.score ?? "—"}</td>
+                    <td>
+                      {g.grade != null ? (
+                        <span className={`report-students__grade report-students__grade--${g.grade}`} title={GRADE_LABELS[g.grade]}>
+                          {g.grade}
+                          <small>{GRADE_LABELS[g.grade]}</small>
+                        </span>
+                      ) : (
+                        <span className="report-students__grade report-students__grade--none" title="Javoblar yetarli emas">
+                          —<small>qo‘yilmadi</small>
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="report-list__empty">Savol-javobda hech bir talaba javob bermadi.</p>
+      )}
+      <p className="report-students__note">
+        Har bir talaba o‘ziga berilgan {perStudent} ta savol bo‘yicha baholandi, javob berilmagan savol 0 ball hisoblanadi.
+        Shkala: {GRADE_BANDS.map(([g, range]) => `${g} — ${range}`).join(", ")}.
+      </p>
+    </section>
+  );
+}
+
 /** Yakuniy hisobot: umumiy ball, mezonlar, kuchli/zaif mavzular, tavsiyalar, har bir savol tahlili. */
 export default function LessonReport({ session, onRestart, onBack }) {
   const report = session.report || {};
   const lesson = session.lesson || {};
-  const score = report.overallScore ?? null;
+  const isClass = report.audience === "class" || session.audience === "class";
+  const students = Array.isArray(report.students) ? report.students : [];
+  const grade = isClass ? null : report.grade || null;
+  // Sinf: baholangan talabalar va ularning o'rtacha bali (bahoga asos bo'lgan ballar)
+  const gradedStudents = students.filter((st) => st.grade?.grade != null);
+  const classAverage = gradedStudents.length
+    ? Math.round(gradedStudents.reduce((sum, st) => sum + st.grade.score, 0) / gradedStudents.length)
+    : null;
+  // Halqa va sarlavha bahoga asos bo'lgan ball bilan bir xil (javobsiz savollar 0 hisoblangan)
+  const score = isClass ? classAverage ?? report.overallScore ?? null : grade?.score ?? report.overallScore ?? null;
   const evaluations = session.evaluations || [];
   const counts = report.counts || {};
   const criteria = report.criteria || {};
   const hasCriteria = CRITERIA.some(([key]) => criteria[key] != null);
-  const mood = score == null ? "neutral" : score >= 70 ? "happy" : "supportive";
+  // Baho qo'yilmagan bo'lsa (javob kam), sarlavha va kayfiyat ham baho bermaydi
+  const verdictScore = grade ? grade.score : score;
+  const mood = verdictScore == null ? "neutral" : verdictScore >= 71 ? "happy" : "supportive";
 
   return (
     <div className="lesson-report">
@@ -109,12 +233,18 @@ export default function LessonReport({ session, onRestart, onBack }) {
             <TbRosetteDiscountCheck aria-hidden="true" /> Yakuniy hisobot
             {session.completedAt ? ` · ${formatTutorDate(session.completedAt)}` : ""}
           </span>
-          <h2>{headline(score)}</h2>
+          <h2>{isClass ? "Sinf darsi yakunlandi" : headline(verdictScore)}</h2>
           {report.summary && <p className="report-hero__summary">{report.summary}</p>}
           <div className="report-hero__stats">
-            <span>
-              <strong>{report.answeredCount ?? 0}</strong>/{report.questionCount ?? 0} savol
-            </span>
+            {isClass ? (
+              <span>
+                <strong>{students.length}</strong> talaba javob berdi
+              </span>
+            ) : (
+              <span>
+                <strong>{report.answeredCount ?? 0}</strong>/{report.questionCount ?? 0} savol
+              </span>
+            )}
             <span>
               <strong>{report.sectionsCompleted ?? 0}</strong>/{report.sectionCount ?? lesson.sections?.length ?? 0} mavzu
             </span>
@@ -129,13 +259,28 @@ export default function LessonReport({ session, onRestart, onBack }) {
             {counts.skipped > 0 && <span>{counts.skipped} javobsiz</span>}
           </div>
         </div>
-        <ScoreRing score={score} />
+        <div className="report-hero__result">
+          <ScoreRing score={score} label={isClass && classAverage != null ? "o‘rtacha" : "ball"} />
+          {isClass ? (
+            <div className="report-grade report-grade--class" role="img" aria-label={`${gradedStudents.length} ta talaba baholandi`}>
+              <span className="report-grade__caption">Talaba</span>
+              <strong>{gradedStudents.length}</strong>
+              <span className="report-grade__label">baholandi</span>
+            </div>
+          ) : (
+            <GradeBadge grade={grade} />
+          )}
+        </div>
       </section>
+
+      {isClass ? <StudentsTable students={students} plan={report.classPlan || session.classPlan} /> : <GradeExplain grade={grade} />}
 
       {score == null && (
         <p className="report-note">
-          <TbAlertCircle aria-hidden="true" /> Og‘zaki imtihon topshirilmadi. Bilimingizni tekshirish uchun darsni qayta o‘tib, imtihon
-          savollariga javob bering.
+          <TbAlertCircle aria-hidden="true" />{" "}
+          {isClass
+            ? "Savol-javob o‘tkazilmadi — talabalar baholanmadi."
+            : "Og‘zaki imtihon topshirilmadi. Bilimingizni tekshirish uchun darsni qayta o‘tib, imtihon savollariga javob bering."}
         </p>
       )}
 
@@ -252,7 +397,7 @@ export default function LessonReport({ session, onRestart, onBack }) {
           <TbArrowLeft aria-hidden="true" /> Darslarimga qaytish
         </button>
         <button type="button" className="ui-btn ui-btn--primary" onClick={onRestart}>
-          <TbRefresh aria-hidden="true" /> Darsni qayta o‘tish
+          <TbRefresh aria-hidden="true" /> {isClass ? "Darsni qayta o‘tkazish" : "Darsni qayta o‘tish"}
         </button>
       </div>
     </div>

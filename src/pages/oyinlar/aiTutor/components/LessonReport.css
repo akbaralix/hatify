@@ -81,6 +81,256 @@
   border-color: var(--color-danger-border, var(--border-color));
 }
 
+/* --- 5 ballik baho --- */
+.report-hero__result {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.report-grade {
+  --grade: var(--primary);
+  --grade-bg: var(--pastel-lavender);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 108px;
+  min-height: 132px;
+  padding: var(--space-3) var(--space-2);
+  border-radius: 24px;
+  background: var(--grade-bg);
+  border: 2px solid color-mix(in srgb, var(--grade) 35%, transparent);
+  color: var(--grade);
+  text-align: center;
+  animation: report-grade-in 0.6s var(--ease-out) 0.25s both;
+}
+
+.report-grade--5 {
+  --grade: var(--color-success);
+  --grade-bg: var(--color-success-bg);
+}
+
+.report-grade--4 {
+  --grade: var(--primary);
+  --grade-bg: var(--pastel-lavender);
+}
+
+.report-grade--3 {
+  --grade: var(--color-warning);
+  --grade-bg: var(--color-warning-bg);
+}
+
+.report-grade--2 {
+  --grade: var(--color-danger);
+  --grade-bg: var(--color-danger-bg);
+}
+
+.report-grade--none {
+  --grade: var(--text-muted);
+  --grade-bg: var(--bg-muted);
+}
+
+.report-grade__caption {
+  font-size: var(--font-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.report-grade strong {
+  font-size: 3.4rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.report-grade__label {
+  font-size: var(--font-sm);
+  font-weight: 700;
+}
+
+@keyframes report-grade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.6) rotate(-8deg);
+  }
+  70% {
+    transform: scale(1.06) rotate(1deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.report-grade--class {
+  --grade: var(--primary);
+  --grade-bg: var(--pastel-lavender);
+}
+
+/* --- sinf: talabalar jadvali --- */
+.report-students {
+  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+
+.report-students h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-md, 1rem);
+  font-weight: 600;
+}
+
+.report-students h3 svg {
+  color: var(--primary);
+}
+
+.report-students__scroll {
+  overflow-x: auto;
+}
+
+.report-students__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-sm);
+}
+
+.report-students__table th,
+.report-students__table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.report-students__table thead th {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.report-students__table tbody th {
+  color: var(--text-primary);
+  font-weight: 600;
+  white-space: normal;
+}
+
+.report-students__table tbody tr:last-child > * {
+  border-bottom: none;
+}
+
+.report-students__table td {
+  color: var(--text-secondary);
+}
+
+.report-students__grade {
+  --grade: var(--primary);
+  --grade-bg: var(--pastel-lavender);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: var(--grade-bg);
+  color: var(--grade);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.report-students__grade small {
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+
+.report-students__grade--5 {
+  --grade: var(--color-success);
+  --grade-bg: var(--color-success-bg);
+}
+
+.report-students__grade--3 {
+  --grade: var(--color-warning);
+  --grade-bg: var(--color-warning-bg);
+}
+
+.report-students__grade--2 {
+  --grade: var(--color-danger);
+  --grade-bg: var(--color-danger-bg);
+}
+
+.report-students__grade--none {
+  --grade: var(--text-muted);
+  --grade-bg: var(--bg-muted);
+}
+
+.report-students__note {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+  line-height: 1.5;
+}
+
+.report-grade-explain {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+}
+
+.report-grade-explain p {
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  line-height: 1.55;
+}
+
+.report-grade-explain p strong {
+  color: var(--text-primary);
+}
+
+.report-grade-explain__scale {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-grade-explain__scale li {
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-muted);
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.report-grade-explain__scale li strong {
+  color: var(--text-secondary);
+}
+
+.report-grade-explain__scale li.is-current {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.report-grade-explain__scale li.is-current strong {
+  color: #ffffff;
+}
+
 .report-note {
   display: flex;
   align-items: flex-start;
@@ -328,8 +578,26 @@
     justify-content: center;
   }
 
-  .report-hero .tutor-score-ring {
+  .report-hero__result {
     order: -1;
+  }
+
+  .report-students {
+    padding: var(--space-4) var(--space-3);
+  }
+
+  .report-students__table th,
+  .report-students__table td {
+    padding: 9px 6px;
+  }
+
+  .report-students__grade small {
+    display: none;
+  }
+
+  .report-grade-explain__scale {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .report-grid {
@@ -345,6 +613,16 @@
   background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.16) 0%, var(--bg-card) 70%);
 }
 
+:root[data-theme="dark"] .report-grade--4 {
+  --grade: #c9c2ff;
+  --grade-bg: rgba(var(--primary-rgb), 0.18);
+}
+
+:root[data-theme="dark"] .report-grade--3 {
+  --grade: #f3be63;
+  --grade-bg: rgba(227, 163, 59, 0.14);
+}
+
 :root[data-theme="dark"] .report-review__chip {
   background: rgba(var(--primary-rgb), 0.2);
   color: #c9c2ff;
@@ -352,7 +630,34 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lesson-report,
+  .report-grade,
   .report-crit__bar > span {
     animation: none;
   }
+}
+
+:root[data-theme="dark"] .report-students__grade,
+:root[data-theme="dark"] .report-grade--class {
+  --grade: #c9c2ff;
+  --grade-bg: rgba(var(--primary-rgb), 0.18);
+}
+
+:root[data-theme="dark"] .report-students__grade--5 {
+  --grade: var(--color-success);
+  --grade-bg: var(--color-success-bg);
+}
+
+:root[data-theme="dark"] .report-students__grade--3 {
+  --grade: #f3be63;
+  --grade-bg: rgba(227, 163, 59, 0.14);
+}
+
+:root[data-theme="dark"] .report-students__grade--2 {
+  --grade: var(--color-danger);
+  --grade-bg: var(--color-danger-bg);
+}
+
+:root[data-theme="dark"] .report-students__grade--none {
+  --grade: var(--text-muted);
+  --grade-bg: var(--bg-muted);
 }

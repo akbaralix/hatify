@@ -19,6 +19,8 @@ import { AnalysisError } from "../services/aiTutor/lessonAnalysis.js";
 import { enqueueAnalysis, isAnalysisActive, queuePosition } from "../services/aiTutor/analysisQueue.js";
 import { EXAM_QUESTION_TARGET, buildLiveConfig, planLecture } from "../services/aiTutor/livePrompt.js";
 import { EvaluationError, buildReport, evaluateAnswer } from "../services/aiTutor/evaluation.js";
+import { gradeOfReport } from "../services/aiTutor/grading.js";
+import { TUTOR_AUDIENCES, classExamPlan, cleanStudentName, isClassSession } from "../services/aiTutor/classroom.js";
 
 /**
  * Hatify AI Tutor API. Barcha yo'llar authMiddleware ortida; har bir so'rov faqat
@@ -104,6 +106,7 @@ function publicSession(s) {
     title: s.title,
     level: s.level,
     language: s.language,
+    audience: s.audience || "individual",
     status: s.status,
     stage: s.stage || "",
     error: s.error || "",
@@ -117,8 +120,11 @@ function publicSession(s) {
     // kechroq qaytganda yangi suhbat "xush kelibsiz" bilan boshlanadi (tarix tizim ko'rsatmasida).
     hasResumeHandle: Boolean(storedResumeHandle({ progress: { resumeHandle, resumeHandleAt } })),
     evaluations: s.evaluations || [],
-    report: s.report || null,
-    examTarget: EXAM_QUESTION_TARGET,
+    // Eski hisobotlarda baho yo'q edi — savol ballaridan bir xil formula bilan tiklanadi
+    report: s.report ? { ...s.report, grade: isClassSession(s) ? null : gradeOfReport(s.report) } : null,
+    // Sinf rejimi: nechta talaba va har biriga nechta savol (savol-javob shu reja bo'yicha)
+    classPlan: isClassSession(s) ? classExamPlan(s.lesson?.examQuestions?.length) : null,
+    examTarget: isClassSession(s) ? classExamPlan(s.lesson?.examQuestions?.length).total : EXAM_QUESTION_TARGET,
     analysisStartedAt: s.analysisStartedAt || null,
     analyzedAt: s.analyzedAt || null,
     startedAt: s.startedAt || null,
@@ -163,6 +169,11 @@ function parseLessonFields(body, { partial = false } = {}) {
     const language = body?.language ?? "uz";
     if (!TUTOR_LANGUAGES.includes(language)) throw new HttpError(400, "Dars tili noto'g'ri tanlangan.", "VALIDATION");
     fields.language = language;
+  }
+  if (!partial || body?.audience !== undefined) {
+    const audience = body?.audience ?? "individual";
+    if (!TUTOR_AUDIENCES.includes(audience)) throw new HttpError(400, "Dars turi noto'g'ri tanlangan.", "VALIDATION");
+    fields.audience = audience;
   }
   return fields;
 }
@@ -576,6 +587,9 @@ export const saveMessages = handle(async (req, res) => {
     if (typeof p.currentQuestionId === "string") {
       fields["progress.currentQuestionId"] = questionIds.has(p.currentQuestionId) ? p.currentQuestionId : "";
     }
+    if (typeof p.currentStudent === "string" && isClassSession(session)) {
+      fields["progress.currentStudent"] = cleanStudentName(p.currentStudent);
+    }
     const lectureSeconds = Number(p.lectureSeconds);
     if (Number.isFinite(lectureSeconds) && lectureSeconds >= 0) {
       fields["progress.lectureSeconds"] = Math.min(MAX_LECTURE_SECONDS, Math.round(lectureSeconds));
@@ -606,6 +620,8 @@ export const submitAnswer = handle(async (req, res) => {
     liveVerdict: cleanText(req.body?.liveVerdict, 20),
   });
   evaluation.mode = ["voice", "text", "mixed"].includes(req.body?.mode) ? req.body.mode : "voice";
+  // Sinf rejimi: javob bergan talaba (bahosi alohida hisoblanadi)
+  evaluation.studentName = isClassSession(session) ? cleanStudentName(req.body?.studentName) : "";
   const updated = await store.upsertEvaluation(ownerId, session._id, evaluation);
   if (!updated) throw new HttpError(404, "Dars topilmadi yoki o'chirilgan.", "NOT_FOUND");
   res.json({ success: true, evaluation });
@@ -628,6 +644,7 @@ export const completeSession = handle(async (req, res) => {
       completedAt: new Date(),
       "progress.phase": "finished",
       "progress.currentQuestionId": "",
+      "progress.currentStudent": "",
       "progress.resumeHandle": "",
       "progress.resumeHandleAt": null,
     },
@@ -656,6 +673,7 @@ export const restartSession = handle(async (req, res) => {
         sectionIndex: 0,
         completedSections: [],
         currentQuestionId: "",
+        currentStudent: "",
         lectureSeconds: 0,
         resumeHandle: "",
         resumeHandleAt: null,

@@ -7,11 +7,14 @@ import { PptxError, extractPptx } from "./pptxExtract.js";
 import { MAX_PDF_PAGES, PdfError, inspectPdf, looksLikePdf } from "./pdfInspect.js";
 import { IntakeError, MATERIAL_LIMITS, cleanFileName, inspectMaterial } from "./materialIntake.js";
 import { RUBRIC_WEIGHTS, computeReportStats, computeScore, verdictFor } from "./evaluation.js";
+import { GRADE_MIN_ANSWERED, computeGrade, gradeForScore, gradeOfReport } from "./grading.js";
+import { classExamPlan, cleanStudentName } from "./classroom.js";
 import { AnalysisError, normalizeDigest, normalizeLessonPlan } from "./lessonAnalysis.js";
 import {
   LECTURE_MAX_SECONDS,
   LECTURE_MIN_SECONDS,
   LIVE_TOOL_NAMES,
+  CLASS_TOOL_NAMES,
   buildLiveConfig,
   buildSourceExcerpt,
   buildSystemInstruction,
@@ -345,6 +348,8 @@ test("computeReportStats: faqat haqiqiy baholardan hisoblanadi", () => {
   assert.equal(stats.overallScore, 50); // (90 + 60 + 0) / 3
   assert.equal(stats.answeredCount, 3);
   assert.equal(stats.questionCount, 5);
+  // 150 / 5 savol = 30 → 2 (javob berilmagan q4, q5 — 0 ball)
+  assert.deepEqual(stats.grade, { grade: 2, score: 30, answered: 3, total: 5, required: 3 });
   assert.deepEqual(stats.counts, { correct: 1, partial: 1, incorrect: 0, skipped: 1 });
   // Javob berilmagan savol mezon o'rtachalariga qo'shilmaydi; examples faqat q2 da bor
   assert.deepEqual(stats.criteria, { factual: 75, understanding: 80, completeness: 70, examples: 40, clarity: 75 });
@@ -365,8 +370,88 @@ test("computeReportStats: faqat haqiqiy baholardan hisoblanadi", () => {
 
   const empty = computeReportStats({ lesson: LESSON, evaluations: [] });
   assert.equal(empty.overallScore, null);
+  assert.equal(empty.grade.grade, null);
   assert.deepEqual(empty.mastery, []);
   assert.equal(empty.criteria.factual, null);
+});
+
+test("gradeForScore: 86/71/55 chegaralari", () => {
+  assert.deepEqual(
+    [100, 86, 85, 71, 70, 55, 54, 0].map(gradeForScore),
+    [5, 5, 4, 4, 3, 3, 2, 2],
+  );
+  assert.equal(gradeForScore(null), null);
+});
+
+test("computeGrade: javobsiz savollar 0 ball, kam javobga baho yo'q", () => {
+  // 5 savolning hammasiga javob
+  assert.deepEqual(computeGrade([90, 90, 80, 90, 85], 5), { grade: 5, score: 87, answered: 5, total: 5, required: 3 });
+  // 1 ta a'lo javob bilan chiqib ketish — "5" emas, baho yo'q
+  assert.equal(computeGrade([100], 5).grade, null);
+  assert.equal(computeGrade([100, 100], 5).grade, null);
+  // 3 ta a'lo javob, 2 tasi javobsiz: 300/5 = 60 → 3
+  assert.deepEqual(computeGrade([100, 100, 100], 5), { grade: 3, score: 60, answered: 3, total: 5, required: GRADE_MIN_ANSWERED });
+  // "bilmayman" ham javob sifatida sanaladi (0 ball)
+  assert.equal(computeGrade([0, 0, 0, 0, 0], 5).grade, 2);
+  // Imtihonda 2 ta savol bo'lsa, ikkalasi yetarli
+  assert.equal(computeGrade([80, 70], 2).grade, 4);
+  assert.equal(computeGrade([], 5).grade, null);
+  assert.equal(computeGrade([], 0).grade, null);
+});
+
+test("gradeOfReport: eski hisobotdan savol ballari bo'yicha tiklanadi", () => {
+  assert.equal(gradeOfReport({ questionCount: 5, questions: [{ score: 100 }, { score: 90 }, { score: 80 }, { score: 70 }, { score: 70 }] }).grade, 4); // 410/5 = 82
+  assert.equal(gradeOfReport({ grade: { grade: 5, score: 90 } }).grade, 5);
+  assert.equal(gradeOfReport(null), null);
+  assert.equal(gradeOfReport({}), null);
+});
+
+test("classExamPlan: bir savol ikki talabaga berilmaydi", () => {
+  assert.deepEqual(classExamPlan(10), { students: 4, perStudent: 2, total: 8 });
+  assert.deepEqual(classExamPlan(8), { students: 4, perStudent: 2, total: 8 });
+  assert.deepEqual(classExamPlan(6), { students: 3, perStudent: 2, total: 6 });
+  assert.deepEqual(classExamPlan(5), { students: 4, perStudent: 1, total: 4 });
+  assert.deepEqual(classExamPlan(3), { students: 3, perStudent: 1, total: 3 });
+  assert.deepEqual(classExamPlan(0), { students: 0, perStudent: 1, total: 0 });
+  assert.equal(cleanStudentName("  Ali   <Valiyev> "), "Ali Valiyev");
+});
+
+test("computeReportStats (sinf): har bir talaba alohida baholanadi", () => {
+  const lesson = {
+    ...LESSON,
+    examQuestions: Array.from({ length: 8 }, (_, i) => ({ ...LESSON.examQuestions[0], id: `q${i + 1}`, question: `Savol ${i + 1}?` })),
+  };
+  const ev = (id, name, score) => ({ ...evaluation(id, score, score >= 80 ? "correct" : "partial", {}), studentName: name });
+  const stats = computeReportStats({
+    audience: "class",
+    lesson,
+    evaluations: [ev("q1", "Ali", 90), ev("q2", "ali ", 85), ev("q3", "Zarina", 60), ev("q4", "Zarina", 70), ev("q5", "Bobur", 100)],
+  });
+  assert.equal(stats.grade, null, "sinfda umumiy baho yo'q");
+  assert.deepEqual(stats.classPlan, { students: 4, perStudent: 2, total: 8 });
+  assert.equal(stats.questionCount, 8);
+  const byName = Object.fromEntries(stats.students.map((st) => [st.name, st]));
+  assert.equal(byName.Ali.answered, 2, "ism katta-kichik harfga sezgir emas");
+  assert.equal(byName.Ali.grade.grade, 5); // (90 + 85) / 2 = 88
+  assert.equal(byName.Zarina.grade.grade, 3); // (60 + 70) / 2 = 65
+  assert.equal(byName.Bobur.grade.grade, null, "2 savoldan biriga javob — baho yo'q");
+  assert.equal(stats.questions[0].studentName, "Ali");
+});
+
+test("buildLiveConfig (sinf): register_student, past sezgirlik, auditoriya ko'rsatmasi", () => {
+  const session = { title: "Fotosintez", level: "beginner", language: "uz", audience: "class", lesson: LESSON, progress: {}, evaluations: [] };
+  const materials = [{ name: "a.pdf", unitType: "page", units: [{ n: 1, title: "Kirish", text: "Matn" }] }];
+  const config = buildLiveConfig({ session, materials, messages: [] });
+  assert.deepEqual(config.tools[0].functionDeclarations.map((t) => t.name), [...CLASS_TOOL_NAMES]);
+  assert.equal(config.realtimeInputConfig.automaticActivityDetection.startOfSpeechSensitivity, "START_SENSITIVITY_LOW");
+  const prompt = config.systemInstruction.parts[0].text;
+  assert.ok(prompt.includes("WHOLE CLASS"));
+  assert.ok(prompt.includes("register_student"));
+  assert.ok(!prompt.includes("one-to-one"));
+
+  const personal = buildLiveConfig({ session: { ...session, audience: "individual" }, materials, messages: [] });
+  assert.ok(!personal.tools[0].functionDeclarations.some((t) => t.name === "register_student"));
+  assert.ok(personal.systemInstruction.parts[0].text.includes("one-to-one"));
 });
 
 // --------------------------------- Dars rejasi normallashtirish ---------------------------------

@@ -18,6 +18,7 @@ import {
   TbRefresh,
   TbSchool,
   TbTargetArrow,
+  TbUsersGroup,
 } from "react-icons/tb";
 import TutorAvatar from "./avatar/TutorAvatar.jsx";
 import CreateLessonForm from "./components/CreateLessonForm.jsx";
@@ -42,6 +43,7 @@ import {
   formatBytes,
   languageLabel,
   lessonProgress,
+  isClassLesson,
   levelLabel,
 } from "./tutorUtils.js";
 import "./aiTutor.css";
@@ -159,6 +161,8 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
     status: session.status,
   });
   const micOk = isMicSupported();
+  const isClass = isClassLesson(session);
+  const plan = session.classPlan || { students: 0, perStudent: 1 };
 
   return (
     <div className="tutor-overview">
@@ -168,6 +172,11 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
         </div>
         <div className="tutor-overview__intro">
           <div className="tutor-overview__chips">
+            {isClass && (
+              <span className="tutor-chip tutor-chip--class">
+                <TbUsersGroup aria-hidden="true" /> Sinf uchun
+              </span>
+            )}
             <span className="tutor-chip">
               <TbSchool aria-hidden="true" /> {levelLabel(session.level)}
             </span>
@@ -205,6 +214,23 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
               </button>
             )}
           </div>
+          {isClass ? (
+            <ul className="tutor-overview__hints">
+              <li>
+                <TbClock aria-hidden="true" /> Ustoz mavzuni ~{lectureMinutes} daqiqa davomida butun auditoriyaga tushuntiradi —
+                talabalar istalgan payt mikrofonga kelib savol berishi mumkin.
+              </li>
+              <li>
+                <TbUsersGroup aria-hidden="true" /> Oxirida {plan.students} ta talaba navbat bilan mikrofonga chiqib, ismini aytadi va{" "}
+                {plan.perStudent} tadan savolga javob beradi. Har biriga alohida baho qo‘yiladi — baholar ekranda emas, sizning
+                hisobotingizda chiqadi.
+              </li>
+              <li>
+                <TbMicrophone aria-hidden="true" /> Kompyuterni karnayga (yoki proyektorga) ulang, mikrofonni talabalar yaqinlashib
+                gapira oladigan joyga qo‘ying.
+              </li>
+            </ul>
+          ) : (
           <ul className="tutor-overview__hints">
             <li>
               <TbClock aria-hidden="true" /> Avval ustoz mavzuni ~{lectureMinutes} daqiqa davomida to‘liq tushuntiradi — savolingiz
@@ -220,6 +246,7 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
               <TbHeadphones aria-hidden="true" /> Quloqchin bilan suhbat yanada tabiiy bo‘ladi.
             </li>
           </ul>
+          )}
         </div>
       </section>
 
@@ -248,8 +275,9 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
                 <div>
                   <strong>Savol-javob</strong>
                   <p>
-                    Dars tugagach: avval savollaringizga javob beriladi, so‘ng ustoz {examTarget} ta savol beradi — javoblaringiz
-                    mazmuni bo‘yicha baholanadi, oxirida batafsil hisobot.
+                    {isClass
+                      ? `Dars tugagach: avval talabalarning savollariga javob beriladi, so‘ng ${plan.students} ta talaba navbat bilan ${plan.perStudent} tadan savolga javob beradi — har biri alohida baholanadi.`
+                      : `Dars tugagach: avval savollaringizga javob beriladi, so‘ng ustoz ${examTarget} ta savol beradi — javoblaringiz mazmuni bo‘yicha baholanadi, oxirida batafsil hisobot.`}
                   </p>
                 </div>
               </li>

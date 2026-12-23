@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { TUTOR_AUDIENCES } from "../../services/aiTutor/classroom.js";
 
 /**
  * Hatify AI Tutor — bitta o'quv sessiyasi (dars).
@@ -28,6 +29,8 @@ const progressSchema = new mongoose.Schema(
     sectionIndex: { type: Number, default: 0 },
     completedSections: { type: [Number], default: [] },
     currentQuestionId: { type: String, default: "" },
+    // Sinf rejimi: hozir savol-javobda qatnashayotgan talaba
+    currentStudent: { type: String, default: "", maxlength: 60 },
     // Ma'ruza qismida ustoz qancha gapirgani (soniya) — kamida 6, ko'pi bilan 15 daqiqa
     lectureSeconds: { type: Number, default: 0, min: 0 },
     // Gemini Live seansini uzilishdan keyin davom ettirish uchun (taxminan 2 soat amal qiladi)
@@ -41,6 +44,8 @@ const progressSchema = new mongoose.Schema(
 const evaluationSchema = new mongoose.Schema(
   {
     questionId: { type: String, required: true },
+    // Sinf rejimi: savolga javob bergan talaba (shaxsiy rejimda bo'sh)
+    studentName: { type: String, default: "", maxlength: 60 },
     question: { type: String, default: "" },
     answerText: { type: String, default: "" },
     mode: { type: String, enum: ["voice", "text", "mixed"], default: "voice" },
@@ -73,6 +78,8 @@ const aiTutorSessionSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true, maxlength: 120 },
     level: { type: String, enum: TUTOR_LEVELS, default: "beginner" },
     language: { type: String, enum: TUTOR_LANGUAGES, default: "uz" },
+    // individual — bitta o'quvchi; class — o'qituvchi darsda butun auditoriyaga yoqadi
+    audience: { type: String, enum: TUTOR_AUDIENCES, default: "individual" },
     status: { type: String, enum: TUTOR_STATUSES, default: "draft" },
     // Tahlil bosqichi (UI dagi jarayon ko'rsatkichi uchun)
     stage: { type: String, default: "" },

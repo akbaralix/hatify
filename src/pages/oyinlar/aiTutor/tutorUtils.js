@@ -16,6 +16,25 @@ export const LEVEL_OPTIONS = Object.freeze([
   { value: "advanced", label: "Yuqori", hint: "Chuqur tahlil va murakkab savollar" },
 ]);
 
+export const AUDIENCE_OPTIONS = Object.freeze([
+  {
+    value: "individual",
+    label: "Shaxsiy dars",
+    hint: "O‘quvchi o‘zi o‘rganadi: ustoz faqat unga dars o‘tadi va oxirida 5 ta savol bilan baholaydi.",
+  },
+  {
+    value: "class",
+    label: "Sinf uchun",
+    hint: "O‘qituvchi darsda yoqadi: ustoz butun auditoriyaga dars o‘tadi, oxirida 3–4 talaba bilan savol-javob qilib, har biriga alohida baho qo‘yadi.",
+  },
+]);
+
+export const isClassLesson = (session) => session?.audience === "class";
+
+export function audienceLabel(value) {
+  return AUDIENCE_OPTIONS.find((o) => o.value === value)?.label || "";
+}
+
 export const LANGUAGE_OPTIONS = Object.freeze([
   { value: "uz", label: "O‘zbekcha" },
   { value: "ru", label: "Русский" },
@@ -130,6 +149,15 @@ export function lessonProgress({ sectionCount = 0, completedSections = 0, answer
   if (!total) return 0;
   return Math.round((100 * (Math.min(completedSections, sectionCount) + Math.min(answeredCount, target))) / total);
 }
+
+/** 5 ballik baho (server: services/aiTutor/grading.js — chegaralar o'sha yerda). */
+export const GRADE_LABELS = { 5: "A’lo", 4: "Yaxshi", 3: "Qoniqarli", 2: "Qoniqarsiz" };
+export const GRADE_BANDS = [
+  [5, "86–100"],
+  [4, "71–85"],
+  [3, "55–70"],
+  [2, "0–54"],
+];
 
 export function scoreTone(score) {
   if (score == null) return "none";

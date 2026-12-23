@@ -8,6 +8,8 @@ import {
   TbPresentation,
   TbRefresh,
   TbSparkles,
+  TbUser,
+  TbUsersGroup,
   TbX,
 } from "react-icons/tb";
 import {
@@ -19,6 +21,7 @@ import {
 import {
   LANGUAGE_OPTIONS,
   LEVEL_OPTIONS,
+  AUDIENCE_OPTIONS,
   MAX_TUTOR_FILES,
   TUTOR_ACCEPT,
   formatBytes,
@@ -110,6 +113,7 @@ export default function CreateLessonForm({ session = null, materials = [], onSta
   const [titleTouched, setTitleTouched] = useState(Boolean(session?.title));
   const [level, setLevel] = useState(session?.level || "beginner");
   const [language, setLanguage] = useState(session?.language || "uz");
+  const [audience, setAudience] = useState(session?.audience || "individual");
   const [dragOver, setDragOver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
@@ -119,11 +123,11 @@ export default function CreateLessonForm({ session = null, materials = [], onSta
   const aborts = useRef(new Map());
   const removed = useRef(new Set());
   const inputRef = useRef(null);
-  const settingsRef = useRef({ title, level, language });
+  const settingsRef = useRef({ title, level, language, audience });
 
   useEffect(() => {
-    settingsRef.current = { title, level, language };
-  }, [title, level, language]);
+    settingsRef.current = { title, level, language, audience };
+  }, [title, level, language, audience]);
 
   // Sahifadan chiqilganda tugallanmagan yuklashlarni to'xtatamiz
   useEffect(() => {
@@ -141,6 +145,7 @@ export default function CreateLessonForm({ session = null, materials = [], onSta
         title: (s.title.trim() || titleFromFileName(firstName) || "Yangi dars").slice(0, 120),
         level: s.level,
         language: s.language,
+        audience: s.audience,
       })
         .then((res) => {
           sessionIdRef.current = res.session._id;
@@ -250,7 +255,7 @@ export default function CreateLessonForm({ session = null, materials = [], onSta
     setSubmitting(true);
     setFormError("");
     try {
-      await analyzeTutorSession(sessionIdRef.current, { title: title.trim(), level, language });
+      await analyzeTutorSession(sessionIdRef.current, { title: title.trim(), level, language, audience });
       queryClient.invalidateQueries({ queryKey: ["aiTutor"] });
       onStarted?.(sessionIdRef.current);
     } catch (err) {
@@ -320,6 +325,33 @@ export default function CreateLessonForm({ session = null, materials = [], onSta
           ))}
         </ul>
       )}
+
+      <fieldset className="tutor-audience">
+        <legend className="tutor-field__label">Kim uchun?</legend>
+        <div className="tutor-audience__options" role="radiogroup" aria-label="Kim uchun">
+          {AUDIENCE_OPTIONS.map((o) => {
+            const Icon = o.value === "class" ? TbUsersGroup : TbUser;
+            return (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={audience === o.value}
+                className={`tutor-audience__option ${audience === o.value ? "is-active" : ""}`}
+                onClick={() => setAudience(o.value)}
+              >
+                <span className="tutor-audience__icon" aria-hidden="true">
+                  <Icon />
+                </span>
+                <span className="tutor-audience__text">
+                  <strong>{o.label}</strong>
+                  <small>{o.hint}</small>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
 
       <div className="tutor-fields">
         <label className="tutor-field tutor-field--wide">
