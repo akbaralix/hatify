@@ -29,7 +29,14 @@ function List({ icon, title, items, tone }) {
  * Bitta imtihon javobining bahosi: nimasi to'g'ri, nima yetishmadi, nimani yaxshiroq
  * tushuntirish mumkin, yaxshiroq misol va qisqa tavsiya.
  */
-export default function EvaluationCard({ evaluation, question, showCriteria = true, defaultOpen = true }) {
+export default function EvaluationCard({
+  evaluation,
+  question,
+  showCriteria = true,
+  defaultOpen = true,
+  // Sinf rejimi (proyektor): ball va mezonlar butun sinfga ko'rsatilmaydi — ular o'qituvchi hisobotida
+  hideScore = false,
+}) {
   if (!evaluation) return null;
   const tone = evaluation.verdict === "skipped" ? "none" : scoreTone(evaluation.score);
   const body = (
@@ -37,7 +44,7 @@ export default function EvaluationCard({ evaluation, question, showCriteria = tr
       {evaluation.feedback && <p className="eval-card__feedback">{evaluation.feedback}</p>}
       {evaluation.answerText && (
         <blockquote className="eval-card__answer">
-          <span>Sizning javobingiz</span>
+          <span>{evaluation.studentName ? `${evaluation.studentName} javobi` : "Sizning javobingiz"}</span>
           {evaluation.answerText}
         </blockquote>
       )}
@@ -57,7 +64,7 @@ export default function EvaluationCard({ evaluation, question, showCriteria = tr
           <TbTarget aria-hidden="true" /> {evaluation.recommendation}
         </p>
       )}
-      {showCriteria && evaluation.verdict !== "skipped" && evaluation.scores && (
+      {showCriteria && !hideScore && evaluation.verdict !== "skipped" && evaluation.scores && (
         <div className="eval-card__criteria" aria-label="Mezonlar bo‘yicha baho">
           {CRITERIA.map(([key, label]) => {
             const v = evaluation.scores[key];
@@ -79,8 +86,15 @@ export default function EvaluationCard({ evaluation, question, showCriteria = tr
 
   const head = (
     <>
-      <span className={`eval-card__score eval-card__score--${tone}`}>{evaluation.verdict === "skipped" ? "—" : evaluation.score}</span>
+      {hideScore ? (
+        <span className="eval-card__score eval-card__score--none eval-card__score--name" aria-hidden="true">
+          {(evaluation.studentName || "?").slice(0, 1).toLocaleUpperCase("uz")}
+        </span>
+      ) : (
+        <span className={`eval-card__score eval-card__score--${tone}`}>{evaluation.verdict === "skipped" ? "—" : evaluation.score}</span>
+      )}
       <span className="eval-card__head-text">
+        {evaluation.studentName && <span className="eval-card__student">{evaluation.studentName}</span>}
         <span className={`eval-chip eval-chip--${evaluation.verdict}`}>{VERDICT_LABELS[evaluation.verdict] || evaluation.verdict}</span>
         <span className="eval-card__question">{question || evaluation.question}</span>
       </span>

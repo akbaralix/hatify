@@ -98,6 +98,62 @@
   justify-self: end;
 }
 
+/* --- tugallanmagan dars --- */
+.tutor-resume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-xl);
+  border: 1px solid rgba(var(--primary-rgb), 0.35);
+  background:
+    linear-gradient(100deg, rgba(var(--primary-rgb), 0.1) 0%, transparent 70%),
+    var(--bg-card);
+  animation: ui-fade-up 0.45s var(--ease-out) 0.05s both;
+}
+
+.tutor-resume__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 1.4rem;
+  box-shadow: 0 8px 20px -8px rgba(var(--primary-rgb), 0.7);
+}
+
+.tutor-resume__info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tutor-resume__label {
+  color: var(--primary);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tutor-resume__title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-lg, 1.1rem);
+  font-weight: 600;
+}
+
+.tutor-resume__btn {
+  flex: none;
+  gap: 6px;
+}
+
 /* --- tarix --- */
 .tutor-history {
   display: flex;
@@ -309,6 +365,124 @@
   color: var(--color-warning);
 }
 
+.tutor-session__grade {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 12px;
+  background: var(--pastel-lavender);
+  color: var(--primary);
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+
+.tutor-session__grade strong {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.tutor-session__grade--5 {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+.tutor-session__grade--5 strong {
+  background: var(--color-success);
+}
+
+.tutor-session__grade--3 {
+  background: var(--color-warning-bg);
+  color: var(--color-warning);
+}
+
+.tutor-session__grade--3 strong {
+  background: #e3a33b;
+}
+
+.tutor-session__grade--2 {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+.tutor-session__grade--2 strong {
+  background: var(--color-danger);
+}
+
+:root[data-theme="dark"] .tutor-session__grade {
+  background: rgba(var(--primary-rgb), 0.16);
+  color: #c9c2ff;
+}
+
+:root[data-theme="dark"] .tutor-session__grade--5 {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
+:root[data-theme="dark"] .tutor-session__grade--3 {
+  background: rgba(227, 163, 59, 0.14);
+  color: #f3be63;
+}
+
+:root[data-theme="dark"] .tutor-session__grade--2 {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+/* Qorong'i rejim qoidalaridan keyin turishi shart — aks holda ular ustun keladi */
+.tutor-session__grade--none,
+:root[data-theme="dark"] .tutor-session__grade--none {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+}
+
+.tutor-session__grade--none strong {
+  background: var(--text-muted);
+}
+
+.tutor-session__class-grades {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+}
+
+.tutor-session__mini-grade {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.tutor-session__mini-grade--5 {
+  background: var(--color-success);
+}
+
+.tutor-session__mini-grade--3 {
+  background: #e3a33b;
+}
+
+.tutor-session__mini-grade--2 {
+  background: var(--color-danger);
+}
+
+.tutor-session__mini-grade--none {
+  background: var(--text-muted);
+}
+
 .tutor-session__action {
   display: inline-flex;
   align-items: center;
@@ -352,8 +526,16 @@
     margin-right: 100px;
   }
 
+  /* Telefonda: sarlavha to'liq (2 qatorgacha), holat va amal — pastki qatorda */
+  .tutor-session {
+    align-items: flex-start;
+  }
+
   .tutor-session__main {
-    gap: var(--space-3);
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: var(--space-3);
+    row-gap: var(--space-2);
     padding: var(--space-3);
   }
 
@@ -362,10 +544,55 @@
     height: 40px;
   }
 
-  .tutor-session__action {
-    display: none;
+  .tutor-session__info {
+    flex-basis: calc(100% - 40px - var(--space-3));
+  }
+
+  .tutor-session__title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .tutor-session__progress {
+    max-width: none;
+  }
+
+  .tutor-session__side {
+    flex: 1 1 100%;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: calc(40px + var(--space-3));
+  }
+
+  .tutor-session__score {
+    font-size: var(--font-lg, 1.1rem);
+  }
+
+  .tutor-session__delete {
+    align-self: flex-start;
+    margin-top: var(--space-2);
+  }
+
+  .tutor-resume {
+    flex-wrap: wrap;
+    padding: var(--space-4);
+    gap: var(--space-3);
+  }
+
+  .tutor-resume__icon {
+    width: 42px;
+    height: 42px;
+    font-size: 1.25rem;
+  }
+
+  .tutor-resume__btn {
+    width: 100%;
   }
 }
+
 
 :root[data-theme="dark"] .tutor-hero {
   background:

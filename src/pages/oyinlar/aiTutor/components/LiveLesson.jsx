@@ -3,12 +3,14 @@ import {
   TbAlertTriangle,
   TbArrowLeft,
   TbBadgeCc,
+  TbCheck,
   TbFileCertificate,
   TbFlag,
   TbHeadphones,
   TbListDetails,
   TbMessageCircle,
   TbMicrophone,
+  TbMicrophone2,
   TbMicrophoneOff,
   TbPlayerPause,
   TbPlayerPlay,
@@ -260,6 +262,16 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
 
   const busyEnding = s.status === "finishing" || s.status === "ended";
 
+  // Sinf rejimi: kim mikrofonda, kimlar javob berib bo'ldi (ballar proyektorda ko'rsatilmaydi)
+  const isClass = controller.isClass;
+  const plan = controller.classPlan;
+  const classStudents = isClass ? [...controller.classStudents().values()] : [];
+  const studentKeyOf = (name) => String(name || "").trim().toLocaleLowerCase("uz");
+  const currentStudentAnswered = isClass
+    ? classStudents.find((st) => studentKeyOf(st.name) === studentKeyOf(s.currentStudent))?.ids.size || 0
+    : 0;
+  const waitingForStudent = isClass && (!s.currentStudent || (currentStudentAnswered >= plan.perStudent && !currentQuestion));
+
   return (
     <div className={`live-lesson ${showTranscript ? "has-transcript" : ""}`}>
       <header className="live-top">
@@ -395,7 +407,29 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
         <section className="live-panel" aria-label={inExam ? "Savol-javob" : "Mavzu ko‘rgazmasi"}>
           {inExam ? (
             <div className="live-exam">
-              {currentQuestion ? (
+              {isClass && s.currentStudent && !waitingForStudent && (
+                <div className="live-student" role="status">
+                  <span className="live-student__avatar" aria-hidden="true">
+                    {s.currentStudent.slice(0, 1).toLocaleUpperCase("uz")}
+                  </span>
+                  <span className="live-student__text">
+                    <small>Mikrofonda</small>
+                    <strong>{s.currentStudent}</strong>
+                  </span>
+                  <span className="live-student__count">
+                    Savol {Math.min(currentStudentAnswered + (currentUnanswered ? 1 : 0), plan.perStudent) || 1}/{plan.perStudent}
+                  </span>
+                </div>
+              )}
+              {isClass && waitingForStudent && (examAnswered > 0 || s.currentStudent) ? (
+                <article className="live-exam__question live-exam__question--invite">
+                  <span className="live-exam__eyebrow">
+                    <TbMicrophone2 aria-hidden="true" /> Navbatdagi talaba · {Math.min(classStudents.length + 1, plan.students)}/{plan.students}
+                  </span>
+                  <p>Mikrofonga yaqinlashing va ismingizni ayting.</p>
+                  <small>Har bir talaba {plan.perStudent} ta savolga javob beradi va alohida baho oladi.</small>
+                </article>
+              ) : currentQuestion ? (
                 <article
                   className={`live-exam__question${currentDone ? " live-exam__question--done" : ""}`}
                   key={`question-${currentQuestion.id}`}
@@ -423,10 +457,22 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
                   <span className="live-exam__eyebrow">
                     <TbMessageCircle aria-hidden="true" /> Savol-javob
                   </span>
-                  <p>Dars tugadi. Tushunmagan joyingiz bo‘lsa, ustozdan so‘rang.</p>
-                  <small>
-                    Savolingiz bo‘lmasa, “savolim yo‘q” deng — ustoz sizga {examTarget} ta savol beradi va javoblaringizni baholaydi.
-                  </small>
+                  {isClass ? (
+                    <>
+                      <p>Dars tugadi. Savolingiz bo‘lsa, mikrofonga kelib ustozdan so‘rang.</p>
+                      <small>
+                        So‘ng {plan.students} ta talaba navbat bilan mikrofonga chiqib, har biri {plan.perStudent} ta savolga javob beradi
+                        va alohida baho oladi.
+                      </small>
+                    </>
+                  ) : (
+                    <>
+                      <p>Dars tugadi. Tushunmagan joyingiz bo‘lsa, ustozdan so‘rang.</p>
+                      <small>
+                        Savolingiz bo‘lmasa, “savolim yo‘q” deng — ustoz sizga {examTarget} ta savol beradi va javoblaringizni baholaydi.
+                      </small>
+                    </>
+                  )}
                 </article>
               )}
               {s.evaluating && (
@@ -436,7 +482,22 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
                 </div>
               )}
               {/* Kalitlar savol kartasinikidan farq qilishi shart: aks holda React eski kartani qoldirib yuboradi */}
-              {shownEvaluation && <EvaluationCard evaluation={shownEvaluation} key={`evaluation-${shownEvaluation.questionId}`} />}
+              {shownEvaluation && (
+                <EvaluationCard evaluation={shownEvaluation} hideScore={isClass} key={`evaluation-${shownEvaluation.questionId}`} />
+              )}
+              {isClass && classStudents.length > 0 && (
+                <ul className="live-students" aria-label="Javob bergan talabalar">
+                  {classStudents.map((st) => (
+                    <li key={st.name} className={st.ids.size >= plan.perStudent ? "is-done" : ""}>
+                      {st.ids.size >= plan.perStudent ? <TbCheck aria-hidden="true" /> : null}
+                      {st.name}
+                      <small>
+                        {st.ids.size}/{plan.perStudent}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           ) : currentSection ? (
             <VisualCard
@@ -579,8 +640,16 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
           controller.finish();
         }}
       >
-        {examAnswered < examTarget
-          ? `Savol-javobda ${examTarget} ta savoldan ${examAnswered} tasiga javob berdingiz. Yakunlasangiz, hisobot faqat shu javoblar asosida tuziladi.`
+        {isClass
+          ? classStudents.length
+            ? `${classStudents.length} ta talaba javob berdi. Yakunlasangiz, hisobotda har biriga o‘z savollari bo‘yicha baho qo‘yiladi (javob berilmagan savol 0 ball).`
+            : "Hali hech bir talaba savollarga javob bermadi — hisobotda baholar bo‘lmaydi."
+          : examAnswered < examTarget
+          ? `Savol-javobda ${examTarget} ta savoldan ${examAnswered} tasiga javob berdingiz. ${
+              examAnswered < Math.min(3, examTarget)
+                ? `Hozir yakunlasangiz, baho qo‘yilmaydi — buning uchun kamida ${Math.min(3, examTarget)} ta savolga javob berish kerak.`
+                : `Hozir yakunlasangiz, javob berilmagan ${examTarget - examAnswered} ta savol 0 ball hisoblanadi va bahoga ta’sir qiladi.`
+            }`
           : "Ustoz qisqa xulosa qilib xayrlashadi, so‘ng hisobotingiz tayyorlanadi."}
       </TutorConfirm>
     </div>

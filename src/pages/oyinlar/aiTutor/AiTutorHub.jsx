@@ -23,7 +23,7 @@ import TutorConfirm from "./components/TutorConfirm.jsx";
 import EmptyState from "../../../components/EmptyState/EmptyState.jsx";
 import { toast } from "../../../components/Toast/toast.js";
 import { deleteTutorSession, listTutorSessions } from "../../../api/aiTutorApi.js";
-import { STATUS_LABELS, formatTutorDate, languageLabel, lessonProgress, levelLabel, scoreTone } from "./tutorUtils.js";
+import { GRADE_LABELS, STATUS_LABELS, formatTutorDate, languageLabel, lessonProgress, levelLabel } from "./tutorUtils.js";
 import "./aiTutor.css";
 import "./AiTutorHub.css";
 
@@ -48,13 +48,7 @@ const ACTION_LABEL = {
 function SessionRow({ s, onOpen, onDelete }) {
   const Icon = STATUS_ICON[s.status] || TbSchool;
   const showProgress = ["ready", "in_progress", "completed"].includes(s.status) && s.sectionCount > 0;
-  const progress = lessonProgress({
-    sectionCount: s.sectionCount,
-    completedSections: s.completedSections,
-    answeredCount: s.answeredCount,
-    questionCount: s.questionCount,
-    status: s.status,
-  });
+  const progress = sessionProgress(s);
   return (
     <li className={`tutor-session tutor-session--${s.status}`}>
       <button type="button" className="tutor-session__main" onClick={() => onOpen(s)}>
@@ -64,7 +58,9 @@ function SessionRow({ s, onOpen, onDelete }) {
         <span className="tutor-session__info">
           <span className="tutor-session__title">{s.title}</span>
           <span className="tutor-session__meta">
-            {[levelLabel(s.level), languageLabel(s.language), formatTutorDate(s.updatedAt)].filter(Boolean).join(" · ")}
+            {[s.audience === "class" ? "Sinf uchun" : "", levelLabel(s.level), languageLabel(s.language), formatTutorDate(s.updatedAt)]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
           {showProgress && (
             <span className="tutor-session__progress">
@@ -77,11 +73,31 @@ function SessionRow({ s, onOpen, onDelete }) {
           {s.status === "failed" && s.error && <span className="tutor-session__error">{s.error}</span>}
         </span>
         <span className="tutor-session__side">
-          {s.status === "completed" && s.overallScore != null ? (
-            <span className={`tutor-session__score tutor-session__score--${scoreTone(s.overallScore)}`}>
-              {s.overallScore}
-              <small>/100</small>
+          {s.status === "completed" && s.audience === "class" ? (
+            <span className="tutor-session__class-grades" title="Talabalarning baholari">
+              {s.classGrades?.length ? (
+                s.classGrades.map((g, i) => (
+                  <strong key={i} className={`tutor-session__mini-grade tutor-session__mini-grade--${g ?? "none"}`}>
+                    {g ?? "—"}
+                  </strong>
+                ))
+              ) : (
+                <span>Baholanmadi</span>
+              )}
             </span>
+          ) : s.status === "completed" ? (
+            s.grade != null ? (
+              <span className={`tutor-session__grade tutor-session__grade--${s.grade}`} title={GRADE_LABELS[s.grade]}>
+                Baho <strong>{s.grade}</strong>
+              </span>
+            ) : (
+              <span
+                className="tutor-session__grade tutor-session__grade--none"
+                title="Baho qo‘yilmadi: savol-javobda kamida 3 ta savolga javob berish kerak"
+              >
+                Baho <strong>—</strong>
+              </span>
+            )
           ) : (
             <span className={`tutor-badge tutor-badge--${s.status}`}>{STATUS_LABELS[s.status] || s.status}</span>
           )}
@@ -103,6 +119,45 @@ function SessionRow({ s, onOpen, onDelete }) {
   );
 }
 
+function sessionProgress(s) {
+  return lessonProgress({
+    sectionCount: s.sectionCount,
+    completedSections: s.completedSections,
+    answeredCount: s.answeredCount,
+    questionCount: s.questionCount,
+    status: s.status,
+  });
+}
+
+/** Tugallanmagan dars — sahifa tepasida, bir bosishda davom ettirish. */
+function ResumeCard({ s, onOpen }) {
+  const started = s.status === "in_progress";
+  const progress = sessionProgress(s);
+  return (
+    <section className="tutor-resume" aria-label="Tugallanmagan dars">
+      <span className="tutor-resume__icon" aria-hidden="true">
+        {started ? <TbMicrophone2 /> : <TbPlayerPlay />}
+      </span>
+      <div className="tutor-resume__info">
+        <span className="tutor-resume__label">{started ? "Tugallanmagan dars" : "Dars tayyor"}</span>
+        <span className="tutor-resume__title">{s.title}</span>
+        {s.sectionCount > 0 && (
+          <span className="tutor-session__progress">
+            <span className="tutor-session__bar" aria-hidden="true">
+              <span style={{ width: `${progress}%` }} />
+            </span>
+            <span className="tutor-session__pct">{progress}%</span>
+          </span>
+        )}
+      </div>
+      <button type="button" className="ui-btn ui-btn--primary tutor-resume__btn" onClick={() => onOpen(s)}>
+        <TbPlayerPlay aria-hidden="true" />
+        {started ? "Davom ettirish" : "Darsni boshlash"}
+      </button>
+    </section>
+  );
+}
+
 /** /oyinlar/ai-tutor — yangi dars yaratish va o'quvchining darslar tarixi. */
 export default function AiTutorHub() {
   const navigate = useNavigate();
@@ -118,6 +173,9 @@ export default function AiTutorHub() {
       query.state.data?.sessions?.some((s) => s.status === "analyzing") ? 5000 : false,
   });
   const sessions = sessionsQuery.data?.sessions || [];
+  // Eng so'nggi tugallanmagan dars (davom etayotgani ustun) — bir bosishda davom ettirish uchun
+  const resumable =
+    sessions.find((s) => s.status === "in_progress") || sessions.find((s) => s.status === "ready") || null;
 
   const openSession = (s) => navigate(`/oyinlar/ai-tutor/${s._id}`);
 
@@ -172,6 +230,8 @@ export default function AiTutorHub() {
           <TutorAvatar activity="idle" label="Hatify AI ustoz" />
         </div>
       </header>
+
+      {resumable && <ResumeCard s={resumable} onOpen={openSession} />}
 
       <section className="tutor-panel" aria-labelledby="tutor-new-title">
         <div className="tutor-panel__head">

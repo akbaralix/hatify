@@ -437,6 +437,98 @@
   opacity: 0.75;
 }
 
+/* Sinf rejimi: navbatdagi talabaga taklif */
+.live-exam__question--invite {
+  background: linear-gradient(135deg, #0f9f6e 0%, #047857 100%);
+  box-shadow: 0 16px 32px rgba(4, 120, 87, 0.28);
+}
+
+.live-student {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(var(--primary-rgb), 0.3);
+  background: rgba(var(--primary-rgb), 0.06);
+  animation: ui-fade-up 0.35s var(--ease-out) both;
+}
+
+.live-student__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.live-student__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.live-student__text small {
+  color: var(--text-muted);
+  font-size: var(--font-xs);
+}
+
+.live-student__text strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--font-lg, 1.1rem);
+  font-weight: 700;
+}
+
+.live-student__count {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+
+.live-students {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.live-students li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  font-size: var(--font-xs);
+  font-weight: 600;
+}
+
+.live-students li small {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.live-students li.is-done {
+  background: var(--color-success-bg);
+  color: var(--color-success);
+}
+
 .live-exam__eyebrow {
   display: inline-flex;
   align-items: center;

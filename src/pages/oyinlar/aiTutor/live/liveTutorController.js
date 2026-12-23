@@ -104,6 +104,12 @@ export class LiveTutorController {
     this.sections = session.lesson?.sections || [];
     this.questions = session.lesson?.examQuestions || [];
     this.examTarget = Math.min(session.examTarget || 5, this.questions.length || 0);
+    // Sinf rejimi: talabalar navbat bilan javob beradi, har biriga classPlan.perStudent ta savol
+    this.isClass = session.audience === "class";
+    this.classPlan = {
+      students: Math.max(1, Number(session.classPlan?.students) || 4),
+      perStudent: Math.max(1, Number(session.classPlan?.perStudent) || 1),
+    };
     this.onCompleted = onCompleted;
     this.listeners = new Set();
 
@@ -128,6 +134,7 @@ export class LiveTutorController {
       sectionIndex: clampInt(progress.sectionIndex ?? 0, 0, Math.max(0, this.sections.length - 1)),
       completedSections: Array.isArray(progress.completedSections) ? progress.completedSections : [],
       currentQuestionId: progress.currentQuestionId || "",
+      currentStudent: progress.currentStudent || "",
       evaluations,
       lastEvaluation: null,
       mood: "neutral",
@@ -1046,11 +1053,17 @@ export class LiveTutorController {
           if (!ended.ok) return examNotStarted(ended);
           if (!this.studentSpokeRecently()) return studentQuestionsFirst();
         }
+        if (this.isClass) {
+          const refusal = this.classQuestionRefusal(q);
+          if (refusal) return refusal;
+        }
         this.set({ phase: "exam", currentQuestionId: q.id });
         this.progressDirty = true;
         if (this.moodPriority() < 1) this.setMood("curious", 9000, 0);
-        return { ok: true };
+        return this.isClass ? { ok: true, student: this.snap.currentStudent } : { ok: true };
       }
+      case "register_student":
+        return this.registerStudent(args);
       case "finish_exam_question":
         return this.finishQuestion(args);
       case "end_lesson":
@@ -1085,6 +1098,7 @@ export class LiveTutorController {
         liveSummary: String(args.student_answer_summary || "").slice(0, 1000),
         liveVerdict: String(args.verdict || ""),
         mode,
+        ...(this.isClass ? { studentName: this.snap.currentStudent } : {}),
       },
       { timeoutMs: 60000 },
     ).then((res) => res.evaluation);
@@ -1118,8 +1132,111 @@ export class LiveTutorController {
     return Date.now() - this.lastStudentAt < STUDENT_REPLY_WINDOW_MS;
   }
 
+  // ---- sinf rejimi ---------------------------------------------------------
+
+  /** Talabalar (baholangan javoblar bo'yicha): kalit → { name, ids }. extra — hozir tugagan savol. */
+  classStudents(extra = null) {
+    const map = new Map();
+    const add = (name, id) => {
+      const key = studentKey(name);
+      if (!key) return;
+      const entry = map.get(key) || { name: cleanName(name), ids: new Set() };
+      entry.ids.add(id);
+      map.set(key, entry);
+    };
+    for (const e of this.snap.evaluations) add(e.studentName, e.questionId);
+    if (extra) add(extra.name, extra.questionId);
+    return map;
+  }
+
+  unaskedQuestionIds(extraId = "") {
+    const used = new Set(this.snap.evaluations.map((e) => e.questionId));
+    if (extraId) used.add(extraId);
+    return this.questions.filter((q) => !used.has(q.id)).map((q) => q.id);
+  }
+
+  registerStudent(args) {
+    if (!this.isClass) return { ok: false, error: "This is a one-to-one lesson; there are no students to register." };
+    const name = cleanName(args.name);
+    if (!name) return { ok: false, error: "Ask the student to say their name clearly, then call register_student again." };
+    if (this.inLecture()) {
+      const ended = this.endLecture("completed");
+      if (!ended.ok) return examNotStarted(ended);
+    }
+    const { students: maxStudents, perStudent } = this.classPlan;
+    const students = this.classStudents();
+    const existing = students.get(studentKey(name));
+    if (!existing && students.size >= maxStudents) {
+      return {
+        ok: false,
+        error: `All ${maxStudents} students have already answered. Summarise the results for the whole class, thank everyone, say goodbye and call end_lesson.`,
+      };
+    }
+    if (existing && existing.ids.size >= perStudent) {
+      return {
+        ok: false,
+        error: `${existing.name} has already answered all ${perStudent} of their questions. Thank them and invite a different student to the microphone.`,
+      };
+    }
+    const shown = existing?.name || name;
+    this.set({ phase: "exam", currentStudent: shown, currentQuestionId: "" });
+    this.progressDirty = true;
+    const number = existing ? [...students.keys()].indexOf(studentKey(name)) + 1 : students.size + 1;
+    return {
+      ok: true,
+      student_name: shown,
+      student_number: number,
+      students_total: maxStudents,
+      questions_for_this_student: perStudent,
+      already_answered_by_this_student: existing?.ids.size || 0,
+      next: `Greet ${shown} by name, then call ask_exam_question(question_id) before their first question. Not asked yet: ${this.unaskedQuestionIds().join(", ")}.`,
+    };
+  }
+
+  /** Sinfda savol faqat qayd qilingan talabaga va faqat bir marta beriladi. */
+  classQuestionRefusal(q) {
+    const name = this.snap.currentStudent;
+    if (!name) {
+      return {
+        ok: false,
+        error: "No student is registered yet: invite a volunteer to the microphone, ask their name and call register_student(name) first. Then ask the question.",
+      };
+    }
+    const taken = this.snap.evaluations.find((e) => e.questionId === q.id);
+    if (taken && studentKey(taken.studentName) !== studentKey(name)) {
+      return {
+        ok: false,
+        error: `This question was already answered by another student; choose a new one. Not asked yet: ${this.unaskedQuestionIds().join(", ")}.`,
+      };
+    }
+    const mine = this.classStudents().get(studentKey(name));
+    if (!taken && mine && mine.ids.size >= this.classPlan.perStudent) {
+      return {
+        ok: false,
+        error: `${name} has already answered all ${this.classPlan.perStudent} of their questions. Thank them and invite the next volunteer (call register_student when they say their name).`,
+      };
+    }
+    return null;
+  }
+
+  classNextStep(finishedId) {
+    const name = this.snap.currentStudent;
+    const students = this.classStudents(name ? { name, questionId: finishedId } : null);
+    const count = students.get(studentKey(name))?.ids.size || 0;
+    const left = this.unaskedQuestionIds(finishedId);
+    const { students: maxStudents, perStudent } = this.classPlan;
+    if (count < perStudent && left.length) {
+      return `After the feedback, ask ${name} their next question (${count + 1} of ${perStudent}): call ask_exam_question(question_id) first. Not asked yet: ${left.join(", ")}.`;
+    }
+    if (students.size >= maxStudents || left.length < perStudent) {
+      return `That was ${name}'s last question and the last student. After the feedback, thank ${name}, summarise for the whole class what went well and what to review, thank everyone and the teacher, say goodbye and then call end_lesson. Do not say anyone's grade aloud.`;
+    }
+    return `That was ${name}'s last question (${students.size} of ${maxStudents} students done). After the feedback, thank ${name} by name, ask the class to applaud, then invite the next volunteer to the microphone and call register_student when they say their name. Do not say the grade aloud.`;
+  }
+
   /** finish_exam_question javobiga keyingi qadam: ustoz navbatdagi savolni ekranga chiqarishni unutmasin. */
   examNextStep(finishedId) {
+    if (this.isClass) return this.classNextStep(finishedId);
     const answered = new Set(this.snap.evaluations.map((e) => e.questionId));
     answered.add(finishedId);
     if (answered.size >= this.examTarget) {
@@ -1182,10 +1299,18 @@ export class LiveTutorController {
   // ---- saqlash ------------------------------------------------------------
 
   progressPayload() {
-    const { phase, sectionIndex, completedSections, currentQuestionId } = this.snap;
+    const { phase, sectionIndex, completedSections, currentQuestionId, currentStudent } = this.snap;
     const lectureSeconds = Math.round(this.getLectureSeconds());
     this.savedLectureSeconds = lectureSeconds;
-    return { phase, sectionIndex, completedSections, currentQuestionId, lectureSeconds, resumeHandle: this.resumeHandle };
+    return {
+      phase,
+      sectionIndex,
+      completedSections,
+      currentQuestionId,
+      ...(this.isClass ? { currentStudent } : {}),
+      lectureSeconds,
+      resumeHandle: this.resumeHandle,
+    };
   }
 
   flushMessages({ keepalive = false } = {}) {
@@ -1213,6 +1338,17 @@ export class LiveTutorController {
 }
 
 /** Ma'ruza paytida imtihon boshlanmoqchi bo'ldi, lekin rad etildi: savol ro'yxatga olinmaganini aniq aytamiz. */
+/** Talaba ismi: ortiqcha belgilarsiz, 60 belgigacha (server ham xuddi shunday tozalaydi). */
+function cleanName(value) {
+  return String(value ?? "")
+    .replace(/[\u0000-\u001f<>[\]{}]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60);
+}
+
+const studentKey = (name) => cleanName(name).toLocaleLowerCase("uz");
+
 function studentQuestionsFirst() {
   return {
     ok: false,

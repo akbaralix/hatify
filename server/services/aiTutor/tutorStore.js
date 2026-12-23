@@ -5,6 +5,7 @@ import AiTutorSession from "../../db/AiTutor/AiTutorSession.js";
 import AiTutorMaterial from "../../db/AiTutor/AiTutorMaterial.js";
 import AiTutorMessage from "../../db/AiTutor/AiTutorMessage.js";
 import { isValidObjectId } from "../../utils/validators.js";
+import { gradeOfReport } from "./grading.js";
 
 /**
  * AI Tutor ma'lumotlar ombori. Barcha so'rovlar egasi (owner) bo'yicha cheklanadi —
@@ -201,6 +202,16 @@ export async function getUserStorageBytes(ownerId) {
 
 // ================================= Sessiyalar =================================
 
+/** Ro'yxatdagi baho: to'liq hisobotdan (xotira rejimi) yoki ro'yxat so'rovidagi maydonlardan. */
+function listGrade(s) {
+  const report = s.report || {
+    grade: s.reportGrade,
+    questions: Array.isArray(s.reportQuestionScores) ? s.reportQuestionScores.map((score) => ({ score })) : undefined,
+    questionCount: s.reportQuestionCount,
+  };
+  return gradeOfReport(report)?.grade ?? null;
+}
+
 function summarizeSession(s) {
   const lesson = s.lesson || null;
   return {
@@ -208,6 +219,7 @@ function summarizeSession(s) {
     title: s.title,
     level: s.level,
     language: s.language,
+    audience: s.audience || "individual",
     status: s.status,
     stage: s.stage || "",
     error: s.error || "",
@@ -219,13 +231,16 @@ function summarizeSession(s) {
     sectionIndex: s.progress?.sectionIndex || 0,
     completedSections: s.progress?.completedSections?.length ?? s.completedSectionCount ?? 0,
     overallScore: s.overallScore ?? s.report?.overallScore ?? null,
+    grade: s.audience === "class" ? null : listGrade(s),
+    // Sinf rejimi: har bir talabaning bahosi (null — baho qo'yilmagan)
+    classGrades: s.audience === "class" ? (s.report?.students || s.classStudents || []).map((st) => st?.grade?.grade ?? null) : [],
     createdAt: s.createdAt,
     updatedAt: s.updatedAt,
     completedAt: s.completedAt || null,
   };
 }
 
-export async function createSession(ownerId, { title, level, language }) {
+export async function createSession(ownerId, { title, level, language, audience = "individual" }) {
   if (!isDbConnected()) {
     const now = new Date();
     const session = {
@@ -234,6 +249,7 @@ export async function createSession(ownerId, { title, level, language }) {
       title,
       level,
       language,
+      audience,
       status: "draft",
       stage: "",
       error: "",
@@ -246,6 +262,7 @@ export async function createSession(ownerId, { title, level, language }) {
         sectionIndex: 0,
         completedSections: [],
         currentQuestionId: "",
+        currentStudent: "",
         lectureSeconds: 0,
         resumeHandle: "",
         resumeHandleAt: null,
@@ -262,7 +279,7 @@ export async function createSession(ownerId, { title, level, language }) {
     mem.sessions.set(session._id, session);
     return clone(session);
   }
-  const doc = await AiTutorSession.create({ owner: ownerId, title, level, language });
+  const doc = await AiTutorSession.create({ owner: ownerId, title, level, language, audience });
   return doc.toObject();
 }
 
@@ -292,6 +309,7 @@ export async function listSessions(ownerId) {
         title: 1,
         level: 1,
         language: 1,
+        audience: 1,
         status: 1,
         stage: 1,
         error: 1,
@@ -305,6 +323,10 @@ export async function listSessions(ownerId) {
         answeredCount: { $size: { $ifNull: ["$evaluations", []] } },
         completedSectionCount: { $size: { $ifNull: ["$progress.completedSections", []] } },
         overallScore: "$report.overallScore",
+        reportGrade: "$report.grade",
+        classStudents: "$report.students",
+        reportQuestionScores: "$report.questions.score",
+        reportQuestionCount: "$report.questionCount",
       },
     },
   ]);

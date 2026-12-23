@@ -9,6 +9,8 @@ import {
 } from "../../utils/geminiHelpers.js";
 import { LANGUAGE_INFO, UZBEK_STYLE_GUIDE } from "./lessonAnalysis.js";
 import { EXAM_QUESTION_TARGET } from "./livePrompt.js";
+import { computeGrade } from "./grading.js";
+import { classExamPlan, isClassSession, studentKey } from "./classroom.js";
 
 /**
  * Og'zaki imtihon javoblarini baholash va yakuniy hisobot.
@@ -190,6 +192,7 @@ How to evaluate:
 - Evaluate MEANING and understanding, not keyword overlap. Accept correct ideas expressed in other words, other languages or with everyday vocabulary.
 - Do not reward keywords used without understanding: a jumble or list of terms that does not state relationships, causes or a process shows little understanding, so understanding, completeness and clarity must be low (0-3) and factual can be at most 4.
 - A wrong guess is still an attempt: score it low, explain kindly what is correct.
+- Calibrate every criterion the same way for every student: 10 = fully correct and complete for this level; 7-8 = correct with small gaps; 5-6 = about half right; 3-4 = mostly wrong or very thin; 1-2 = only a trace of a correct idea; 0 = nothing correct. Do not inflate scores to be kind (kindness belongs in the feedback text) and do not punish nervous or informal wording.
 - Score each criterion 0-10: factual (correctness, no false claims), understanding (grasps the why/how), completeness (covers the key points), examples (quality and relevance of examples; null if not required and none given), clarity (clear and logical; do not penalise speech-recognition artefacts or accent).
 - If the student asked for a hint or the teacher helped, still evaluate what the student finally showed.
 - Base every judgement only on the reference answer and the material; do not invent requirements.
@@ -270,6 +273,30 @@ function conceptMastery(lesson, evaluations) {
     .filter((c) => c.answered > 0);
 }
 
+/**
+ * Sinf rejimi: har bir talabaning natijasi. Baho o'sha talabaga berilgan savollar soni bo'yicha
+ * (rejadagi perStudent) — javobsiz qolgani 0 ball; yetarli javob bo'lmasa baho qo'yilmaydi.
+ */
+function studentResults(answered, perStudent) {
+  const byStudent = new Map();
+  for (const e of answered) {
+    const name = String(e.studentName || "").trim() || "Ismi aytilmagan talaba";
+    const key = studentKey(name);
+    const entry = byStudent.get(key) || { name, evaluations: [] };
+    entry.evaluations.push(e);
+    byStudent.set(key, entry);
+  }
+  return [...byStudent.values()].map(({ name, evaluations }) => ({
+    name,
+    answered: evaluations.length,
+    questionIds: evaluations.map((e) => e.questionId),
+    grade: computeGrade(
+      evaluations.map((e) => e.score),
+      perStudent,
+    ),
+  }));
+}
+
 /** Hisobotning raqamli qismi — faqat haqiqiy baholardan hisoblanadi. */
 export function computeReportStats(session) {
   const lesson = session.lesson;
@@ -290,10 +317,23 @@ export function computeReportStats(session) {
     criteria[key] = values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) : null;
   }
   const progress = session.progress || {};
+  const isClass = isClassSession(session);
+  const plan = classExamPlan(lesson.examQuestions.length);
+  const questionCount = isClass ? plan.total : Math.min(lesson.examQuestions.length, EXAM_QUESTION_TARGET);
   return {
+    audience: isClass ? "class" : "individual",
     overallScore,
+    // 5 ballik baho: javobsiz savollar 0 ball, kamida 3 ta javob kerak (grading.js).
+    // Sinfda umumiy baho yo'q — har bir talaba alohida baholanadi.
+    grade: isClass
+      ? null
+      : computeGrade(
+          answered.map((e) => e.score),
+          questionCount,
+        ),
+    ...(isClass ? { classPlan: plan, students: studentResults(answered, plan.perStudent) } : {}),
     answeredCount: answered.length,
-    questionCount: Math.min(lesson.examQuestions.length, EXAM_QUESTION_TARGET),
+    questionCount,
     counts,
     criteria,
     mastery: conceptMastery(lesson, answered),
@@ -303,6 +343,7 @@ export function computeReportStats(session) {
     questions: answered.map((e) => ({
       questionId: e.questionId,
       question: e.question || questionById.get(e.questionId)?.question || "",
+      studentName: e.studentName || "",
       score: e.score,
       verdict: e.verdict,
     })),
@@ -339,28 +380,38 @@ export async function buildReport({ session }) {
   };
 
   const ai = createGeminiClient();
+  const isClass = stats.audience === "class";
   let narrative = null;
   if (ai) {
     const evalText = evaluations.length
       ? evaluations
           .map(
             (e) =>
-              `- ${e.question} → ${e.score}/100 (${e.verdict}). Correct: ${e.correctPoints.join("; ") || "—"}. Missing: ${e.missingPoints.join("; ") || "—"}.`,
+              `- ${isClass ? `[${e.studentName || "?"}] ` : ""}${e.question} → ${e.score}/100 (${e.verdict}). Correct: ${e.correctPoints.join("; ") || "—"}. Missing: ${e.missingPoints.join("; ") || "—"}.`,
           )
           .join("\n")
       : "(the student did not take the oral exam)";
     const masteryText = stats.mastery.map((c) => `${c.name}: ${c.score}/100`).join("; ") || "—";
-    const prompt = `Write the final report of a personal voice lesson for the student.
+    const prompt = `Write the final report of a ${isClass ? "voice lesson given to a whole class" : "personal voice lesson for the student"}.
 
 Lesson: "${session.title}" (level: ${session.level}). Summary: ${lesson.summary}
 Sections completed: ${stats.sectionsCompleted} of ${stats.sectionCount}: ${lesson.sections.map((s) => s.title).join("; ")}
 Lecture listened to: about ${Math.round(stats.lectureSeconds / 60)} minutes
 Key concepts: ${lesson.concepts.map((c) => c.name).join("; ")}
-Oral exam results (overall ${stats.overallScore ?? "—"}/100):
+Oral exam results (average of answered questions ${stats.overallScore ?? "—"}/100; answered ${stats.answeredCount} of ${stats.questionCount}):
 ${evalText}
 Concept mastery: ${masteryText}
+${
+  isClass
+    ? `This was a CLASS lesson: the teacher ran it for the whole class, and ${stats.students.length} students answered at the microphone. Grades (5-point school scale, computed by the app and fixed; ${stats.classPlan.perStudent} question(s) per student, unanswered = 0): ${
+        stats.students.map((st) => `${st.name}: ${st.grade.grade ?? "no grade (too few answers)"}`).join("; ") || "nobody answered"
+      }. Write the report for the TEACHER about the class ("talabalar", "sinf"), not to one student: the summary describes how the class did and may mention students by name with their grade; recommendations are for the teacher's next lessons with this class.`
+    : stats.grade.grade
+    ? `Final grade on the 5-point school scale: ${stats.grade.grade} (${stats.grade.score}/100 over all ${stats.grade.total} exam questions; unanswered questions count as 0). The grade is fixed: mention it once in the summary, honestly and consistently, and never suggest a different grade.`
+    : `No grade was given: at least ${stats.grade.required} exam questions must be answered for a fair grade. Say so kindly and encourage the student to retake the lesson's exam.`
+}
 
-Rules: base everything ONLY on these results; do not invent results. If the exam was not taken, say so and recommend taking it. Be specific, warm and encouraging; address the student directly ("siz"). Recommendations must be practical (what to review, how to practise).
+Rules: base everything ONLY on these results; do not invent results. If the exam was not taken, say so and recommend taking it. Be specific, warm and encouraging; ${isClass ? "address the teacher politely (\"siz\") and speak about the class" : "address the student directly (\"siz\")"}. Recommendations must be practical (what to review, how to practise). Every list holds only real items: if there were no important mistakes (or nothing to improve), return an EMPTY list instead of a sentence like "no mistakes".
 ${languageNote(session.language)}`;
     try {
       const response = await generateContentWithRetry(ai, {
