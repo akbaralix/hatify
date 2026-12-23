@@ -22,8 +22,11 @@ import {
 import {
   clearSessionTimers,
   endGameByHost,
+  isUserInSession,
   linkNextGameSession,
 } from "../socket/gameSocket.js";
+import { resolveUserIdFromToken } from "../middleware/authMiddleware.js";
+import { extractRequestToken } from "../utils/tokenExtractor.js";
 import { discardLiveSession, peekLiveSession } from "../socket/liveSessionStore.js";
 import { escapeRegex, isValidObjectId } from "../utils/validators.js";
 import {
@@ -672,8 +675,10 @@ export async function getActiveHostSession(req, res) {
 }
 
 /** PIN orqali qo'shilishdan oldin o'yinchiga ko'rsatiladigan sessiya ma'lumoti. */
-function toJoinInfo(session, quiz, questionsCount) {
+function toJoinInfo(session, quiz, questionsCount, userId = null) {
   return {
+    // Shu akkaunt bu o'yinda allaqachon o'yinchi — mijoz ism so'ramay joyiga qaytaradi
+    alreadyJoined: isUserInSession(session, session._id, userId),
     sessionId: session._id,
     status: session.status,
     isLocked: Boolean(session.isLocked),
@@ -723,13 +728,19 @@ export async function joinByPin(req, res) {
       return res.status(404).json({ error: PIN_NOT_FOUND });
     }
 
+    // Ixtiyoriy: tizimga kirgan bo'lsa, akkaunt shu o'yinda bormi — tekshiriladi
+    const token = extractRequestToken(req);
+    const viewerId = token
+      ? await resolveUserIdFromToken(token).catch(() => null)
+      : null;
+
     if (isDbConnected()) {
       const session = await GameSession.findOne({
         pin: cleanPin,
         status: { $ne: "ended" },
       })
         .select(
-          "quiz quizSnapshot.title quizSnapshot.questions._id status isLocked reactionsEnabled players._id",
+          "quiz quizSnapshot.title quizSnapshot.questions._id status isLocked reactionsEnabled players._id players.userId",
         )
         .populate("quiz", "title questionCount questions._id")
         .lean();
@@ -761,6 +772,7 @@ export async function joinByPin(req, res) {
             session.quiz?.questionCount ||
             session.quiz?.questions?.length ||
             0,
+          viewerId,
         ),
       );
     }
@@ -771,7 +783,7 @@ export async function joinByPin(req, res) {
     }
     const memQuiz = memSession.quizSnapshot || findMemoryQuizById(memSession.quiz);
     return res.json(
-      toJoinInfo(memSession, memQuiz, memQuiz?.questions?.length || 0),
+      toJoinInfo(memSession, memQuiz, memQuiz?.questions?.length || 0, viewerId),
     );
   } catch (err) {
     console.error("joinByPin error:", err);

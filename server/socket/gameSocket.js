@@ -138,6 +138,40 @@ function takeDepartedPlayer(sessionId, playerId, playerToken) {
   return saved;
 }
 
+/** Lobbida uzilib ro'yxatdan olingan, shu akkauntga tegishli o'yinchini qaytaradi. */
+function takeDepartedPlayerByUser(sessionId, userId) {
+  if (!userId) return null;
+  const key = String(sessionId);
+  const byPlayer = departedLobbyPlayers.get(key);
+  if (!byPlayer) return null;
+  for (const [pid, saved] of byPlayer) {
+    if (saved.userId && String(saved.userId) === String(userId)) {
+      byPlayer.delete(pid);
+      if (byPlayer.size === 0) departedLobbyPlayers.delete(key);
+      return saved;
+    }
+  }
+  return null;
+}
+
+/**
+ * Akkaunt shu o'yinda allaqachon o'yinchi bo'lsa (ro'yxatda yoki lobbidan vaqtincha olingan) —
+ * true. PIN tekshiruvida "ism so'ramay, joyiga qaytarish" uchun ishlatiladi.
+ */
+export function isUserInSession(session, sessionId, userId) {
+  if (!userId) return false;
+  const uid = String(userId);
+  if ((session?.players || []).some((p) => p.userId && String(p.userId) === uid)) {
+    return true;
+  }
+  const byPlayer = departedLobbyPlayers.get(String(sessionId));
+  if (!byPlayer) return false;
+  for (const saved of byPlayer.values()) {
+    if (saved.userId && String(saved.userId) === uid) return true;
+  }
+  return false;
+}
+
 function clearReactionQueue(sessionId) {
   const key = String(sessionId || "");
   if (!key) return;
@@ -858,9 +892,10 @@ export function initSocketIO(io) {
             }
 
             // Mavjud o'yinchini aniqlash:
-            // Faqat aynan shu sessiyaga tegishli playerId + maxfiy playerToken juftligi orqali!
-            // Bir xil ism yoki bir xil akkaunt bilan boshqa qurilma/tabdan kirganda ham
-            // ular alohida o'yinchi bo'lib qo'shiladi.
+            // 1) shu sessiyaga tegishli playerId + maxfiy playerToken juftligi;
+            // 2) tizimga kirgan akkaunt — boshqa qurilma/tabdan kirsa ham o'sha o'yinchiga
+            //    (ball va javoblari bilan) qaytadi, yangi o'yinchi yaratilmaydi.
+            // Mehmonlar (akkauntsiz) faqat token orqali taniladi: bir xil ism — alohida o'yinchi.
             let player = null;
             let isNewPlayer = false;
             if (playerId && playerToken) {
@@ -900,6 +935,25 @@ export function initSocketIO(io) {
               socket.playerId
             ) {
               player = findPlayer(session.players, socket.playerId) || null;
+            }
+
+            // Shu akkaunt bu o'yinda allaqachon bor — boshqa qurilmadan kelgan bo'lsa ham o'sha o'yinchi
+            if (!player && effectiveUserId) {
+              player =
+                (session.players || []).find(
+                  (p) => p.userId && String(p.userId) === effectiveUserId,
+                ) || null;
+              if (!player && session.status !== "ended") {
+                const departed = takeDepartedPlayerByUser(sessionId, effectiveUserId);
+                if (departed) {
+                  session.players.push({
+                    ...departed,
+                    socketId: socket.id,
+                    connected: true,
+                  });
+                  player = session.players[session.players.length - 1];
+                }
+              }
             }
 
             // Oldingi o'yindan "keyingi o'yin" orqali o'tayotgan o'yinchi (eski token bilan isbotlanadi)
@@ -975,6 +1029,26 @@ export function initSocketIO(io) {
             if (bucket?.disconnectTimers.has(pidStr)) {
               clearTimeout(bucket.disconnectTimers.get(pidStr));
               bucket.disconnectTimers.delete(pidStr);
+            }
+
+            // O'yinchi boshqa qurilma/tabga ko'chdi — eskisi endi bu o'yinchi nomidan javob bermaydi
+            const previousSocketId = player.socketId;
+            if (previousSocketId && previousSocketId !== socket.id) {
+              const oldSocket = io.sockets.sockets.get(previousSocketId);
+              if (
+                oldSocket &&
+                oldSocket.role === "player" &&
+                oldSocket.sessionId === String(sessionId) &&
+                oldSocket.playerId === pidStr
+              ) {
+                oldSocket.leave(sessionRoom(sessionId));
+                oldSocket.role = null;
+                oldSocket.playerId = null;
+                oldSocket.sessionId = null;
+                oldSocket.emit("player:moved", {
+                  msg: "Siz bu o'yinga boshqa qurilmadan kirdingiz.",
+                });
+              }
             }
 
             player.socketId = socket.id;

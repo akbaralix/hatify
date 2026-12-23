@@ -385,7 +385,8 @@
   transition: color var(--transition-fast);
 }
 
-/* PIN yuklanayotganda: nuqtalar tepadan pastga bir tekis, silliq oqadi */
+/* PIN yuklanayotganda: nuqtalar birin-ketin tepadan tushib, joyiga qo'nadi,
+   biroz turadi, so'ng yo'qolib, sikl qaytadan boshlanadi */
 .pin-loading-dots {
   display: inline-flex;
   align-items: center;
@@ -395,30 +396,40 @@
 
 .pin-loading-dots > span {
   display: inline-block;
-  animation: pin-dot-fall 1.6s linear infinite;
-  animation-delay: calc(var(--dot-i) * 0.16s - 1.6s);
+  animation: pin-dot-drop 2.4s infinite both;
+  animation-delay: calc(var(--dot-i) * 0.12s);
   will-change: transform, opacity;
 }
 
-@keyframes pin-dot-fall {
+@keyframes pin-dot-drop {
   0% {
-    transform: translateY(-0.45em);
+    transform: translateY(-0.9em);
     opacity: 0;
+    animation-timing-function: cubic-bezier(
+      0.55,
+      0,
+      1,
+      0.45
+    ); /* tortishish: tezlashib tushadi */
   }
-  25%,
-  75% {
+  14% {
+    transform: translateY(0);
+    opacity: 1;
+    animation-timing-function: ease-out;
+  }
+  19% {
+    transform: translateY(-0.12em); /* yerga tegib, ozgina sakraydi */
+    animation-timing-function: ease-in;
+  }
+  24%,
+  72% {
+    transform: translateY(0);
     opacity: 1;
   }
+  86%,
   100% {
-    transform: translateY(0.45em);
+    transform: translateY(0);
     opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pin-loading-dots > span {
-    animation: none;
-    opacity: 0.6;
   }
 }
 
@@ -2687,10 +2698,6 @@
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  padding: 28px 20px 32px;
-  border-radius: var(--host-card-radius);
-  border: 1.5px dashed rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.05);
   color: var(--stage-text-soft);
   font-size: 15px;
   line-height: 1.5;

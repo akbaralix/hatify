@@ -690,6 +690,23 @@ export default function LivePlayer() {
         }
       });
 
+      // Shu o'yinchi boshqa qurilma/tabdan kirdi — bu sahifa endi o'yinni boshqarmaydi
+      newSocket.on("player:moved", (data) => {
+        clearUnconfirmedAnswer();
+        clearQuestionTimer();
+        stopCountdown();
+        // Saqlangan ma'lumot o'chirilmaydi: shu brauzerning boshqa tabi uni hozirgina yozgan bo'lishi mumkin
+        sessionInfoRef.current.sessionId = "";
+        sessionInfoRef.current.playerId = null;
+        sessionInfoRef.current.playerToken = null;
+        newSocket.disconnect();
+        if (socketRef.current === newSocket) socketRef.current = null;
+        setSocket(null);
+        toast.info(data?.msg || "Siz bu o'yinga boshqa qurilmadan kirdingiz.");
+        setPlayerState("join");
+        setJoinStep("pin");
+      });
+
       newSocket.on("session:hide-texts-toggled", (data) => {
         setHideTexts(Boolean(data?.hideTextOnPlayers));
       });
@@ -937,12 +954,34 @@ export default function LivePlayer() {
       }
 
       applyPinLookup(res);
-      setJoinStep("name");
       setIsVerifyingPin(false);
+      // Shu akkaunt bu o'yinda allaqachon bor (masalan, boshqa qurilmada) — ism so'ralmaydi,
+      // o'yinchi to'xtagan joyidan davom etadi
+      if (res.alreadyJoined) {
+        rejoinAsAccount(cleanPin, res.sessionId);
+        return;
+      }
+      setJoinStep("name");
     } catch (err) {
       setErrorMsg(err.message || "Bunday kodli faol o'yin topilmadi!");
       setIsVerifyingPin(false);
     }
+  };
+
+  /** Akkaunt shu o'yinda allaqachon o'yinchi: server uni userId bo'yicha topib joyiga qaytaradi. */
+  const rejoinAsAccount = (cleanPin, targetSessionId) => {
+    const loggedUser = getLoggedInUser();
+    const accountName =
+      `${loggedUser?.firstName || ""}`.trim() || loggedUser?.name || name.trim();
+    setIsJoining(true);
+    connectToGame({
+      pinToUse: cleanPin,
+      sessionIdToUse: targetSessionId,
+      playerIdToUse: null,
+      playerTokenToUse: null,
+      nameToUse: accountName,
+      profilePicToUse: profilePic,
+    });
   };
 
   // Ism bosqichidan PIN bosqichiga qaytish (kod noto'g'ri bo'lsa yoki boshqa o'yinga kirish uchun)
@@ -1110,6 +1149,20 @@ export default function LivePlayer() {
           if (cancelled) return;
           if (res && res.sessionId) {
             applyPinLookup(res);
+            if (res.alreadyJoined) {
+              const loggedUser = getLoggedInUser();
+              setIsJoining(true);
+              connectToGame({
+                pinToUse: cleanPin,
+                sessionIdToUse: res.sessionId,
+                playerIdToUse: null,
+                playerTokenToUse: null,
+                nameToUse:
+                  `${loggedUser?.firstName || ""}`.trim() ||
+                  loggedUser?.name ||
+                  "",
+              });
+            }
           } else {
             setErrorMsg("Bunday kodli faol o'yin topilmadi!");
             setJoinStep("pin");

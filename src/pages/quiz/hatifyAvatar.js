@@ -265,9 +265,26 @@ const HERO_SHOES = [
   "#ffffff", "#ffd23f", "#3d6bff", "#ffd23f", "#6161ff",
 ];
 
+/** "#rrggbb" ranglarini aralashtirish: t=0 — a, t=1 — b. */
+function mix(a, b, t) {
+  const pa = [1, 3, 5].map((k) => parseInt(a.slice(k, k + 2), 16));
+  const pb = [1, 3, 5].map((k) => parseInt(b.slice(k, k + 2), 16));
+  return `#${pa
+    .map((v, k) => Math.round(v + (pb[k] - v) * t).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+const INK = "#1d1d2b";
+
 /** 0..15 indeksdagi qahramonning asosiy ko'rinishi. */
 function heroParts(i) {
-  return { shoe: HERO_SHOES[i], ...heroLook(i) };
+  const look = heroLook(i);
+  return {
+    shoe: HERO_SHOES[i],
+    // Hoshiya: tananing to'q tusi — kichik o'lchamda ham siluet aniq o'qiladi
+    outline: look.limbOutline ? look.shade : mix(look.shade, INK, 0.45),
+    ...look,
+  };
 }
 
 function heroLook(i) {
@@ -339,6 +356,16 @@ const heartShape = (fill) =>
 const starShape = (fill, stroke = "#e0a800", width = 5) =>
   `<path d="M0-44 13-14 46-12 20 9 29 42 0 23-29 42-20 9-46-12-13-14z" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`;
 
+/** Quloqchin: `cupY` — chashkalar tepasi, `out` — chashkalar shuncha tashqariga suriladi. */
+function headphones(cupY, out) {
+  const band = cupY + 36;
+  const l = 86 - out;
+  const r = 374 + out;
+  return `<path d="M${116 - out} ${band}C${116 - out} 146 180 ${100 - (214 - cupY) / 3} 256 ${100 - (214 - cupY) / 3}S${396 + out} 146 ${396 + out} ${band}" stroke="#2b2b33" stroke-width="22" fill="none" stroke-linecap="round"/>
+      <rect x="${l}" y="${cupY}" width="52" height="92" rx="22" fill="#6161ff" stroke="#3d3dad" stroke-width="6"/><rect x="${l + 14}" y="${cupY + 16}" width="20" height="60" rx="10" fill="#8a8aff"/>
+      <rect x="${r}" y="${cupY}" width="52" height="92" rx="22" fill="#6161ff" stroke="#3d3dad" stroke-width="6"/><rect x="${r + 18}" y="${cupY + 16}" width="20" height="60" rx="10" fill="#8a8aff"/>`;
+}
+
 /** Bosh kiyimlar (yumaloq tana koordinatasida, tepasi y=132). */
 const HEAD_ITEMS = {
   cap: {
@@ -395,9 +422,9 @@ const HEAD_ITEMS = {
   },
   headphones: {
     label: "Quloqchin",
-    svg: `<path d="M116 250C116 146 180 100 256 100S396 146 396 250" stroke="#2b2b33" stroke-width="22" fill="none" stroke-linecap="round"/>
-      <rect x="86" y="214" width="52" height="92" rx="22" fill="#6161ff"/><rect x="100" y="230" width="20" height="60" rx="10" fill="#8a8aff"/>
-      <rect x="374" y="214" width="52" height="92" rx="22" fill="#6161ff"/><rect x="392" y="230" width="20" height="60" rx="10" fill="#8a8aff"/>`,
+    svg: headphones(214, 0),
+    // Maskot ko'zlari katta va yon tomonda — quloqchin balandroq taqiladi, ko'zni yopmaydi
+    mascotSvg: headphones(138, 16),
   },
 };
 
@@ -758,22 +785,27 @@ function armCurve(t) {
  */
 function armSvg(parts, limbs) {
   const full = armCurve(1);
-  const outline = parts.limbOutline ? parts.shade : null;
+  const outline = parts.outline;
   const hand = limbs.glove || parts.color;
   const stroke = (d, color, width, cap = "round") =>
     `<path d="${d}" stroke="${color}" stroke-width="${width}" fill="none" stroke-linecap="${cap}"/>`;
   const band = (x, y, width, height, fill, extra = "") =>
     `<rect x="${(x - width / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${width}" height="${height}" rx="${height / 2}" fill="${fill}" ${extra}/>`;
-  let svg = "";
-  if (outline) {
-    svg += stroke(full.d, outline, ARM_WIDTH + 8);
-    svg += `<circle cx="0" cy="${ARM_LEN}" r="${HAND_R + 4}" fill="${outline}"/>`;
-  }
-  svg += stroke(full.d, parts.color, ARM_WIDTH);
   const { sleeve } = limbs;
+  const sleevePart = sleeve ? armCurve(sleeve.long ? 0.78 : 0.5) : null;
+  const sleeveWidth = sleeve ? ARM_WIDTH + (sleeve.puffy ? 14 : 6) : 0;
+  // Avval hoshiyalar (qo'l, yeng, kaft, bosh barmoq), keyin ustidan ranglar —
+  // shunda hoshiya faqat tashqi chetda qoladi
+  let svg = stroke(full.d, outline, ARM_WIDTH + 8);
+  if (sleeve) svg += stroke(sleevePart.d, outline, sleeveWidth + 8, "butt");
+  svg += `<circle cx="0" cy="${ARM_LEN}" r="${HAND_R + 4}" fill="${outline}"/>`;
+  svg += `<circle cx="${HAND_R - 6}" cy="${ARM_LEN - 10}" r="13" fill="${outline}"/>`;
+  svg += stroke(full.d, parts.color, ARM_WIDTH);
+  // Qo'lning ichki tomonida yengil soya — hajm beradi
+  svg += `<path d="${full.d}" transform="translate(5 0)" stroke="${INK}" stroke-width="8" fill="none" stroke-linecap="round" opacity=".1"/>`;
   if (sleeve) {
-    const part = armCurve(sleeve.long ? 0.78 : 0.5);
-    const width = ARM_WIDTH + (sleeve.puffy ? 14 : 6);
+    const part = sleevePart;
+    const width = sleeveWidth;
     svg += stroke(part.d, sleeve.color, width, "butt");
     if (sleeve.puffy) {
       // Qishki kurtka yengi: o'rtasida tikilgan chok
@@ -796,7 +828,9 @@ function shoeSvg(color, accent) {
   const white = color === "#ffffff";
   const sole = white ? "#dfe3f0" : "#ffffff";
   const lace = white ? "#c3c9dc" : "#ffffff";
-  return `<path d="M-37-12C-37-38-20-46 0-46S37-38 37-12Z" fill="${color}"/>
+  const edge = mix(white ? "#9aa1b8" : color, INK, 0.5);
+  return `<path d="M-37-12C-37-38-20-46 0-46S37-38 37-12ZM-39-15H39V-6A8 8 0 0 1 31 2H-31A8 8 0 0 1-39-6Z" fill="${edge}" stroke="${edge}" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M-37-12C-37-38-20-46 0-46S37-38 37-12Z" fill="${color}"/>
     ${white ? `<path d="M-30-20Q0-30 30-20" stroke="${accent}" stroke-width="7" fill="none" stroke-linecap="round"/>` : ""}
     <path d="M-13-36q13-7 26 0M-11-28q11-6 22 0" stroke="${lace}" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/>
     <ellipse cx="-18" cy="-32" rx="9" ry="5" fill="#ffffff" opacity=".35" transform="rotate(-24 -18 -32)"/>
@@ -812,7 +846,7 @@ function legSvg(parts, limbs, frame) {
   const top = frame.bottom - 40;
   const footY = GROUND_Y - 20;
   const { pants } = limbs;
-  const outline = parts.limbOutline ? `stroke="${parts.shade}" stroke-width="7"` : "";
+  const outline = `stroke="${parts.outline}" stroke-width="7"`;
   const legFill = pants?.color || (parts.limbOutline ? parts.color : parts.shade);
   const w = LEG_WIDTH;
   let svg = `<rect x="${-w / 2}" y="${top}" width="${w}" height="${footY - top}" rx="${w / 2}" fill="${legFill}" ${outline}/>`;
@@ -859,6 +893,37 @@ const FRAME_Y = 264;
 const FULL_VIEWBOX = "0 0 512 512";
 const HEAD_VIEWBOX = "56 24 400 400";
 
+/** "Hop" (sakrash) siklining kalit nuqtalari: tinch turish, o'tirish, sakrash, qo'nish. */
+const HOP_KEYS = "0;0.25;0.5;0.62;0.67;0.76;0.85;0.9;1";
+const IDLE_STYLES = ["bounce", "sway", "hop", "breathe"];
+
+/**
+ * Qahramonning harakat xarakteri va vaqtlari. Har bir harakat (asosiy sikl, ko'z yumish,
+ * atrofga qarash, qo'l harakati) o'z davomiyligida — ular bir-biriga karrali emas.
+ */
+function heroMotion(i) {
+  const fix = (n) => Number(n.toFixed(2));
+  const bob = fix(1.6 + (i % 5) * 0.15);
+  const blinkDur = fix(4.3 + (i % 5) * 0.55);
+  const glanceDur = fix(7.1 + (i % 6) * 0.9);
+  const actionDur = fix(5.3 + (i % 4) * 0.85);
+  const dir = i % 2 ? 1 : -1;
+  const a = -11 * dir;
+  const b = 9 * dir;
+  return {
+    style: IDLE_STYLES[i % IDLE_STYLES.length],
+    bob,
+    begin: fix(-((i * 0.37) % 2)),
+    blinkDur,
+    blinkBegin: fix(-((i * 1.7) % blinkDur)),
+    glanceDur,
+    glanceBegin: fix(-((i * 2.3) % glanceDur)),
+    glanceValues: `0 0;0 0;${a} -2;${a} -2;0 0;0 0;${b} 0;${b} 0;0 0;0 0`,
+    actionDur,
+    actionBegin: fix(-((i * 1.9) % actionDur)),
+  };
+}
+
 function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
   const i = hero - 1;
   const parts = heroParts(i);
@@ -871,7 +936,8 @@ function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
     const shadow = item.shadow
       ? `<ellipse cx="256" cy="${item.shadow.y}" rx="${item.shadow.rx}" ry="11" fill="#1d1d2b" opacity=".18"/>`
       : "";
-    return `<g transform="translate(256 ${fit.top}) scale(${fit.scale}) translate(-256 -132)">${shadow}${item.svg}</g>`;
+    const svg = parts.limbOutline && item.mascotSvg ? item.mascotSvg : item.svg;
+    return `<g transform="translate(256 ${fit.top}) scale(${fit.scale}) translate(-256 -132)">${shadow}${svg}</g>`;
   };
 
   // Kiyim tanlansa: o'z aksessuari (shox, quloq, bantik...) yechiladi, soch qoladi
@@ -894,9 +960,11 @@ function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
   }
   const blinks = !faceItem?.opaque && eyes !== sunglassEyes;
 
-  const bob = (1.6 + (i % 5) * 0.15).toFixed(2);
-  const begin = (-((i * 0.37) % 2)).toFixed(2);
-  const blinkDur = (3.2 + (i % 4) * 0.6).toFixed(1);
+  // ----- Harakat "xarakteri": har qahramonda boshqacha, hech biri bir xil takrorlanmaydi -----
+  // Davomiyliklar o'zaro karrali emas: sakrash, qarash, ko'z yumish va qo'l harakati har safar
+  // boshqa birikmada uchrashadi, sikl qayerda qaytgani sezilmaydi.
+  const motion = heroMotion(i);
+  const { bob, begin } = motion;
   const sway = anim(
     "rotate",
     "-4 256 170;4 256 170;-4 256 170",
@@ -904,16 +972,46 @@ function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
     begin,
     EASE,
   );
+  // Ko'z yumish: notekis — goh bir marta, goh ketma-ket ikki marta
   const blink = blinks
     ? anim(
         "scale",
-        "1 1;1 1;1 0.08;1 1;1 1",
-        blinkDur,
-        begin,
-        'keyTimes="0;0.9;0.94;0.98;1"',
+        "1 1;1 1;1 0.08;1 1;1 1;1 0.08;1 1;1 0.08;1 1;1 1",
+        motion.blinkDur,
+        motion.blinkBegin,
+        'keyTimes="0;0.4;0.43;0.46;0.84;0.865;0.89;0.915;0.94;1"',
       )
     : "";
+  // Atrofga qarash: yuz (ko'z, og'iz, ko'zoynak) goh chapga, goh o'ngga siljib qaytadi
+  const glance = portrait
+    ? ""
+    : anim(
+        "translate",
+        motion.glanceValues,
+        motion.glanceDur,
+        motion.glanceBegin,
+        `calcMode="spline" keyTimes="0;0.28;0.33;0.45;0.5;0.7;0.75;0.86;0.91;1" keySplines="${Array(9).fill(SMOOTH).join(";")}"`,
+      );
+  const bodyFill = "url(#bg)";
   const bodySvg = BODIES[parts.body](parts.color, parts.shade);
+  // Ko'rinadigan tana: hajmli (yorug' tepa-chap, to'qroq past) va hoshiyali
+  const bodyStroke = parts.limbOutline
+    ? ""
+    : ` stroke="${parts.outline}" stroke-width="9" stroke-linejoin="round"`;
+  const bodyView = BODIES[parts.body](bodyFill, parts.shade).replace(
+    `fill="${bodyFill}"`,
+    `fill="${bodyFill}"${bodyStroke}`,
+  );
+  // Kiyim tana ustidan chiziladi — hoshiya uning ustidan yana bir bor (faqat chiziq)
+  const bodyEdge = BODIES[parts.body]("none", parts.shade).replace(
+    'fill="none"',
+    `fill="none"${bodyStroke}`,
+  );
+  const gradDefs = `<radialGradient id="bg" cx="0.36" cy="0.28" r="0.85">
+      <stop offset="0" stop-color="${mix(parts.color, "#ffffff", 0.3)}"/>
+      <stop offset="0.5" stop-color="${parts.color}"/>
+      <stop offset="1" stop-color="${mix(parts.shade, INK, 0.12)}"/>
+    </radialGradient>`;
   const outfitItem = outfit ? OUTFIT_ITEMS[outfit] : null;
   const isFullOutfit = Boolean(outfitItem?.full);
   // To'liq libosda yoqa yo'q — maskot yuzini ko'tarish shart emas
@@ -932,23 +1030,26 @@ function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
       <g clip-path="url(#bc)">${inner}</g>`;
   }
   const top = [ornament, head ? fitHead(HEAD_ITEMS[head]) : ""].join("");
-  const clipDefs = `<clipPath id="bc">${bodyClipShape(bodySvg)}</clipPath>`;
+  const clipDefs = `<clipPath id="bc">${bodyClipShape(bodySvg)}</clipPath>${gradDefs}`;
+  const faceGroup = (inner) => (glance ? `<g>${glance}${inner}</g>` : inner);
 
   /** Kalla (tana) qatlamlari; qo'llar faqat to'liq ko'rinishda — tana ortida chiziladi. */
   const headLayers = (arms = "") => `
           <g>${sway}${back}</g>
           ${arms}
-          ${bodySvg}
+          ${bodyView}
           ${isFullOutfit ? outfitSvg : ""}
-          ${outfitItem?.mask ? `<g transform="${parts.faceShift || ""}">${outfitItem.mask}</g>` : ""}
-          <ellipse cx="256" cy="402" rx="120" ry="28" fill="${isFullOutfit ? "#1d1d2b" : parts.shade}" opacity="${isFullOutfit ? ".14" : ".35"}" clip-path="url(#bc)"/>
-          <ellipse cx="196" cy="190" rx="44" ry="24" fill="#fff" opacity=".24" transform="rotate(-24 196 190)" clip-path="url(#bc)"/>
-          ${parts.cheeks}
+          ${outfitItem?.mask ? faceGroup(`<g transform="${parts.faceShift || ""}">${outfitItem.mask}</g>`) : ""}
+          <ellipse cx="256" cy="402" rx="120" ry="28" fill="${isFullOutfit ? INK : parts.shade}" opacity="${isFullOutfit ? ".14" : ".3"}" clip-path="url(#bc)"/>
+          <ellipse cx="196" cy="190" rx="44" ry="24" fill="#fff" opacity=".3" transform="rotate(-24 196 190)" clip-path="url(#bc)"/>
+          <ellipse cx="168" cy="164" rx="10" ry="7" fill="#fff" opacity=".5" transform="rotate(-30 168 164)" clip-path="url(#bc)"/>
+          ${faceGroup(`${parts.cheeks}
           <g transform="translate(0 ${faceLift})"><g transform="translate(256 ${eyeY})"><g>${blink}<g transform="translate(-256 -${eyeY})"><g transform="${eyesShift}">${eyes()}</g></g></g></g></g>
-          ${parts.mouth()}
-          ${parts.hair}
-          ${faceItem ? `<g transform="translate(0 ${faceLift})"><g transform="${parts.faceShift || ""}">${faceItem.svg}</g></g>` : ""}
+          ${parts.mouth()}`)}
           ${isFullOutfit ? "" : outfitSvg}
+          ${outfitItem ? bodyEdge : ""}
+          ${parts.hair}
+          ${faceItem ? faceGroup(`<g transform="translate(0 ${faceLift})"><g transform="${parts.faceShift || ""}">${faceItem.svg}</g></g>`) : ""}
           ${top ? `<g>${sway}${top}</g>` : ""}`;
 
   // Kalla ko'rinishi: qo'l-oyoq, soya va sakrash yo'q — ro'yxatlarda ko'zni charchatmaydi
@@ -965,45 +1066,95 @@ function renderAvatarSvg({ hero, head, face, outfit }, portrait = false) {
   const arm = armSvg(parts, limbs);
   const leg = legSvg(parts, limbs, frame);
   const shoulderX = frame.half - SHOULDER_INSET;
-  // Chap qo'l tana bilan birga yengil tebranadi; o'ng qo'l vaqti-vaqti bilan salom beradi
-  const armSwing = anim(
-    "rotate",
-    `${ARM_REST};${ARM_REST - 9};${ARM_REST}`,
-    bob,
-    begin,
-    EASE,
-  );
-  const waveDur = (6 + (i % 4) * 0.9).toFixed(1);
-  const waveBegin = (-((i * 1.3) % Number(waveDur))).toFixed(2);
   const R = ARM_REST;
-  const armWave = anim(
-    "rotate",
-    `${R};${R};142;120;150;120;142;${R};${R}`,
-    waveDur,
-    waveBegin,
-    `calcMode="spline" keyTimes="0;0.6;0.68;0.73;0.78;0.83;0.88;0.96;1" keySplines="${Array(8).fill(SMOOTH).join(";")}"`,
-  );
+  const splines = (n) =>
+    `calcMode="spline" keySplines="${Array(n).fill(SMOOTH).join(";")}"`;
+
+  // Qo'llar: xarakterga qarab — salom berish, "ura!" (sakrash bilan birga) yoki kerishish
+  const armSwing = anim("rotate", `${R};${R - 9};${R}`, bob, begin, EASE);
+  let leftArm = armSwing;
+  let rightArm;
+  if (motion.style === "hop") {
+    const cheer = anim(
+      "rotate",
+      `${R};${R - 6};${R};${R};${R + 10};148;128;${R};${R}`,
+      motion.actionDur,
+      motion.actionBegin,
+      `${splines(8)} keyTimes="${HOP_KEYS}"`,
+    );
+    leftArm = cheer;
+    rightArm = cheer;
+  } else if (motion.style === "breathe") {
+    const stretch = anim(
+      "rotate",
+      `${R};${R};132;138;132;${R};${R}`,
+      motion.actionDur,
+      motion.actionBegin,
+      `${splines(6)} keyTimes="0;0.55;0.64;0.72;0.8;0.9;1"`,
+    );
+    leftArm = stretch;
+    rightArm = stretch;
+  } else {
+    rightArm = anim(
+      "rotate",
+      `${R};${R};142;120;150;120;142;${R};${R}`,
+      motion.actionDur,
+      motion.actionBegin,
+      `${splines(8)} keyTimes="0;0.6;0.68;0.73;0.78;0.83;0.88;0.96;1"`,
+    );
+  }
   // Qo'l va oyoq bir marta chiziladi, ikkinchisi — ko'zgu aksi (<use>)
-  const arms = `<g transform="translate(${256 - shoulderX} ${SHOULDER_Y})"><g>${armSwing}<use href="#arm"/></g></g>
-    <g transform="translate(${256 + shoulderX} ${SHOULDER_Y}) scale(-1 1)"><g>${armWave}<use href="#arm"/></g></g>`;
+  const arms = `<g transform="translate(${256 - shoulderX} ${SHOULDER_Y})"><g>${leftArm}<use href="#arm"/></g></g>
+    <g transform="translate(${256 + shoulderX} ${SHOULDER_Y}) scale(-1 1)"><g>${rightArm}<use href="#arm"/></g></g>`;
   const legs = `<g transform="translate(${256 - HIP_X} 0)"><use href="#leg"/></g>
     <g transform="translate(${256 + HIP_X} 0) scale(-1 1)"><use href="#leg"/></g>`;
   // Yerdagi soya: oyoqlar ostida (kadr koordinatasida)
   const groundY = Math.round(FRAME_Y + (GROUND_Y - 272) * FRAME_SCALE);
 
+  // Tana harakati: xarakterga qarab sakrash, chayqalish, "hop" yoki nafas olish
+  const B = frame.bottom;
+  let lift;
+  let squash;
+  let shadow;
+  let lean = "";
+  let legLift = "";
+  if (motion.style === "hop") {
+    const hop = `${splines(8)} keyTimes="${HOP_KEYS}"`;
+    // Sakrashda oyoqlar ham yerdan uziladi (aks holda cho'zilib qolardi)
+    legLift = anim("translate", "0 0;0 0;0 0;0 0;0 0;0 -26;0 0;0 0;0 0", motion.actionDur, motion.actionBegin, hop);
+    lift = anim("translate", "0 0;0 -5;0 0;0 0;0 4;0 -32;0 0;0 3;0 0", motion.actionDur, motion.actionBegin, hop);
+    squash = anim("scale", "1 1;0.99 1.01;1 1;1 1;1.1 0.9;0.94 1.07;1 1;1.07 0.94;1 1", motion.actionDur, motion.actionBegin, hop);
+    shadow = anim("scale", "1;0.96;1;1;1.04;0.7;1;1.03;1", motion.actionDur, motion.actionBegin, hop);
+  } else if (motion.style === "sway") {
+    lift = anim("translate", "0 0;0 -6;0 0", bob, begin, EASE);
+    squash = anim("scale", "1.02 0.98;1 1;1.02 0.98", bob, begin, EASE);
+    shadow = anim("scale", "1;0.95;1", bob, begin, EASE);
+    lean = anim("rotate", `-5 256 ${B};5 256 ${B};-5 256 ${B}`, (bob * 2).toFixed(2), begin, EASE);
+  } else if (motion.style === "breathe") {
+    const slow = (bob * 1.6).toFixed(2);
+    lift = anim("translate", "0 0;0 -4;0 0", slow, begin, EASE);
+    squash = anim("scale", "1 1;1.025 1.035;1 1", slow, begin, EASE);
+    shadow = anim("scale", "1;1.03;1", slow, begin, EASE);
+    lean = anim("rotate", `-2.5 256 ${B};2.5 256 ${B};-2.5 256 ${B}`, (bob * 3.4).toFixed(2), begin, EASE);
+  } else {
+    lift = anim("translate", "0 0;0 -12;0 0", bob, begin, EASE);
+    squash = anim("scale", "1.03 0.97;0.99 1.01;1.03 0.97", bob, begin, EASE);
+    shadow = anim("scale", "1;0.9;1", bob, begin, EASE);
+  }
+
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${FULL_VIEWBOX}" width="512" height="512">
   <defs>${clipDefs}<g id="arm">${arm}</g><g id="leg">${leg}</g></defs>
-  <g transform="translate(256 ${groundY})"><g>${anim("scale", "1;0.9;1", bob, begin, EASE)}<ellipse cx="0" cy="0" rx="132" ry="14" fill="#1d1d2b" opacity=".26"/></g></g>
+  <g transform="translate(256 ${groundY})"><g>${shadow}<ellipse cx="0" cy="0" rx="132" ry="14" fill="${INK}" opacity=".26"/></g></g>
   <g transform="translate(256 ${FRAME_Y}) scale(${FRAME_SCALE}) translate(-256 -272)">
-    ${legs}
-    <g>${anim("translate", "0 0;0 -12;0 0", bob, begin, EASE)}
-      <g transform="translate(256 ${frame.bottom})"><g>${anim("scale", "1.03 0.97;0.99 1.01;1.03 0.97", bob, begin, EASE)}
-        <g transform="translate(-256 -${frame.bottom})">
-          <ellipse cx="256" cy="${frame.bottom - 4}" rx="72" ry="14" fill="#1d1d2b" opacity=".22"/>
+    ${legLift ? `<g>${legLift}${legs}</g>` : legs}
+    <g>${lift}<g>${lean}
+      <g transform="translate(256 ${B})"><g>${squash}
+        <g transform="translate(-256 -${B})">
+          <ellipse cx="256" cy="${B - 4}" rx="72" ry="14" fill="${INK}" opacity=".22"/>
           ${headLayers(arms)}
         </g>
       </g></g>
-    </g>
+    </g></g>
   </g>
 </svg>`;
 }

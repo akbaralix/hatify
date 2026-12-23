@@ -97,8 +97,14 @@
   );
   -webkit-mask-image: radial-gradient(closest-side, #000 12%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
   mask-image: radial-gradient(closest-side, #000 12%, rgba(0, 0, 0, 0.55) 45%, transparent 100%);
-  transform: translate(-50%, -50%);
-  animation: end-rays-spin 60s linear infinite;
+  /* Markazlash alohida translate bilan: transform'dagi translate rotate/scale ni
+     kadr markazidan emas, pastki o'ng burchakdan aylantirardi (nurlar pastdan chiqardi) */
+  translate: -50% -50%;
+  /* Chiqishda: kichikdan kattalashib, tez aylanib kiradi va asta sekinlashib doimiy
+     sekin aylanishga silliq o'tadi (rotate/scale transform'ga qo'shilib ishlaydi) */
+  animation:
+    end-rays-intro 1.8s cubic-bezier(0.22, 1, 0.36, 1) both,
+    end-rays-spin 60s linear infinite;
   pointer-events: none;
 }
 
@@ -226,7 +232,20 @@
 
 @keyframes end-rays-spin {
   to {
-    transform: translate(-50%, -50%) rotate(360deg);
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes end-rays-intro {
+  from {
+    opacity: 0;
+    scale: 0.45;
+    rotate: -200deg;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    rotate: 0deg;
   }
 }
 
@@ -242,7 +261,6 @@
 
 /* Cheksiz harakatlar to'xtatiladi; bir martalik kirish animatsiyalari qoladi */
 @media (prefers-reduced-motion: reduce) {
-  .end-showcase-rays,
   .end-showcase-stack {
     animation: none;
   }
