@@ -154,7 +154,8 @@ test("mijozga portlash vaqti va to'g'ri javob yuborilmaydi", () => {
   const game = makeGame(4);
   const json = JSON.stringify([game.publicState(T0), blowUp(game).now && [], game.publicState(T0), game.questionFor(game.trials[0].playerId)]);
   assert.ok(!/explodesAt|startedAt|correctIndex|"order"|extensions/.test(json));
-  assert.ok(!("options" in game.publicState(T0).trials[0]), "variantlar faqat savol tushganga");
+  const [shown] = game.publicState(T0).trials;
+  assert.deepEqual([shown.options.length, typeof shown.qid], [4, "number"], "savol va variantlar hammaga ko'rinadi");
 });
 
 test("bomba uzilgan o'yinchidan boshqaga o'tadi, qaytmasa o'yinchi chiqariladi", () => {

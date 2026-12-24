@@ -317,6 +317,7 @@
 }
 
 .bomb-feed__item div {
+  flex: 1;
   min-width: 0;
 }
 
@@ -339,11 +340,46 @@
 }
 
 .bomb-feed[data-count="1"] .bomb-feed__item {
+  min-width: min(560px, 100%);
   max-width: 760px;
 }
 
 .bomb-host .bomb-feed[data-count="1"] p {
   font-size: 1.4rem;
+}
+
+.bomb-feed__options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.bomb-feed__options li {
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--option);
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.bomb-host .bomb-feed__options li {
+  font-size: 1.15rem;
+}
+
+.bomb-holders small {
+  display: block;
+  color: var(--b-soft);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.bomb-throw p {
+  margin-top: -8px;
+  color: var(--b-soft);
+  font-size: 0.95rem;
 }
 
 .bomb-feed__icon {

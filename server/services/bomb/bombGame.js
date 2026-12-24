@@ -403,7 +403,7 @@ export class BombGame {
       trials: this.trials.map((t) => ({
         id: t.id,
         playerId: t.playerId,
-        text: this.questions[t.question.index].text,
+        ...this.questionView(t),
         limitMs: t.limitMs,
         endsAt: t.endsAt,
       })),
@@ -419,13 +419,16 @@ export class BombGame {
       .map(({ id, name, avatar, place, correct, wrong }) => ({ id, name, avatar, place, correct, wrong }));
   }
 
-  /** Faqat qo'lida bomba portlagan o'yinchiga: savol va variantlar. */
+  /** Yangilanmagan (eski) sahifalar uchun: savol o'yinchining o'ziga alohida ham yuboriladi. */
   questionFor(playerId) {
     const trial = this.trialOf(playerId);
-    if (!trial) return null;
+    return trial ? { id: trial.id, ...this.questionView(trial) } : null;
+  }
+
+  /** Savol ko'rinishi: to'g'ri javobsiz. */
+  questionView(trial) {
     const q = this.questions[trial.question.index];
     return {
-      id: trial.id,
       qid: trial.question.qid,
       text: q.text,
       type: q.type,
