@@ -18,7 +18,7 @@ const PAGES = {
   "/imkoniyatlar": {
     title: "Imkoniyatlar – jonli viktorina, AI ustoz, baraban va slaydlar | Hatify",
     description:
-      "Hatify imkoniyatlari: jonli viktorina, AI yordamida savol tuzish, PowerPoint va PDF’dan viktorina, ovozli AI ustoz (Hatify AI Tutor), aylanuvchi baraban, To‘g‘ri/Noto‘g‘ri, AI slaydlar, XP va reyting.",
+      "Hatify imkoniyatlari: jonli viktorina, AI yordamida savol tuzish, PowerPoint va PDF’dan viktorina, sinf uchun ovozli AI ustoz (Hatify AI Tutor), aylanuvchi baraban, To‘g‘ri/Noto‘g‘ri, AI slaydlar, XP va reyting.",
   },
   "/oqituvchilar": {
     title: "O‘qituvchilar uchun – darsni jonli o‘yinga aylantiring | Hatify",
@@ -28,7 +28,7 @@ const PAGES = {
   "/oquvchilar": {
     title: "O‘quvchilar uchun – PIN bilan qo‘shiling va bellashing | Hatify",
     description:
-      "PIN-kodni kiriting, avatar yarating va sinfdoshlaringiz bilan jonli viktorinada bellashing. XP to‘plang, reytingda ko‘tariling, uyda esa mavzuni AI ustoz bilan takrorlang.",
+      "PIN-kodni kiriting, avatar yarating va sinfdoshlaringiz bilan jonli viktorinada bellashing. XP to‘plang, reytingda ko‘tariling.",
   },
   "/nega-hatify": {
     title: "Nega Hatify? – o‘zbek sinfi uchun interaktiv dars platformasi",
@@ -46,9 +46,14 @@ const PAGES = {
       "Hatify’dagi ommaviy viktorinalar: tayyor quizlarni tanlang, jonli o‘yin boshlang yoki hozir davom etayotgan o‘yinga qo‘shiling.",
   },
   "/oyinlar/ai-tutor": {
-    title: "Hatify AI Tutor – shaxsiy AI ustoz bilan ovozli dars | Hatify",
+    title: "Hatify AI Tutor – sinf uchun ovozli AI ustoz | Hatify",
     description:
-      "PDF yoki PowerPoint dars materiallaringizni yuklang va shaxsiy AI ustozingiz bilan tabiiy ovozli suhbat orqali o‘rganing. Og‘zaki imtihon va batafsil hisobot.",
+      "PDF yoki PowerPoint dars materialini yuklang va darsda yoqing: AI ustoz mavzuni sinfga ovozda tushuntiradi, savol-javob o‘tkazib, talabalarni baholaydi.",
+  },
+  "/oyinlar/bomba": {
+    title: "Bomba – jonli 3D savol-javob o‘yini | Hatify",
+    description:
+      "Bomba kimda bo‘lsa, savol o‘shanga: to‘g‘ri javob bering va bombani boshqaga uchiring. Sinf uchun jonli 3D o‘yin.",
   },
   "/live": {
     title: "O‘yinga qo‘shilish – PIN kodni kiriting | Hatify",

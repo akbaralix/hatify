@@ -48,7 +48,7 @@ const BENEFITS = [
     Icon: TbFileText,
     tile: "red",
     title: "Mavjud materiallaringiz ishlaydi",
-    text: "Yillar davomida tayyorlagan PowerPoint va PDF materiallaringizdan bir bosishda viktorina tuziladi, AI ustoz esa ular asosida ovozli dars o'tadi.",
+    text: "Yillar davomida tayyorlagan PowerPoint va PDF materiallaringizdan bir bosishda viktorina tuziladi, AI ustoz esa ular asosida sinfingizga ovozli dars o'tadi.",
   },
   {
     Icon: TbHandClick,
@@ -66,6 +66,12 @@ const LESSON_FLOW = [
     text: "O'tgan mavzu bo'yicha 5 ta To'g'ri/Noto'g'ri savol — sinf darhol darsga kirishadi.",
   },
   {
+    time: "Yangi mavzuda",
+    tile: "pink",
+    title: "AI ustoz bilan tushuntirish",
+    text: "Hatify AI Tutor'ni yoqing: u materialingiz bo'yicha mavzuni sinfga ovozda tushuntiradi va savollarga javob beradi.",
+  },
+  {
     time: "Dars o'rtasida",
     tile: "blue",
     title: "Faollashtirish",
@@ -76,12 +82,6 @@ const LESSON_FLOW = [
     tile: "orange",
     title: "Mustahkamlash",
     text: "Jonli viktorina bilan yangi mavzuni tekshiring — natijalar kim nimani tushunganini ko'rsatadi.",
-  },
-  {
-    time: "Darsdan keyin",
-    tile: "pink",
-    title: "Uyda takrorlash",
-    text: "O'quvchilar dars materialini Hatify AI Tutor'ga yuklab, AI ustoz bilan ovozli takrorlaydi va o'zini sinaydi.",
   },
   {
     time: "Imtihon oldidan",
@@ -132,8 +132,8 @@ const FAQ = [
     a: "AI odatda sifatli savollar tuzadi, ammo har doim ko'zdan kechirishni tavsiya qilamiz. Har bir savol, variant va to'g'ri javobni o'yindan oldin tahrirlash mumkin.",
   },
   {
-    q: "O'quvchilar mavzuni uyda qanday takrorlaydi?",
-    a: "Hatify AI Tutor bilan. O'quvchi dars slaydi yoki PDF faylini yuklaydi — AI ustoz mavzuni ovozli suhbatda tushuntiradi, savollar beradi va og'zaki imtihon oladi, oxirida esa 100 ballik hisobot chiqaradi. Buning uchun o'quvchiga Hatify akkaunti kerak.",
+    q: "AI ustoz darsda qanday yordam beradi?",
+    a: "Dars slaydi yoki PDF faylini Hatify AI Tutor'ga yuklaysiz va darsda yoqib qo'yasiz. AI ustoz mavzuni butun sinfga ovozda tushuntiradi, talabalarning savollariga javob beradi, oxirida 3–4 talaba bilan savol-javob qilib, har biriga alohida baho qo'yadi. Baholar va hisobot faqat sizga ko'rinadi. Sinfda karnay va mikrofon bo'lsa yetarli, o'quvchilarga akkaunt kerak emas.",
   },
   {
     q: "Qaysi fanlar uchun mos?",
@@ -161,7 +161,7 @@ export default function Oqituvchilar() {
               <TbSchool aria-hidden="true" />
               O'qituvchilar uchun
             </span>
-            <h1>Darsga tayyorlanish — daqiqalarda, natija — darhol</h1>
+            <h1>Darsga tayyorlanish{"\u00a0"}— daqiqalarda, natija{"\u00a0"}— darhol</h1>
             <p className="landing-lead">
               Hatify o'qituvchining eng qimmat resursi — vaqtni tejaydi.
               Savollarni AI tuzadi, o'yinni sinf o'ynaydi, siz esa kim nimani

@@ -1,7 +1,7 @@
 /**
  * Sinf (auditoriya) rejimi: o'qituvchi darsda AI ustozni yoqadi, ustoz butun auditoriyaga dars
  * o'tadi, oxirida 3-4 talaba bilan navbatma-navbat savol-javob qiladi va har biriga alohida baho
- * qo'yiladi. Shaxsiy rejim (bitta o'quvchi) o'zgarmaydi.
+ * qo'yiladi. Yangi darslarning hammasi shunday; "individual" — faqat avval yaratilgan shaxsiy darslar.
  */
 
 export const TUTOR_AUDIENCES = Object.freeze(["individual", "class"]);

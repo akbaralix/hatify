@@ -89,6 +89,7 @@ const AUDIENCES = [
       "Viktorina, baraban va slaydlar bitta joyda",
       "AI bilan savollarni bir necha soniyada tuzish",
       "Kim qanday javob berganini real vaqtda ko'rish",
+      "Sinfda ovozli dars o'tib, talabalarni baholaydigan AI ustoz",
       "Ommaviy kutubxonadagi tayyor viktorinalar",
     ],
     cta: { to: "/oqituvchilar", label: "O'qituvchilar uchun batafsil" },
@@ -102,7 +103,6 @@ const AUDIENCES = [
       "PIN-kod bilan qo'shilish, ro'yxatdan o'tish shart emas",
       "Istalgan telefon yoki kompyuterdan ishlaydi",
       "Har bir to'g'ri javob uchun XP, darajalar va reytingda o'rin",
-      "Dars materialini shaxsiy AI ustoz bilan ovozli takrorlash",
     ],
     cta: { to: "/oquvchilar", label: "O'quvchilar uchun batafsil" },
   },
@@ -148,7 +148,7 @@ const FAQ = [
   },
   {
     q: "Hatify AI Tutor nima?",
-    a: "Shaxsiy AI ustoz. PDF yoki PowerPoint dars materialingizni yuklaysiz, AI uni tahlil qilib dars rejasini tuzadi. So'ng AI ustoz siz bilan o'zbek, rus yoki ingliz tilida jonli ovozli suhbatda mavzuni tushuntiradi, savollar beradi va og'zaki imtihon oladi. Oxirida 100 ballik hisobot va nimani takrorlash kerakligi bo'yicha tavsiyalar olasiz. Javobni ovoz bilan yoki yozib berasiz; buning uchun Hatify akkaunti kerak.",
+    a: "O'qituvchi dars paytida sinf uchun yoqib qo'yadigan AI ustoz. Siz PDF yoki PowerPoint dars materialini yuklaysiz, AI uni tahlil qilib dars rejasini tuzadi. Darsda AI ustoz mavzuni o'zbek, rus yoki ingliz tilida butun sinfga ovozda tushuntiradi, talabalar istalgan payt savol berishi mumkin. Oxirida 3–4 talaba bilan savol-javob o'tkazadi va har biriga alohida baho qo'yadi, hisobot esa sizga chiqadi. Buning uchun o'qituvchiga Hatify akkaunti, sinfga karnay va mikrofon kerak.",
   },
   {
     q: "Tayyor viktorinalar bormi?",
@@ -322,7 +322,7 @@ function Hero() {
             <span className="lh-badge-dot" aria-hidden="true" />
             <span>
               Yangi: Hatify AI Tutor
-              <span className="lh-badge-more"> — ovozli AI ustoz</span>
+              <span className="lh-badge-more"> — sinf uchun AI ustoz</span>
             </span>
             <TbArrowRight aria-hidden="true" />
           </a>
@@ -427,7 +427,6 @@ function Outcomes() {
               <div className="lh-outcome-body">
                 <span className="lh-outcome-num">
                   {String(i + 1).padStart(2, "0")}
-                  <small>Natija</small>
                 </span>
                 <h3>{o.title}</h3>
                 <p>{o.text}</p>
@@ -460,14 +459,14 @@ const TUTOR_STEPS = [
   {
     Icon: TbMicrophone,
     tone: "blue",
-    title: "Ovozli dars",
-    text: "Ustoz tushuntiradi va so'raydi, siz istalgan payt gapini bo'la olasiz.",
+    title: "Darsda yoqing",
+    text: "Ustoz butun sinfga tushuntiradi, talabalar istalgan payt savol beradi.",
   },
   {
     Icon: TbReportAnalytics,
     tone: "green",
-    title: "Imtihon va hisobot",
-    text: "Og'zaki savollar, 100 ballik baho va takrorlash uchun tavsiyalar.",
+    title: "Savol-javob va baholar",
+    text: "3–4 talaba javob beradi, har biriga alohida baho va sizga hisobot.",
   },
 ];
 
@@ -484,9 +483,9 @@ function TutorSpotlight() {
                   <TbSparkles aria-hidden="true" /> Yangi · Hatify AI Tutor
                 </>
               }
-              title="Dars materialingiz bo'yicha"
-              accent={"shaxsiy AI\u00a0ustoz"}
-              text="PDF yoki PowerPoint faylni yuklang — AI ustoz mavzuni siz bilan jonli ovozli suhbatda tushuntiradi, real hayotdan misollar keltiradi va tushunganingizni savollar bilan tekshiradi."
+              title="Darsda sinfingiz uchun"
+              accent={"yordamchi AI\u00a0ustoz"}
+              text="PDF yoki PowerPoint faylni yuklang va darsda yoqib qo'ying — AI ustoz mavzuni butun sinfga ovozda tushuntiradi, real hayotdan misollar keltiradi va talabalar bilan savol-javob o'tkazadi."
             />
             <ol className="lh-tutor-steps">
               {TUTOR_STEPS.map(({ Icon, tone, title, text }) => (
@@ -529,7 +528,7 @@ function TutorSpotlight() {
               <span className="landing-tile landing-tile--orange landing-tile--sm">
                 <TbTrophy />
               </span>
-              Imtihon: 92/100
+              Malika: 5 baho
             </div>
           </div>
         </div>
@@ -632,7 +631,7 @@ function VisTutor() {
               <i key={i} style={{ "--i": i }} />
             ))}
           </span>
-          <span className="lv-tutor-say-text">Keling, mavzuni birga o'rganamiz!</span>
+          <span className="lv-tutor-say-text">Aziz talabalar, darsni boshlaymiz!</span>
         </span>
       </div>
     </div>
@@ -689,7 +688,7 @@ const BENTO = [
     size: "wide-lg",
     badge: "Yangi",
     title: "Hatify AI Tutor",
-    text: "PDF yoki slaydingizni yuklang: shaxsiy AI ustoz mavzuni ovozli suhbatda tushuntiradi va og'zaki imtihon oladi.",
+    text: "PDF yoki slaydingizni yuklab, darsda yoqing: AI ustoz mavzuni sinfga ovozda tushuntiradi va talabalarni baholaydi.",
     Vis: VisTutor,
   },
 ];

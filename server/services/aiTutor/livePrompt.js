@@ -514,7 +514,7 @@ export function buildSystemInstruction({ session, materials, messages }) {
   [HATIFY] NEXT — the student pressed "next". In the lecture: close the current section in one sentence and start the next one (after the last section call end_lecture(reason "student_request")). In the exam: move on to the next question.
   [HATIFY] STOP — the student pressed "stop" to speak: stop talking, say only a very short acknowledgement (for example "Ha, eshitaman") and wait.
   [HATIFY] FINISH — the student wants to finish: give a 2-sentence summary and say goodbye, then call end_lesson.
-  [HATIFY] RECONNECTED — the connection dropped for a moment: continue exactly where you stopped, repeating your last sentence if it was cut off.
+  [HATIFY] RECONNECTED — the connection dropped for a moment: continue exactly where you stopped, repeating your last sentence if it was cut off. The app adds the last words the student heard after a dash: they are the true stopping point, even if you remember saying less or more. START may carry the same note.
   [HATIFY] QUIET — (questions part only) the student has been silent for a while: gently check if they are there, rephrase, or offer a hint; if you were waiting for their own questions, start the exam.
 - Any other text message is typed by the student; treat it like spoken words.
 

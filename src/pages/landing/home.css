@@ -31,7 +31,7 @@
   padding: 0 26px;
   border-radius: var(--radius-pill);
   font-size: var(--font-lg);
-  font-weight: 600;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
@@ -62,26 +62,11 @@
 
 .lh-btn--primary {
   color: #ffffff;
-  background: linear-gradient(180deg, #8a8aff 0%, var(--primary-active) 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 1px 2px rgba(20, 20, 60, 0.2);
+  background: var(--primary);
 }
 
-/* Yaltiroq "nur" tugma ustidan o'tadi */
-.lh-btn--primary::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.35) 50%,
-    transparent 70%
-  );
-  transform: translateX(-120%);
-  animation: lh-shine 4.5s 1.2s ease-in-out infinite;
-  pointer-events: none;
+.lh-btn--primary:hover {
+  background: var(--primary-hover);
 }
 
 .lh-btn--ghost {
@@ -162,7 +147,7 @@
   border: 1px solid var(--border-color);
   color: var(--text-secondary);
   font-size: var(--font-sm);
-  font-weight: 600;
+  font-weight: 500;
   box-shadow: var(--shadow-xs);
 }
 
@@ -215,10 +200,10 @@
 .lh-title {
   max-width: 1040px;
   margin: 24px 0 20px;
-  font-size: clamp(2.4rem, 6.4vw, 4.6rem);
-  line-height: 1.03;
-  font-weight: 700;
-  letter-spacing: -0.035em !important;
+  font-size: clamp(2.3rem, 5.6vw, 4.25rem);
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.03em !important;
   text-wrap: balance;
 }
 
@@ -262,11 +247,19 @@
 }
 
 .lh-join {
+  width: min(400px, 100%);
   margin-top: 30px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
+}
+
+.lh-join form,
+.lh-join > :last-child {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .lh-join > p {
@@ -278,9 +271,9 @@
 /* ---------- Hero "sahna": katta ekran + telefon ---------- */
 .lh-stage-wrap {
   position: relative;
-  max-width: 1040px;
+  max-width: 1146px;
   margin: 64px auto 0;
-  padding: 0 40px 40px;
+  padding: 0 162px 40px 0;
   animation: lh-rise-in 0.9s 0.15s var(--ease-out) both;
 }
 
@@ -343,7 +336,7 @@
   background: rgba(255, 74, 61, 0.16);
   color: #ff7b71;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .lh-stage-body {
@@ -371,13 +364,13 @@
   border-radius: var(--radius-pill);
   background: rgba(var(--primary-rgb), 0.22);
   color: #c9c0ff;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .lh-stage-q {
   margin: 18px 0 22px;
   font-size: clamp(1.4rem, 2.6vw, 2rem);
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: -0.02em;
   color: #ffffff;
 }
@@ -436,9 +429,7 @@
   gap: 6px;
   margin: 0 0 4px;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 500;
   color: rgba(255, 255, 255, 0.45);
 }
 
@@ -454,11 +445,11 @@
 
 .lh-stage-name {
   flex: 1;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .lh-stage-xp {
-  font-weight: 700;
+  font-weight: 600;
   color: #c9c0ff;
   font-variant-numeric: tabular-nums;
 }
@@ -492,8 +483,8 @@
 /* Telefon */
 .lh-phone {
   position: absolute;
-  right: -34px;
-  bottom: -18px;
+  right: 0;
+  bottom: 14px;
   width: 168px;
   padding: 26px 12px 14px;
   border-radius: 30px;
@@ -535,7 +526,7 @@
   place-items: center;
   height: 48px;
   border-radius: 10px;
-  font-weight: 700;
+  font-weight: 500;
   opacity: 0.35;
 }
 
@@ -551,19 +542,19 @@
   gap: 4px;
   margin: 12px 0 0;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
   color: #72d376;
 }
 
 .lh-float-xp {
-  top: -18px;
-  right: 120px;
+  top: 112px;
+  right: 22px;
 }
 
 .lh-stage-wrap > .landing-float--players {
-  top: 40%;
-  bottom: auto;
-  left: -4px;
+  top: auto;
+  bottom: 16px;
+  left: -20px;
 }
 
 /* ==========================================================================
@@ -616,6 +607,7 @@
   font-size: var(--font-3xl);
   letter-spacing: -0.02em;
   color: var(--text-primary);
+  font-weight: 500;
 }
 
 .lh-fact > span:last-child {
@@ -639,7 +631,7 @@
 }
 
 .lh-head {
-  max-width: 720px;
+  max-width: 780px;
   margin-bottom: 52px;
 }
 
@@ -657,24 +649,22 @@
   border-radius: var(--radius-pill);
   background: rgba(var(--primary-rgb), 0.1);
   color: var(--primary-text);
-  font-size: var(--font-xs);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: var(--font-sm);
+  font-weight: 500;
 }
 
 .lh-head h2 {
   margin: 0;
-  font-size: clamp(2rem, 4.4vw, 3.25rem);
-  line-height: 1.08;
-  font-weight: 700;
-  letter-spacing: -0.03em !important;
+  font-size: clamp(1.85rem, 3.7vw, 2.875rem);
+  line-height: 1.16;
+  font-weight: 500;
+  letter-spacing: -0.025em !important;
   text-wrap: balance;
 }
 
 .lh-head p {
   margin: 16px 0 0;
-  font-size: var(--font-xl);
+  font-size: 1.0625rem;
   line-height: 1.6;
   color: var(--text-secondary);
 }
@@ -745,23 +735,11 @@
 }
 
 .lh-outcome-num {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: auto;
-  font-size: 2.6rem;
-  font-weight: 700;
+  font-size: var(--font-md);
+  font-weight: 500;
   line-height: 1;
-  letter-spacing: -0.04em;
-  color: var(--text-primary);
-}
-
-.lh-outcome-num small {
-  font-size: var(--font-xs);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-light);
+  font-variant-numeric: tabular-nums;
+  color: var(--primary-text);
 }
 
 /* Rasm: kartaning chetidagi yumshoq nurli panel (rasm foni shaffof) */
@@ -813,14 +791,15 @@
 
 .lh-outcome--1 .lh-outcome-body,
 .lh-outcome--2 .lh-outcome-body {
-  justify-content: flex-end;
+  padding: 28px 20px 24px 24px;
 }
 
+
 .lh-outcome h3 {
-  margin: 18px 0 8px;
-  font-size: var(--font-2xl);
-  line-height: 1.3;
-  font-weight: 700;
+  margin: 14px 0 8px;
+  font-size: 1.1875rem;
+  line-height: 1.4;
+  font-weight: 500;
 }
 
 .lh-outcome p {
@@ -865,7 +844,7 @@
 }
 
 .lh-tutor-text .lh-head h2 {
-  font-size: clamp(2rem, 3.4vw, 2.75rem);
+  font-size: clamp(1.85rem, 3vw, 2.5rem);
 }
 
 .lh-tutor-text .lh-head p {
@@ -913,7 +892,7 @@
 
 .lh-tutor-step-text strong {
   font-size: var(--font-md);
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.35;
   color: var(--text-primary);
 }
@@ -970,7 +949,7 @@
 }
 
 .lh-tutor-float-text b {
-  font-weight: 700;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -1046,6 +1025,44 @@
   --tone-grad: linear-gradient(180deg, #b48cff 0%, #8b5cf6 100%);
 }
 
+/* Panel ichidagi ranglar: yorug' mavzuda kartaning o'z tusida, qorong'ida to'q sahna */
+.lh-bcard {
+  --lv-surface: #ffffff;
+  --lv-hair: rgba(50, 51, 56, 0.1);
+  --lv-soft: #535768;
+  --lv-track: rgba(50, 51, 56, 0.1);
+  --lv-line: linear-gradient(90deg, rgba(50, 51, 56, 0.22), rgba(50, 51, 56, 0.09));
+  --lv-ok-bg: #e2f6e5;
+  --lv-ok-text: #1d6b33;
+  --lv-pink-text: #a81f63;
+  --lv-gold-text: #8a5200;
+  --lv-red-text: #b3261e;
+  --lv-pin: #323338;
+  --lv-shadow: 0 8px 20px -6px rgba(50, 51, 90, 0.28);
+}
+
+[data-theme="dark"] .lh-bcard {
+  --lv-surface: rgba(255, 255, 255, 0.06);
+  --lv-hair: rgba(255, 255, 255, 0.08);
+  --lv-soft: rgba(255, 255, 255, 0.65);
+  --lv-track: rgba(255, 255, 255, 0.08);
+  --lv-line: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
+  --lv-ok-bg: rgba(76, 181, 81, 0.22);
+  --lv-ok-text: #a9f0ac;
+  --lv-pink-text: #ffc1df;
+  --lv-gold-text: #ffd27a;
+  --lv-red-text: #ffb3ad;
+  --lv-pin: #ffffff;
+  --lv-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark"] .lh-bcard-vis {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(var(--tone), 0.28), transparent 65%),
+    linear-gradient(180deg, #1b1927 0%, var(--lh-ink) 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
 .lh-bcard-vis {
   position: relative;
   display: grid;
@@ -1053,15 +1070,9 @@
   height: 190px;
   border-radius: 20px;
   overflow: hidden;
-  background:
-    radial-gradient(
-      120% 90% at 50% 0%,
-      rgba(var(--tone), 0.35),
-      transparent 65%
-    ),
-    linear-gradient(180deg, #1b1927 0%, var(--lh-ink) 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-  color: #ffffff;
+  background: linear-gradient(180deg, rgba(var(--tone), 0.2) 0%, rgba(var(--tone), 0.07) 100%);
+  box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.14);
+  color: var(--text-primary);
 }
 
 .lh-bcard-text {
@@ -1084,7 +1095,7 @@
 .lh-bcard h3 {
   margin: 0 0 6px;
   font-size: var(--font-xl);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .lh-bcard p {
@@ -1102,10 +1113,8 @@
   background: var(--lh-grad);
   color: #ffffff;
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 500;
   line-height: 1.3;
-  text-transform: uppercase;
   vertical-align: 0.2em;
   box-shadow: var(--lh-sticker-shadow);
 }
@@ -1121,23 +1130,45 @@
 .lv-quiz-q {
   margin-bottom: 4px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .lv-opt {
   padding: 9px 14px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  background: var(--lv-surface);
+  box-shadow: inset 0 0 0 1px var(--lv-hair);
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--lv-soft);
 }
 
 .lv-opt--ok {
-  background: rgba(76, 181, 81, 0.22);
+  background: var(--lv-ok-bg);
   box-shadow: inset 0 0 0 1px rgba(114, 211, 118, 0.6);
-  color: #a9f0ac;
+  color: var(--lv-ok-text);
   animation: lh-pick 3.2s ease-in-out infinite;
+}
+
+/* Keng kartada javoblar bir qatorda */
+@media (min-width: 641px) {
+  .lh-bcard.is-wide .lv-quiz {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    width: min(600px, 86%);
+    text-align: center;
+  }
+
+  .lh-bcard.is-wide .lv-quiz-q {
+    grid-column: 1 / -1;
+    margin-bottom: 10px;
+    font-size: var(--font-2xl);
+  }
+
+  .lh-bcard.is-wide .lv-opt {
+    padding: 13px 12px;
+    font-size: var(--font-base);
+  }
 }
 
 /* --- Vizual: AI --- */
@@ -1156,9 +1187,9 @@
   padding: 6px 12px;
   border-radius: 99px;
   background: rgba(242, 85, 159, 0.2);
-  color: #ffc1df;
+  color: var(--lv-pink-text);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .lv-ai-line {
@@ -1166,11 +1197,7 @@
   width: var(--w);
   height: 9px;
   border-radius: 99px;
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.22),
-    rgba(255, 255, 255, 0.08)
-  );
+  background: var(--lv-line);
   transform-origin: left;
   animation: lh-type 3.6s var(--d) ease-in-out infinite;
 }
@@ -1194,9 +1221,7 @@
     #2a9dfb 240deg 300deg,
     #8a8aff 300deg 360deg
   );
-  box-shadow:
-    0 0 0 5px rgba(255, 255, 255, 0.1),
-    0 12px 30px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 0 0 5px var(--lv-surface), var(--lv-shadow);
   animation: lh-spin 6s cubic-bezier(0.3, 0, 0.2, 1) infinite;
 }
 
@@ -1213,7 +1238,7 @@
   top: -8px;
   left: 50%;
   border: 9px solid transparent;
-  border-top: 14px solid #ffffff;
+  border-top: 14px solid var(--lv-pin);
   transform: translateX(-50%);
 }
 
@@ -1232,8 +1257,9 @@
   gap: 6px;
   height: 46px;
   border-radius: 12px;
-  font-weight: 700;
+  font-weight: 500;
   font-size: 14px;
+  color: #ffffff;
 }
 
 .lv-tf-btn--yes {
@@ -1258,7 +1284,7 @@
   inset: 0;
   border-radius: 10px;
   background: linear-gradient(135deg, #5ebdff, #2a9dfb);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--lv-shadow);
 }
 
 .lv-slides span:nth-child(1) {
@@ -1294,17 +1320,17 @@
   justify-content: space-between;
   margin-bottom: 10px;
   font-size: 14px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .lv-xp-top span:last-child {
-  color: #ffd27a;
+  color: var(--lv-gold-text);
 }
 
 .lv-xp-bar {
   height: 14px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--lv-track);
   overflow: hidden;
 }
 
@@ -1313,8 +1339,7 @@
   width: 68%;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #ffb547, #ffe08a);
-  box-shadow: 0 0 20px rgba(255, 190, 60, 0.6);
+  background: linear-gradient(90deg, #ffa726, #ffcb5c);
   transform-origin: left;
   animation: lh-xp 3.4s ease-in-out infinite;
 }
@@ -1349,8 +1374,7 @@
   padding: 5px 10px 5px 8px;
   border-radius: 99px;
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 500;
 }
 
 .lv-tutor-file svg {
@@ -1359,12 +1383,12 @@
 
 .lv-tutor-file--pdf {
   background: rgba(255, 90, 80, 0.18);
-  color: #ffb3ad;
+  color: var(--lv-red-text);
 }
 
 .lv-tutor-file--ppt {
   background: rgba(255, 167, 38, 0.18);
-  color: #ffd29a;
+  color: var(--lv-gold-text);
 }
 
 .lv-tutor-avatar {
@@ -1380,9 +1404,9 @@
   background: #ffffff;
   color: #2b2660;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.32);
+  box-shadow: var(--lv-shadow);
 }
 
 .lv-tutor-say-text {
@@ -1469,14 +1493,14 @@
   color: #ffffff;
   box-shadow: var(--lh-sticker-shadow);
   font-size: var(--font-sm);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .lh-aud-card h3 {
   margin: 18px 0 22px;
-  font-size: var(--font-3xl);
-  line-height: 1.25;
-  font-weight: 700;
+  font-size: 1.375rem;
+  line-height: 1.35;
+  font-weight: 500;
 }
 
 .lh-aud-card ul {
@@ -1514,7 +1538,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--primary-text);
   text-decoration: none;
 }
@@ -1591,14 +1615,14 @@
   background: var(--bg-card);
   color: var(--text-primary);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   box-shadow: 0 0 0 3px var(--bg-main);
 }
 
 .lh-step h3 {
   margin: 0 0 8px;
   font-size: var(--font-2xl);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .lh-step p {
@@ -1663,7 +1687,7 @@
   gap: 16px;
   padding: 20px 22px;
   font-size: var(--font-lg);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
   cursor: pointer;
   list-style: none;
@@ -1772,10 +1796,10 @@
 .lh-final h2 {
   max-width: 760px;
   margin: 0 auto;
-  font-size: clamp(2rem, 5vw, 3.6rem);
-  line-height: 1.06;
-  font-weight: 700;
-  letter-spacing: -0.035em;
+  font-size: clamp(1.9rem, 4.2vw, 3.125rem);
+  line-height: 1.14;
+  font-weight: 500;
+  letter-spacing: -0.028em;
   color: #ffffff;
   text-wrap: balance;
 }
@@ -1783,7 +1807,7 @@
 .lh-final p {
   margin: 18px auto 0;
   max-width: 520px;
-  font-size: var(--font-xl);
+  font-size: 1.0625rem;
   color: rgba(255, 255, 255, 0.7);
 }
 
@@ -1818,7 +1842,7 @@
   }
 
   .lh-outcome--5 .lh-outcome-body {
-    justify-content: flex-end;
+    justify-content: center;
   }
 
   .lh-outcome--1,
@@ -1884,6 +1908,11 @@
     padding: 0 0 70px;
   }
 
+  .lh-stage-wrap > .landing-float--players {
+    bottom: 46px;
+    left: 12px;
+  }
+
   .lh-phone {
     right: 12px;
     bottom: 0;
@@ -1891,6 +1920,7 @@
   }
 
   .lh-float-xp {
+    top: -18px;
     right: 24px;
   }
 
@@ -1980,6 +2010,10 @@
     height: 160px;
   }
 
+  .lh-bcard.is-wide .lh-bcard-vis {
+    height: 204px;
+  }
+
   .lh-badge-more {
     display: none;
   }
@@ -2055,16 +2089,6 @@
 /* ==========================================================================
    Animatsiyalar
    ========================================================================== */
-@keyframes lh-shine {
-  0%,
-  60% {
-    transform: translateX(-120%);
-  }
-  100% {
-    transform: translateX(120%);
-  }
-}
-
 @keyframes lh-tutor-wave {
   0%,
   100% {

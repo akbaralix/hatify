@@ -16,24 +16,8 @@ export const LEVEL_OPTIONS = Object.freeze([
   { value: "advanced", label: "Yuqori", hint: "Chuqur tahlil va murakkab savollar" },
 ]);
 
-export const AUDIENCE_OPTIONS = Object.freeze([
-  {
-    value: "individual",
-    label: "Shaxsiy dars",
-    hint: "O‘quvchi o‘zi o‘rganadi: ustoz faqat unga dars o‘tadi va oxirida 5 ta savol bilan baholaydi.",
-  },
-  {
-    value: "class",
-    label: "Sinf uchun",
-    hint: "O‘qituvchi darsda yoqadi: ustoz butun auditoriyaga dars o‘tadi, oxirida 3–4 talaba bilan savol-javob qilib, har biriga alohida baho qo‘yadi.",
-  },
-]);
-
+/** Yangi darslar doim sinf uchun; shaxsiy — faqat avval o'tilgan eski darslar. */
 export const isClassLesson = (session) => session?.audience === "class";
-
-export function audienceLabel(value) {
-  return AUDIENCE_OPTIONS.find((o) => o.value === value)?.label || "";
-}
 
 export const LANGUAGE_OPTIONS = Object.freeze([
   { value: "uz", label: "O‘zbekcha" },

@@ -285,18 +285,21 @@ export default function LessonReport({ session, onRestart, onBack }) {
       )}
 
       {hasCriteria && (
-        <section className="report-criteria" aria-label="Mezonlar bo‘yicha natija">
-          {CRITERIA.map(([key, label]) =>
-            criteria[key] == null ? null : (
-              <div key={key} className="report-crit">
-                <span className="report-crit__label">{label}</span>
-                <span className="report-crit__bar" aria-hidden="true">
-                  <span className={`is-${scoreTone(criteria[key])}`} style={{ width: `${criteria[key]}%` }} />
-                </span>
-                <span className="report-crit__val">{criteria[key]}</span>
-              </div>
-            ),
-          )}
+        <section className="report-criteria">
+          <h3>Mezonlar bo‘yicha natija</h3>
+          <div className="report-criteria__list">
+            {CRITERIA.map(([key, label]) =>
+              criteria[key] == null ? null : (
+                <div key={key} className="report-crit">
+                  <span className="report-crit__label">{label}</span>
+                  <span className="report-crit__bar" aria-hidden="true">
+                    <span className={`is-${scoreTone(criteria[key])}`} style={{ width: `${criteria[key]}%` }} />
+                  </span>
+                  <span className="report-crit__val">{criteria[key]}</span>
+                </div>
+              ),
+            )}
+          </div>
         </section>
       )}
 
@@ -317,7 +320,7 @@ export default function LessonReport({ session, onRestart, onBack }) {
         />
         <ListCard
           icon={<TbChecklist aria-hidden="true" />}
-          title="Eng kuchli javoblaringiz"
+          title={isClass ? "Eng kuchli javoblar" : "Eng kuchli javoblaringiz"}
           items={report.strongestAnswers}
           tone="ok"
           empty="Hali kuchli javoblar yo‘q — keyingi safar albatta bo‘ladi!"
@@ -331,49 +334,51 @@ export default function LessonReport({ session, onRestart, onBack }) {
         />
       </div>
 
-      <section className="report-reco">
-        <h3>
-          <TbTargetArrow aria-hidden="true" /> Shaxsiy tavsiyalar
-        </h3>
-        {report.recommendations?.length ? (
-          <ol>
-            {report.recommendations.map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ol>
-        ) : (
-          <p className="report-list__empty">Tavsiyalar imtihon javoblari asosida tuziladi.</p>
-        )}
-        {report.reviewTopics?.length > 0 && (
-          <div className="report-review">
-            <span>
-              <TbBook aria-hidden="true" /> Takrorlash uchun:
-            </span>
-            {report.reviewTopics.map((t) => (
-              <span key={t} className="report-review__chip">
-                {t}
+      <div className="report-pair">
+        <section className="report-reco">
+          <h3>
+            <TbTargetArrow aria-hidden="true" /> {isClass ? "Keyingi darslar uchun tavsiyalar" : "Shaxsiy tavsiyalar"}
+          </h3>
+          {report.recommendations?.length ? (
+            <ol>
+              {report.recommendations.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ol>
+          ) : (
+            <p className="report-list__empty">Tavsiyalar imtihon javoblari asosida tuziladi.</p>
+          )}
+          {report.reviewTopics?.length > 0 && (
+            <div className="report-review">
+              <span>
+                <TbBook aria-hidden="true" /> Takrorlash uchun:
               </span>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {report.mastery?.length > 0 && (
-        <section className="report-mastery">
-          <h3>Tushunchalar bo‘yicha o‘zlashtirish</h3>
-          <div className="report-mastery__list">
-            {report.mastery.map((c) => (
-              <div key={c.id} className="report-crit">
-                <span className="report-crit__label">{c.name}</span>
-                <span className="report-crit__bar" aria-hidden="true">
-                  <span className={`is-${scoreTone(c.score)}`} style={{ width: `${c.score ?? 0}%` }} />
+              {report.reviewTopics.map((t) => (
+                <span key={t} className="report-review__chip">
+                  {t}
                 </span>
-                <span className="report-crit__val">{c.score ?? "—"}</span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
-      )}
+
+        {report.mastery?.length > 0 && (
+          <section className="report-mastery">
+            <h3>Tushunchalar bo‘yicha o‘zlashtirish</h3>
+            <div className="report-mastery__list">
+              {report.mastery.map((c) => (
+                <div key={c.id} className="report-crit">
+                  <span className="report-crit__label">{c.name}</span>
+                  <span className="report-crit__bar" aria-hidden="true">
+                    <span className={`is-${scoreTone(c.score)}`} style={{ width: `${c.score ?? 0}%` }} />
+                  </span>
+                  <span className="report-crit__val">{c.score ?? "—"}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
 
       {evaluations.length > 0 && (
         <section className="report-questions">

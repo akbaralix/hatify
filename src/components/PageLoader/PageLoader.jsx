@@ -9,7 +9,7 @@ import "./PageLoader.css";
 /** Manzil bo'yicha skelet turini aniqlaydi (router va boshqa joylar uchun umumiy). */
 export function getLoaderVariant(pathname = "", token = null) {
   if (pathname.startsWith("/login")) return "login";
-  if (pathname.startsWith("/live") || pathname.startsWith("/quiz/host")) return "live";
+  if (pathname.startsWith("/live") || pathname.startsWith("/quiz/host") || pathname.startsWith("/bomba/")) return "live";
   if (pathname.startsWith("/quiz/builder")) return "builder";
   if (pathname.startsWith("/oyinlar/baraban/create")) return "wheelCreate";
   if (pathname.startsWith("/oyinlar/baraban/play")) return "wheel";

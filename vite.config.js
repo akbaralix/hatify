@@ -21,6 +21,10 @@ export default defineConfig({
       "lucide-react",
       // AI Tutor jonli darsi (Gemini Live) — faqat dars boshlanganda dinamik yuklanadi
       "@google/genai",
+      // "Bomba" o'yinining 3D sahnasi
+      "three",
+      "three/addons/environments/RoomEnvironment.js",
+      "three/addons/geometries/RoundedBoxGeometry.js",
     ],
   },
   server: {

@@ -19,11 +19,13 @@ import slideRoutes from "./routes/slideRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import internalAdminRoutes from "./routes/internalAdminRoutes.js";
 import aiTutorRoutes from "./routes/aiTutorRoutes.js";
+import bombRoutes from "./routes/bombRoutes.js";
 import {
   flushAllLiveSessions,
   initSocketIO,
   startStaleSessionSweeper,
 } from "./socket/gameSocket.js";
+import { initBombSocket } from "./socket/bombSocket.js";
 import { flushPendingVisits, initPresenceSocket } from "./services/analyticsService.js";
 import env, { assertValidEnv } from "./config/env.js";
 
@@ -139,6 +141,8 @@ app.use("/api/ratings", ratingRoutes);
 app.use("/api/notifications", notificationRoutes);
 // Hatify AI Tutor: material yuklash, tahlil, ovozli dars tokeni, baholash va hisobot
 app.use("/api/ai-tutor", aiTutorRoutes);
+// "Bomba" jonli o'yini: xona yaratish (qolgani socket orqali)
+app.use("/api/bomb", bombRoutes);
 // Admin panel serveri uchun ichki API (INTERNAL_ADMIN_KEY bo'lmasa o'chiq)
 app.use("/api/internal/admin", internalAdminRoutes);
 
@@ -181,6 +185,7 @@ app.use(errorHandler);
 
 initPresenceSocket(io);
 initSocketIO(io);
+initBombSocket(io);
 startStaleSessionSweeper();
 
 await connectDB();

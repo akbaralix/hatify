@@ -240,7 +240,7 @@ function summarizeSession(s) {
   };
 }
 
-export async function createSession(ownerId, { title, level, language, audience = "individual" }) {
+export async function createSession(ownerId, { title, level, language, audience = "class" }) {
   if (!isDbConnected()) {
     const now = new Date();
     const session = {

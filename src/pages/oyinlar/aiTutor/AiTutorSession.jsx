@@ -12,6 +12,7 @@ import {
   TbHeadphones,
   TbInfoCircle,
   TbLanguage,
+  TbMessageCircle,
   TbMicrophone,
   TbPlayerPlay,
   TbPresentation,
@@ -50,12 +51,12 @@ import "./aiTutor.css";
 import "./AiTutorSession.css";
 
 const TIPS = [
-  "Avval ustoz mavzuni to‘liq tushuntirib beradi, so‘ng savol-javob boshlanadi.",
-  "Dars davomida ustozni istalgan payt gapirib to‘xtatishingiz va savol berishingiz mumkin.",
-  "Tushunmagan joyingizni “yana bir bor tushuntiring” deb so‘rang — ustoz boshqa misol bilan tushuntiradi.",
-  "Quloqchin bilan ovoz sifati yaxshiroq bo‘ladi va ustoz sizni aniqroq eshitadi.",
-  "Savol-javobda javobingizga misol qo‘shsangiz, yuqoriroq baho olasiz.",
-  "Dars joyingiz saqlanadi — istalgan payt chiqib, keyinroq davom ettirishingiz mumkin.",
+  "Avval ustoz mavzuni butun sinfga to‘liq tushuntiradi, so‘ng savol-javob boshlanadi.",
+  "Dars davomida talabalar istalgan payt mikrofonga kelib, ustozni to‘xtatib savol berishi mumkin.",
+  "Mavzu tushunarsiz qolsa, “yana bir bor tushuntiring” deng — ustoz boshqa misol bilan tushuntiradi.",
+  "Kompyuterni karnayga ulang va mikrofonni talabalar yaqinlashib gapira oladigan joyga qo‘ying.",
+  "Savol-javobda talabalar navbat bilan ismini aytib javob beradi, har biriga alohida baho qo‘yiladi.",
+  "Dars joyi saqlanadi — tanaffusda chiqib, keyinroq davom ettirishingiz mumkin.",
 ];
 
 function useElapsed(since, active) {
@@ -214,78 +215,45 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
               </button>
             )}
           </div>
-          {isClass ? (
-            <ul className="tutor-overview__hints">
-              <li>
-                <TbClock aria-hidden="true" /> Ustoz mavzuni ~{lectureMinutes} daqiqa davomida butun auditoriyaga tushuntiradi —
-                talabalar istalgan payt mikrofonga kelib savol berishi mumkin.
-              </li>
-              <li>
-                <TbUsersGroup aria-hidden="true" /> Oxirida {plan.students} ta talaba navbat bilan mikrofonga chiqib, ismini aytadi va{" "}
-                {plan.perStudent} tadan savolga javob beradi. Har biriga alohida baho qo‘yiladi — baholar ekranda emas, sizning
-                hisobotingizda chiqadi.
-              </li>
-              <li>
-                <TbMicrophone aria-hidden="true" /> Kompyuterni karnayga (yoki proyektorga) ulang, mikrofonni talabalar yaqinlashib
-                gapira oladigan joyga qo‘ying.
-              </li>
-            </ul>
-          ) : (
-          <ul className="tutor-overview__hints">
-            <li>
-              <TbClock aria-hidden="true" /> Avval ustoz mavzuni ~{lectureMinutes} daqiqa davomida to‘liq tushuntiradi — savolingiz
-              bo‘lsa, istalgan payt to‘xtatib so‘rashingiz mumkin. Dars tugagach savol-javob boshlanadi.
-            </li>
-            <li>
-              <TbMicrophone aria-hidden="true" />
-              {micOk
-                ? "Mikrofonga ruxsat so‘raladi — ustoz bilan ovozda gaplashasiz. Ruxsat bermasangiz, javoblarni yozib ham yuborishingiz mumkin."
-                : "Bu brauzerda mikrofon ishlamaydi — javoblarni yozib yuborasiz. Ovozli suhbat uchun Chrome, Edge yoki Safari'dan foydalaning."}
-            </li>
-            <li>
-              <TbHeadphones aria-hidden="true" /> Quloqchin bilan suhbat yanada tabiiy bo‘ladi.
-            </li>
-          </ul>
-          )}
         </div>
       </section>
 
       <div className="tutor-overview__grid">
-        <section className="tutor-overview__card">
-          <h2>
-            <TbTargetArrow aria-hidden="true" /> Dars rejasi
-          </h2>
-          <ol className="tutor-plan">
-            {sections.map((sec, i) => (
-              <li key={sec.id || i} className={completed.has(i) ? "is-done" : ""}>
-                <span className="tutor-plan__num" aria-hidden="true">
-                  {completed.has(i) ? <TbCheck /> : i + 1}
-                </span>
-                <div>
-                  <strong>{sec.title}</strong>
-                  {sec.objective && <p>{sec.objective}</p>}
-                </div>
-              </li>
-            ))}
-            {examTarget > 0 && (
-              <li className={`tutor-plan__exam ${session.evaluations?.length >= examTarget ? "is-done" : ""}`}>
-                <span className="tutor-plan__num" aria-hidden="true">
-                  <TbCheck />
-                </span>
-                <div>
-                  <strong>Savol-javob</strong>
-                  <p>
-                    {isClass
-                      ? `Dars tugagach: avval talabalarning savollariga javob beriladi, so‘ng ${plan.students} ta talaba navbat bilan ${plan.perStudent} tadan savolga javob beradi — har biri alohida baholanadi.`
-                      : `Dars tugagach: avval savollaringizga javob beriladi, so‘ng ustoz ${examTarget} ta savol beradi — javoblaringiz mazmuni bo‘yicha baholanadi, oxirida batafsil hisobot.`}
-                  </p>
-                </div>
-              </li>
-            )}
-          </ol>
-        </section>
+        <div className="tutor-overview__main">
+          <section className="tutor-overview__card">
+            <h2>
+              <TbTargetArrow aria-hidden="true" /> Dars rejasi
+            </h2>
+            <ol className="tutor-plan">
+              {sections.map((sec, i) => (
+                <li key={sec.id || i} className={completed.has(i) ? "is-done" : ""}>
+                  <span className="tutor-plan__num" aria-hidden="true">
+                    {completed.has(i) ? <TbCheck /> : i + 1}
+                  </span>
+                  <div>
+                    <strong>{sec.title}</strong>
+                    {sec.objective && <p>{sec.objective}</p>}
+                  </div>
+                </li>
+              ))}
+              {examTarget > 0 && (
+                <li className={`tutor-plan__exam ${session.evaluations?.length >= examTarget ? "is-done" : ""}`}>
+                  <span className="tutor-plan__num" aria-hidden="true">
+                    {session.evaluations?.length >= examTarget ? <TbCheck /> : <TbMessageCircle />}
+                  </span>
+                  <div>
+                    <strong>Savol-javob</strong>
+                    <p>
+                      {isClass
+                        ? `Dars tugagach: avval talabalarning savollariga javob beriladi, so‘ng ${plan.students} ta talaba navbat bilan ${plan.perStudent} tadan savolga javob beradi — har biri alohida baholanadi.`
+                        : `Dars tugagach: avval savollaringizga javob beriladi, so‘ng ustoz ${examTarget} ta savol beradi — javoblaringiz mazmuni bo‘yicha baholanadi, oxirida batafsil hisobot.`}
+                    </p>
+                  </div>
+                </li>
+              )}
+            </ol>
+          </section>
 
-        <div className="tutor-overview__side">
           {concepts.length > 0 && (
             <section className="tutor-overview__card">
               <h2>Asosiy tushunchalar</h2>
@@ -296,8 +264,50 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
                   </span>
                 ))}
               </div>
+              {concepts.some((c) => c.difficulty === "hard") && (
+                <p className="tutor-concepts__legend">Qizil ramkali — murakkabroq tushunchalar</p>
+              )}
             </section>
           )}
+        </div>
+
+        <div className="tutor-overview__side">
+          <section className="tutor-overview__card tutor-overview__card--before">
+            <h2>Boshlashdan oldin</h2>
+            {isClass ? (
+              <ul className="tutor-overview__hints">
+                <li>
+                  <TbClock aria-hidden="true" /> Ustoz mavzuni ~{lectureMinutes} daqiqa davomida butun auditoriyaga tushuntiradi —
+                  talabalar istalgan payt mikrofonga kelib savol berishi mumkin.
+                </li>
+                <li>
+                  <TbUsersGroup aria-hidden="true" /> Oxirida {plan.students} ta talaba navbat bilan mikrofonga chiqib, ismini aytadi va{" "}
+                  {plan.perStudent} tadan savolga javob beradi. Har biriga alohida baho qo‘yiladi — baholar ekranda emas, sizning
+                  hisobotingizda chiqadi.
+                </li>
+                <li>
+                  <TbMicrophone aria-hidden="true" /> Kompyuterni karnayga (yoki proyektorga) ulang, mikrofonni talabalar yaqinlashib
+                  gapira oladigan joyga qo‘ying.
+                </li>
+              </ul>
+            ) : (
+              <ul className="tutor-overview__hints">
+                <li>
+                  <TbClock aria-hidden="true" /> Avval ustoz mavzuni ~{lectureMinutes} daqiqa davomida to‘liq tushuntiradi — savolingiz
+                  bo‘lsa, istalgan payt to‘xtatib so‘rashingiz mumkin. Dars tugagach savol-javob boshlanadi.
+                </li>
+                <li>
+                  <TbMicrophone aria-hidden="true" />
+                  {micOk
+                    ? "Mikrofonga ruxsat so‘raladi — ustoz bilan ovozda gaplashasiz. Ruxsat bermasangiz, javoblarni yozib ham yuborishingiz mumkin."
+                    : "Bu brauzerda mikrofon ishlamaydi — javoblarni yozib yuborasiz. Ovozli suhbat uchun Chrome, Edge yoki Safari'dan foydalaning."}
+                </li>
+                <li>
+                  <TbHeadphones aria-hidden="true" /> Quloqchin bilan suhbat yanada tabiiy bo‘ladi.
+                </li>
+              </ul>
+            )}
+          </section>
 
           <section className="tutor-overview__card">
             <h2>Materiallar</h2>

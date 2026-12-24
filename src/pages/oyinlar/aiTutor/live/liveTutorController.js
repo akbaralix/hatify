@@ -8,6 +8,9 @@ import {
   createEchoGate,
 } from "./audioCapture.js";
 import { createPlayback, getOutputLatency } from "./audioPlayback.js";
+import { createNetworkMonitor } from "./networkMonitor.js";
+import { createOutageSound } from "./outageSound.js";
+import { buildResumeNote } from "./resumeNote.js";
 import { saveTutorMessages, submitTutorAnswer, completeTutorSession } from "../../../../api/aiTutorApi.js";
 import { cleanTranscript } from "../tutorUtils.js";
 import {
@@ -70,6 +73,11 @@ const THINKING_AFTER_SPEECH_MS = 700;
 const SKIP_OLD_TURN_MAX_MS = 8000;
 // Shuncha vaqt ustozdan hech narsa kelmagan bo'lsa, "ochiq navbat" belgisi eskirgan deb hisoblanadi
 const OPEN_TURN_STALE_MS = 4000;
+// Qisqa uzilish (1-2 s) tovushsiz o'tadi — o'quvchi uni sezmasligi ham mumkin
+const OUTAGE_SOUND_DELAY_MS = 2500;
+// Internet bor, lekin AI xizmati ulanmayapti: fonda sekin qayta urinish (server chegarasidan oshmasin)
+const AUTO_RETRY_MS = 15000;
+const MAX_AUTO_RETRIES = 5;
 const MAX_PENDING_AUDIO_CHUNKS = 100; // ~4 soniya (40 ms bo'laklar)
 const SILENCE_B64 = bufferToBase64(new Int16Array(1600).buffer); // 100 ms sukunat
 
@@ -168,6 +176,14 @@ export class LiveTutorController {
     this.turnHadAudio = false;
     this.emptyLectureTurns = 0;
 
+    this.outageSince = 0; // aloqa uzilgan vaqt (0 — aloqa bor)
+    this.netDown = false;
+    this.autoRetries = 0;
+    this.autoRetryTimer = 0;
+    this.outageSoundTimer = 0;
+    this.connEpoch = 0; // uzilgan ulanishdagi vosita chaqiruvlariga javob yuborilmasin
+    this.resuming = false; // ustoz "kelgan joyidan davom et" xabariga hali javob bermagan
+
     this.pendingLines = [];
     this.progressDirty = false;
     this.resumeHandle = "";
@@ -221,6 +237,7 @@ export class LiveTutorController {
 
   set(partial) {
     this.snap = { ...this.snap, ...partial };
+    if ("status" in partial || "paused" in partial || "tutorSpeaking" in partial) this.syncOutageSound();
     for (const l of this.listeners) l();
   }
 
@@ -242,6 +259,8 @@ export class LiveTutorController {
     const resumed = this.ctx.resume().catch(() => {});
     this.playback = createPlayback(this.ctx, { onActiveChange: (active) => this.onPlaybackActive(active) });
     this.playback.setVolume(this.snap.volume);
+    this.outageSound = createOutageSound(this.ctx);
+    this.outageSound.setVolume(this.snap.volume);
     preloadLiveSdk();
 
     await this.startMic();
@@ -252,17 +271,18 @@ export class LiveTutorController {
       sessionId: this.sessionId,
       onMessage: (msg) => this.onMessage(msg),
       onConnected: (info) => this.onConnected(info),
-      onStatus: (status) => {
-        if (this.completing) return;
-        if (status === "reconnecting") this.bufferAudio = true;
-        this.set({ status });
-      },
+      onStatus: (status, info) => this.onClientStatus(status, info),
       onHandle: (handle) => {
         this.resumeHandle = handle;
         this.progressDirty = true;
       },
       onFatal: (err) => this.onFatal(err),
       beforeConnect: () => this.flushMessages(),
+    });
+
+    this.network = createNetworkMonitor({
+      onChange: (online) => this.onNetworkChange(online),
+      isAlive: () => Boolean(this.client?.isReady()) && this.client.idleMs() < 4000,
     });
 
     this.saveTimer = setInterval(() => {
@@ -325,6 +345,7 @@ export class LiveTutorController {
   setVolume(value) {
     const v = Math.max(0, Math.min(1, Number(value) || 0));
     this.playback?.setVolume(v);
+    this.outageSound?.setVolume(v);
     this.set({ volume: v });
   }
 
@@ -442,6 +463,7 @@ export class LiveTutorController {
     }
     this.stallStrikes = 0;
     this.awaitReply = null;
+    this.autoRetries = 0;
     this.client?.reconnectNow();
   }
 
@@ -454,6 +476,10 @@ export class LiveTutorController {
     clearInterval(this.lectureWatchTimer);
     clearTimeout(this.continueTimer);
     clearTimeout(this.finishFallback);
+    clearTimeout(this.autoRetryTimer);
+    clearTimeout(this.outageSoundTimer);
+    this.network?.stop();
+    this.outageSound?.destroy();
     clearTimeout(this.moodTimer);
     clearTimeout(this.thinkingTimer);
     clearTimeout(this.speakingTimer);
@@ -470,21 +496,103 @@ export class LiveTutorController {
 
   // ---- ulanish voqealari --------------------------------------------------
 
+  onClientStatus(status, { planned = false } = {}) {
+    if (this.completing || this.destroyed) return;
+    if (status === "reconnecting") this.bufferAudio = true;
+    if (status !== "connecting" && !planned) this.beginOutage();
+    this.set({ status });
+    clearTimeout(this.autoRetryTimer);
+    if (status === "offline" && !this.netDown && this.autoRetries < MAX_AUTO_RETRIES) {
+      this.autoRetryTimer = setTimeout(() => {
+        this.autoRetries += 1;
+        this.client?.reconnectNow({ once: true });
+      }, AUTO_RETRY_MS);
+    }
+  }
+
+  /**
+   * Aloqa uzildi: chala qolgan navbat matnga yoziladi — ustoz aynan shu joydan davom etadi.
+   * Kelib ulgurgan ovoz to'xtatilmaydi, o'quvchi uni oxirigacha eshitadi.
+   */
+  beginOutage() {
+    if (this.outageSince) return;
+    this.outageSince = Date.now();
+    this.connEpoch += 1;
+    this.clearQuietNudge();
+    this.endSkipOldTurn();
+    this.finalizeStudent();
+    this.finalizeTutor({ interrupted: true });
+    this.playback?.endTurn();
+    this.turnHadAudio = false;
+    const waiters = this.turnWaiters;
+    this.turnWaiters = [];
+    waiters.forEach((w) => w());
+  }
+
+  onNetworkChange(online) {
+    if (this.destroyed) return;
+    liveDebug("network", { online });
+    this.netDown = !online;
+    const { status, error } = this.snap;
+    if (this.completing) return;
+    if (!online) {
+      if (status !== "error") this.client?.networkDown();
+    } else if (status === "error" && error?.retry === "complete") {
+      this.reconnect(); // hisobot internet yo'qligi uchun tayyorlanmay qolgan
+    } else if (status === "offline" || status === "reconnecting") {
+      this.reconnect();
+    }
+  }
+
+  /** Uzilish tovushi: ustozning kelib ulgurgan gapi eshitilib bo'lgach boshlanadi, tiklanganda tugaydi. */
+  syncOutageSound() {
+    if (!this.outageSound) return;
+    clearTimeout(this.outageSoundTimer);
+    const { status, paused, tutorSpeaking } = this.snap;
+    const waiting = this.outageSince > 0 && (status === "offline" || status === "reconnecting");
+    if (!waiting || paused || tutorSpeaking) {
+      this.outageSound.stop({ restored: status === "live" });
+      return;
+    }
+    if (this.outageSound.isActive()) return;
+    const wait = status === "offline" ? 0 : OUTAGE_SOUND_DELAY_MS - (Date.now() - this.outageSince);
+    if (wait <= 0) this.outageSound.start();
+    else this.outageSoundTimer = setTimeout(() => this.syncOutageSound(), wait);
+  }
+
+  resumeNote() {
+    return buildResumeNote({
+      lines: this.snap.lines,
+      exam: !this.inLecture(),
+      questionId: this.snap.currentQuestionId,
+      evaluatedIds: this.snap.evaluations.map((e) => e.questionId),
+    });
+  }
+
   onConnected({ resumed, reason, midTurn }) {
     if (this.completing) return;
     liveDebug("connected", { resumed, reason, midTurn, heardTutor: Boolean(this.heardTutor) });
     // Yangi ulanishda eski navbatning yopilish xabari kelmaydi — tashlashni to'xtatamiz
     this.endSkipOldTurn();
     this.set({ status: "live", error: null });
-    if (!resumed || !this.heardTutor) {
+    this.outageSince = 0;
+    this.autoRetries = 0;
+    clearTimeout(this.autoRetryTimer);
+    if (this.ending) {
+      // Ustoz xayrlashib bo'lgan — hisobot tayyorlanmoqda, gapirishi shart emas
+    } else if (!resumed || !this.heardTutor) {
       // Yangi suhbat: tizim ko'rsatmasida dars holati bor — ustoz o'zi davom ettiradi.
       // Ulanish ustozning birinchi javobidan oldin uzilgan bo'lsa ham START: o'quvchi hali hech narsa
       // eshitmagan — "aloqa uzildi" deb boshlash o'rinsiz.
       this.continuePending = false;
-      this.sendControl("START");
+      this.clearLectureContinue();
+      this.resuming = true;
+      this.sendControl(this.heardTutor ? `START — the student never left, this is not a new visit: ${this.resumeNote()}` : "START");
     } else if (reason !== "rotate" || midTurn) {
       this.continuePending = false;
-      this.sendControl("RECONNECTED");
+      this.clearLectureContinue();
+      this.resuming = true;
+      this.sendControl(`RECONNECTED — ${this.resumeNote()}`);
     } else if (this.continuePending && this.inLecture()) {
       // Ulanish almashinuvi paytida ma'ruzaning navbatdagi qismi so'ralmay qolgan edi
       this.scheduleLectureContinue();
@@ -528,6 +636,7 @@ export class LiveTutorController {
 
   /** Ustozdan javob keldi (ovoz, matn yoki vosita chaqiruvi). */
   noteModelOutput() {
+    this.resuming = false;
     this.awaitReply = null;
     this.stallStrikes = 0;
   }
@@ -663,7 +772,7 @@ export class LiveTutorController {
     const typing = now - this.lastTypingAt < LECTURE_TYPING_HOLD_MS;
     // Vosita javobidan keyin ustoz o'z gapini davom ettiradi — uni bo'lib qo'ymaylik
     const afterTool = now - (this.lastToolResponseAt || 0) < TOOL_RESUME_MS;
-    if (this.playback?.isActive() || turnOpen || this.toolsInFlight > 0 || afterTool || this.snap.studentSpeaking || typing) {
+    if (this.playback?.isActive() || turnOpen || this.resuming || this.toolsInFlight > 0 || afterTool || this.snap.studentSpeaking || typing) {
       this.continueTimer = setTimeout(() => this.continueLecture(), LECTURE_RETRY_MS);
       return;
     }
@@ -986,6 +1095,7 @@ export class LiveTutorController {
     this.finalizeStudent();
     // Vosita javobi kutilayotganda ma'ruzaning keyingi qismi so'ralmaydi
     this.toolsInFlight += calls.length;
+    const epoch = this.connEpoch;
     this.toolQueue = this.toolQueue.then(async () => {
       for (const fc of calls) {
         try {
@@ -996,7 +1106,8 @@ export class LiveTutorController {
           } catch (err) {
             response = { ok: false, error: String(err?.message || err) };
           }
-          if (this.destroyed || this.cancelledTools.has(fc.id)) continue;
+          // epoch: chaqiruv uzilgan ulanishda qolgan — natijasi davom etish izohida aytiladi
+          if (this.destroyed || epoch !== this.connEpoch || this.cancelledTools.has(fc.id)) continue;
           liveDebug("tool", fc.name, fc.args || {}, { ok: response?.ok !== false, reason: response?.reason || response?.error || "" });
           this.client?.sendToolResponse([{ id: fc.id, name: fc.name, response }]);
           this.lastToolResponseAt = Date.now();

@@ -11,6 +11,17 @@
   background: none;
 }
 
+/* Vazn tizimi: sarlavha va tugmalar 500, faqat ball/baho kabi ma'lumot 600 */
+:where(.tutor-hub, .tutor-page, .live-lesson, .tutor-confirm) :where(strong, b) {
+  font-weight: 600;
+}
+
+:is(.tutor-hub, .tutor-page, .live-lesson, .tutor-confirm) .ui-btn {
+  border-radius: var(--radius-pill);
+  font-size: var(--font-md);
+  font-weight: 500;
+}
+
 .tutor-spinner {
   display: inline-block;
   width: 16px;
@@ -107,7 +118,7 @@ select.tutor-input {
   padding: 3px 10px;
   border-radius: var(--radius-pill);
   font-size: var(--font-xs);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   background: var(--bg-muted);
   color: var(--text-secondary);
@@ -170,7 +181,6 @@ select.tutor-input {
   border-radius: var(--radius-2xl);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
-  box-shadow: var(--shadow-sm);
   animation: ui-fade-up 0.45s var(--ease-out) both;
 }
 
@@ -181,7 +191,7 @@ select.tutor-input {
 .tutor-panel__head h2 {
   margin: 0;
   font-size: var(--font-xl);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.02em;
 }
 
@@ -208,7 +218,7 @@ select.tutor-input {
 .tutor-confirm__title {
   margin: 0;
   font-size: var(--font-lg);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -267,7 +277,7 @@ select.tutor-input {
 
 .tutor-score-ring__label strong {
   font-size: 2.1rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -283,6 +293,7 @@ select.tutor-input {
   background: var(--bg-card);
   overflow: hidden;
   animation: ui-fade-up 0.35s var(--ease-out) both;
+  container-type: inline-size;
 }
 
 .eval-card__head {
@@ -314,7 +325,7 @@ details.eval-card[open] > .eval-card__head {
   height: 48px;
   border-radius: 14px;
   font-size: var(--font-lg);
-  font-weight: 700;
+  font-weight: 600;
   background: var(--bg-muted);
   color: var(--text-secondary);
 }
@@ -336,15 +347,17 @@ details.eval-card[open] > .eval-card__head {
 
 .eval-card__head-text {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  flex-direction: row;
+  gap: 4px 8px;
   min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 .eval-card__student {
   color: var(--primary);
   font-size: var(--font-xs);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .eval-card__score--name {
@@ -356,6 +369,7 @@ details.eval-card[open] > .eval-card__head {
   font-size: var(--font-sm);
   font-weight: 500;
   line-height: 1.4;
+  flex: 1 1 100%;
 }
 
 .eval-chip {
@@ -363,7 +377,7 @@ details.eval-card[open] > .eval-card__head {
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   background: var(--bg-muted);
   color: var(--text-secondary);
 }
@@ -408,8 +422,7 @@ details.eval-card > .eval-card__body {
 .eval-card__answer {
   margin: 0;
   padding: 10px 12px;
-  border-left: 3px solid var(--border-hover, var(--border-color));
-  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  border-radius: var(--radius-md);
   background: var(--bg-subtle);
   color: var(--text-secondary);
   font-size: var(--font-sm);
@@ -420,10 +433,8 @@ details.eval-card > .eval-card__body {
   display: block;
   margin-bottom: 2px;
   color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--font-xs);
+  font-weight: 500;
 }
 
 .eval-list h5 {
@@ -431,10 +442,8 @@ details.eval-card > .eval-card__body {
   align-items: center;
   gap: 6px;
   margin: 0 0 4px;
-  font-size: var(--font-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: var(--font-sm);
+  font-weight: 500;
 }
 
 .eval-list ul,
@@ -502,6 +511,25 @@ details.eval-card > .eval-card__body {
   font-size: var(--font-xs);
 }
 
+/* Keng kartada: "to'g'ri / yetishmagan" va "maslahat / misol" yonma-yon solishtiriladi */
+@container (min-width: 600px) {
+  .eval-card__body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-6);
+  }
+
+  .eval-card__body > :not(.eval-list) {
+    grid-column: 1 / -1;
+  }
+
+  .eval-card__criteria {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px var(--space-6);
+    padding-top: var(--space-4);
+  }
+}
+
 .eval-crit__bar {
   height: 6px;
   border-radius: 3px;
@@ -518,7 +546,7 @@ details.eval-card > .eval-card__body {
 
 .eval-crit__val {
   text-align: right;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -527,6 +555,46 @@ details.eval-card > .eval-card__body {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+}
+
+/* Keng joyda: chapda material (1-qadam), o'ngda dars sozlamalari (2-qadam) */
+.tutor-create {
+  container-type: inline-size;
+}
+
+.tutor-create__cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.tutor-create__files,
+.tutor-create__settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.tutor-create__settings {
+  gap: var(--space-5);
+}
+
+@container (min-width: 780px) {
+  .tutor-create__cols {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+    gap: var(--space-8);
+  }
+
+  .tutor-create__files .tutor-drop {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* Tugma sozlamalar ustunining pastida: chapdagi yuklash maydoni bilan bir chiziqda tugaydi */
+  .tutor-create__footer {
+    margin-top: auto;
+  }
 }
 
 .tutor-drop {
@@ -587,7 +655,7 @@ details.eval-card > .eval-card__body {
   margin: 0;
   color: var(--text-primary);
   font-size: var(--font-md, 1rem);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .tutor-drop__hint {
@@ -728,96 +796,21 @@ details.eval-card > .eval-card__body {
   flex: none;
 }
 
-/* Kim uchun: shaxsiy yoki sinf */
-.tutor-audience {
-  margin: 0;
-  padding: 0;
-  border: none;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.tutor-audience__options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.tutor-audience__option {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-lg);
-  border: 1.5px solid var(--border-color);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  text-align: left;
-  transition:
-    border-color var(--transition-fast),
-    background var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-
-.tutor-audience__option:hover {
-  border-color: rgba(var(--primary-rgb), 0.45);
-}
-
-.tutor-audience__option.is-active {
-  border-color: var(--primary);
-  background: rgba(var(--primary-rgb), 0.06);
-  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.12);
-}
-
-.tutor-audience__icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--bg-muted);
-  color: var(--text-secondary);
-  font-size: 1.3rem;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-
-.tutor-audience__option.is-active .tutor-audience__icon {
-  background: var(--primary);
-  color: #ffffff;
-}
-
-.tutor-audience__text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.tutor-audience__text strong {
-  font-size: var(--font-sm);
-  font-weight: 600;
-}
-
-.tutor-audience__text small {
-  color: var(--text-muted);
-  font-size: var(--font-xs);
-  line-height: 1.45;
-}
-
 .tutor-fields {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(150px, 200px);
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: end;
+}
+
+.tutor-field--wide {
+  grid-column: 1 / -1;
 }
 
 .tutor-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -826,9 +819,11 @@ details.eval-card > .eval-card__body {
 
 .tutor-field__label {
   padding: 0;
-  color: var(--text-secondary);
-  font-size: var(--font-xs);
-  font-weight: 600;
+  color: var(--text-primary);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  margin-bottom: 8px;
+  line-height: 1.4;
 }
 
 .tutor-segment {
@@ -859,7 +854,7 @@ details.eval-card > .eval-card__body {
 .tutor-segment__item.is-active {
   background: var(--bg-card);
   color: var(--primary);
-  font-weight: 600;
+  font-weight: 500;
   box-shadow: var(--shadow-sm);
 }
 
@@ -885,6 +880,8 @@ details.eval-card > .eval-card__body {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .tutor-create__note {
@@ -900,7 +897,7 @@ details.eval-card > .eval-card__body {
   min-height: 48px;
   padding: 12px 24px;
   border-radius: var(--radius-pill);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 @media (max-width: 760px) {
@@ -909,11 +906,7 @@ details.eval-card > .eval-card__body {
   }
 
   .tutor-fields {
-    grid-template-columns: 1fr;
-  }
-
-  .tutor-audience__options {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .tutor-segment__item {
@@ -978,7 +971,7 @@ details.eval-card > .eval-card__body {
 
 /* Qorong'i rejimdagi umumiy "shisha" soyasi faqat tugma ko'rinishidagilarga: karta, ikonka va
    segment tugmalarida u ortiqcha chiziq bo'lib ko'rinardi */
-html[data-theme="dark"] :is(.tutor-session__main, .tutor-icon-btn, .tutor-segment__item:not(.is-active)) {
+html[data-theme="dark"] :is(.tutor-session__main, .tutor-back, .live-top__back, .live-dock__btn, .tutor-icon-btn, .tutor-segment__item:not(.is-active)) {
   box-shadow: none;
 }
 
@@ -988,18 +981,15 @@ html[data-theme="dark"] :is(.tutor-session__main, .tutor-icon-btn, .tutor-segmen
   color: #f3be63;
 }
 
-html[data-theme="dark"] .tutor-audience__option {
-  box-shadow: none;
-}
-
-html[data-theme="dark"] .tutor-audience__option.is-active {
-  background: rgba(var(--primary-rgb), 0.12);
-  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.18);
-}
-
 .tutor-chip.tutor-chip--class {
   border-color: rgba(var(--primary-rgb), 0.4);
   background: rgba(var(--primary-rgb), 0.1);
   color: var(--primary);
-  font-weight: 600;
+  font-weight: 500;
+}
+
+/* Sariq belgilar: shu fon ustida matn o'qiladigan bo'lsin */
+:root[data-theme="dark"] :is(.eval-chip--partial, .eval-card__score--weak, .live-conn--wait, .live-mic-note, .tutor-analysis__retry) {
+  background: rgba(227, 163, 59, 0.16);
+  color: #f3be63;
 }

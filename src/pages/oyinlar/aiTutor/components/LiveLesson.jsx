@@ -46,7 +46,7 @@ function activityLabel(s) {
   if (s.status === "finishing") return "Natijalar tayyorlanmoqda…";
   if (s.status === "connecting") return "Ustoz bilan bog‘lanilmoqda…";
   if (s.status === "reconnecting") return "Aloqa tiklanmoqda…";
-  if (s.status === "offline") return "Aloqa uzildi";
+  if (s.status === "offline") return s.tutorSpeaking ? "Aloqa uzildi — tiklanmoqda…" : "Internet kutilmoqda…";
   if (s.paused) return "Dars pauzada";
   if (inLecturePhase(s) && !s.finishRequested) {
     // Ma'ruzada o'quvchidan javob kutilmaydi — u faqat xohlasa savol beradi
@@ -283,7 +283,7 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
           <span className="live-top__lesson">{session.title}</span>
           <span className="live-top__topic" aria-live="polite">
             {inExam ? <TbFileCertificate aria-hidden="true" /> : null}
-            {topic}
+            <span className="live-top__topic-name">{topic}</span>
             {!inExam && s.phase === "teaching" && sections.length > 0 && (
               <em>
                 {s.sectionIndex + 1}/{sections.length}
@@ -379,10 +379,10 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
             </div>
           )}
 
-          {(s.status === "error" || s.status === "offline") && (
+          {(s.status === "error" || (s.status === "offline" && !s.tutorSpeaking)) && (
             <div className="live-overlay live-overlay--error" role="alert">
               <TbAlertTriangle className="live-overlay__icon" aria-hidden="true" />
-              <p>{s.status === "offline" ? "Internet aloqasi uzildi. Tarmoqni tekshirib, qayta ulaning." : s.error?.message}</p>
+              <p>{s.status === "offline" ? "Aloqa uzildi. Tiklanishi bilan ustoz to‘xtagan joyidan o‘zi davom etadi." : s.error?.message}</p>
               <div className="live-overlay__actions">
                 {(s.status === "offline" || s.error?.retry) && (
                   <button type="button" className="ui-btn ui-btn--primary" onClick={() => controller.reconnect()}>
@@ -483,7 +483,10 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
               )}
               {/* Kalitlar savol kartasinikidan farq qilishi shart: aks holda React eski kartani qoldirib yuboradi */}
               {shownEvaluation && (
-                <EvaluationCard evaluation={shownEvaluation} hideScore={isClass} key={`evaluation-${shownEvaluation.questionId}`} />
+                <section className="live-exam__result" key={`evaluation-${shownEvaluation.questionId}`}>
+                  <h3>{shownEvaluation.questionId === currentQuestion?.id ? "Javob tahlili" : "Oldingi javob tahlili"}</h3>
+                  <EvaluationCard evaluation={shownEvaluation} hideScore={isClass} />
+                </section>
               )}
               {isClass && classStudents.length > 0 && (
                 <ul className="live-students" aria-label="Javob bergan talabalar">
@@ -564,16 +567,21 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
               onClick={toggleMute}
               active={s.volume === 0}
             />
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={s.volume}
-              onChange={(e) => controller.setVolume(e.target.value)}
-              aria-label="Ustoz ovozi balandligi"
-              className="live-volume__range"
-            />
+            <div className="live-volume__pop">
+              <span className="live-volume__value" aria-hidden="true">
+                {Math.round(s.volume * 100)}%
+              </span>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={s.volume}
+                onChange={(e) => controller.setVolume(e.target.value)}
+                aria-label="Ustoz ovozi balandligi"
+                className="live-volume__range"
+              />
+            </div>
           </div>
           <DockButton
             icon={<TbRepeat />}

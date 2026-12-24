@@ -22,14 +22,13 @@
   background: var(--pastel-lavender);
   color: var(--primary-deep, #3b3bdb);
   font-size: var(--font-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  font-weight: 500;
 }
 
 .visual-card__title {
   margin: 0;
   font-size: clamp(1.15rem, 1.05rem + 0.6vw, 1.5rem);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.25;
   color: var(--text-primary);
   letter-spacing: var(--tracking-heading);
@@ -52,7 +51,7 @@
 .visual-card__subtitle {
   margin: 0 0 var(--space-3);
   font-size: var(--font-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -95,7 +94,7 @@
   border-radius: 50%;
   background: var(--tile-violet);
   color: #fff;
-  font-weight: 600;
+  font-weight: 500;
   font-size: var(--font-sm);
   box-shadow: 0 6px 14px rgba(var(--primary-rgb), 0.28);
 }
@@ -106,7 +105,7 @@
 .vc-cycle__list strong {
   display: block;
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 500;
   font-size: var(--font-sm);
   line-height: 1.4;
 }
@@ -147,13 +146,13 @@
 .vc-table thead th {
   background: var(--pastel-lavender);
   color: var(--primary-deep, #3b3bdb);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .vc-table tbody th {
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .vc-table td {
@@ -261,7 +260,7 @@
   border-radius: 50%;
   background: var(--tile-violet);
   color: #fff;
-  font-weight: 600;
+  font-weight: 500;
   font-size: var(--font-sm);
   box-shadow: 0 4px 12px rgba(var(--primary-rgb), 0.3);
 }
@@ -400,9 +399,7 @@
   align-items: center;
   gap: 6px;
   font-size: var(--font-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 500;
 }
 
 .vc-example__tag small {

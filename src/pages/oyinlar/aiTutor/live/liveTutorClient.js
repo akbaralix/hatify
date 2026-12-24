@@ -11,7 +11,8 @@ import { createTutorLiveToken } from "../../../../api/aiTutorApi.js";
  *  - Live ulanishi vaqti-vaqti bilan yangilanadi (server goAway yuboradi). Biz uni "jim" lahzada
  *    (ustoz javobi tugagach) session resumption handle bilan yangi ulanishga almashtiramiz —
  *    suhbat konteksti saqlanib qoladi.
- *  - Tarmoq uzilsa: oshib boruvchi kutish bilan qayta ulanish; handle yaroqsiz bo'lsa — yangi
+ *  - Internet yo'qolsa (networkMonitor.js) ulanish darhol yopiladi va tarmoq qaytishi bilan tiklanadi.
+ *  - Ulanish uzilsa: oshib boruvchi kutish bilan qayta ulanish; handle yaroqsiz bo'lsa — yangi
  *    suhbat (server tizim ko'rsatmasiga dars tarixini qo'shadi).
  */
 
@@ -78,7 +79,8 @@ function closeError(event) {
  * @param {string} opts.sessionId
  * @param {(msg: object) => void} opts.onMessage  joriy ulanishdan kelgan har bir xabar
  * @param {(info: { resumed: boolean, reason: "initial"|"rotate"|"recover", midTurn: boolean }) => void} opts.onConnected
- * @param {(status: "connecting"|"reconnecting"|"offline") => void} opts.onStatus
+ * @param {(status: "connecting"|"reconnecting"|"offline", info: { planned: boolean }) => void} opts.onStatus
+ *   planned — jim lahzadagi rejali almashinuv (suhbat uzilmagan)
  * @param {(handle: string) => void} opts.onHandle  yangi resumption handle
  * @param {(err: LiveClientError) => void} opts.onFatal
  * @param {() => Promise<void>} [opts.beforeConnect]  ulanishdan oldin (masalan, suhbat tarixini saqlash)
@@ -96,6 +98,8 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
   let rotating = false;
   let connecting = false;
   let modelTurnActive = false;
+  let handleFailures = 0;
+  let lastMessageAt = 0;
 
   function clearTimers() {
     clearTimeout(reconnectTimer);
@@ -156,11 +160,17 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
         closeCurrent();
         return;
       }
+      if (id !== seq) return;
       retries = 0;
+      handleFailures = 0;
       modelTurnActive = false;
       pendingRotate = false;
       scheduleExpiryRotation(token.expiresAt);
       onConnected({ resumed, reason, midTurn });
+    } catch (err) {
+      // Tarmoq yo'qolib, bu urinish bekor qilingan — natijasi ahamiyatsiz
+      if (id !== seq) return;
+      throw err;
     } finally {
       if (id === seq) connecting = false;
     }
@@ -191,6 +201,20 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
             onmessage: (msg) => {
               if (conn.closing) return;
               if (msg.setupComplete && !conn.ready) {
+                if (id !== seq) {
+                  conn.closing = true;
+                  clearTimeout(timeout);
+                  if (!settled) {
+                    settled = true;
+                    reject(new LiveClientError("Ulanish bekor qilindi.", { code: "LIVE_STALE" }));
+                  }
+                  try {
+                    conn.session?.close();
+                  } catch {
+                    /* e'tiborsiz */
+                  }
+                  return;
+                }
                 conn.ready = true;
                 clearTimeout(timeout);
                 if (!settled) {
@@ -239,6 +263,7 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
   }
 
   function handleMessage(msg) {
+    lastMessageAt = Date.now();
     const update = msg.sessionResumptionUpdate;
     if (update?.resumable && update.newHandle) {
       handle = update.newHandle;
@@ -286,7 +311,7 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
     clearTimeout(rotateTimer);
     const midTurn = modelTurnActive;
     liveDebug("rotate", { midTurn });
-    onStatus?.("reconnecting");
+    onStatus?.("reconnecting", { planned: !midTurn });
     closeCurrent();
     try {
       await connectWithFallback("rotate", { midTurn });
@@ -309,13 +334,13 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
     if (destroyed) return;
     clearTimeout(reconnectTimer);
     if (retries >= RETRY_DELAYS_MS.length) {
-      onStatus?.("offline");
+      onStatus?.("offline", { planned: false });
       return;
     }
     const delay = RETRY_DELAYS_MS[retries];
     liveDebug("reconnect scheduled", { delay, attempt: retries + 1, midTurn });
     retries += 1;
-    onStatus?.("reconnecting");
+    onStatus?.("reconnecting", { planned: false });
     reconnectTimer = setTimeout(() => {
       connectWithFallback("recover", { midTurn }).catch(() => {});
     }, delay);
@@ -331,7 +356,9 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
         onFatal?.(err);
         return;
       }
-      if (err?.resumed) {
+      handleFailures += 1;
+      // Tarmoq xatosi handle'ni yaroqsiz qilmaydi: suhbat xotirasini shoshib tashlab yubormaymiz
+      if (err?.resumed && (mode === "stored" || err.code === "LIVE_REJECTED" || handleFailures >= 2)) {
         // Eski suhbatni tiklab bo'lmadi — yangisini boshlaymiz (tarix server tomonida)
         handle = "";
         onHandle?.("");
@@ -367,16 +394,32 @@ export function createLiveTutorClient({ sessionId, onMessage, onConnected, onSta
       await connectWithFallback("initial", { mode: preferStored ? "stored" : "fresh" });
     },
     /** "Qayta ulanish" tugmasi (bir necha urinishdan keyin). */
-    reconnectNow() {
+    reconnectNow({ once = false } = {}) {
       if (destroyed || connecting) return;
-      liveDebug("reconnectNow");
-      retries = 0;
+      liveDebug("reconnectNow", { once });
+      // once — bitta urinish (fonda sekin takrorlash uchun); bo'lmasa darhol yana "offline"
+      retries = once ? RETRY_DELAYS_MS.length : 0;
       clearTimeout(reconnectTimer);
-      onStatus?.("reconnecting");
+      onStatus?.("reconnecting", { planned: false });
       connectWithFallback("recover").catch(() => {});
+    },
+    /** Internet yo'q: o'lik ulanishni kutmasdan yopamiz va tarmoq qaytguncha urinmaymiz. */
+    networkDown() {
+      if (destroyed) return;
+      liveDebug("networkDown");
+      seq += 1;
+      connecting = false;
+      pendingRotate = false;
+      clearTimers();
+      closeCurrent();
+      onStatus?.("offline", { planned: false });
     },
     isReady() {
       return Boolean(current?.ready);
+    },
+    /** Oxirgi server xabaridan beri o'tgan vaqt, ms. */
+    idleMs() {
+      return Date.now() - lastMessageAt;
     },
     sendAudio(base64) {
       return send((s) => s.sendRealtimeInput({ audio: { data: base64, mimeType: "audio/pcm;rate=16000" } }));

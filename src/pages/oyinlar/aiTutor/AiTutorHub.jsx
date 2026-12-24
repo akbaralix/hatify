@@ -47,7 +47,8 @@ const ACTION_LABEL = {
 
 function SessionRow({ s, onOpen, onDelete }) {
   const Icon = STATUS_ICON[s.status] || TbSchool;
-  const showProgress = ["ready", "in_progress", "completed"].includes(s.status) && s.sectionCount > 0;
+  // Foiz faqat davom etayotgan darsda ma'noli: tayyor darsda doim 0%, yakunlanganda 100% — holat belgisi yetarli
+  const showProgress = s.status === "in_progress" && s.sectionCount > 0;
   const progress = sessionProgress(s);
   return (
     <li className={`tutor-session tutor-session--${s.status}`}>
@@ -58,7 +59,7 @@ function SessionRow({ s, onOpen, onDelete }) {
         <span className="tutor-session__info">
           <span className="tutor-session__title">{s.title}</span>
           <span className="tutor-session__meta">
-            {[s.audience === "class" ? "Sinf uchun" : "", levelLabel(s.level), languageLabel(s.language), formatTutorDate(s.updatedAt)]
+            {[levelLabel(s.level), languageLabel(s.language), formatTutorDate(s.updatedAt)]
               .filter(Boolean)
               .join(" · ")}
           </span>
@@ -141,7 +142,7 @@ function ResumeCard({ s, onOpen }) {
       <div className="tutor-resume__info">
         <span className="tutor-resume__label">{started ? "Tugallanmagan dars" : "Dars tayyor"}</span>
         <span className="tutor-resume__title">{s.title}</span>
-        {s.sectionCount > 0 && (
+        {started && s.sectionCount > 0 && (
           <span className="tutor-session__progress">
             <span className="tutor-session__bar" aria-hidden="true">
               <span style={{ width: `${progress}%` }} />
@@ -199,17 +200,17 @@ export default function AiTutorHub() {
 
   return (
     <div className="tutor-hub">
+      <button type="button" className="tutor-back tutor-hub__back" onClick={() => navigate("/oyinlar")}>
+        <TbArrowLeft aria-hidden="true" /> O‘yinlar
+      </button>
       <header className="tutor-hero">
         <div className="tutor-hero__text">
-          <button type="button" className="tutor-back" onClick={() => navigate("/oyinlar")}>
-            <TbArrowLeft aria-hidden="true" /> O‘yinlar
-          </button>
           <span className="tutor-hero__eyebrow">
-            <TbSparkles aria-hidden="true" /> Shaxsiy AI ustoz
+            <TbSparkles aria-hidden="true" /> Sinf uchun AI ustoz
           </span>
           <h1 className="tutor-hero__title">Hatify AI Tutor</h1>
           <p className="tutor-hero__lead">
-            PDF yoki PowerPoint dars materiallaringizni yuklang va shaxsiy AI ustozingiz bilan tabiiy ovozli suhbat orqali o‘rganing.
+            Dars materialini yuklang va darsda yoqib qo‘ying: AI ustoz mavzuni butun sinfga ovozda tushuntiradi, oxirida talabalar bilan savol-javob o‘tkazib, har birini baholaydi.
           </p>
           <ol className="tutor-hero__steps">
             <li>
@@ -219,10 +220,10 @@ export default function AiTutorHub() {
               <TbBrain aria-hidden="true" /> AI uni o‘rganadi
             </li>
             <li>
-              <TbMicrophone2 aria-hidden="true" /> Ovozli dars
+              <TbMicrophone2 aria-hidden="true" /> Sinfda ovozli dars
             </li>
             <li>
-              <TbReportAnalytics aria-hidden="true" /> Savol-javob va hisobot
+              <TbReportAnalytics aria-hidden="true" /> Savol-javob va baholar
             </li>
           </ol>
         </div>
@@ -269,7 +270,7 @@ export default function AiTutorHub() {
           <EmptyState
             icon={<TbSchool />}
             title="Hali darslar yo‘q"
-            description="Birinchi materialingizni yuklang — AI ustoz uni o‘rganib, siz bilan ovozli dars o‘tadi va oxirida bilimingizni tekshiradi."
+            description="Birinchi materialingizni yuklang — AI ustoz uni o‘rganib, sinfingizga ovozli dars o‘tadi va talabalarni baholaydi."
           />
         ) : (
           <ul className="tutor-sessions" role="list">
