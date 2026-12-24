@@ -9,7 +9,8 @@ function playEventSound(event, quiet) {
   if (event.type === "explode") bombSounds.explode();
   else if (event.type === "end") bombSounds.win();
   else if (!quiet && (event.type === "pass" || event.type === "spawn")) bombSounds.pass();
-  else if (!quiet && event.type === "wrong") bombSounds.wrong();
+  else if (!quiet && event.type === "saved") bombSounds.correct();
+  else if (!quiet && event.type === "out") bombSounds.wrong();
 }
 
 /**
@@ -85,6 +86,23 @@ export function useBombRoom({ enter, enabled = true, quiet = false, onQuestion, 
   }, [enabled, request]);
 
   return { state, connected, error, setError, request, stageRef };
+}
+
+const VERDICT_MS = 4000;
+
+/** Oxirgi savol natijasi ("qoldi" / "chiqdi") — bir necha soniya ko'rinadi. `show(events)` hodisalardan oladi. */
+export function useVerdict() {
+  const [verdict, setVerdict] = useState(null);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const show = useCallback((events) => {
+    const last = events.findLast((e) => e.type === "saved" || e.type === "out");
+    if (!last) return;
+    clearTimeout(timer.current);
+    setVerdict(last);
+    timer.current = setTimeout(() => setVerdict(null), VERDICT_MS);
+  }, []);
+  return [verdict, show];
 }
 
 /** Bomba tiqillashi: eng "qizigan" bombaning bosqichiga qarab tezlashadi. `stage` null — jim. */

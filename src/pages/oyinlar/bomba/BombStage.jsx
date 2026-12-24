@@ -24,11 +24,11 @@ const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
  * `ref.play(events, state)` — hodisalar animatsiyasi, so'ng yangi holat.
  * `insets` — interfeys yopib turgan chetlar (px); obyekt har renderda yangilanmasin.
  */
-export default function BombStage({ ref, state, meId = null, insets = NO_INSETS }) {
+export default function BombStage({ ref, state, meId = null, insets = NO_INSETS, onPick }) {
   const canvasRef = useRef(null);
   const labelsRef = useRef(null);
   const sceneRef = useRef(null);
-  const latest = useRef({ state, meId, insets });
+  const latest = useRef({ state, meId, insets, onPick });
   const [failed, setFailed] = useState(false);
 
   useImperativeHandle(ref, () => ({
@@ -42,6 +42,7 @@ export default function BombStage({ ref, state, meId = null, insets = NO_INSETS 
         if (cancelled) return;
         const scene = new BombScene(canvasRef.current, labelsRef.current, {
           meId: latest.current.meId,
+          onPick: (id) => latest.current.onPick?.(id),
           reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         });
         sceneRef.current = scene;
@@ -60,11 +61,11 @@ export default function BombStage({ ref, state, meId = null, insets = NO_INSETS 
   }, []);
 
   useEffect(() => {
-    latest.current = { state, meId, insets };
+    latest.current = { state, meId, insets, onPick };
     sceneRef.current?.setInsets(insets);
     sceneRef.current?.setMe(meId);
     if (state) sceneRef.current?.setState(state);
-  }, [state, meId, insets]);
+  }, [state, meId, insets, onPick]);
 
   return (
     <div className="bomb-stage">

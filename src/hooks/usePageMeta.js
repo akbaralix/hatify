@@ -53,7 +53,7 @@ const PAGES = {
   "/oyinlar/bomba": {
     title: "Bomba – jonli 3D savol-javob o‘yini | Hatify",
     description:
-      "Bomba kimda bo‘lsa, savol o‘shanga: to‘g‘ri javob bering va bombani boshqaga uchiring. Sinf uchun jonli 3D o‘yin.",
+      "Bombani do‘stingizga oting! Kimda portlasa, savol o‘shanga: topsa qoladi, topolmasa chiqadi. Sinf uchun jonli 3D o‘yin.",
   },
   "/live": {
     title: "O‘yinga qo‘shilish – PIN kodni kiriting | Hatify",

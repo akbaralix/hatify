@@ -9,7 +9,7 @@ const FIGURE_SIZE = 2;
 const FIGURE_PADDING = 0.05;
 const FIGURE_DEPTH = 0.13;
 const BOMB_Y = 2.55;
-const FLIGHT_SEC = 0.8;
+const FLIGHT_SEC = 0.65;
 const THROWN_SEC = 1.7;
 const LABEL_MIN_PX = 58;
 const WIDE_STRETCH = 1.45;
@@ -24,11 +24,16 @@ const clamp01 = (t) => Math.min(1, Math.max(0, t));
  * bomba yoy bo'ylab uchadi, portlagan o'yinchi uloqtirilib, sahnadan yo'qoladi.
  */
 export class BombScene {
-  constructor(canvas, labelLayer, { meId = null, reducedMotion = false } = {}) {
+  constructor(canvas, labelLayer, { meId = null, reducedMotion = false, onPick = null } = {}) {
     this.canvas = canvas;
     this.labelLayer = labelLayer;
     this.meId = meId;
     this.reducedMotion = reducedMotion;
+    this.onPick = onPick;
+    this.bodies = []; // figuralarning ekrandagi o'rni (yozuvlar va bosish uchun)
+    this.trials = new Set(); // savolga javob berayotganlar
+    this.onClick = (e) => this.pick(e);
+    canvas.addEventListener("click", this.onClick);
     this.isSmall = Math.min(window.innerWidth, window.innerHeight) < 600;
     this.status = "lobby";
     this.winnerId = null;
@@ -162,11 +167,20 @@ export class BombScene {
     this.relayout();
   }
 
-  setState({ status, players, bombs, winnerId }) {
+  setState({ status, players, bombs, trials, winnerId }) {
     if (status) this.status = status;
     this.winnerId = winnerId || null;
     if (players) this.syncPlayers(players);
     if (bombs) this.syncBombs(bombs);
+    if (trials) this.trials = new Set(trials.map((t) => t.playerId));
+  }
+
+  /** Figura ustiga bosildi: eng oldindagi o'yinchi tanlanadi. */
+  pick({ offsetX, offsetY }) {
+    const hit = this.bodies
+      .filter((b) => b.fig && b.fig.id !== this.meId && Math.abs(b.x - offsetX) < b.w && Math.abs(b.y - offsetY) < b.h)
+      .sort((a, b) => a.depth - b.depth)[0];
+    if (hit) this.onPick?.(hit.fig.id);
   }
 
   syncPlayers(players) {
@@ -237,7 +251,7 @@ export class BombScene {
       id: player.id, name: player.name, avatar: null, order: 0, online: true,
       group, body, stand, ring, label, materials: [], placed: false,
       pos: new THREE.Vector3(), home: new THREE.Vector3(),
-      age: -delay, bob: Math.random() * 6, squash: 0, squashV: 0, thrown: null, fade: null,
+      age: -delay, bob: Math.random() * 6, squash: 0, squashV: 0, soot: 0, cheer: 0, thrown: null, fade: null,
     };
     this.applyAvatar(fig, player.avatar);
     return fig;
@@ -307,6 +321,7 @@ export class BombScene {
         this.bombs.set(b.id, item);
       }
       item.bomb.stage = b.stage;
+      item.bomb.heatTarget = b.heat;
       if (item.holderId !== b.holderId) {
         item.from.copy(item.bomb.group.position);
         item.holderId = b.holderId;
@@ -328,17 +343,28 @@ export class BombScene {
         this.effects.explode(at, THREE.MathUtils.clamp(this.radius - Math.hypot(at.x / this.stretchNow, at.z), 1.1, 2.6));
         this.shake = this.reducedMotion ? 0 : 0.55;
         if (fig) {
-          const out = fig.pos.lengthSq() > 0.1 ? fig.pos.clone().setY(0).normalize() : new THREE.Vector3(1, 0, 0);
-          fig.stand.visible = fig.ring.visible = false;
-          fig.thrown = { t: 0, vel: out.multiplyScalar(5.5).setY(9.5), spin: Math.random() < 0.5 ? -9 : 9 };
+          fig.squashV -= 9;
+          fig.soot = 1;
         }
         // Yonidagilar zarbdan chayqaladi
         for (const other of this.figures.values()) {
           if (other !== fig) other.squashV -= 7 / (1 + other.pos.distanceTo(at));
         }
-      } else if (e.type === "wrong") {
+      } else if (e.type === "out") {
         const fig = this.figures.get(e.playerId);
-        if (fig) fig.nope = 0.5;
+        if (!fig) continue;
+        const out = fig.pos.lengthSq() > 0.1 ? fig.pos.clone().setY(0).normalize() : new THREE.Vector3(1, 0, 0);
+        fig.stand.visible = fig.ring.visible = false;
+        fig.thrown = { t: 0, vel: out.multiplyScalar(5.5).setY(9.5), spin: Math.random() < 0.5 ? -9 : 9 };
+        this.effects.puff(fig.pos.clone().setY(0.7));
+      } else if (e.type === "saved") {
+        const fig = this.figures.get(e.playerId);
+        if (!fig) continue;
+        fig.cheer = 1.5;
+        this.effects.shock(fig.pos.clone().setY(1.2), "#3dffa8", 1.5);
+      } else if (e.type === "pass" && e.reason === "throw") {
+        const fig = this.figures.get(e.from);
+        if (fig) fig.squashV += 5;
       } else if (e.type === "start") {
         this.effects.shock(new THREE.Vector3(0, 1.4, 0), "#a7a2ff", 5);
       }
@@ -411,7 +437,7 @@ export class BombScene {
 
   updateCamera(dt) {
     const mine = this.figures.get(this.meId);
-    const holding = mine && this.status === "playing" && [...this.bombs.values()].some((b) => b.holderId === this.meId);
+    const closeUp = mine && this.status === "playing" && this.trials.has(this.meId);
     const pos = this.v1;
     const target = this.v2;
     const { top, right, bottom, left } = this.insets;
@@ -421,11 +447,11 @@ export class BombScene {
     const aspect = safeW / safeH;
     const sway = this.reducedMotion ? 0 : Math.sin(this.time * 0.22) * 0.12;
 
-    if (holding) {
-      // Bomba menda: kamera yuzma-yuz yaqinlashadi
-      const d = Math.max(3.9 / (2 * tan), 2.7 / (2 * tan * aspect));
-      target.copy(mine.pos).setY(1.72);
-      pos.set(mine.pos.x + Math.sin(sway) * d, 2.2, mine.pos.z + d);
+    if (closeUp) {
+      // Bomba menda portladi, savol menga: kamera yuzma-yuz yaqinlashadi
+      const d = Math.max(2.9 / (2 * tan), 2.7 / (2 * tan * aspect));
+      target.copy(mine.pos).setY(1.15);
+      pos.set(mine.pos.x + Math.sin(sway) * d, 1.7, mine.pos.z + d);
     } else if (this.status === "ended") {
       const d = Math.max(4.4 / (2 * tan), 3.4 / (2 * tan * aspect));
       target.set(0, 1.25, 0);
@@ -439,7 +465,7 @@ export class BombScene {
       target.set(Math.sin(sway) * back, shift * cos, Math.cos(sway) * back);
       pos.set(Math.sin(sway) * cos * distance, sin * distance, Math.cos(sway) * cos * distance).add(target);
     }
-    const speed = holding ? 3.4 : 2.4;
+    const speed = closeUp ? 3.4 : 2.4;
     const first = !this.camReady;
     for (const axis of ["x", "y", "z"]) {
       this.camPos[axis] = first ? pos[axis] : damp(this.camPos[axis], pos[axis], speed, dt);
@@ -460,7 +486,9 @@ export class BombScene {
     this.camera.lookAt(this.camTarget);
   }
 
-  updateFigure(fig, dt, carrying) {
+  updateFigure(fig, dt, holding) {
+    const onTrial = this.trials.has(fig.id);
+    const carrying = holding || onTrial;
     fig.age += dt;
     const move = 1 - Math.exp(-4 * dt);
     fig.pos.lerp(fig.home, move);
@@ -479,15 +507,18 @@ export class BombScene {
     fig.body.position.y = 0.13;
 
     const isWinner = this.status === "ended" && fig.id === this.winnerId;
-    const hop = isWinner ? Math.abs(Math.sin(this.time * 4.2)) * 0.45 : 0;
+    if (fig.cheer > 0) fig.cheer -= dt;
+    const hop = isWinner || fig.cheer > 0 ? Math.abs(Math.sin(this.time * (isWinner ? 4.2 : 8))) * 0.45 : 0;
+    // Portlashdan qorayadi, savolni topsa asta tozalanadi
+    if (!onTrial && !fig.thrown) fig.soot = damp(fig.soot, 0, 2.5, dt);
+    fig.materials[1]?.color.setScalar(1 - fig.soot * 0.62);
     fig.body.position.y += hop;
     fig.group.visible = fig.age > 0;
     fig.group.position.copy(fig.pos);
     fig.group.position.y = (1 - drop) ** 2 * 7;
     fig.group.rotation.y = Math.atan2(this.camPos.x - fig.pos.x, this.camPos.z - fig.pos.z) * 0.85;
 
-    if (fig.nope > 0) fig.nope -= dt;
-    fig.body.rotation.z = fig.nope > 0 ? Math.sin(this.time * 42) * 0.11 * (fig.nope / 0.5) : Math.sin(this.time * 1.7 + fig.bob) * 0.022;
+    fig.body.rotation.z = onTrial ? Math.sin(this.time * 9) * 0.05 : Math.sin(this.time * 1.7 + fig.bob) * 0.022;
     fig.ring.material = carrying ? this.ringMats.danger : fig.id === this.meId ? this.ringMats.me : this.ringMats.normal;
     const pulse = carrying ? 1.1 + Math.sin(this.time * 9) * 0.1 : 1;
     fig.ring.scale.set(pulse, pulse, 1);
@@ -553,7 +584,7 @@ export class BombScene {
     const unit = this.height / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * this.camPos.distanceTo(this.camTarget));
     const roomy = unit * 1.62 >= LABEL_MIN_PX;
     const rect = this.v2;
-    const closeUp = holders.has(this.meId) && this.status === "playing";
+    const closeUp = this.trials.has(this.meId) && this.status === "playing";
     // Har figuraning ekrandagi o'rni: orqadagining ismi oldindagining yuzini yopmasin
     const bodies = [];
     for (const fig of this.figures.values()) {
@@ -563,6 +594,7 @@ export class BombScene {
       rect.project(this.camera);
       bodies.push({ fig, depth, x: ((rect.x + 1) / 2) * this.width, y: ((1 - rect.y) / 2) * this.height, w: px * 0.72, h: px * 0.95 });
     }
+    this.bodies = bodies.slice();
     const hazards = [...this.bombs.values()].map((b) => b.bomb.group);
     if (this.mascot.group.visible) hazards.push(this.mascot.group);
     for (const group of hazards) {
@@ -577,7 +609,8 @@ export class BombScene {
       return bodies.some((b) => b.depth < own - 0.2 && Math.abs(b.x - x) < b.w + 14 && Math.abs(b.y - y) < b.h);
     };
     for (const fig of this.figures.values()) {
-      const special = holders.has(fig.id) || fig.id === this.meId || fig.id === this.winnerId;
+      const onTrial = this.trials.has(fig.id);
+      const special = holders.has(fig.id) || onTrial || fig.id === this.meId || fig.id === this.winnerId;
       rect.copy(fig.pos).setY(0.05);
       rect.z += 0.6;
       rect.project(this.camera);
@@ -592,6 +625,7 @@ export class BombScene {
       style.maxWidth = `${Math.round(Math.max(special ? 140 : LABEL_MIN_PX, unit * 1.7))}px`;
       style.zIndex = special ? 2 : 1;
       classList.toggle("is-holder", holders.has(fig.id));
+      classList.toggle("is-trial", onTrial);
       classList.toggle("is-me", fig.id === this.meId);
       classList.toggle("is-offline", !fig.online);
     }
@@ -646,6 +680,7 @@ export class BombScene {
     const size = !show ? 0 : this.status === "countdown" ? 1.6 : 1.25;
     this.mascotScale = damp(this.mascotScale, size, 7, dt);
     mascot.stage = this.status === "countdown" ? 1 : 0;
+    mascot.heatTarget = mascot.stage / 2;
     mascot.group.visible = this.mascotShadow.visible = this.mascotScale > 0.02;
     if (!mascot.group.visible) return;
     const hop = Math.abs(Math.sin(this.time * 2.1));
@@ -665,6 +700,7 @@ export class BombScene {
     this.disposed = true;
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
+    this.canvas.removeEventListener("click", this.onClick);
     [...this.figures.values(), ...this.leaving].forEach((fig) => this.removeFigure(fig));
     this.bombs.forEach((item) => item.bomb.dispose());
     this.mascot.dispose();
