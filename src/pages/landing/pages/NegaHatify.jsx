@@ -39,7 +39,7 @@ const PILLARS = [
     Icon: TbSparkles,
     tile: "orange",
     title: "AI har qadamda yordam beradi",
-    text: "Mavzudan, PowerPoint taqdimotdan yoki PDF darslikdan savollar; mavzudan to'liq slayd taqdimoti; dars materiali bo'yicha ovozli dars o'tadigan AI ustoz. Tayyorgarlik soatlar emas, daqiqalar oladi.",
+    text: "Mavzudan, PowerPoint taqdimotdan yoki PDF darslikdan savollar; mavzudan to'liq slayd taqdimoti; dars materiali bo'yicha sinfga ovozli dars o'tadigan AI ustoz. Tayyorgarlik soatlar emas, daqiqalar oladi.",
   },
   {
     Icon: TbUserOff,
@@ -84,7 +84,7 @@ const MORE = [
     Icon: TbHeart,
     tile: "pink",
     title: "Doimiy rivojlanadi",
-    text: "Yangi imkoniyatlar muntazam qo'shiladi — masalan, yaqinda dars materiali bo'yicha ovozli dars o'tadigan Hatify AI Tutor paydo bo'ldi.",
+    text: "Yangi imkoniyatlar muntazam qo'shiladi — masalan, yaqinda dars materiali bo'yicha sinfga ovozli dars o'tadigan Hatify AI Tutor paydo bo'ldi.",
   },
 ];
 
@@ -95,13 +95,13 @@ const COMPARE = [
   ["O'quvchi motivatsiyasi", "Baho uchun", "XP, reyting va bellashuv"],
   ["Mavjud taqdimotlar", "Faqat ko'rsatiladi", "Bir bosishda viktorinaga aylanadi"],
   ["Tayyor materiallar", "Har safar noldan", "Ommaviy kutubxonadan tanlash"],
-  ["Uyda takrorlash", "Darslikni qayta o'qish", "AI ustoz bilan ovozli dars va imtihon"],
+  ["Yangi mavzuni tushuntirish", "Faqat o'qituvchining o'zi", "Sinfda yordamchi AI ustoz bilan birga"],
 ];
 
 const FAQ = [
   {
     q: "Hatify boshqa xorijiy viktorina platformalaridan nimasi bilan farq qiladi?",
-    a: "Hatify to'liq o'zbek tilida va o'zbek maktablari uchun yaratilgan: AI o'zbekcha savollar tuzadi, interfeys tushunarli, o'quvchilar esa akkauntsiz qo'shiladi. Bundan tashqari viktorina, baraban, slaydlar va dars materiali bo'yicha ovozli AI ustoz bitta platformada jamlangan.",
+    a: "Hatify to'liq o'zbek tilida va o'zbek maktablari uchun yaratilgan: AI o'zbekcha savollar tuzadi, interfeys tushunarli, o'quvchilar esa akkauntsiz qo'shiladi. Bundan tashqari viktorina, baraban, slaydlar va sinf uchun ovozli AI ustoz bitta platformada jamlangan.",
   },
   {
     q: "Internet sekin bo'lsa ham ishlaydimi?",

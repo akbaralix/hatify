@@ -44,10 +44,11 @@ export default function TutorLessonMock({ tone = "light" }) {
       <div className="ltm-chat">
         <p className="ltm-msg">
           <b>AI ustoz</b>
-          Barglar quyosh nuri yordamida suv va karbonat angidriddan oziq tayyorlaydi. Sizningcha,
-          barglar nega yashil?
+          Barglar quyosh nuri yordamida suv va karbonat angidriddan oziq tayyorlaydi. Malika,
+          sizningcha, barglar nega yashil?
         </p>
         <p className="ltm-msg ltm-msg--me">
+          <b>Malika</b>
           Xlorofill tufayli!
           <span className="ltm-ok">
             <TbCheck />

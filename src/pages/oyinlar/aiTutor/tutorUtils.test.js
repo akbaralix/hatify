@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { buildResumeNote } from "./live/resumeNote.js";
+import { createNetworkMonitor } from "./live/networkMonitor.js";
 import {
   MAX_TUTOR_FILES,
   cleanTranscript,
@@ -311,4 +313,65 @@ test("lectureRejection: ustozga aniq ko'rsatma", () => {
   assert.equal(left.reason, "sections_left");
   assert.ok(left.instruction.includes('2 "Kalvin sikli", 3 "Xulosa"'));
   assert.ok(left.instruction.includes("call start_section first"));
+});
+
+test("buildResumeNote: ustoz to'xtagan joyidan davom etadi", () => {
+  const cut = buildResumeNote({
+    lines: [
+      { role: "tutor", text: "Eski dars", history: true },
+      { role: "tutor", text: 'Barg "yashil"\npigment tufayli …', interrupted: true },
+    ],
+    exam: false,
+  });
+  assert.ok(cut.includes('heard from you: "Barg yashil pigment tufayli".'));
+  assert.ok(cut.includes("cut off"));
+  assert.ok(!cut.includes("Eski dars") && !cut.includes("\n"));
+
+  const exam = buildResumeNote({
+    lines: [
+      { role: "tutor", text: "Xlorofill nima?" },
+      { role: "student", text: "Yashil pigment" },
+    ],
+    exam: true,
+    questionId: "q2",
+    evaluatedIds: ["q1"],
+  });
+  assert.ok(exam.includes('not replied yet: "Yashil pigment"'));
+  assert.ok(exam.includes("already evaluated (do not ask them again): q1."));
+  assert.ok(exam.includes("not evaluated yet: q2."));
+
+  const long = buildResumeNote({ lines: [{ role: "tutor", text: "soz ".repeat(400) + "oxiri" }], exam: false });
+  assert.ok(long.includes('oxiri"') && long.length < 1000);
+});
+
+test("createNetworkMonitor: uzilish tasdiqlanadi, tiklanish o'zi seziladi", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const events = {};
+  globalThis.window = { addEventListener: (n, fn) => (events[n] = fn), removeEventListener: (n) => delete events[n] };
+  t.after(() => delete globalThis.window);
+  const flush = async () => {
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  };
+  let ok = true;
+  const seen = [];
+  const monitor = createNetworkMonitor({ onChange: (v) => seen.push(v), probe: async () => ok });
+
+  ok = false;
+  t.mock.timers.tick(5000);
+  await flush();
+  assert.deepEqual(seen, [], "bitta muvaffaqiyatsiz so'rov uzilish emas");
+  t.mock.timers.tick(500);
+  await flush();
+  assert.deepEqual(seen, [false]);
+  ok = true;
+  t.mock.timers.tick(2500);
+  await flush();
+  assert.deepEqual(seen, [false, true]);
+  events.offline();
+  assert.deepEqual(seen, [false, true, false], "brauzer hodisasi darhol qabul qilinadi");
+  events.online();
+  await flush();
+  assert.deepEqual(seen, [false, true, false, true]);
+  monitor.stop();
+  assert.deepEqual(events, {});
 });

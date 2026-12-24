@@ -2,7 +2,7 @@
 .lesson-report {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
   animation: ui-fade-up 0.4s var(--ease-out) both;
 }
 
@@ -27,15 +27,13 @@
   gap: 6px;
   color: var(--primary);
   font-size: var(--font-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 
 .report-hero h2 {
   margin: 6px 0 8px;
   font-size: clamp(1.35rem, 1.1rem + 1vw, 1.9rem);
-  font-weight: 700;
+  font-weight: 500;
   letter-spacing: var(--tracking-display);
   line-height: 1.2;
 }
@@ -98,9 +96,9 @@
   width: 108px;
   min-height: 132px;
   padding: var(--space-3) var(--space-2);
-  border-radius: 24px;
+  border-radius: 20px;
   background: var(--grade-bg);
-  border: 2px solid color-mix(in srgb, var(--grade) 35%, transparent);
+  border: 0;
   color: var(--grade);
   text-align: center;
   animation: report-grade-in 0.6s var(--ease-out) 0.25s both;
@@ -133,22 +131,20 @@
 
 .report-grade__caption {
   font-size: var(--font-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-weight: 500;
   opacity: 0.85;
 }
 
 .report-grade strong {
-  font-size: 3.4rem;
-  font-weight: 800;
+  font-size: 3.1rem;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.04em;
 }
 
 .report-grade__label {
   font-size: var(--font-sm);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 @keyframes report-grade-in {
@@ -184,7 +180,7 @@
   gap: 8px;
   margin: 0 0 var(--space-3);
   font-size: var(--font-md, 1rem);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .report-students h3 svg {
@@ -212,14 +208,12 @@
 .report-students__table thead th {
   color: var(--text-muted);
   font-size: var(--font-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-weight: 500;
 }
 
 .report-students__table tbody th {
   color: var(--text-primary);
-  font-weight: 600;
+  font-weight: 500;
   white-space: normal;
 }
 
@@ -242,12 +236,12 @@
   background: var(--grade-bg);
   color: var(--grade);
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .report-students__grade small {
   font-size: var(--font-xs);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .report-students__grade--5 {
@@ -360,10 +354,31 @@
   background: var(--bg-card);
 }
 
-.report-criteria {
+.report-criteria__list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-3) var(--space-6);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+/* Mezon ustuni: nomi va balli tepada, chiziq ostida */
+.report-criteria__list .report-crit {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.report-criteria__list .report-crit__bar {
+  grid-area: 2 / 1 / auto / -1;
+}
+
+/* Nima qilish kerak (tavsiya) va nega (o'zlashtirish) — yonma-yon */
+.report-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.report-pair > :only-child {
+  grid-column: 1 / -1;
 }
 
 .report-crit {
@@ -408,7 +423,7 @@
 
 .report-crit__val {
   text-align: right;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -432,6 +447,7 @@
   background: var(--bg-card);
 }
 
+.report-criteria h3,
 .report-list h3,
 .report-reco h3,
 .report-mastery h3,
@@ -441,7 +457,7 @@
   gap: 8px;
   margin: 0 0 var(--space-3);
   font-size: var(--font-md, 1rem);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .report-list ul,
@@ -492,7 +508,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .report-review__chip {
@@ -529,7 +545,7 @@
   align-items: center;
   gap: 8px;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 500;
   list-style: none;
 }
 
@@ -563,7 +579,7 @@
 
 @media (max-width: 760px) {
   .report-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     text-align: center;
     gap: var(--space-4);
@@ -600,11 +616,21 @@
     justify-content: space-between;
   }
 
-  .report-grid {
-    grid-template-columns: 1fr;
+  .report-grid,
+  .report-pair,
+  .report-criteria__list {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .report-crit {
+  .report-criteria__list {
+    gap: var(--space-4);
+  }
+
+  .report-actions .ui-btn {
+    width: 100%;
+  }
+
+  .report-mastery .report-crit {
     grid-template-columns: minmax(90px, 1fr) 1.4fr 32px;
   }
 }

@@ -2,6 +2,7 @@ import { useNavigate } from "react-router-dom";
 import {
   TbArrowRight,
   TbBolt,
+  TbBomb,
   TbGhost2,
   TbLock,
   TbSparkles,
@@ -11,6 +12,7 @@ import {
 import { toast } from "../../components/Toast/toast.js";
 import AiTutorCardArt from "./aiTutor/AiTutorCardArt.jsx";
 import quiz from "../../assets/images/game/quiz.jpg";
+import bomba from "../../assets/images/game/bomba.webp";
 import baraban from "../../assets/images/game/baraban.jpg";
 import arvoh from "../../assets/images/game/arvoh.jpg";
 import trueFalseImg from "../../assets/images/quiz/true_false_uz_1795882501921.jpg";
@@ -26,13 +28,28 @@ const GAMES = [
     href: "/oyinlar/ai-tutor",
     Art: AiTutorCardArt,
     description:
-      "PDF yoki PowerPoint dars materiallaringizni yuklang va shaxsiy AI ustozingiz bilan tabiiy ovozli suhbat orqali o‘rganing.",
+      "Dars materialini yuklang va sinfda yoqing: AI ustoz mavzuni ovozda tushuntiradi, talabalar bilan savol-javob qilib, baho qo‘yadi.",
     Icon: TbSparkles,
     category: "AI ustoz",
-    tags: ["Ovozli suhbat", "PDF va PPT", "Og‘zaki imtihon"],
+    tags: ["Sinf uchun", "PDF va PPT", "Savol-javob"],
     accent: "#6161ff",
     badge: "Yangi",
     ctaLabel: "Darsni boshlash",
+    isReady: true,
+  },
+  {
+    id: "bomba",
+    title: "Bomba",
+    href: "/oyinlar/bomba",
+    image: bomba,
+    description:
+      "Bomba kimda bo‘lsa, savol o‘shanga. To‘g‘ri javob bergan uni boshqaga uchiradi, oxirgi qolgan o‘yinchi yutadi.",
+    Icon: TbBomb,
+    category: "Jonli 3D o‘yin",
+    tags: ["PIN bilan", "60 o‘yinchigacha", "Butun sinf"],
+    accent: "#e5304a",
+    badge: "Yangi",
+    ctaLabel: "O‘yinni ochish",
     isReady: true,
   },
   {

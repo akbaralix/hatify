@@ -20,7 +20,7 @@ import { enqueueAnalysis, isAnalysisActive, queuePosition } from "../services/ai
 import { EXAM_QUESTION_TARGET, buildLiveConfig, planLecture } from "../services/aiTutor/livePrompt.js";
 import { EvaluationError, buildReport, evaluateAnswer } from "../services/aiTutor/evaluation.js";
 import { gradeOfReport } from "../services/aiTutor/grading.js";
-import { TUTOR_AUDIENCES, classExamPlan, cleanStudentName, isClassSession } from "../services/aiTutor/classroom.js";
+import { classExamPlan, cleanStudentName, isClassSession } from "../services/aiTutor/classroom.js";
 
 /**
  * Hatify AI Tutor API. Barcha yo'llar authMiddleware ortida; har bir so'rov faqat
@@ -134,6 +134,17 @@ function publicSession(s) {
   };
 }
 
+/**
+ * AI Tutor endi faqat sinf uchun. Avval "shaxsiy" qilib yaratilgan, lekin hali hech kim baholanmagan dars
+ * ochilganda sinf darsiga o'tadi. Baholangan yoki yakunlangan eski darslar hisoboti bilan o'zgarmay qoladi.
+ */
+async function toClassLesson(ownerId, session) {
+  if (isClassSession(session) || session.status === "completed" || session.evaluations?.length) return session;
+  // Uzilgan shaxsiy suhbat davom ettirilmaydi: yangi ulanish sinf ko'rsatmasi bilan boshlanadi
+  const fields = { audience: "class", "progress.resumeHandle": "", "progress.resumeHandleAt": null };
+  return (await store.updateSession(ownerId, session._id, fields, { expectStatus: [session.status] })) || session;
+}
+
 /** Server qayta ishga tushganda navbatdan tushib qolgan tahlilni "xato" deb belgilaydi. */
 async function healStaleAnalysis(ownerId, session) {
   if (session.status !== "analyzing" || isAnalysisActive(session._id)) return session;
@@ -170,11 +181,6 @@ function parseLessonFields(body, { partial = false } = {}) {
     if (!TUTOR_LANGUAGES.includes(language)) throw new HttpError(400, "Dars tili noto'g'ri tanlangan.", "VALIDATION");
     fields.language = language;
   }
-  if (!partial || body?.audience !== undefined) {
-    const audience = body?.audience ?? "individual";
-    if (!TUTOR_AUDIENCES.includes(audience)) throw new HttpError(400, "Dars turi noto'g'ri tanlangan.", "VALIDATION");
-    fields.audience = audience;
-  }
   return fields;
 }
 
@@ -201,7 +207,7 @@ export const createSession = handle(async (req, res) => {
 
 export const getSession = handle(async (req, res) => {
   const ownerId = ownerOf(req);
-  const session = await healStaleAnalysis(ownerId, await requireSession(req));
+  const session = await toClassLesson(ownerId, await healStaleAnalysis(ownerId, await requireSession(req)));
   const materials = await store.listMaterials(ownerId, session._id);
   res.json({ success: true, session: publicSession(session), materials: materials.map(publicMaterial) });
 });
@@ -423,7 +429,7 @@ export const analyzeSession = handle(async (req, res) => {
     return store.updateSession(
       ownerId,
       session._id,
-      { ...fields, status: "analyzing", stage: "queued", error: "", materialCount: materials.length },
+      { ...fields, audience: "class", status: "analyzing", stage: "queued", error: "", materialCount: materials.length },
       { expectStatus: ["draft", "failed"] },
     );
   });
@@ -664,6 +670,7 @@ export const restartSession = handle(async (req, res) => {
     session._id,
     {
       status: "ready",
+      audience: "class",
       evaluations: [],
       report: null,
       startedAt: null,
