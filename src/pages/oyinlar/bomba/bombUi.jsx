@@ -1,4 +1,5 @@
-import { TbBomb, TbUsers } from "react-icons/tb";
+import { useState } from "react";
+import { TbBomb, TbCheck, TbUsers, TbX } from "react-icons/tb";
 import { avatarImageSrc } from "../../quiz/hatifyAvatar.js";
 
 export function CountdownOverlay({ left }) {
@@ -20,27 +21,64 @@ export function AliveCounter({ state }) {
   );
 }
 
-/** Hozir bomba kimda va unga qanday savol tushgan. Variantlar ko'rsatilmaydi — aytib yuborilmasin. */
-export function BombFeed({ state, limit = 6 }) {
-  const names = new Map(state.players.map((p) => [p.id, p]));
-  const bombs = [...state.bombs].sort((a, b) => b.stage - a.stage).slice(0, limit);
+/** Savol muddati chizig'i. Qolgan vaqt server soatidan hisoblanadi (qurilma soati farqi muhim emas). */
+export function TrialTimer({ trial, now }) {
+  const [delay] = useState(() => trial.endsAt - now - trial.limitMs);
   return (
-    <ul className="bomb-feed" data-count={bombs.length}>
-      {bombs.map((b) => {
-        const holder = names.get(b.holderId);
-        if (!holder) return null;
+    <span className="bomb-timer" aria-hidden="true">
+      <span style={{ animationDuration: `${trial.limitMs}ms`, animationDelay: `${delay}ms` }} />
+    </span>
+  );
+}
+
+function VerdictCard({ verdict }) {
+  const saved = verdict.type === "saved";
+  return (
+    <li className={`bomb-feed__item ${saved ? "is-saved" : "is-out"}`}>
+      <span className="bomb-feed__icon" aria-hidden="true">
+        {saved ? <TbCheck /> : <TbX />}
+      </span>
+      <div>
+        <strong>{saved ? `${verdict.name} topdi va o'yinda qoldi` : `${verdict.name} o'yindan chiqdi`}</strong>
+        <p>To'g'ri javob: {verdict.answer}</p>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Hozir nima bo'lyapti: savolga javob berayotganlar, oxirgi natija, aks holda bomba kimdaligi.
+ * Variantlar ko'rsatilmaydi — sinfdoshlar aytib yubormasin.
+ */
+export function BombFeed({ state, verdict, meId = null, limit = 3 }) {
+  const names = new Map(state.players.map((p) => [p.id, p]));
+  const trials = state.trials.filter((t) => names.has(t.playerId)).slice(0, limit);
+  const showVerdict = verdict && trials.length < limit;
+  if (!trials.length && !showVerdict) {
+    const holders = state.bombs.map((b) => (b.holderId === meId ? "sizda" : names.get(b.holderId)?.name)).filter(Boolean);
+    if (!holders.length) return null;
+    return (
+      <p className="bomb-holders">
+        <TbBomb aria-hidden="true" /> <span>Bomba: {holders.join(", ")}</span>
+      </p>
+    );
+  }
+  return (
+    <ul className="bomb-feed" data-count={trials.length + Number(Boolean(showVerdict))}>
+      {trials.map((t) => {
+        const player = names.get(t.playerId);
         return (
-          <li key={b.id} className={`bomb-feed__item is-stage-${b.stage}`}>
-            <img src={avatarImageSrc(holder.avatar, { portrait: true })} alt="" />
+          <li key={t.id} className="bomb-feed__item">
+            <img src={avatarImageSrc(player.avatar, { portrait: true })} alt="" />
             <div>
-              <strong>
-                <TbBomb aria-hidden="true" /> {holder.name}
-              </strong>
-              <p>{b.text}</p>
+              <strong>{player.name}da portladi! Savol:</strong>
+              <p>{t.text}</p>
+              <TrialTimer trial={t} now={state.now} />
             </div>
           </li>
         );
       })}
+      {showVerdict && <VerdictCard verdict={verdict} />}
     </ul>
   );
 }

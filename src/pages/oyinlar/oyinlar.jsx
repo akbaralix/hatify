@@ -43,7 +43,7 @@ const GAMES = [
     href: "/oyinlar/bomba",
     image: bomba,
     description:
-      "Bomba kimda bo‘lsa, savol o‘shanga. To‘g‘ri javob bergan uni boshqaga uchiradi, oxirgi qolgan o‘yinchi yutadi.",
+      "Bombani bir-biringizga oting. Kimda portlasa, savol o‘shanga: topsa qoladi, topolmasa o‘yindan chiqadi.",
     Icon: TbBomb,
     category: "Jonli 3D o‘yin",
     tags: ["PIN bilan", "60 o‘yinchigacha", "Butun sinf"],

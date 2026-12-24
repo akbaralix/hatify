@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   BombGame,
+  CATCH_MS,
   COUNTDOWN_MS,
   HOLDER_OFFLINE_MS,
   MAX_PLAYERS,
   PLAYER_OFFLINE_MS,
-  WRONG_LOCK_MS,
+  RESPAWN_MS,
+  TRIAL_MS,
   bombCountFor,
 } from "./bombGame.js";
 
@@ -37,74 +39,128 @@ function makeGame(count, { seed = 1, start = true } = {}) {
   return game;
 }
 const T0 = COUNTDOWN_MS + 5000;
-const rightChoice = (game, bomb) => bomb.question.order.indexOf(game.questions[bomb.question.index].correctIndex);
-const submit = (game, bomb, choice, now) =>
-  game.answer(bomb.holderId, { bombId: bomb.id, qid: bomb.question.qid, choice }, now);
+const rightChoice = (game, trial) => trial.question.order.indexOf(game.questions[trial.question.index].correctIndex);
+const submit = (game, trial, choice, now) => game.answer(trial.playerId, { qid: trial.question.qid, choice }, now);
+/** Birinchi bombani egasining qo'lida portlatadi. */
+function blowUp(game) {
+  const [bomb] = game.bombs;
+  const now = bomb.explodesAt;
+  const events = game.tick(now);
+  return { now, events, trial: game.trials[0], victim: bomb.holderId };
+}
 
 test("bombalar soni o'yinchilar soniga qarab", () => {
-  assert.deepEqual([1, 2, 8, 9, 30, 60].map(bombCountFor), [0, 1, 1, 2, 4, 6]);
+  assert.deepEqual([1, 2, 8, 9, 30, 60].map(bombCountFor), [0, 1, 2, 2, 6, 8]);
 });
 
 test("bitta o'yinchi bilan boshlanmaydi", () => {
   assert.equal(makeGame(1, { start: false }).start(0), false);
 });
 
-test("to'g'ri javob bombani boshqaga o'tkazadi, darhol bergan odamga qaytmaydi", () => {
+test("o'yinchi bombani tanlagan odamiga otadi", () => {
   const game = makeGame(4);
   const [bomb] = game.bombs;
-  const first = bomb.holderId;
-  const res = submit(game, bomb, rightChoice(game, bomb), T0);
-  assert.equal(res.correct, true);
-  assert.equal(res.events[0].type, "pass");
-  assert.notEqual(bomb.holderId, first);
-  submit(game, bomb, rightChoice(game, bomb), T0 + 1);
-  assert.notEqual(bomb.holderId, first);
+  const from = bomb.holderId;
+  const target = game.free()[1];
+  const res = game.throwBomb(from, { bombId: bomb.id, targetId: target.id }, T0);
+  assert.deepEqual([res.ok, res.events[0].type, bomb.holderId], [true, "pass", target.id]);
+  assert.equal(game.throwBomb(from, { bombId: bomb.id, targetId: target.id }, T0).code, "CLOSED", "bomba endi unda emas");
+  const early = game.throwBomb(target.id, { bombId: bomb.id, targetId: from }, T0 + 1);
+  assert.deepEqual([early.code, early.waitMs], ["LOCKED", CATCH_MS - 1]);
+  assert.equal(game.throwBomb(target.id, { bombId: bomb.id, targetId: from }, T0 + CATCH_MS).ok, true, "qaytarib otsa bo'ladi");
 });
 
-test("xato javob: bomba qoladi, savol almashadi va qisqa blok", () => {
-  const game = makeGame(4);
-  const [bomb] = game.bombs;
-  const holder = bomb.holderId;
-  const { qid, index } = bomb.question;
-  const res = submit(game, bomb, (rightChoice(game, bomb) + 1) % 4, T0);
-  assert.equal(res.correct, false);
-  assert.equal(bomb.holderId, holder);
-  assert.notEqual(bomb.question.index, index);
-  assert.equal(game.answer(holder, { bombId: bomb.id, qid, choice: 0 }, T0).code, "CLOSED", "eski savolga javob o'tmaydi");
-  assert.equal(submit(game, bomb, 0, T0 + 10).code, "LOCKED");
-  assert.equal(submit(game, bomb, rightChoice(game, bomb), T0 + WRONG_LOCK_MS).ok, true);
+test("bandga, o'ziga, uzilganga yoki yo'q odamga otib bo'lmaydi", () => {
+  const game = makeGame(9);
+  const [a, b] = game.bombs;
+  const off = game.free()[0];
+  game.setConnected(off.id, false, T0);
+  for (const targetId of [b.holderId, a.holderId, off.id, "yo'q", undefined]) {
+    assert.equal(game.throwBomb(a.holderId, { bombId: a.id, targetId }, T0).code, "BUSY");
+  }
 });
 
-test("bombasi yo'q o'yinchi javob bera olmaydi; portlash vaqti o'tgan javob ham o'tmaydi", () => {
-  const game = makeGame(4);
+test("otishlar bombani cheksiz uzaytirmaydi", () => {
+  const game = makeGame(3);
   const [bomb] = game.bombs;
-  const other = game.alive().find((p) => p.id !== bomb.holderId);
-  assert.equal(game.answer(other.id, { bombId: bomb.id, qid: bomb.question.qid, choice: 0 }, T0).ok, false);
-  assert.equal(submit(game, bomb, rightChoice(game, bomb), bomb.explodesAt).code, "CLOSED");
+  let now = bomb.explodesAt - 100;
+  const limit = now + 10000;
+  while (now < bomb.explodesAt && now < limit) {
+    game.throwBomb(bomb.holderId, { bombId: bomb.id, targetId: game.free()[0].id }, now);
+    now += CATCH_MS;
+  }
+  assert.ok(now < limit);
 });
 
-test("portlagan o'yinchi qolganlarning ro'yxatida ko'rinmaydi, o'zi esa o'rnini biladi", () => {
+test("bomba vaqt o'tgan sari qizaradi", () => {
   const game = makeGame(4);
   const [bomb] = game.bombs;
-  const victim = bomb.holderId;
-  const events = game.tick(bomb.explodesAt);
-  assert.equal(events.find((e) => e.type === "explode").playerId, victim);
-  assert.ok(!game.publicState(0).players.some((p) => p.id === victim));
-  assert.deepEqual([game.meState(victim).alive, game.meState(victim).place], [false, 4]);
-  assert.equal(game.questionFor(victim, 0), null);
+  const heats = [];
+  for (let now = T0; now < bomb.explodesAt; now = game.nextWakeAt(now)) {
+    game.tick(now);
+    heats.push(game.publicState(now).bombs[0].heat);
+  }
+  assert.deepEqual(heats, [...heats].sort((x, y) => x - y));
+  assert.equal(heats.at(-1), 0.9);
+});
+
+test("portlaganda darhol chiqmaydi: bitta savol, topsa qoladi", () => {
+  const game = makeGame(4);
+  const { now, events, trial, victim } = blowUp(game);
+  assert.deepEqual(events.map((e) => e.type), ["explode"]);
+  assert.equal(trial.playerId, victim);
+  assert.equal(game.meState(victim).alive, true);
+  assert.equal(game.free().some((p) => p.id === victim), false);
+  const other = game.free()[0].id;
+  assert.equal(game.answer(other, { qid: trial.question.qid, choice: 0 }, now).code, "CLOSED", "boshqalar javob bera olmaydi");
+  const res = submit(game, trial, rightChoice(game, trial), now + 1000);
+  assert.deepEqual([res.correct, res.events[0].type, game.alive().length], [true, "saved", 4]);
+  assert.ok(game.tick(now + 1000 + RESPAWN_MS).some((e) => e.type === "spawn"), "yangi bomba chiqadi");
+});
+
+test("xato javob yoki kechikish — o'yindan chiqadi, qolganlarga ko'rinmaydi", () => {
+  for (const late of [false, true]) {
+    const game = makeGame(4);
+    const { now, trial, victim } = blowUp(game);
+    const events = late
+      ? game.tick(trial.endsAt)
+      : submit(game, trial, (rightChoice(game, trial) + 1) % 4, now + 1000).events;
+    const out = events.find((e) => e.type === "out");
+    assert.deepEqual([out.playerId, out.place, out.answer], [victim, 4, "to'g'ri"]);
+    assert.ok(!game.publicState(0).players.some((p) => p.id === victim));
+    assert.deepEqual([game.meState(victim).alive, game.questionFor(victim)], [false, null]);
+    assert.equal(submit(game, trial, 0, now + 2000).code, "CLOSED");
+  }
+});
+
+test("savol paytida o'yinchi chiqib ketsa ham o'yin davom etadi", () => {
+  const game = makeGame(4);
+  const { now, victim } = blowUp(game);
+  game.removePlayer(victim, now + 100);
+  assert.deepEqual([game.status, game.trials.length], ["playing", 0]);
+  assert.ok(game.tick(game.nextWakeAt(now + 100)).some((e) => e.type === "spawn"));
+});
+
+test("har omon qolganda savol vaqti qisqaradi", () => {
+  const game = makeGame(4);
+  const { trial } = blowUp(game);
+  assert.equal(trial.limitMs, TRIAL_MS);
+  const again = makeGame(4);
+  again.players.get(again.bombs[0].holderId).correct = 2;
+  assert.ok(blowUp(again).trial.limitMs < TRIAL_MS);
 });
 
 test("mijozga portlash vaqti va to'g'ri javob yuborilmaydi", () => {
   const game = makeGame(4);
-  const json = JSON.stringify([game.publicState(T0), game.questionFor(game.bombs[0].holderId, T0)]);
-  assert.ok(!/explodesAt|hotAt|correctIndex|"order"|extensions/.test(json));
-  assert.ok(!("options" in game.publicState(T0).bombs[0]), "variantlar faqat bomba egasiga");
+  const json = JSON.stringify([game.publicState(T0), blowUp(game).now && [], game.publicState(T0), game.questionFor(game.trials[0].playerId)]);
+  assert.ok(!/explodesAt|startedAt|correctIndex|"order"|extensions/.test(json));
+  assert.ok(!("options" in game.publicState(T0).trials[0]), "variantlar faqat savol tushganga");
 });
 
 test("bomba uzilgan o'yinchidan boshqaga o'tadi, qaytmasa o'yinchi chiqariladi", () => {
   const game = makeGame(4);
   const [bomb] = game.bombs;
-  bomb.explodesAt = bomb.hotAt = T0 + 1e6;
+  bomb.explodesAt = T0 + 1e6;
   const gone = bomb.holderId;
   game.setConnected(gone, false, T0);
   assert.ok(game.nextWakeAt(T0) <= T0 + HOLDER_OFFLINE_MS);
@@ -126,7 +182,8 @@ test("kech kelgan tomoshabin bo'ladi va keyingi o'yinda qatnashadi", () => {
   const late = game.addPlayer({ id: "late", name: "O'yinchi 0", avatar: "" });
   assert.equal(late.name, "O'yinchi 0 2", "bir xil ism raqam bilan ajratiladi");
   assert.equal(late.alive, false);
-  game.tick(game.bombs[0].explodesAt);
+  const { now, trial } = blowUp(game);
+  submit(game, trial, (rightChoice(game, trial) + 1) % 4, now);
   assert.equal(game.status, "ended");
   assert.ok(!game.results().some((r) => r.id === "late"));
   game.toLobby();
@@ -150,12 +207,17 @@ test("to'liq o'yinlar: har doim bitta g'olib, o'rinlar takrorlanmaydi, bomba ega
       now = Math.min(Math.max(wake, now + 1), now + 1500);
       game.tick(now);
       if (game.status !== "playing") continue;
-      const holders = game.bombs.map((b) => b.holderId);
+      const holders = [...game.bombs.map((b) => b.holderId), ...game.trials.map((t) => t.playerId)];
       assert.equal(new Set(holders).size, holders.length);
       assert.ok(holders.every((id) => game.players.get(id).alive));
       for (const bomb of [...game.bombs]) {
-        if (rng() < 0.3) submit(game, bomb, rng() < 0.7 ? rightChoice(game, bomb) : 1, now);
+        const targets = game.free();
+        if (rng() < 0.5 && targets.length) game.throwBomb(bomb.holderId, { bombId: bomb.id, targetId: targets[Math.floor(rng() * targets.length)].id }, now);
       }
+      for (const trial of [...game.trials]) {
+        if (rng() < 0.3) submit(game, trial, rng() < 0.6 ? rightChoice(game, trial) : 1, now);
+      }
+      if (game.status !== "playing") continue;
       // Vaqti-vaqti bilan kimdir o'zi chiqib ketadi
       if (rng() < 0.01) game.removePlayer(game.alive()[0].id, now);
     }
@@ -165,6 +227,7 @@ test("to'liq o'yinlar: har doim bitta g'olib, o'rinlar takrorlanmaydi, bomba ega
     const places = game.results().map((r) => r.place);
     assert.equal(new Set(places).size, places.length);
     assert.equal(places[0], 1);
-    assert.ok(now < 20 * 60 * 1000, `${count} kishi: ${Math.round(now / 1000)} s`);
+    if (process.env.SHOW) console.log(count, Math.round(now / 1000));
+    assert.ok(now < 25 * 60 * 1000, `${count} kishi: ${Math.round(now / 1000)} s`);
   }
 });

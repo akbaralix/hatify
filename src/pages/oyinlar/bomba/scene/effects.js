@@ -163,6 +163,20 @@ export class Effects {
     r.flash.position.copy(pos);
   }
 
+  /** Yumshoq tutun bulutchasi. */
+  puff(pos, count = 14) {
+    for (let i = 0; i < count; i++) {
+      this.smoke.emit(SMOKE[2], (it) => {
+        const a = (i / count) * Math.PI * 2;
+        it.pos.copy(pos);
+        it.vel.set(Math.cos(a) * rand(0.6, 2), rand(0.2, 1.4), Math.sin(a) * rand(0.6, 2));
+        it.spin.set(0, 0, 0);
+        it.size = rand(0.14, 0.34);
+        Object.assign(it, { life: rand(0.45, 0.8), gravity: -1, drag: 2.6, grow: 1, bounce: false });
+      });
+    }
+  }
+
   explode(pos, waveSize) {
     const bits = Math.round(95 * this.quality);
     for (let i = 0; i < bits; i++) {

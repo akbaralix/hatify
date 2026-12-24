@@ -73,22 +73,19 @@ function broadcastLobby(room) {
   }, LOBBY_BROADCAST_MS);
 }
 
-/** Hodisalarni hammaga, savollarni esa faqat bomba egalariga yuboradi. */
+/** Hodisalarni hammaga, savolni esa faqat bombasi portlagan o'yinchiga yuboradi. */
 function broadcast(room, events, now) {
   if (events.length > 0) {
     const state = snapshot(room, now);
     // O'yinchilar ro'yxati faqat kimdir chiqqanda yoki o'yin holati o'zgarganda kerak
-    if (!events.some((e) => ["explode", "leave", "start", "end", "reset"].includes(e.type))) delete state.players;
+    if (!events.some((e) => ["out", "leave", "start", "end", "reset"].includes(e.type))) delete state.players;
     activeIo.to(channel(room.id)).emit("bomb:update", { events, state });
   }
-  const touched = new Set(events.filter((e) => ["spawn", "pass", "wrong"].includes(e.type)).map((e) => e.bombId));
-  for (const bomb of room.game.bombs) {
-    if (touched.has(bomb.id)) sendQuestion(room, bomb.holderId, now);
-  }
+  for (const e of events) if (e.type === "explode") sendQuestion(room, e.playerId);
 }
 
-function sendQuestion(room, playerId, now) {
-  const question = room.game.questionFor(playerId, now);
+function sendQuestion(room, playerId) {
+  const question = room.game.questionFor(playerId);
   if (question) activeIo.to(playerChannel(room.id, playerId)).emit("bomb:question", question);
 }
 
@@ -206,7 +203,7 @@ export function initBombSocket(io) {
         token: room.tokens.get(id),
         me: room.game.meState(id),
         state: snapshot(room, now),
-        question: room.game.questionFor(id, now),
+        question: room.game.questionFor(id),
       };
     });
 
@@ -220,18 +217,19 @@ export function initBombSocket(io) {
       broadcastLobby(room);
     });
 
-    on("bomb:answer", ({ bombId, qid, choice }) => {
+    /** O'yinchining o'yindagi amali: `act(game, playerId, now)` → { events, ...javob }. */
+    const play = (act) => {
       const { roomId, playerId } = socket.data.bombPlayer || {};
       const room = rooms.get(roomId);
       if (!room) return { ok: false, code: "CLOSED" };
       const now = Date.now();
-      const { events, ...result } = room.game.answer(playerId, { bombId, qid, choice }, now);
+      const { events, ...result } = act(room.game, playerId, now);
       broadcast(room, events, now);
-      // Bomba o'tkaziladigan hech kim yo'q bo'lsa hodisa bo'lmaydi, lekin yangi savol kerak
-      if (result.correct && events.length === 0) sendQuestion(room, playerId, now);
       schedule(room);
       return result;
-    });
+    };
+    on("bomb:throw", ({ bombId, targetId }) => play((game, id, now) => game.throwBomb(id, { bombId, targetId }, now)));
+    on("bomb:answer", ({ qid, choice }) => play((game, id, now) => game.answer(id, { qid, choice }, now)));
 
     on("bomb:leave", () => {
       const { roomId, playerId } = socket.data.bombPlayer || {};

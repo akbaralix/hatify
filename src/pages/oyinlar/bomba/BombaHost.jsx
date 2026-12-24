@@ -8,7 +8,7 @@ import { sfx } from "../../../utils/soundEffects.js";
 import BombStage from "./BombStage.jsx";
 import { AliveCounter, BombFeed, ConnectionNote, CountdownOverlay } from "./bombUi.jsx";
 import { bombSounds } from "./bombSounds.js";
-import { useBombRoom, useCountdown, useTicking } from "./useBombRoom.js";
+import { useBombRoom, useCountdown, useTicking, useVerdict } from "./useBombRoom.js";
 import "./bomba.css";
 
 const MIN_PLAYERS = 2;
@@ -16,7 +16,7 @@ const MIN_PLAYERS = 2;
 const INSETS = {
   wide: {
     lobby: { top: 64, right: 0, bottom: 0, left: 0 },
-    playing: { top: 64, right: 0, bottom: 112, left: 0 },
+    playing: { top: 64, right: 0, bottom: 130, left: 0 },
     ended: { top: 40, right: 420, bottom: 20, left: 0 },
   },
   narrow: {
@@ -121,7 +121,8 @@ export default function BombaHost() {
   const [narrow] = useState(() => window.matchMedia("(max-width: 820px)"));
   const rootRef = useRef(null);
   const enter = useCallback((request) => request("bomb:host", { roomId }), [roomId]);
-  const { state, connected, error, request, stageRef } = useBombRoom({ enter });
+  const [verdict, showVerdict] = useVerdict();
+  const { state, connected, error, request, stageRef } = useBombRoom({ enter, onEvents: showVerdict });
   const left = useCountdown(state);
   const playing = state?.status === "playing";
   useTicking(playing && state.bombs.length ? Math.max(...state.bombs.map((b) => b.stage)) : null);
@@ -190,7 +191,7 @@ export default function BombaHost() {
         <div className="bomb-main">
           <BombStage ref={stageRef} state={state} insets={INSETS[narrow.matches ? "narrow" : "wide"][state?.status === "countdown" ? "playing" : state?.status] || INSETS.wide.lobby} />
           <CountdownOverlay left={left} />
-          {playing && <BombFeed state={state} />}
+          {playing && <BombFeed state={state} verdict={verdict} />}
           {state?.status === "ended" && <Results state={state} busy={busy} onAgain={() => run("bomb:again")} onClose={close} />}
         </div>
       </div>

@@ -9,9 +9,9 @@ import cover from "../../../assets/images/game/bomba.webp";
 import "./BombaSetup.css";
 
 const SPEEDS = [
-  { value: "fast", label: "Tez", hint: "12–24 soniya: oson savollar uchun" },
-  { value: "normal", label: "O'rtacha", hint: "18–38 soniya: ko'p mavzularga mos" },
-  { value: "slow", label: "Sekin", hint: "30–60 soniya: hisoblash kerak bo'lgan savollar uchun" },
+  { value: "fast", label: "Tez", hint: "Bomba 8–15 soniyada portlaydi" },
+  { value: "normal", label: "O'rtacha", hint: "Bomba 12–24 soniyada portlaydi" },
+  { value: "slow", label: "Sekin", hint: "Bomba 20–40 soniyada portlaydi" },
 ];
 const TABS = [
   { value: "mine", label: "Mening viktorinalarim" },
@@ -60,7 +60,7 @@ export default function BombaSetup() {
       <header className="bomba-hero">
         <div>
           <h1>Bomba</h1>
-          <p>Bomba kimda bo'lsa, savol o'shanga. To'g'ri javob bergan bombani boshqaga uchiradi, ulgurmagan o'yindan chiqadi.</p>
+          <p>Bombani bir-biringizga oting, u vaqt o'tgan sari qizarib boradi. Kimda portlasa, savol o'shanga: topsa qoladi, topolmasa o'yindan chiqadi.</p>
           <ul>
             <li>
               <TbUsers aria-hidden="true" /> 2–60 o'yinchi

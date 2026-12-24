@@ -217,6 +217,16 @@
   font-size: 15px;
 }
 
+.bomb-label.is-trial {
+  background: #ffd23f;
+  color: #2b1d00;
+  font-size: 15px;
+}
+
+.bomb-label.is-trial::after {
+  content: " — savol";
+}
+
 .bomb-label.is-offline {
   opacity: 0.55;
 }
@@ -336,12 +346,141 @@
   font-size: 1.4rem;
 }
 
-.bomb-feed__item.is-stage-2 {
+.bomb-feed__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 1.5rem;
+}
+
+.bomb-screen .bomb-feed__item.is-saved {
+  background: #0b7a4b;
+}
+
+.bomb-screen .bomb-feed__item.is-out {
   background: #a3152b;
 }
 
-.bomb-feed__item.is-stage-2 strong {
+.bomb-feed__item.is-saved strong,
+.bomb-feed__item.is-out strong {
   color: #ffffff;
+}
+
+.bomb-holders {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.bomb-holders svg {
+  flex: none;
+  color: #ff8a96;
+  font-size: 1.3rem;
+}
+
+.bomb-host .bomb-holders {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 36px);
+  padding: 12px 24px;
+  border-radius: 24px;
+  background: rgba(24, 18, 62, 0.92);
+  font-size: 1.25rem;
+  transform: translateX(-50%);
+}
+
+.bomb-timer {
+  display: block;
+  width: 100%;
+  height: 8px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.bomb-timer span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #ffd23f;
+  transform-origin: left;
+  animation: bomb-time linear both;
+}
+
+@keyframes bomb-time {
+  70% { background: #ffd23f; }
+  to { background: #ff4356; transform: scaleX(0); }
+}
+
+/* ---------- Bomba menda: kimga otish ---------- */
+.bomb-throw {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(720px, 100%);
+  min-height: 0;
+}
+
+.bomb-throw h2 {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.bomb-throw ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 8px;
+  max-height: 34vh;
+  overflow-y: auto;
+}
+
+.bomb-screen .bomb-throw button {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: 6px 4px 8px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: transform 0.12s;
+}
+
+.bomb-screen .bomb-throw button:hover:not(:disabled) {
+  background: #d8213a;
+}
+
+.bomb-screen .bomb-throw button:active:not(:disabled) {
+  background: #d8213a;
+  transform: scale(0.94);
+}
+
+.bomb-screen .bomb-throw button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.bomb-throw img {
+  width: 54px;
+  height: 54px;
+}
+
+.bomb-throw span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---------- Boshlovchi: lobbi ---------- */
@@ -731,10 +870,6 @@
   background: rgba(255, 255, 255, 0.08);
 }
 
-.bomb-dock .bomb-feed__item.is-stage-2 {
-  background: #a3152b;
-}
-
 .bomb-dock .bomb-feed__item p {
   font-size: 0.95rem;
 }
@@ -940,6 +1075,10 @@
 
   .bomb-player .bomb-main {
     grid-column: 1;
+  }
+
+  .bomb-throw ul {
+    max-height: 66vh;
   }
 
   .bomb-dock {

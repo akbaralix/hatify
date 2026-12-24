@@ -6,10 +6,10 @@ import AvatarStudio from "../../quiz/AvatarStudio.jsx";
 import { avatarImageSrc, randomHeroAvatar } from "../../quiz/hatifyAvatar.js";
 import { getOptionPalette } from "../../quiz/liveGameShared.js";
 import BombStage from "./BombStage.jsx";
-import { AliveCounter, BombFeed, ConnectionNote, CountdownOverlay } from "./bombUi.jsx";
+import { AliveCounter, BombFeed, ConnectionNote, CountdownOverlay, TrialTimer } from "./bombUi.jsx";
 import { readBombPlayer, writeBombPlayer } from "./bombPlayerStore.js";
 import { bombSounds } from "./bombSounds.js";
-import { useBombRoom, useCountdown, useTicking } from "./useBombRoom.js";
+import { useBombRoom, useCountdown, useTicking, useVerdict } from "./useBombRoom.js";
 import "./bomba.css";
 
 const MAX_NAME = 20;
@@ -66,11 +66,34 @@ function JoinForm({ title, name, avatar, error, busy, onName, onAvatar, onSubmit
   );
 }
 
-function QuestionPanel({ question, stage, feedback, sending, onAnswer }) {
+/** Bomba menda: kimga otishni tanlash. Tartib o'zgarmaydi — tugma barmoq ostidan qochmasin. */
+function ThrowPanel({ state, meId, onThrow, busyHint }) {
+  const busy = new Set([...state.bombs.map((b) => b.holderId), ...state.trials.map((t) => t.playerId)]);
+  return (
+    <section className="bomb-throw" aria-label="Bombani otish">
+      <h2 role="status">{busyHint ? "U hozir band, boshqasiga oting!" : "Bomba sizda! Kimga otasiz?"}</h2>
+      <ul>
+        {state.players
+          .filter((p) => p.id !== meId)
+          .map((p) => (
+            <li key={p.id}>
+              <button type="button" className="no-glass" disabled={busy.has(p.id) || !p.connected} onClick={() => onThrow(p.id)}>
+                <img src={avatarImageSrc(p.avatar, { portrait: true })} alt="" />
+                <span>{p.name}</span>
+              </button>
+            </li>
+          ))}
+      </ul>
+    </section>
+  );
+}
+
+function QuestionPanel({ question, trial, now, feedback, sending, onAnswer }) {
   const palette = getOptionPalette(question.type === "true_false");
   const long = question.options.some((o) => o.length > 28);
   return (
-    <section className={`bomb-question is-stage-${stage}`} aria-label="Savol">
+    <section className="bomb-question" aria-label="Savol">
+      {trial && !feedback && <TrialTimer key={trial.id} trial={trial} now={now} />}
       <h2>{question.text}</h2>
       <div className={`bomb-options ${long ? "is-long" : ""}`}>
         {question.options.map((option, i) => {
@@ -93,7 +116,11 @@ function QuestionPanel({ question, stage, feedback, sending, onAnswer }) {
         })}
       </div>
       <p className="bomb-question__hint" role="status">
-        {feedback ? "Xato! Hozir yangi savol chiqadi" : "To'g'ri javob bering — bomba boshqaga uchadi"}
+        {!feedback
+          ? "Bomba sizda portladi! Topsangiz, o'yinda qolasiz"
+          : feedback.correct
+            ? "To'g'ri! O'yinda qoldingiz"
+            : "Xato! O'yindan chiqdingiz"}
       </p>
     </section>
   );
@@ -105,14 +132,13 @@ function Game({ pin, name, avatar, setAvatar, onFatal, onExit }) {
   const [feedback, setFeedback] = useState(null);
   const [sending, setSending] = useState(false);
   const [studioOpen, setStudioOpen] = useState(false);
-  const next = useRef(null); // javob natijasi ko'rsatilayotganda kelgan keyingi savol
-  const waiting = useRef(false); // javob yuborilgan yoki natijasi ko'rsatilmoqda
+  const answering = useRef(false); // javob yuborilgan yoki natijasi ko'rsatilmoqda
+  const [verdict, showVerdict] = useVerdict();
   const feedbackTimer = useRef(null);
 
   const clearQuestion = useCallback(() => {
     clearTimeout(feedbackTimer.current);
-    waiting.current = false;
-    next.current = null;
+    answering.current = false;
     setQuestion(null);
     setFeedback(null);
     setSending(false);
@@ -139,26 +165,24 @@ function Game({ pin, name, avatar, setAvatar, onFatal, onExit }) {
     enter,
     quiet: true,
     onQuestion: (q) => {
-      if (waiting.current) next.current = q;
-      else {
-        setQuestion(q);
-        vibrate(120);
-      }
+      clearQuestion();
+      setQuestion(q);
     },
     onEvents: (events, nextState) => {
+      showVerdict(events);
       if (!me) return;
       for (const e of events) {
-        if (e.type === "explode" && e.playerId === me.id) {
+        if ((e.type === "pass" || e.type === "spawn") && e.to === me.id) vibrate([120, 60, 120]);
+        if (e.type === "explode" && e.playerId === me.id) vibrate([200, 80, 400]);
+        if ((e.type === "out" || e.type === "leave") && e.playerId === me.id) {
           setMe((m) => ({ ...m, alive: false, place: e.place }));
-          vibrate([200, 80, 400]);
+          // Vaqt tugadi. Javob berilgan bo'lsa, natija o'zi ko'rsatib bo'linadi
+          if (!answering.current) clearQuestion();
         }
-        if (e.type === "leave" && e.playerId === me.id) setMe((m) => ({ ...m, alive: false, place: e.place }));
         if (e.type === "reset") setMe((m) => ({ ...m, alive: true, late: false, place: 0 }));
         if (e.type === "end" && e.winnerId === me.id) setMe((m) => ({ ...m, place: 1 }));
       }
-      if (!nextState.bombs?.some((b) => b.holderId === me.id) && !waiting.current) clearQuestion();
-      if (nextState.status !== "playing") clearQuestion();
-      if (events.some((e) => e.type === "explode" && e.playerId === me.id)) clearQuestion();
+      if (nextState.status === "lobby") clearQuestion();
     },
   });
 
@@ -170,31 +194,34 @@ function Game({ pin, name, avatar, setAvatar, onFatal, onExit }) {
   const myBomb = me && state?.bombs?.find((b) => b.holderId === me.id);
   useTicking(myBomb && state.status === "playing" ? myBomb.stage : null);
 
+  const [busyHint, setBusyHint] = useState(false);
+  const throwTo = async (targetId) => {
+    if (!myBomb) return;
+    const send = () => request("bomb:throw", { bombId: myBomb.id, targetId });
+    const res = await send();
+    setBusyHint(res.code === "BUSY");
+    // Bomba hali uchib kelyapti — yetib kelishi bilan otiladi
+    if (res.code === "LOCKED") setTimeout(send, res.waitMs + 20);
+  };
+
   const answer = async (choice) => {
-    waiting.current = true;
+    answering.current = true;
     setSending(true);
-    const res = await request("bomb:answer", { bombId: question.bombId, qid: question.qid, choice });
-    if (!waiting.current) return; // shu orada portladi
+    const res = await request("bomb:answer", { qid: question.qid, choice });
     setSending(false);
-    const advance = () => {
-      waiting.current = false;
-      setFeedback(null);
-      setQuestion(next.current);
-      next.current = null;
-    };
-    if (res.ok && !res.correct) {
+    if (!res.ok) {
+      answering.current = false;
+      // Vaqt o'tib ketgan bo'lsa savol yopiladi; aloqa xatosida joyida qoladi, qayta bosish mumkin
+      if (res.code === "CLOSED") clearQuestion();
+      return;
+    }
+    if (res.correct) bombSounds.correct();
+    else {
       bombSounds.wrong();
       vibrate([60, 50, 60]);
-      setFeedback({ choice, correctChoice: res.correctChoice });
-      feedbackTimer.current = setTimeout(advance, FEEDBACK_MS);
-    } else if (res.ok) {
-      bombSounds.correct();
-      advance();
-    } else {
-      // Javob yetib bormadi yoki bloklangan: savol joyida qoladi, qayta bosish mumkin
-      waiting.current = false;
-      if (next.current) advance();
     }
+    setFeedback({ choice, correct: res.correct, correctChoice: res.correctChoice });
+    feedbackTimer.current = setTimeout(clearQuestion, FEEDBACK_MS);
   };
 
   const saveAvatar = async (value) => {
@@ -214,7 +241,8 @@ function Game({ pin, name, avatar, setAvatar, onFatal, onExit }) {
 
   const status = state?.status;
   const spectating = me && !me.alive && (status === "playing" || status === "countdown");
-  const holding = Boolean(question && myBomb);
+  const holding = Boolean(status === "playing" && myBomb && me.alive);
+  const myTrial = me && state?.trials?.find((t) => t.playerId === me.id);
   return (
     <main className={`bomb-screen bomb-player is-${status || "loading"} ${holding ? "is-holding" : ""} ${myBomb?.stage === 2 ? "is-critical" : ""}`}>
       <header className="bomb-top">
@@ -226,7 +254,7 @@ function Game({ pin, name, avatar, setAvatar, onFatal, onExit }) {
       </header>
 
       <div className="bomb-main">
-        <BombStage ref={stageRef} state={state} meId={me?.id} insets={spectating ? INSETS_NOTE : INSETS} />
+        <BombStage ref={stageRef} state={state} meId={me?.id} insets={spectating ? INSETS_NOTE : INSETS} onPick={holding ? throwTo : undefined} />
         <CountdownOverlay left={left} />
         {spectating && (
           <p className="bomb-spectator" role="status">
@@ -247,16 +275,17 @@ function Game({ pin, name, avatar, setAvatar, onFatal, onExit }) {
           </>
         )}
         {status === "countdown" && <h2>Tayyor turing!</h2>}
-        {status === "playing" && holding && (
-          <QuestionPanel question={question} stage={myBomb.stage} feedback={feedback} sending={sending} onAnswer={answer} />
+        {question && (
+          <QuestionPanel question={question} trial={myTrial} now={state.now} feedback={feedback} sending={sending} onAnswer={answer} />
         )}
-        {status === "playing" && !holding && (
+        {status === "playing" && !question && holding && <ThrowPanel state={state} meId={me.id} onThrow={throwTo} busyHint={busyHint} />}
+        {status === "playing" && !question && !holding && (
           <>
-            {!spectating && <p>Bomba sizga uchib kelishi mumkin. Savollarga tayyor turing!</p>}
-            <BombFeed state={state} limit={spectating ? 2 : 1} />
+            {!spectating && <p>Hushyor turing: bombani sizga otishlari mumkin!</p>}
+            <BombFeed state={state} verdict={verdict} limit={spectating ? 2 : 1} />
           </>
         )}
-        {status === "ended" && (
+        {status === "ended" && !question && (
           <>
             <h2>{state.winnerId === me?.id ? "Siz g'olib bo'ldingiz!" : `G'olib: ${state.results?.[0]?.name || "—"}`}</h2>
             <p>

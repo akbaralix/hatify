@@ -103,18 +103,19 @@ export class Bomb {
     this.mouth = add(geo.mouth, mat.white, 0, -0.12, 0.44);
 
     this.stage = 0;
+    this.heatTarget = 0; // 0..1: vaqt o'tgan sari qizaradi
     this.heat = 0;
     this.phase = Math.random() * 6;
     this.blinkAt = 1 + Math.random() * 3;
   }
 
   update(dt, time) {
-    this.heat += (this.stage / 2 - this.heat) * Math.min(1, dt * 3);
+    this.heat += (this.heatTarget - this.heat) * Math.min(1, dt * 1.6);
     this.phase += dt * [3.2, 8, 17][this.stage];
     const pulse = 0.5 + 0.5 * Math.sin(this.phase);
     const amp = 0.02 + this.heat * 0.09;
     this.inner.scale.set(1 + pulse * amp, 1 + (1 - pulse) * amp, 1 + pulse * amp);
-    this.bodyMat.color.lerpColors(BODY_CALM, BODY_HOT, this.heat * (0.45 + pulse * 0.4));
+    this.bodyMat.color.lerpColors(BODY_CALM, BODY_HOT, this.heat * (0.8 + pulse * 0.2));
     this.bodyMat.emissiveIntensity = this.heat * pulse * 0.75;
     this.haloMat.color.lerp(HALO[this.stage], Math.min(1, dt * 5));
     this.haloMat.opacity = 0.55 + this.heat * pulse * 0.45;
