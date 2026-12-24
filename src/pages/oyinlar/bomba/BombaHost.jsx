@@ -17,14 +17,21 @@ const INSETS = {
   wide: {
     lobby: { top: 64, right: 0, bottom: 0, left: 0 },
     playing: { top: 64, right: 0, bottom: 130, left: 0 },
+    trial: { top: 60, right: 0, bottom: 250, left: 0 },
     ended: { top: 40, right: 420, bottom: 20, left: 0 },
   },
   narrow: {
     lobby: { top: 60, right: 0, bottom: 0, left: 0 },
     playing: { top: 60, right: 0, bottom: 120, left: 0 },
+    trial: { top: 60, right: 0, bottom: 300, left: 0 },
     ended: { top: 60, right: 0, bottom: 380, left: 0 },
   },
 };
+
+function sceneMode(state) {
+  if (state?.status === "countdown") return "playing";
+  return state?.status === "playing" && state.trials.length ? "trial" : state?.status;
+}
 
 function JoinPanel({ state, onStart, onKick, starting }) {
   const [qr, setQr] = useState("");
@@ -189,7 +196,7 @@ export default function BombaHost() {
           <JoinPanel state={state} starting={busy} onStart={() => run("bomb:start")} onKick={(p) => run("bomb:kick", { playerId: p.id })} />
         )}
         <div className="bomb-main">
-          <BombStage ref={stageRef} state={state} insets={INSETS[narrow.matches ? "narrow" : "wide"][state?.status === "countdown" ? "playing" : state?.status] || INSETS.wide.lobby} />
+          <BombStage ref={stageRef} state={state} insets={INSETS[narrow.matches ? "narrow" : "wide"][sceneMode(state)] || INSETS.wide.lobby} />
           <CountdownOverlay left={left} />
           {playing && <BombFeed state={state} verdict={verdict} />}
           {state?.status === "ended" && <Results state={state} busy={busy} onAgain={() => run("bomb:again")} onClose={close} />}

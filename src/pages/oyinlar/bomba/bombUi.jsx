@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { TbBomb, TbCheck, TbUsers, TbX } from "react-icons/tb";
 import { avatarImageSrc } from "../../quiz/hatifyAvatar.js";
+import { getOptionPalette } from "../../quiz/liveGameShared.js";
 
 export function CountdownOverlay({ left }) {
   if (!left) return null;
@@ -31,6 +32,19 @@ export function TrialTimer({ trial, now }) {
   );
 }
 
+function OptionList({ trial }) {
+  const palette = getOptionPalette(trial.type === "true_false");
+  return (
+    <ol className="bomb-feed__options">
+      {trial.options.map((option, i) => (
+        <li key={i} style={{ "--option": palette[i].bg }}>
+          <span aria-hidden="true">{palette[i].shape}</span> {option}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function VerdictCard({ verdict }) {
   const saved = verdict.type === "saved";
   return (
@@ -48,7 +62,7 @@ function VerdictCard({ verdict }) {
 
 /**
  * Hozir nima bo'lyapti: savolga javob berayotganlar, oxirgi natija, aks holda bomba kimdaligi.
- * Variantlar ko'rsatilmaydi — sinfdoshlar aytib yubormasin.
+ * Variantlar hammaga ko'rinadi, lekin faqat bombasi portlagan o'yinchi javob bera oladi.
  */
 export function BombFeed({ state, verdict, meId = null, limit = 3 }) {
   const names = new Map(state.players.map((p) => [p.id, p]));
@@ -59,7 +73,10 @@ export function BombFeed({ state, verdict, meId = null, limit = 3 }) {
     if (!holders.length) return null;
     return (
       <p className="bomb-holders">
-        <TbBomb aria-hidden="true" /> <span>Bomba: {holders.join(", ")}</span>
+        <TbBomb aria-hidden="true" /> <span>
+          Bomba: {holders.join(", ")}
+          <small>Telefonida do'stini tanlab, bombani unga otadi</small>
+        </span>
       </p>
     );
   }
@@ -73,6 +90,7 @@ export function BombFeed({ state, verdict, meId = null, limit = 3 }) {
             <div>
               <strong>{player.name}da portladi! Savol:</strong>
               <p>{t.text}</p>
+              <OptionList trial={t} />
               <TrialTimer trial={t} now={state.now} />
             </div>
           </li>

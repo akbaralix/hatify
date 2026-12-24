@@ -17,7 +17,7 @@ function playEventSound(event, quiet) {
  * Bomba xonasi bilan aloqa (boshlovchi va o'yinchi uchun umumiy).
  * `enter(socket)` har ulanishda (qayta ulanishda ham) chaqiriladi va server javobini qaytaradi.
  */
-export function useBombRoom({ enter, enabled = true, quiet = false, onQuestion, onEvents }) {
+export function useBombRoom({ enter, enabled = true, quiet = false, onEvents }) {
   const [state, setState] = useState(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState(null); // { code, message }
@@ -25,7 +25,7 @@ export function useBombRoom({ enter, enabled = true, quiet = false, onQuestion, 
   const stageRef = useRef(null);
   const handlers = useRef({});
   useEffect(() => {
-    handlers.current = { enter, onQuestion, onEvents, quiet };
+    handlers.current = { enter, onEvents, quiet };
   });
 
   const request = useCallback(async (event, payload = {}) => {
@@ -69,7 +69,6 @@ export function useBombRoom({ enter, enabled = true, quiet = false, onQuestion, 
       setState((prev) => ({ ...prev, ...next }));
       handlers.current.onEvents?.(events, next);
     });
-    socket.on("bomb:question", (q) => handlers.current.onQuestion?.(q));
     socket.on("bomb:closed", () => setError({ code: "CLOSED", message: "Boshlovchi o'yinni yopdi." }));
     socket.on("bomb:kicked", () => setError({ code: "KICKED", message: "Boshlovchi sizni o'yindan chiqardi." }));
 
