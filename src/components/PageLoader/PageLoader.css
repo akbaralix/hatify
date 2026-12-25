@@ -8,6 +8,10 @@
   animation-delay: 0.08s; /* tez yuklansa skelet umuman ko'rinmaydi */
 }
 
+.page-loader--instant {
+  animation: none;
+}
+
 @keyframes pl-fade-in {
   from {
     opacity: 0;

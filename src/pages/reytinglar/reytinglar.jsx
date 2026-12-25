@@ -7,6 +7,7 @@ import { getRatings } from "../../api/ratingApi.js";
 import { useAuthToken, useAuthUser } from "../../hooks/useAuth.js";
 import EmptyState from "../../components/EmptyState/EmptyState.jsx";
 import { Sticker } from "../../components/Sticker/Sticker.jsx";
+import PageLoader from "../../components/PageLoader/PageLoader.jsx";
 import PageHeader from "../../components/PageHeader/PageHeader.jsx";
 import SearchField from "../../components/SearchField/SearchField.jsx";
 import "./reytinglar.css";
@@ -19,7 +20,6 @@ const PODIUM_META = {
 };
 // Vizual tartib: 2-o'rin chapda, 1-o'rin markazda, 3-o'rin o'ngda
 const PODIUM_ORDER = [2, 1, 3];
-const SKELETON_ROWS = 6;
 
 const formatXp = (xp) => Number(xp || 0).toLocaleString("uz-UZ");
 
@@ -150,29 +150,6 @@ function LeaderboardRow({ user, isMe, clickableProps, className = "" }) {
   );
 }
 
-function LeaderboardSkeleton() {
-  return Array.from({ length: SKELETON_ROWS }, (_, i) => (
-    <div className="reyting-row reyting-row--skeleton" key={i} aria-hidden="true">
-      <div className="col-rank">
-        <span className="skeleton skeleton--circle reyting-skel-rank" />
-      </div>
-      <div className="col-user">
-        <span className="skeleton skeleton--circle reyting-skel-avatar" />
-        <div className="user-text-info reyting-skel-text">
-          <span className="skeleton skeleton--line" />
-          <span className="skeleton skeleton--line skeleton--short" />
-        </div>
-      </div>
-      <div className="col-stats hide-mobile">
-        <span className="skeleton skeleton--line" />
-      </div>
-      <div className="col-xp">
-        <span className="skeleton reyting-skel-xp" />
-      </div>
-    </div>
-  ));
-}
-
 function Reytinglar() {
   const navigate = useNavigate();
   const authUser = useAuthUser();
@@ -217,7 +194,6 @@ function Reytinglar() {
       : null;
 
   const renderTableBody = () => {
-    if (isLoading) return <LeaderboardSkeleton />;
     if (loadFailed) {
       return (
         <EmptyState
@@ -261,7 +237,10 @@ function Reytinglar() {
     ));
   };
 
-  const showTable = isLoading || loadFailed || query || tableRows.length > 0 || filteredUsers.length === 0;
+  const showTable = loadFailed || query || tableRows.length > 0 || filteredUsers.length === 0;
+
+  // Router ko'rsatgan skeletning davomi: ma'lumot kelguncha ekran almashmaydi
+  if (isLoading) return <PageLoader variant="ranking" instant />;
 
   return (
     <div className="ui-page reyting-page">
@@ -297,7 +276,7 @@ function Reytinglar() {
         </aside>
       )}
 
-      {!isLoading && podiumUsers.length > 0 && (
+      {podiumUsers.length > 0 && (
         <section className="podium-section" aria-label="Eng yaxshi uchtalik">
           <div className="podium-container">
             {PODIUM_ORDER.map((rank) => {
@@ -325,7 +304,7 @@ function Reytinglar() {
               <span className="col-xp">XP</span>
             </div>
           )}
-          <div className="leaderboard-list" aria-busy={isLoading}>
+          <div className="leaderboard-list">
             {renderTableBody()}
           </div>
         </section>

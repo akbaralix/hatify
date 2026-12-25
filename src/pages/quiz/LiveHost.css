@@ -56,6 +56,7 @@
   flex-shrink: 0;
   color: #ffffff;
   background: var(--tile-violet);
+  box-shadow: var(--shadow-sticker);
 }
 
 .tone-violet {
@@ -2199,6 +2200,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  box-shadow: var(--shadow-sticker);
 }
 
 .drawer-toggle-text {

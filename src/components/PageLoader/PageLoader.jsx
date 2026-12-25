@@ -42,14 +42,13 @@ const S = ({ className = "", style }) => (
 
 const repeat = (n, render) => Array.from({ length: n }, (_, i) => render(i));
 
-function PageHead({ withSearch = false }) {
+function PageHead() {
   return (
     <div className="pl-head">
       <div className="pl-head__titles">
         <S className="skeleton--title" />
         <S className="skeleton--line pl-w-40" />
       </div>
-      {withSearch && <S className="pl-search" />}
     </div>
   );
 }
@@ -117,7 +116,8 @@ const VARIANTS = {
 
   ranking: () => (
     <div className="pl-page">
-      <PageHead withSearch />
+      <PageHead />
+      <S className="pl-input pl-input--full" />
       <div className="pl-podium">
         {[
           ["pl-podium__col--2", 124],
@@ -360,11 +360,12 @@ const VARIANTS = {
   ),
 };
 
-function PageLoader({ variant = "catalog" }) {
+/** `instant` — sahifa ichida ishlatilganda: router skeletidan keyin paydo bo'lish animatsiyasi takrorlanmaydi. */
+function PageLoader({ variant = "catalog", instant = false }) {
   const render = VARIANTS[variant] || VARIANTS.catalog;
   return (
     <div
-      className={`page-loader page-loader--${variant}`}
+      className={`page-loader page-loader--${variant} ${instant ? "page-loader--instant" : ""}`.trim()}
       role="status"
       aria-live="polite"
       aria-busy="true"

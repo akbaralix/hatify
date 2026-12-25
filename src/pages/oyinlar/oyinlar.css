@@ -43,6 +43,7 @@
   color: #ffffff;
   font-size: var(--font-xs);
   font-weight: 500;
+  box-shadow: var(--shadow-sticker);
 }
 
 .game-card__body {

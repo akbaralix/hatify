@@ -452,6 +452,7 @@
 .tutor-plan__exam .tutor-plan__num {
   background: var(--tile-violet);
   color: #fff;
+  box-shadow: var(--shadow-sticker);
 }
 
 .tutor-plan strong {

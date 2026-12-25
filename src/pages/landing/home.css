@@ -5,8 +5,6 @@
    ========================================================================== */
 
 .lh {
-  --lh-sticker-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 14px -4px rgba(0, 0, 0, 0.25);
   --lh-ink: #0b0a12;
   --lh-ink-2: #14121e;
   --lh-hair: rgba(255, 255, 255, 0.08);
@@ -598,9 +596,7 @@
   border-radius: 12px;
   color: #ffffff;
   font-size: 20px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 6px 14px -4px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--shadow-sticker);
 }
 
 .lh-fact strong {
@@ -880,7 +876,7 @@
   background: var(--tone-grad);
   color: #ffffff;
   font-size: 20px;
-  box-shadow: var(--lh-sticker-shadow);
+  box-shadow: var(--shadow-sticker);
 }
 
 .lh-tutor-step-text {
@@ -1089,7 +1085,7 @@
   background: var(--tone-grad);
   color: #ffffff;
   font-size: 19px;
-  box-shadow: var(--lh-sticker-shadow);
+  box-shadow: var(--shadow-sticker);
 }
 
 .lh-bcard h3 {
@@ -1116,7 +1112,7 @@
   font-weight: 500;
   line-height: 1.3;
   vertical-align: 0.2em;
-  box-shadow: var(--lh-sticker-shadow);
+  box-shadow: var(--shadow-sticker);
 }
 
 /* --- Vizual: viktorina --- */
@@ -1491,7 +1487,7 @@
   border-radius: var(--radius-pill);
   background: var(--tone-grad);
   color: #ffffff;
-  box-shadow: var(--lh-sticker-shadow);
+  box-shadow: var(--shadow-sticker);
   font-size: var(--font-sm);
   font-weight: 500;
 }
@@ -1531,7 +1527,7 @@
   background: var(--tone-grad);
   color: #ffffff;
   font-size: 14px;
-  box-shadow: var(--lh-sticker-shadow);
+  box-shadow: var(--shadow-sticker);
 }
 
 .lh-link {

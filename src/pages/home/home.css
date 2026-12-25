@@ -214,6 +214,7 @@
   color: #ffffff;
   font-size: 18px;
   background: var(--tile-violet);
+  box-shadow: var(--shadow-sticker);
 }
 
 .notif-entry-body {
@@ -418,6 +419,7 @@ html[data-season="newyear"] .home-container > .ui-page {
   color: #ffffff;
   font-size: var(--font-xs);
   vertical-align: 1px;
+  box-shadow: var(--shadow-sticker);
 }
 
 @keyframes home-pop-in {
