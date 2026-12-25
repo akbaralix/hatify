@@ -25,7 +25,7 @@ import TutorAvatar from "./avatar/TutorAvatar.jsx";
 import CreateLessonForm from "./components/CreateLessonForm.jsx";
 import LessonReport from "./components/LessonReport.jsx";
 import LiveLesson from "./components/LiveLesson.jsx";
-import TutorConfirm from "./components/TutorConfirm.jsx";
+import ConfirmDialog from "../../../components/ConfirmDialog/ConfirmDialog.jsx";
 import EmptyState from "../../../components/EmptyState/EmptyState.jsx";
 import { toast } from "../../../components/Toast/toast.js";
 import {
@@ -99,7 +99,7 @@ function AnalysisProgress({ session }) {
           return (
             <li key={stage.id} className={`is-${state}`}>
               <span className="tutor-analysis__dot" aria-hidden="true">
-                {state === "done" ? <TbCheck /> : state === "active" ? <span className="tutor-spinner" /> : i + 1}
+                {state === "done" ? <TbCheck /> : state === "active" ? <span className="ui-spinner" /> : i + 1}
               </span>
               <span>
                 {stage.label}
@@ -206,7 +206,7 @@ function LessonOverview({ session, materials, onStart, onRestart, preparing = fa
               disabled={preparing}
               aria-busy={preparing || undefined}
             >
-              {preparing ? <span className="tutor-spinner" aria-hidden="true" /> : <TbPlayerPlay aria-hidden="true" />}{" "}
+              {preparing ? <span className="ui-spinner" aria-hidden="true" /> : <TbPlayerPlay aria-hidden="true" />}{" "}
               {started ? "Darsni davom ettirish" : "Darsni boshlash"}
             </button>
             {started && (
@@ -555,7 +555,7 @@ export default function AiTutorSession() {
       </header>
       <main className="tutor-page__body">{content}</main>
 
-      <TutorConfirm
+      <ConfirmDialog
         open={confirmRestart}
         title="Darsni boshidan boshlaysizmi?"
         confirmLabel="Ha, boshidan"
@@ -564,7 +564,7 @@ export default function AiTutorSession() {
         onConfirm={restart}
       >
         Suhbat tarixi va imtihon natijalari tozalanadi. Dars rejasi va materiallar saqlanib qoladi.
-      </TutorConfirm>
+      </ConfirmDialog>
     </div>
   );
 }

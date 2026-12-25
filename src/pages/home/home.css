@@ -1,8 +1,5 @@
 .home-container {
-  width: 100%;
-  max-width: 100%;
   min-width: 0;
-  padding-bottom: var(--space-10);
 }
 
 /* --- Sticky Top Header (Telegram Style) --- */
@@ -110,8 +107,6 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
   border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 4px;
 }
@@ -160,7 +155,7 @@
   background: #ff3b4e;
   color: #ffffff;
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 17px;
   text-align: center;
   box-shadow: 0 0 0 2px var(--bg-card);
@@ -299,198 +294,130 @@
   font-size: 17px;
 }
 
-/* --- Asboblar qutisi (Toolbar) --- */
-.toolbar-for-business {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-color);
-  margin: var(--space-5);
-  padding: var(--space-5);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-card);
+/* --- Asosiy amallar --- */
+.home-container > .ui-page {
+  padding-top: var(--space-8);
 }
 
-.toolbar-section-title {
-  margin: 0 0 var(--space-4) 0;
-  font-size: var(--font-xl);
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.3;
+/* Yangi yil bezagi osilib turganda sarlavhaga tegmasin */
+html[data-season="newyear"] .home-container > .ui-page {
+  padding-top: 52px;
 }
 
-.tolbar-div {
+.home-title {
+  margin-bottom: var(--space-4);
+  font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);
+  font-weight: 500;
+  letter-spacing: var(--tracking-heading);
+}
+
+.home-create-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
-.toolbar-for-business-item {
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-lg);
+.home-create-card,
+.home-link-card {
   border: 1px solid var(--border-color);
-  background-color: var(--bg-card);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  color: var(--text-primary);
   text-decoration: none;
-  padding: 14px;
   transition:
-    transform var(--transition-normal),
     border-color var(--transition-normal),
     box-shadow var(--transition-normal);
 }
 
-.toolbar-for-business-item:hover {
-  transform: translateY(-2px);
-  border-color: var(--primary-border);
+.home-create-card:hover,
+.home-link-card:hover {
+  border-color: rgba(var(--primary-rgb), 0.4);
+  box-shadow: var(--shadow-md);
 }
 
-.toolbar-for-business-img {
-  width: 100%;
-  height: 130px;
-  border-radius: var(--radius-md);
+.home-create-card {
+  position: relative;
   overflow: hidden;
-  flex-shrink: 0;
-  background-color: var(--bg-subtle);
 }
 
-.toolbar-for-business-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  transition: transform var(--transition-slow);
+.home-create-card__cover {
+  height: 184px;
 }
 
-.toolbar-for-business-item:hover .toolbar-for-business-img img {
-  transform: scale(1.04);
+.home-create-card__text {
+  padding: var(--space-4) 56px var(--space-5) var(--space-5);
 }
 
-.toolbar-for-business-text {
-  margin-top: 14px;
-  flex: 1;
+.home-create-card__text h3,
+.home-link-card__text strong {
+  font-size: var(--font-lg);
+  font-weight: 500;
+  line-height: 1.4;
 }
 
-.toolbar-for-business-text h3 {
-  margin: 0 0 6px 0;
-  font-size: 15.5px;
-  font-weight: 600;
-  color: var(--text-primary);
-  line-height: 1.35;
-}
-
-.toolbar-for-business-text p {
-  margin: 0;
-  font-size: 13px;
+.home-create-card__text p,
+.home-link-card__text > span {
+  margin-top: 2px;
+  font-size: var(--font-sm);
+  line-height: 1.5;
   color: var(--text-muted);
-  line-height: 1.45;
 }
 
-.toolbar-btn {
-  margin-top: 12px;
-  align-self: flex-end;
+.home-arrow {
   flex-shrink: 0;
-  border-radius: 50%;
-  background-color: var(--bg-subtle);
-  color: var(--text-secondary);
-  width: 32px;
-  height: 32px;
-  font-size: 15px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  font-size: 20px;
+  color: var(--text-muted);
   transition:
-    background-color var(--transition-normal),
     color var(--transition-normal),
     transform var(--transition-normal);
 }
 
-.toolbar-for-business-item:hover .toolbar-btn {
-  background-color: var(--primary);
-  color: #ffffff;
-  transform: translateX(2px);
+.home-create-card .home-arrow {
+  position: absolute;
+  right: var(--space-5);
+  bottom: var(--space-5);
 }
 
-/* --- Tezkor Bo'limlar Grid --- */
-.home-sections-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--space-4);
-  margin: var(--space-5);
-}
-
-.home-nav-card {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 18px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  text-decoration: none;
-  color: inherit;
-  box-shadow: var(--shadow-card);
-  transition:
-    transform var(--transition-normal),
-    border-color var(--transition-normal),
-    box-shadow var(--transition-normal);
-}
-
-.home-card-arrow {
-  flex-shrink: 0;
-  font-size: 18px;
-  color: var(--text-light);
-  transition:
-    transform var(--transition-normal),
-    color var(--transition-normal);
-}
-
-.home-nav-card:hover .home-card-arrow {
-  color: var(--primary);
+:is(.home-create-card, .home-link-card):hover .home-arrow {
+  color: var(--primary-text);
   transform: translateX(3px);
 }
 
-.home-nav-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--primary-border);
-  box-shadow: 0 8px 20px rgba(var(--primary-rgb), 0.08);
+.home-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
 }
 
-.home-card-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-md);
+.home-link-card {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 21px;
-  flex-shrink: 0;
-  color: #fff;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
 }
 
-.card-games .home-card-icon {
-  background: linear-gradient(135deg, var(--primary), var(--primary));
+.home-link-card--accent {
+  border-color: var(--pastel-lavender);
+  background: var(--pastel-mist);
 }
 
-.card-ratings .home-card-icon {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-}
-
-.home-card-info {
+.home-link-card__text {
   flex: 1;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
-.home-card-info h3 {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0 0 4px;
-}
-
-.home-card-info p {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-  margin: 0;
-  line-height: 1.4;
+.home-new-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: var(--font-xs);
+  vertical-align: 1px;
 }
 
 @keyframes home-pop-in {
@@ -504,21 +431,12 @@
   }
 }
 
-/* --- Planshet --- */
-@media (min-width: 769px) and (max-width: 1024px) {
-  .tolbar-div {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .toolbar-for-business-img {
-    height: 110px;
-  }
-}
-
 /* --- Mobil --- */
 @media (max-width: 768px) {
   .home-header {
     padding: 10px 14px;
   }
+
   .home-logo {
     height: 30px;
   }
@@ -527,6 +445,7 @@
   .notification {
     position: static;
   }
+
   .notification-popover,
   .notification-popover:has(.notif-list) {
     top: calc(100% + 8px);
@@ -535,287 +454,62 @@
     width: auto;
   }
 
-  .toolbar-for-business {
-    margin: 12px 10px;
-    padding: 14px;
-    border-radius: 16px;
+  .home-container > .ui-page {
+    gap: var(--space-3);
+    padding-top: var(--space-5);
   }
 
-  .home-sections-grid {
-    margin: 10px;
-    gap: 10px;
-    grid-template-columns: 1fr;
+  .home-create-grid,
+  .home-links {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
   }
 
-  .tolbar-div {
-    grid-template-columns: 1fr;
-    gap: 10px;
-  }
-
-  .toolbar-for-business-item {
-    flex-direction: row;
+  .home-create-card {
+    display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px;
+    padding-right: var(--space-4);
   }
 
-  .toolbar-for-business-img {
-    height: 50px;
-    width: 50px;
+  .home-create-card__cover {
+    flex: 0 0 108px;
+    align-self: stretch;
+    height: auto;
+    min-height: 100px;
   }
 
-  .toolbar-for-business-text {
-    margin-top: 0;
-  }
-
-  .toolbar-for-business-text h3 {
-    font-size: 13.5px;
-    margin-bottom: 2px;
-  }
-  .toolbar-for-business-text p {
-    font-size: 12px;
-    margin-top: 2px;
-  }
-  .toolbar-btn {
-    margin-top: 0;
-    align-self: center;
-  }
-  .home-nav-card {
+  .home-create-card__text {
+    flex: 1;
+    min-width: 0;
     padding: var(--space-3);
   }
-  .home-card-info p {
+
+  .home-create-card .home-arrow {
+    position: static;
+  }
+
+  .home-link-card {
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+  }
+}
+
+/* 360px dan tor telefonlar: XP nishoni header'dan chiqib ketmasin */
+@media (max-width: 360px) {
+  .home-logo {
+    height: 24px;
+  }
+
+  .home-header {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .header-action {
+    gap: 4px;
+  }
+
+  .header-divider {
     display: none;
-  }
-}
-
-/* --- Tugallanmagan jonli o'yinga qaytish ("Davom etish") --- */
-.home-resume-banner {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 20px;
-  padding: 12px 12px 12px 14px;
-  border-radius: 24px;
-  background: var(--pastel-mist);
-  border: 1px solid var(--pastel-lavender);
-  animation: ui-fade-up 0.25s ease-out;
-}
-
-.home-resume-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--tile-orange);
-  color: #ffffff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.home-resume-text {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
-}
-
-.home-resume-text strong {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.home-resume-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 9px 16px;
-  border-radius: var(--radius-pill);
-  background: var(--primary);
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background-color var(--transition-fast);
-}
-
-.home-resume-btn:hover {
-  background: var(--primary-hover);
-}
-
-.home-resume-btn:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-/* --- AI: slayddan viktorina banneri --- */
-.home-ai-slides {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-top: var(--space-4);
-  padding: 16px 16px 16px 18px;
-  border-radius: var(--radius-lg);
-
-  border: 1px solid var(--pastel-lavender);
-  text-decoration: none;
-  transition:
-    transform var(--transition-normal),
-    border-color var(--transition-normal),
-    box-shadow var(--transition-normal);
-}
-
-.home-ai-slides:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.home-ai-slides-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md);
-  background: var(--tile-violet);
-  color: #ffffff;
-  font-size: 24px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
-  transition: transform var(--transition-normal);
-}
-
-.home-ai-slides:hover .home-ai-slides-icon {
-  transform: rotate(-6deg) scale(1.05);
-}
-
-.home-ai-slides-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.home-ai-slides-text strong {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 15.5px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--text-primary);
-}
-
-.home-ai-slides-text > span {
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
-.home-ai-slides-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: var(--radius-pill);
-  background: rgba(var(--primary-rgb), 0.12);
-  border: 1px solid rgba(var(--primary-rgb), 0.22);
-  color: var(--primary-text);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.5;
-  letter-spacing: 0.01em;
-}
-
-.home-ai-slides-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 9px 18px;
-  border-radius: var(--radius-pill);
-  background: var(--primary);
-  color: #ffffff;
-  font-size: 13.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-  box-shadow: 0 6px 16px -8px rgba(var(--primary-rgb), 0.8);
-  transition: background-color var(--transition-fast);
-}
-
-.home-ai-slides-btn svg {
-  transition: transform var(--transition-normal);
-}
-
-.home-ai-slides:hover .home-ai-slides-btn {
-  background: var(--primary-hover);
-}
-
-.home-ai-slides:hover .home-ai-slides-btn svg {
-  transform: translateX(3px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-ai-slides,
-  .home-ai-slides-icon,
-  .home-ai-slides-btn svg {
-    transition: none;
-  }
-  .home-ai-slides:hover,
-  .home-ai-slides:hover .home-ai-slides-icon,
-  .home-ai-slides:hover .home-ai-slides-btn svg {
-    transform: none;
-  }
-}
-
-/* Telefonda yuqoridagi kartochkalar bilan bir xil o'lcham va tuzilish */
-@media (max-width: 768px) {
-  .home-ai-slides {
-    margin-top: 10px;
-    gap: 12px;
-    padding: 10px;
-  }
-  .home-ai-slides-icon {
-    width: 50px;
-    height: 50px;
-    font-size: 24px;
-  }
-  .home-ai-slides-text {
-    gap: 2px;
-  }
-  .home-ai-slides-text strong {
-    gap: 6px;
-    font-size: 13.5px;
-  }
-  .home-ai-slides-badge {
-    padding: 1px 7px;
-    font-size: 10px;
-  }
-  .home-ai-slides-text > span {
-    font-size: 12px;
-  }
-  .home-ai-slides-btn {
-    width: 32px;
-    height: 32px;
-    min-height: 0;
-    padding: 0;
-    border-radius: 50%;
-    justify-content: center;
-    font-size: 0;
-    gap: 0;
-  }
-  .home-ai-slides-btn svg {
-    font-size: 15px;
   }
 }

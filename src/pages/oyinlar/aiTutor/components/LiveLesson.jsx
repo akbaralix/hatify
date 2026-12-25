@@ -26,7 +26,7 @@ import {
 import TutorAvatar from "../avatar/TutorAvatar.jsx";
 import VisualCard from "./VisualCard.jsx";
 import EvaluationCard from "./EvaluationCard.jsx";
-import TutorConfirm from "./TutorConfirm.jsx";
+import ConfirmDialog from "../../../../components/ConfirmDialog/ConfirmDialog.jsx";
 import { formatClock } from "../live/lecturePacing.js";
 import { useTelegramBackGuard } from "../../../../hooks/useTelegramBackGuard.js";
 import "./LiveLesson.css";
@@ -398,7 +398,7 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
 
           {s.status === "finishing" && (
             <div className="live-overlay">
-              <span className="tutor-spinner tutor-spinner--lg" aria-hidden="true" />
+              <span className="ui-spinner ui-spinner--lg" aria-hidden="true" />
               <p>Dars yakunlandi. Natijalaringiz tayyorlanmoqda…</p>
             </div>
           )}
@@ -477,7 +477,7 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
               )}
               {s.evaluating && (
                 <div className="live-exam__evaluating" role="status">
-                  <span className="tutor-spinner" aria-hidden="true" />{" "}
+                  <span className="ui-spinner" aria-hidden="true" />{" "}
                   {s.evaluating === currentQuestion?.id ? "Javobingiz baholanmoqda…" : "Oldingi javobingiz baholanmoqda…"}
                 </div>
               )}
@@ -625,7 +625,7 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
         </div>
       </nav>
 
-      <TutorConfirm
+      <ConfirmDialog
         open={confirm === "exit"}
         title="Darsdan chiqasizmi?"
         confirmLabel="Chiqish"
@@ -636,9 +636,9 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
         }}
       >
         Hozirgi joyingiz saqlanadi — keyinroq aynan shu yerdan davom ettirasiz.
-      </TutorConfirm>
+      </ConfirmDialog>
 
-      <TutorConfirm
+      <ConfirmDialog
         open={confirm === "finish"}
         title="Darsni yakunlaysizmi?"
         confirmLabel="Ha, yakunlash"
@@ -659,7 +659,7 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
                 : `Hozir yakunlasangiz, javob berilmagan ${examTarget - examAnswered} ta savol 0 ball hisoblanadi va bahoga ta’sir qiladi.`
             }`
           : "Ustoz qisqa xulosa qilib xayrlashadi, so‘ng hisobotingiz tayyorlanadi."}
-      </TutorConfirm>
+      </ConfirmDialog>
     </div>
   );
 }

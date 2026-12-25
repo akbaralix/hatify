@@ -27,9 +27,6 @@ const BarabanCreate = lazy(() =>
 const BarabanPlay = lazy(() =>
   import("../pages/oyinlar/baraban/BarabanPlay.jsx"),
 );
-const BombaSetup = lazy(() => import("../pages/oyinlar/bomba/BombaSetup.jsx"));
-const BombaHost = lazy(() => import("../pages/oyinlar/bomba/BombaHost.jsx"));
-const BombaPlayer = lazy(() => import("../pages/oyinlar/bomba/BombaPlayer.jsx"));
 const AiTutorHub = lazy(() => import("../pages/oyinlar/aiTutor/AiTutorHub.jsx"));
 const AiTutorSession = lazy(() => import("../pages/oyinlar/aiTutor/AiTutorSession.jsx"));
 const SlaydYaratish = lazy(() => import("../pages/slayd/slaydyaratish.jsx"));
@@ -48,8 +45,6 @@ const PROTECTED_ROUTES = [
   ["/profil", Profil],
   ["/profil/:username", Profil],
   ["/oyinlar", Oyinlar],
-  ["/oyinlar/bomba", BombaSetup],
-  ["/bomba/host/:roomId", BombaHost],
   ["/oyinlar/ai-tutor", AiTutorHub],
   ["/oyinlar/ai-tutor/:sessionId", AiTutorSession],
   ["/slayd", SlaydYaratish],
@@ -129,7 +124,6 @@ function Router() {
           <Route path="/reytinglar" element={<Reytinglar />} />
           <Route path="/live" element={<LivePlayer />} />
           <Route path="/live/:pin" element={<LivePlayer />} />
-          <Route path="/bomba/:pin" element={<BombaPlayer />} />
 
           {PROTECTED_ROUTES.map(([path, Page]) => (
             <Route

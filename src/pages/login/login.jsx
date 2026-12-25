@@ -1,3 +1,4 @@
+import { TbBackpack, TbChalkboard, TbSchool } from "react-icons/tb";
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import { FaTelegram, FaSpinner } from "react-icons/fa";
@@ -49,19 +50,22 @@ const NAME_MAX_LENGTH = 30;
 const STUDY_OPTIONS = [
   {
     value: "institut",
-    emoji: "🎓",
+    tile: "violet",
+    Icon: TbSchool,
     title: "Institut / Universitet",
     description: "Oliy ta'lim talabalari uchun",
   },
   {
     value: "maktab",
-    emoji: "🏫",
+    tile: "blue",
+    Icon: TbBackpack,
     title: "O'quvchi",
     description: "Umumta'lim maktabi o'quvchilari uchun",
   },
   {
     value: "ustoz",
-    emoji: "👩‍💼",
+    tile: "orange",
+    Icon: TbChalkboard,
     title: "Ustoz",
     description: "O'qituvchi va murabbiylar uchun",
   },
@@ -670,7 +674,7 @@ function Login() {
             O'zingizga mos darslik va viktorinalarni saralash uchun kerak.
           </p>
 
-          {STUDY_OPTIONS.map((option) => (
+          {STUDY_OPTIONS.map(({ Icon, tile, ...option }) => (
             <div
               key={option.value}
               onClick={() =>
@@ -684,7 +688,9 @@ function Login() {
                 userData.studyPlace === option.value ? "active-study" : ""
               }`}
             >
-              <span className="study-emoji">{option.emoji}</span>
+              <span className={`ui-tile ui-tile--${tile}`} aria-hidden="true">
+                <Icon />
+              </span>
               <div className="study-info">
                 <h4>{option.title}</h4>
                 <p>{option.description}</p>

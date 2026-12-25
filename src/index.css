@@ -277,77 +277,14 @@ html[data-theme="dark"]
   box-shadow: var(--button-glass-shadow);
 }
 
-/*
- * Ikonka plitkalari — Telegram sozlamalaridagi kabi: har biri o'z rangidagi
- * yengil gradient fon, oq ikonka, chegarasiz. Light va dark mode'da bir xil.
- * "html" prefiksi sahifa CSS'idagi asosiy qoidalarni bosib o'tish uchun.
- */
-html
-  :is(
-    .empty-state__icon,
-    .ommaviy-header-icon,
-    .ommaviy-section-icon,
-    .ommaviy-mode-icon-box,
-    .ai-icon-bubble,
-    .empty-tab-icon-box,
-    .quiz-mode-icon-box
-  ),
-html .card-games .home-card-icon {
+/* Hali umumiy .ui-tile'ga o'tmagan ikonkalar */
+html .ai-icon-bubble {
   background: var(--tile-violet);
   color: #ffffff;
-  border-color: transparent;
 }
 
-html .profile-section-icon-box,
-html
-  :is(
-    .ommaviy-section-icon.community,
-    .ommaviy-mode-icon-box.mode-tf,
-    .quiz-mode-icon-box.mode-tf
-  ) {
-  background: var(--tile-green);
-  color: #ffffff;
-  border-color: transparent;
-}
-
-html :is(.ommaviy-mode-icon-box.mode-mixed, .quiz-mode-icon-box.mode-mixed) {
-  background: var(--tile-blue);
-  color: #ffffff;
-  border-color: transparent;
-}
-
-html
-  :is(
-    .profile-section-icon-box.baraban-section-icon,
-    .quiz-mode-icon-box.mode-baraban
-  ),
-html .card-ratings .home-card-icon,
 html .winner-trophy-icon {
   background: var(--tile-orange);
-  color: #ffffff;
-  border-color: transparent;
-}
-
-html .empty-state--danger .empty-state__icon,
-html .error-boundary__icon {
-  background: var(--tile-red);
-  color: #ffffff;
-  border-color: transparent;
-}
-
-html .ommaviy-state-icon {
-  background: var(--tile-gray);
-  color: #ffffff;
-  border-color: transparent;
-}
-
-/* O'yin kartalari: har bir o'yinning o'z rangi (--accent) asosida */
-html .game-card .game-card__icon {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent) 72%, #ffffff) 0%,
-    var(--accent) 100%
-  );
   color: #ffffff;
 }
 
@@ -356,17 +293,9 @@ html[data-theme="dark"] :is(
     .navbar-user.active,
     .user-pointes,
     .step-badge,
-    .ommaviy-state-btn:hover,
-    .baraban-ai-btn,
     .preset-btn:hover,
     .q-icon-btn:hover,
     .quick-add-btn,
-    .profile-level-chip,
-    .profile-education-badge,
-    .profile-tab-btn.active,
-    .create-new-inline-btn,
-    .edit-change-photo-btn,
-    .quiz-edit-btn:hover,
     .ai-builder-btn button,
     .ai-format-btn.active,
     .ai-generating-indicator,
@@ -376,29 +305,17 @@ html[data-theme="dark"] :is(
     .board-container button:hover,
     .board-container button.active-count,
     .quick-topic-chip:hover,
-    .saved-action-open,
     .gamma-btn-present:hover,
     .gamma-add-slide-btn:hover,
     /* binafsha plitkadagi ikonkalar */
-    :not(.empty-state--danger) > .empty-state__icon,
-    .ommaviy-header-icon,
-    .ommaviy-section-icon,
     .ai-icon-bubble,
-    .profile-section-icon-box:not(.baraban-section-icon),
-    .empty-tab-icon-box,
-    .quiz-mode-icon-box:not([class*="mode-"]),
-    .ommaviy-mode-icon-box:not([class*="mode-"]),
     .player-timer-chip:not(.urgent),
     .player-tf-badge,
     /* kulrang hover fonidagi binafsha ikonka tugmalar */
     .notification > button:hover,
     .navbar-sidebar-btn:hover,
-    .baraban-circle-btn:hover,
     .close-modal-btn:hover,
-    .quiz-dropdown-item:hover:not(:disabled):not(.danger),
-    .quiz-dropdown-item:hover:not(:disabled):not(.danger) svg,
     .builder-back-btn:hover,
-    .saved-action-icon:hover:not(:disabled),
     .gamma-icon-btn:hover
   ) {
   color: #ffffff;
@@ -410,7 +327,6 @@ html[data-theme="dark"] :is(
  */
 html[data-theme="dark"]
   :is(
-    .badge-tag:not(.wrong),
     .nav-step-btn.add,
     .opt-radio-btn.selected,
     .play-opt-btn.is-correct-answer .opt-char
@@ -427,19 +343,6 @@ html[data-theme="dark"] .nav-step-btn.add:hover {
 
 html[data-theme="dark"] .correct-toggle-btn.active {
   color: #2e7d32;
-}
-
-/* Dark mode: kontrasti past bo'lgan kulrang / qattiq rangli ikonka va matnlar */
-html[data-theme="dark"] .reyting-page .empty-icon {
-  color: var(--text-muted);
-}
-
-html[data-theme="dark"] .top3-xp-pill {
-  color: #fbbf24;
-}
-
-html[data-theme="dark"] .ommaviy-mode-label.mode-mixed {
-  color: #5fb8f0;
 }
 
 /* Faol menyu bandi — rasmdagi faol suhbat kabi to'liq binafsha */
@@ -628,28 +531,59 @@ img {
    Shared UI primitives
    ========================================================================== */
 
+/* Sahifa ramkasi: barcha ichki sahifalarda bir xil kenglik va chetlar */
+.ui-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-6) 72px;
+  color: var(--text-primary);
+}
+
+@media (max-width: 768px) {
+  .ui-page {
+    gap: var(--space-5);
+    padding: var(--space-4) var(--space-3) var(--space-8);
+  }
+}
+
+/*
+ * Tugma — butun ilova uchun bitta oila:
+ * --primary (asosiy amal), --ghost (ikkilamchi), --soft (yengil urg'u),
+ * --outline, --danger (qaytarib bo'lmaydigan amal), --danger-soft.
+ */
 .ui-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 40px;
-  padding: var(--button-padding);
-  border-radius: var(--button-border-radius);
-  font-size: var(--button-font-size);
+  min-height: 42px;
+  padding: 9px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-base);
   font-weight: 500;
+  line-height: 1.4;
   letter-spacing: var(--tracking-body);
   text-decoration: none;
+  white-space: nowrap;
   transition:
     background-color var(--transition-fast),
     border-color var(--transition-fast),
     color var(--transition-fast),
-    transform var(--transition-fast),
-    box-shadow var(--transition-fast);
+    transform var(--transition-fast);
+}
+
+.ui-btn > svg {
+  flex-shrink: 0;
+  font-size: 18px;
 }
 
 .ui-btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .ui-btn:disabled {
@@ -666,71 +600,147 @@ img {
   background: var(--button-hover);
 }
 
-.ui-btn--primary:active:not(:disabled) {
-  background: var(--primary-active);
+.ui-btn--ghost {
+  background: var(--bg-card);
+  border-color: var(--border-color);
+  color: var(--text-primary);
 }
 
-/* button-outline: shaffof fon, indigo matn va chegara */
+.ui-btn--ghost:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.ui-btn--soft {
+  background: rgba(var(--primary-rgb), 0.1);
+  color: var(--primary-text);
+}
+
+.ui-btn--soft:hover:not(:disabled) {
+  background: rgba(var(--primary-rgb), 0.18);
+}
+
 .ui-btn--outline {
   background: transparent;
-  color: var(--primary);
-  border: 1px solid var(--primary);
-  border-radius: var(--radius-full);
+  border-color: var(--primary);
+  color: var(--primary-text);
 }
 
 .ui-btn--outline:hover:not(:disabled) {
   background: var(--bg-subtle);
 }
 
-/* button-chip-white: ikkilamchi amallar */
-.ui-btn--ghost {
-  background: var(--bg-card);
-  color: var(--text-primary);
+.ui-btn--danger {
+  background: #d83a52;
+  color: #ffffff;
+}
+
+.ui-btn--danger:hover:not(:disabled) {
+  background: #b8283f;
+}
+
+.ui-btn--danger-soft {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-dark);
+}
+
+.ui-btn--danger-soft:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 16%, var(--bg-card));
+}
+
+/* Faqat ikonkali tugma */
+.ui-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  font-size: var(--font-base);
-}
-
-.ui-btn--ghost:hover:not(:disabled) {
-  border-color: var(--border-hover);
-  background: var(--bg-subtle);
-}
-
-/* feature-card / feature-card-elevated / feature-card-pastel / feature-card-ink */
-.ui-card {
+  border-radius: 50%;
   background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  padding: var(--space-6);
-}
-
-.ui-card--elevated {
-  border-color: transparent;
-  box-shadow: var(--shadow-elevated);
-}
-
-.ui-card--pastel {
-  background: var(--pastel-mist);
-  border-color: transparent;
-}
-
-.ui-card--ink {
-  background: var(--bg-ink);
-  border-color: transparent;
-  color: var(--text-white);
-  padding: var(--space-8);
-}
-
-/* badge-outline */
-.ui-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border: 1px solid var(--border-hover);
-  border-radius: 6px;
   color: var(--text-secondary);
-  font-size: var(--font-base);
+  font-size: 19px;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.ui-icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.ui-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ui-icon-btn--danger:hover:not(:disabled) {
+  background: var(--color-danger-bg);
+  color: var(--color-danger-dark);
+}
+
+/* Rangli ikonka plitkasi: o'lchami va rangi har joyda bir xil */
+.ui-tile {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: var(--tile-violet);
+  color: #ffffff;
+  font-size: 22px;
+}
+
+.ui-tile--sm {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 19px;
+}
+
+.ui-tile--lg {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-lg);
+  font-size: 28px;
+}
+
+.ui-tile--green {
+  background: var(--tile-green);
+}
+
+.ui-tile--blue {
+  background: var(--tile-blue);
+}
+
+.ui-tile--orange {
+  background: var(--tile-orange);
+}
+
+.ui-tile--red {
+  background: var(--tile-red);
+}
+
+.ui-tile--gray {
+  background: var(--tile-gray);
+}
+
+.ui-spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ui-spin 0.7s linear infinite;
+}
+
+.ui-spinner--lg {
+  width: 34px;
+  height: 34px;
+  border-width: 3px;
+  color: var(--primary);
 }
 
 /* Yuklanish skeletlari */

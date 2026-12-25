@@ -1,0 +1,130 @@
+.quiz-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: var(--space-4);
+}
+
+.quiz-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color var(--transition-normal),
+    box-shadow var(--transition-normal);
+}
+
+.quiz-card:hover {
+  border-color: rgba(var(--primary-rgb), 0.4);
+  box-shadow: var(--shadow-md);
+}
+
+.quiz-card--skeleton {
+  min-height: 216px;
+  background: var(--bg-muted);
+  box-shadow: none;
+}
+
+.quiz-card__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+}
+
+.quiz-card__mode {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-sm);
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quiz-card__title,
+.quiz-card__desc {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.quiz-card__title {
+  font-size: var(--font-lg);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.quiz-card__desc {
+  margin-top: 4px;
+  font-size: var(--font-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.quiz-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.quiz-card__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: var(--font-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.quiz-card__meta-item svg {
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+.quiz-card__meta-item.is-success {
+  color: var(--color-success-dark);
+}
+
+.quiz-card__meta-item a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.quiz-card__meta-item a:hover {
+  color: var(--primary-text);
+}
+
+.quiz-card__avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.quiz-card__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-1);
+}
+
+.quiz-card__actions > .ui-btn {
+  flex: 1;
+}
+
+:root[data-theme="dark"] .quiz-card__meta-item.is-success {
+  color: var(--color-success);
+}

@@ -16,9 +16,7 @@ import {
 import LandingShell, { PageHero, SectionHead } from "../LandingShell.jsx";
 import { CardGrid, Faq, FactStrip, Tile } from "./blocks.jsx";
 import "./landingPages.css";
-import artOzbekSinf from "../../../assets/images/illustrations/stickers/ozbek-sinf.webp";
-import artOldinKeyin from "../../../assets/images/illustrations/stickers/oldin-keyin.webp";
-import artOylayotgan from "../../../assets/images/illustrations/stickers/oylayotgan.webp";
+import { STICKERS } from "../../../components/Sticker/stickers.js";
 
 const FACTS = [
   { value: "0 so'm", label: "boshlash uchun" },
@@ -130,7 +128,7 @@ export default function NegaHatify() {
         <FactStrip items={FACTS} />
         <img
           className="lp-hero-art"
-          src={artOzbekSinf}
+          src={STICKERS.classroom}
           alt="O'qituvchi Hatify'ni ekranda ko'rsatmoqda, o'quvchilar telefonda javob bermoqda"
           decoding="async"
         />
@@ -162,7 +160,7 @@ export default function NegaHatify() {
           />
           <img
             className="lp-compare-art"
-            src={artOldinKeyin}
+            src={STICKERS.beforeAfter}
             alt="Oldin: zerikkan sinf. Keyin: Hatify bilan quvnoq va faol sinf"
             loading="lazy"
             decoding="async"
@@ -222,7 +220,7 @@ export default function NegaHatify() {
           <div className="lp-faq-side">
             <img
               className="lp-faq-art"
-              src={artOylayotgan}
+              src={STICKERS.thinking}
               alt=""
               aria-hidden="true"
               loading="lazy"

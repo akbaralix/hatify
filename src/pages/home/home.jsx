@@ -1,19 +1,19 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { MdCampaign, MdNotificationsNone } from "react-icons/md";
+import {
+  TbArrowRight,
+  TbBell,
+  TbDeviceGamepad2,
+  TbFileText,
+  TbSpeakerphone,
+  TbTrophy,
+} from "react-icons/tb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getNotifications,
   markNotificationsSeen,
 } from "../../api/notificationApi.js";
-import { GoTrophy } from "react-icons/go";
-import {
-  IoGameControllerOutline,
-  IoArrowForward,
-  IoDocumentTextOutline,
-} from "react-icons/io5";
 import { useAuthUser } from "../../hooks/useAuth.js";
-import { Hourglass, Play } from "lucide-react";
 import { useResumableLivePlayer } from "../quiz/livePlayerResume.js";
 
 import hatifyLogoDark from "../../assets/images/logo/hatify_black_logo.png";
@@ -26,38 +26,52 @@ import {
   SantaHat,
   SnowToggle,
 } from "../../components/NewYear/NewYearDecor.jsx";
-import liveJoin from "../../assets/images/illustrations/live-join.svg";
-import liveGame from "../../assets/images/illustrations/livi-game.svg";
-import slaydCreate from "../../assets/images/illustrations/slayd-create.svg";
+import { StickerCover } from "../../components/Sticker/Sticker.jsx";
+import ResumeBanner from "../../components/ResumeBanner/ResumeBanner.jsx";
 
 import "./home.css";
 
-const TOOLBAR_ITEMS = [
+const CREATE_ITEMS = [
   {
     href: "/quiz/builder",
-    img: liveGame,
+    sticker: "stepCreate",
     title: "Viktorina yarating",
-    description: "Qiziqarli viktorina va savol-javob o'yinlarini tuzing",
+    description: "Savollarni o'zingiz yozing yoki AI'dan so'rang",
   },
   {
     href: "/live",
-    img: liveJoin,
+    sticker: "enterPin",
     title: "Jonli o'yinga qo'shiling",
-    description: "Maxsus kod orqali jonli o'yinlarda ishtirok eting",
+    description: "O'qituvchi bergan PIN-kodni kiriting va o'ynang",
   },
   {
     href: "/slayd",
-    img: slaydCreate,
+    sticker: "results",
     title: "Slaydlar yarating",
-    description: "Professional taqdimotlaringizni tez va oson tayyorlang",
+    description: "Mavzuni yozing, taqdimot bir necha soniyada tayyor",
+  },
+];
+
+const SECTION_LINKS = [
+  {
+    href: "/oyinlar",
+    Icon: TbDeviceGamepad2,
+    tile: "violet",
+    title: "Barcha o'yinlar",
+    description: "AI Tutor, viktorina, To'g'ri/Noto'g'ri va Baraban",
+  },
+  {
+    href: "/reytinglar",
+    Icon: TbTrophy,
+    tile: "orange",
+    title: "Peshqadamlar jadvali",
+    description: "Eng ko'p XP to'plagan bilimdonlar",
   },
 ];
 
 const NOTIF_QUERY_KEY = ["siteNotifications"];
 const NOTIF_REFETCH_MS = 2 * 60 * 1000;
 const EMPTY_NOTIFICATIONS = { notifications: [], seenAt: null };
-
-// "O'qilgan" holati endi bazada saqlanadi — eski brauzer kaliti tozalanadi
 
 function toMs(iso) {
   const ms = Date.parse(iso || "");
@@ -173,7 +187,7 @@ function NotificationMenu() {
         aria-controls="home-notifications"
         onClick={toggleOpen}
       >
-        <MdNotificationsNone />
+        <TbBell />
         {unreadCount > 0 && (
           <span className="notif-badge" aria-hidden="true">
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -200,7 +214,7 @@ function NotificationMenu() {
                     className={`notif-entry ${isNew ? "is-new" : ""}`}
                   >
                     <span className="notif-entry-icon" aria-hidden="true">
-                      <MdCampaign />
+                      <TbSpeakerphone />
                     </span>
                     <div className="notif-entry-body">
                       <div className="notif-entry-top">
@@ -255,18 +269,9 @@ function LiveResumeBanner() {
   const saved = useResumableLivePlayer();
   if (!saved) return null;
   return (
-    <section className="home-resume-banner" aria-label="Tugallanmagan jonli o'yin">
-      <span className="home-resume-icon" aria-hidden="true">
-        <Hourglass size={19} strokeWidth={2.1} />
-      </span>
-      <p className="home-resume-text">
-        Jonli o'yin tugamagan — <strong>PIN {saved.pin}</strong>
-      </p>
-      <Link to={`/live/${saved.pin}`} className="home-resume-btn">
-        <Play size={15} strokeWidth={2.2} aria-hidden="true" />
-        <span>Davom etish</span>
-      </Link>
-    </section>
+    <ResumeBanner to={`/live/${saved.pin}`}>
+      Jonli o'yin tugamagan: <strong>PIN {saved.pin}</strong>
+    </ResumeBanner>
   );
 }
 
@@ -297,7 +302,7 @@ function Home() {
             className="user-pointes"
             title="To'plangan XP — reytingni ko'rish"
           >
-            <GoTrophy aria-hidden="true" />
+            <TbTrophy aria-hidden="true" />
             <span>{xp.toLocaleString("uz-UZ")} XP</span>
           </Link>
         </div>
@@ -306,73 +311,56 @@ function Home() {
       {/* Sahifa sarlavhasi faqat ekran o'quvchilar uchun (vizual ko'rinmaydi) */}
       <h1 className="sr-only">Hatify — bosh sahifa</h1>
 
-      <LiveResumeBanner />
+      <div className="ui-page">
+        <LiveResumeBanner />
 
-      <section className="toolbar-for-business" aria-labelledby="toolbar-title">
-        <h2 id="toolbar-title" className="toolbar-section-title">
-          Yaratish va boshlash
-        </h2>
-        <div className="tolbar-div">
-          {TOOLBAR_ITEMS.map((item) => (
-            <Link
-              to={item.href}
-              className="toolbar-for-business-item"
-              key={item.href}
-            >
-              <div className="toolbar-for-business-img">
-                <img src={item.img} alt="" loading="lazy" />
-              </div>
-              <div className="toolbar-for-business-text">
-                <h3>{item.title}</h3>
-                <p>{item.description}</p>
-              </div>
-              <div className="toolbar-btn" aria-hidden="true">
-                <IoArrowForward />
-              </div>
-            </Link>
-          ))}
-        </div>
+        <section aria-labelledby="create-title">
+          <h2 id="create-title" className="home-title">
+            Bugun nima qilamiz?
+          </h2>
+          <div className="home-create-grid">
+            {CREATE_ITEMS.map((item) => (
+              <Link to={item.href} className="home-create-card" key={item.href}>
+                <StickerCover name={item.sticker} className="home-create-card__cover" eager />
+                <div className="home-create-card__text">
+                  <h3>{item.title}</h3>
+                  <p>{item.description}</p>
+                </div>
+                <TbArrowRight className="home-arrow" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </section>
 
         {/* AI: slayd yoki PDF'dan viktorina — QuizBuilder "Slayddan" oynasi ochiq holda ochiladi */}
-        <Link to="/quiz/builder?ai=slides" className="home-ai-slides">
-          <span className="home-ai-slides-icon" aria-hidden="true">
-            <IoDocumentTextOutline />
+        <Link to="/quiz/builder?ai=slides" className="home-link-card home-link-card--accent">
+          <span className="ui-tile" aria-hidden="true">
+            <TbFileText />
           </span>
-          <span className="home-ai-slides-text">
+          <span className="home-link-card__text">
             <strong>
-              Slayddan viktorina <span className="home-ai-slides-badge">✨ Yangi</span>
+              Slayddan viktorina <span className="home-new-badge">Yangi</span>
             </strong>
-            <span>PowerPoint yoki PDF yuklang — AI undan savollar tuzib beradi</span>
+            <span>PowerPoint yoki PDF yuklang, AI undan savollar tuzib beradi</span>
           </span>
-          <span className="home-ai-slides-btn">
-            Boshlash <IoArrowForward aria-hidden="true" />
-          </span>
-        </Link>
-      </section>
-
-      <nav className="home-sections-grid" aria-label="Tezkor bo'limlar">
-        <Link to="/oyinlar" className="home-nav-card card-games">
-          <div className="home-card-icon" aria-hidden="true">
-            <IoGameControllerOutline />
-          </div>
-          <div className="home-card-info">
-            <h3>Intellektual O'yinlar</h3>
-            <p>Aylanuvchi Baraban, To'g'ri/Noto'g'ri va Hatify Quiz o'yinlari.</p>
-          </div>
-          <IoArrowForward className="home-card-arrow" aria-hidden="true" />
+          <TbArrowRight className="home-arrow" aria-hidden="true" />
         </Link>
 
-        <Link to="/reytinglar" className="home-nav-card card-ratings">
-          <div className="home-card-icon" aria-hidden="true">
-            <GoTrophy />
-          </div>
-          <div className="home-card-info">
-            <h3>Peshqadamlar Jadvali</h3>
-            <p>Eng yuqori ball to'plagan bilimdonlar reytingi bilan tanishing.</p>
-          </div>
-          <IoArrowForward className="home-card-arrow" aria-hidden="true" />
-        </Link>
-      </nav>
+        <nav className="home-links" aria-label="Tezkor bo'limlar">
+          {SECTION_LINKS.map(({ href, Icon, tile, title, description }) => (
+            <Link to={href} className="home-link-card" key={href}>
+              <span className={`ui-tile ui-tile--${tile}`} aria-hidden="true">
+                <Icon />
+              </span>
+              <span className="home-link-card__text">
+                <strong>{title}</strong>
+                <span>{description}</span>
+              </span>
+              <TbArrowRight className="home-arrow" aria-hidden="true" />
+            </Link>
+          ))}
+        </nav>
+      </div>
     </div>
   );
 }

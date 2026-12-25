@@ -1,38 +1,38 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { FaEdit, FaSignOutAlt, FaAward, FaFire } from "react-icons/fa";
 import {
-  IoExtensionPuzzleOutline,
-  IoBookmarkOutline,
-  IoClose,
-  IoArrowBack,
-  IoCheckmark,
-  IoShareSocialOutline,
-} from "react-icons/io5";
-import { MdAddAPhoto, MdSchool } from "react-icons/md";
-import { GoTrophy } from "react-icons/go";
-import {
-  Calendar,
-  ClipboardList,
-  Disc3,
-  Eye,
-  Gamepad2,
-  Globe,
-  ListChecks,
-  Loader2,
-  Lock,
-  MoreVertical,
-  Pencil,
-  Play,
-  Plus,
-  Trash2,
-  Users,
-} from "lucide-react";
+  TbArrowLeft,
+  TbAward,
+  TbBookmark,
+  TbCameraPlus,
+  TbCheck,
+  TbDeviceGamepad2,
+  TbFlame,
+  TbListCheck,
+  TbLock,
+  TbLogout,
+  TbPencil,
+  TbPlus,
+  TbSchool,
+  TbShare,
+  TbTrash,
+  TbTrophy,
+  TbUsers,
+  TbWheel,
+  TbWorld,
+  TbX,
+} from "react-icons/tb";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../../components/Toast/toast.js";
 import ProBadge from "../../components/ProBadge/ProBadge.jsx";
 import ModalOverlay from "../../components/ModalOverlay";
 import PageLoader from "../../components/PageLoader/PageLoader.jsx";
+import ConfirmDialog from "../../components/ConfirmDialog/ConfirmDialog.jsx";
+import EmptyState from "../../components/EmptyState/EmptyState.jsx";
+import QuizCard, { QuizGrid, QuizGridSkeleton, QuizMeta, StartQuizButton } from "../../components/QuizCard/QuizCard.jsx";
+import SectionHeader from "../../components/SectionHeader/SectionHeader.jsx";
+import SegmentedControl from "../../components/SegmentedControl/SegmentedControl.jsx";
+import QuizMenu from "./QuizMenu.jsx";
 import "./profil.css";
 
 import {
@@ -64,7 +64,6 @@ import {
   DEFAULT_USER_AVATAR as userPic,
 } from "../../utils/defaultAvatars.js";
 import { findCenteredChildIndex } from "../../utils/carousel.js";
-import { getGameModeMeta } from "../quiz/gameModeMeta.js";
 import { useActiveHostSession } from "../quiz/activeHostSession.js";
 import {
   ACTIVE_BARABAN_KEY,
@@ -96,7 +95,10 @@ const USERNAME_DEBOUNCE_MS = 400;
 // Eski hisoblarda standart "user" username bo'lgan — u haqiqiy username hisoblanmaydi
 const PLACEHOLDER_USERNAME = "user";
 
-const formatShortDate = (date) => new Date(date).toLocaleDateString("uz-UZ");
+const PROFILE_TABS = [
+  { value: "quizzes", label: "O'yinlar", icon: <TbDeviceGamepad2 aria-hidden="true" /> },
+  { value: "saved", label: "Saqlanganlar", icon: <TbBookmark aria-hidden="true" /> },
+];
 
 /** Saqlangan Baraban o'yinlari ro'yxati (eski versiyalarda faqat faol o'yin saqlangan). */
 function loadSavedBarabanGames() {
@@ -127,77 +129,6 @@ function loadSavedBarabanGames() {
   } catch {
     return [];
   }
-}
-
-/** Kartochka yuqorisidagi o'yin formati belgisi va nomi. */
-function QuizModeIdentity({ gameMode }) {
-  const { className, Icon, label } = getGameModeMeta(gameMode);
-  return (
-    <div className="quiz-card-identity">
-      <span className={`quiz-mode-icon-box ${className}`} aria-hidden="true">
-        <Icon size={17} strokeWidth={2.2} />
-      </span>
-      <span className={`quiz-mode-label ${className}`}>{label}</span>
-    </div>
-  );
-}
-
-function PlayCount({ count }) {
-  return (
-    <span className="quiz-play-count" title={`${count || 0} marta o'ynalgan`}>
-      <Eye size={14} strokeWidth={2} aria-hidden="true" />
-      <span>{count || 0} marta</span>
-    </span>
-  );
-}
-
-function QuizCardBody({ title, description }) {
-  return (
-    <div className="quiz-card-body">
-      <h4 className="profile-quiz-title">{title}</h4>
-      {description && <p className="profile-quiz-desc">{description}</p>}
-    </div>
-  );
-}
-
-function QuestionCountMeta({ count }) {
-  if (!(Number(count) > 0)) return null;
-  return (
-    <>
-      <span className="quiz-meta-sep" aria-hidden="true">
-        ·
-      </span>
-      <span className="quiz-meta-item">
-        <ListChecks size={14} strokeWidth={2} aria-hidden="true" />
-        <span>{count} ta savol</span>
-      </span>
-    </>
-  );
-}
-
-/** `isResume` — viktorinada yakunlanmagan o'yin bor: yangisini ochish o'rniga unga qaytadi. */
-function StartQuizButton({ isStarting, isResume = false, onStart }) {
-  return (
-    <button
-      type="button"
-      className="quiz-host-btn"
-      style={isResume ? { backgroundColor: "#c34141" } : {}}
-      onClick={onStart}
-      disabled={isStarting}
-    >
-      {isStarting ? (
-        <>
-          <Loader2 size={15} className="quiz-btn-spin" aria-hidden="true" />
-          <span>Ochilmoqda...</span>
-        </>
-      ) : (
-        <>
-          <Play size={15} strokeWidth={2.2} aria-hidden="true" />
-          <span>{isResume ? "Davom etish" : "Boshlash"}</span>
-        </>
-      )}
-    </button>
-  );
 }
 
 function Profil() {
@@ -319,28 +250,7 @@ function Profil() {
     return ownerId != null && String(ownerId) === otherUserId;
   });
   const [startingQuizId, setStartingQuizId] = useState(null);
-  const [openQuizMenuId, setOpenQuizMenuId] = useState(null);
   const [confirmDeleteModal, setConfirmDeleteModal] = useState(null); // { type: 'quiz' | 'baraban', id, title }
-
-  useEffect(() => {
-    if (!openQuizMenuId) return;
-    const handlePointerDown = (e) => {
-      if (!e.target.closest(".quiz-card-more-wrap")) {
-        setOpenQuizMenuId(null);
-      }
-    };
-    const handleKeyDown = (e) => {
-      if (e.key === "Escape") {
-        setOpenQuizMenuId(null);
-      }
-    };
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [openQuizMenuId]);
 
   const toggleVisibilityMutation = useMutation({
     mutationFn: ({ quizId, nextPublic }) =>
@@ -695,30 +605,9 @@ function Profil() {
   };
 
   const profileStats = [
-    {
-      id: 2,
-      title: "Yaratilgan o'yinlar",
-      count: `${createdGamesCount} ta`,
-      icon: <IoExtensionPuzzleOutline />,
-      color: "#ffffff",
-      bgColor: "#22c55e",
-    },
-    {
-      id: 3,
-      title: "To'plangan XP",
-      count: `${profileData.xp.toLocaleString()} XP`,
-      icon: <FaFire />,
-      color: "#ffffff",
-      bgColor: "#f59e0b",
-    },
-    {
-      id: 4,
-      title: "Reyting o'rni",
-      count: `#${profileData.rank} o'rin`,
-      icon: <GoTrophy />,
-      color: "#ffffff",
-      bgColor: "#6f56f2",
-    },
+    { title: "Yaratilgan o'yinlar", value: `${createdGamesCount} ta`, Icon: TbDeviceGamepad2, tile: "violet" },
+    { title: "To'plangan XP", value: `${profileData.xp.toLocaleString("uz-UZ")} XP`, Icon: TbFlame, tile: "orange" },
+    { title: "Reytingdagi o'rni", value: `${profileData.rank}-o'rin`, Icon: TbTrophy, tile: "green" },
   ];
 
   // Boshqa foydalanuvchi profili: yuklanmaguncha yoki topilmasa soxta ma'lumot ko'rsatmaymiz
@@ -729,617 +618,322 @@ function Profil() {
 
     const notFound = !otherProfileError || otherProfileError.status === 404;
     return (
-      <div className="profile-page">
-        <div className="profile-not-found" role="alert">
-          <div className="profile-not-found-emoji" aria-hidden="true">
-            {notFound ? "🔍" : "⚠️"}
-          </div>
-          <h1 className="profile-not-found-title">
-            {notFound ? "Foydalanuvchi topilmadi" : "Profilni yuklab bo'lmadi"}
-          </h1>
-          <p className="profile-not-found-text">
-            {notFound ? (
-              <>
-                <strong>@{cleanUsername}</strong> nomli foydalanuvchi mavjud
-                emas yoki username o'zgartirilgan.
-              </>
-            ) : (
-              "Server bilan bog'lanishda xatolik yuz berdi. Birozdan so'ng qayta urinib ko'ring."
-            )}
-          </p>
-          <div className="profile-not-found-actions">
-            {!notFound && (
+      <div className="ui-page">
+        <EmptyState
+          sticker="thinking"
+          title={notFound ? "Foydalanuvchi topilmadi" : "Profilni yuklab bo'lmadi"}
+          description={
+            notFound
+              ? `@${cleanUsername} nomli foydalanuvchi yo'q yoki username o'zgartirilgan.`
+              : "Server bilan bog'lanishda xatolik yuz berdi. Birozdan so'ng qayta urinib ko'ring."
+          }
+          action={
+            <>
+              {!notFound && (
+                <button type="button" className="ui-btn ui-btn--primary" onClick={() => refetchOtherProfile()}>
+                  Qayta urinish
+                </button>
+              )}
               <button
                 type="button"
-                className="profile-not-found-btn primary"
-                onClick={() => refetchOtherProfile()}
+                className={`ui-btn ${notFound ? "ui-btn--primary" : "ui-btn--ghost"}`}
+                onClick={() => navigate("/reytinglar")}
               >
-                Qayta urinish
+                Reytinglarga o'tish
               </button>
-            )}
-            <button
-              type="button"
-              className={`profile-not-found-btn ${notFound ? "primary" : ""}`}
-              onClick={() => navigate("/reytinglar")}
-            >
-              Reytinglarga o'tish
-            </button>
-            <button
-              type="button"
-              className="profile-not-found-btn"
-              onClick={() => navigate("/")}
-            >
-              Bosh sahifa
-            </button>
-          </div>
-        </div>
+              <button type="button" className="ui-btn ui-btn--ghost" onClick={() => navigate("/")}>
+                Bosh sahifa
+              </button>
+            </>
+          }
+        />
       </div>
     );
   }
 
+  const handleShareProfile = () => {
+    navigator.clipboard
+      .writeText(window.location.href)
+      .then(() => toast.success("Profil havolasi nusxalandi!"))
+      .catch(() => toast.error("Havolani nusxalab bo'lmadi"));
+  };
+
+  const renderOtherQuizzes = () => {
+    if (isOtherQuizzesLoading) return <QuizGridSkeleton count={3} />;
+    if (otherPublicQuizzes.length === 0) {
+      return (
+        <EmptyState
+          sticker="thinking"
+          title="Ommaviy viktorinalar yo'q"
+          description="Bu foydalanuvchi hali ommaviy viktorina joylamagan."
+        />
+      );
+    }
+    return (
+      <QuizGrid>
+        {otherPublicQuizzes.map((quiz) => (
+          <QuizCard
+            key={quiz._id}
+            gameMode={quiz.gameMode}
+            title={quiz.title}
+            description={quiz.description}
+            playCount={quiz.playCount}
+            date={quiz.createdAt}
+            questionCount={quiz.questionCount}
+          >
+            <StartQuizButton isStarting={startingQuizId === quiz._id} onStart={() => handleStartLiveQuiz(quiz._id)} />
+          </QuizCard>
+        ))}
+      </QuizGrid>
+    );
+  };
+
+  const renderMyQuiz = (quiz) => {
+    const isPublic = quiz.isPublic !== false;
+    const resumeSessionId = activeSession?.quizId === String(quiz._id) ? activeSession.sessionId : null;
+    return (
+      <QuizCard
+        key={quiz._id}
+        gameMode={quiz.gameMode}
+        title={quiz.title}
+        description={quiz.description}
+        playCount={quiz.playCount}
+        date={quiz.createdAt}
+        questionCount={quiz.questionCount}
+        menu={
+          <QuizMenu
+            title={quiz.title}
+            isPublic={isPublic}
+            isBusy={toggleVisibilityMutation.isPending}
+            onEdit={() => navigate(`/quiz/builder/${quiz._id}`)}
+            onToggleVisibility={() => toggleVisibilityMutation.mutate({ quizId: quiz._id, nextPublic: !isPublic })}
+            onDelete={() => handleDeleteQuiz(quiz._id, quiz.title)}
+          />
+        }
+        meta={
+          <QuizMeta
+            tone={isPublic ? "success" : undefined}
+            icon={isPublic ? <TbWorld aria-hidden="true" /> : <TbLock aria-hidden="true" />}
+          >
+            {isPublic ? "Ommaviy" : "Ommaviy emas"}
+          </QuizMeta>
+        }
+      >
+        <StartQuizButton
+          isStarting={startingQuizId === quiz._id}
+          isResume={Boolean(resumeSessionId)}
+          onStart={() =>
+            resumeSessionId ? navigate(`/quiz/host/${resumeSessionId}`) : handleStartLiveQuiz(quiz._id)
+          }
+        />
+      </QuizCard>
+    );
+  };
+
+  const renderBaraban = (game) => {
+    const title = game.title || DEFAULT_BARABAN_TITLE;
+    return (
+      <QuizCard
+        key={game.id}
+        gameMode="baraban"
+        title={title}
+        description={game.questionsCount > 0 ? "" : "Faqat ismlar bilan tasodifiy tanlash"}
+        stat={<QuizMeta icon={<TbUsers aria-hidden="true" />}>{game.namesCount || 0} ta ism</QuizMeta>}
+        date={game.updatedAt}
+        questionCount={game.questionsCount}
+      >
+        <StartQuizButton label="O'ynash" onStart={() => navigate(`/oyinlar/baraban/play/${game.id}`)} />
+        <button
+          type="button"
+          className="ui-icon-btn"
+          onClick={() => navigate(`/oyinlar/baraban/create?id=${game.id}`)}
+          title="Tahrirlash"
+          aria-label={`${title} o'yinini tahrirlash`}
+        >
+          <TbPencil aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="ui-icon-btn ui-icon-btn--danger"
+          onClick={() => handleDeleteBaraban(game.id, game.title)}
+          title="O'chirish"
+          aria-label={`${title} o'yinini o'chirish`}
+        >
+          <TbTrash aria-hidden="true" />
+        </button>
+      </QuizCard>
+    );
+  };
+
   return (
-    <div className="profile-page">
-      {/* Profile Header Card */}
-      <div className="profile-card">
-        <div className="profile-header-body">
-          <div className="profile-avatar-container">
-            <div
-              className="profile-avatar-wrapper"
-              onClick={isMe ? handleOpenEdit : undefined}
-              style={{ cursor: isMe ? "pointer" : "default" }}
-              title={isMe ? "Profil rasmini almashtirish" : profileData.name}
-            >
-              <img
-                src={profileData.profilePic || userPic}
-                alt="Profil rasmi"
-                className="profile-avatar-img"
-                onError={(e) => {
-                  e.target.src = userPic;
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="profile-main-details">
-            <div className="profile-user-headline">
-              <div className="profile-name-group">
-                <h1 className="profile-fullname">
-                  {profileData.name}
-                  {profileData.isPro && <ProBadge />}
-                </h1>
-                {profileData.username && (
-                  <span className="profile-handle">
-                    @{profileData.username}
-                  </span>
-                )}
-
-                {/* DARAJA VA MAKTAB/INSTITUT NISHONLARI */}
-                <div className="profile-badges-row">
-                  {profileData.level && (
-                    <span className="profile-level-chip">
-                      <FaAward /> {profileData.level}
-                    </span>
-                  )}
-
-                  <span className="profile-education-badge">
-                    <MdSchool className="edu-icon" />
-                    <span>{profileData.studyLabel}</span>
-                  </span>
-                </div>
-              </div>
-
-              {/* HARAKAT TUGMALARI */}
-              <div className="profile-action-buttons">
-                {isMe ? (
-                  <>
-                    <button
-                      type="button"
-                      className="profile-btn btn-secondary"
-                      onClick={handleOpenEdit}
-                    >
-                      <FaEdit />
-                      <span>Tahrirlash</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="profile-btn btn-primary"
-                      onClick={() => navigate("/oyinlar")}
-                    >
-                      <IoExtensionPuzzleOutline />
-                      <span>O'yinlar</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="profile-btn btn-logout"
-                      onClick={handleLogout}
-                      disabled={isLoggingOut}
-                      title="Chiqish"
-                    >
-                      <FaSignOutAlt />
-                      <span>Chiqish</span>
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      className="profile-btn btn-secondary"
-                      onClick={() => {
-                        navigator.clipboard
-                          .writeText(window.location.href)
-                          .then(() => {
-                            toast.success("Profil havolasi nusxalandi!");
-                          })
-                          .catch(() => {
-                            toast.error("Havolani nusxalab bo'lmadi");
-                          });
-                      }}
-                      title="Profil havolasini nusxalash"
-                    >
-                      <IoShareSocialOutline />
-                      <span>Ulashish</span>
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <p className="profile-bio-text">{profileData.bio}</p>
-          </div>
+    <div className="ui-page profile-page">
+      <section className="profile-card">
+        <div
+          className="profile-avatar"
+          onClick={isMe ? handleOpenEdit : undefined}
+          style={{ cursor: isMe ? "pointer" : "default" }}
+          title={isMe ? "Profil rasmini almashtirish" : profileData.name}
+        >
+          <img
+            src={profileData.profilePic || userPic}
+            alt="Profil rasmi"
+            onError={(e) => {
+              e.target.src = userPic;
+            }}
+          />
         </div>
-      </div>
 
-      {/* Statistics Grid */}
-      <div className="profile-statistics">
-        {profileStats.map((item) => (
-          <div className="profile-stat-card" key={item.id}>
-            <div
-              className="stat-icon-box"
-              style={{ color: item.color, backgroundColor: item.bgColor }}
-            >
-              {item.icon}
-            </div>
-            <div className="stat-text-box">
-              <p className="profile-stat-title">{item.title}</p>
-              <h3 className="profile-stat-count">{item.count}</h3>
+        <div className="profile-details">
+          <h1 className="profile-fullname">
+            {profileData.name}
+            {profileData.isPro && <ProBadge />}
+          </h1>
+          {profileData.username && <span className="profile-handle">@{profileData.username}</span>}
+          <div className="profile-chips">
+            {profileData.level && (
+              <span className="profile-chip">
+                <TbAward aria-hidden="true" /> {profileData.level}
+              </span>
+            )}
+            <span className="profile-chip">
+              <TbSchool aria-hidden="true" /> {profileData.studyLabel}
+            </span>
+          </div>
+          {profileData.bio && <p className="profile-bio">{profileData.bio}</p>}
+        </div>
+
+        <div className="profile-actions">
+          {isMe ? (
+            <>
+              <button type="button" className="ui-btn ui-btn--ghost" onClick={handleOpenEdit}>
+                <TbPencil aria-hidden="true" />
+                Tahrirlash
+              </button>
+              <button
+                type="button"
+                className="ui-btn ui-btn--danger-soft"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+              >
+                <TbLogout aria-hidden="true" />
+                Chiqish
+              </button>
+            </>
+          ) : (
+            <button type="button" className="ui-btn ui-btn--ghost" onClick={handleShareProfile}>
+              <TbShare aria-hidden="true" />
+              Ulashish
+            </button>
+          )}
+        </div>
+      </section>
+
+      <dl className="profile-stats">
+        {profileStats.map(({ title, value, Icon, tile }) => (
+          <div className="profile-stat" key={title}>
+            <span className={`ui-tile ui-tile--${tile}`} aria-hidden="true">
+              <Icon />
+            </span>
+            <div>
+              <dt>{title}</dt>
+              <dd>{value}</dd>
             </div>
           </div>
         ))}
-      </div>
+      </dl>
+
+      {!isMe && (
+        <section className="profile-section">
+          <SectionHeader icon={<TbListCheck />} title="Ommaviy viktorinalar" />
+          {renderOtherQuizzes()}
+        </section>
+      )}
 
       {isMe && (
-        <div className="profile-tabs-wrapper">
-          <div className="profile-nav-tabs">
-            <button
-              type="button"
-              className={`profile-tab-btn ${activeTab === "quizzes" ? "active" : ""}`}
-              onClick={() => setActiveTab("quizzes")}
-            >
-              <IoExtensionPuzzleOutline />
-              <span>O'yinlar</span>
-            </button>
-
-            <button
-              type="button"
-              className={`profile-tab-btn ${activeTab === "saved" ? "active" : ""}`}
-              onClick={() => setActiveTab("saved")}
-            >
-              <IoBookmarkOutline />
-              <span>Saqlanganlar</span>
-            </button>
-          </div>
-        </div>
+        <SegmentedControl block options={PROFILE_TABS} value={activeTab} onChange={setActiveTab} label="Profil bo'limlari" />
       )}
 
-      {/* BOSHQA FOYDALANUVCHI: faqat ommaviy viktorinalar */}
-      {!isMe && (
-        <div className="profile-quizzes-section">
-          <div className="profile-posts-header">
-            <div className="profile-section-heading">
-              <span
-                className="profile-section-icon-box quiz-section-icon"
-                aria-hidden="true"
-              >
-                <Gamepad2 size={18} strokeWidth={2.2} />
-              </span>
-              <div>
-                <h3 className="profile-section-title">Ommaviy viktorinalar</h3>
-              </div>
-            </div>
-          </div>
-
-          {isOtherQuizzesLoading ? (
-            <div className="profile-quizzes-grid" aria-busy="true">
-              {[0, 1].map((i) => (
-                <div
-                  key={i}
-                  className="profile-quiz-card skeleton"
-                  style={{ minHeight: 150 }}
-                />
-              ))}
-            </div>
-          ) : otherPublicQuizzes.length > 0 ? (
-            <div className="profile-quizzes-grid">
-              {otherPublicQuizzes.map((quiz) => (
-                <div
-                  key={quiz._id}
-                  className={`profile-quiz-card ${getGameModeMeta(quiz.gameMode).className}`}
-                >
-                  <div className="quiz-card-top">
-                    <QuizModeIdentity gameMode={quiz.gameMode} />
-                    <div className="quiz-card-top-right">
-                      <PlayCount count={quiz.playCount} />
-                    </div>
-                  </div>
-
-                  <QuizCardBody
-                    title={quiz.title}
-                    description={quiz.description}
-                  />
-
-                  <div className="profile-quiz-meta">
-                    <span className="quiz-meta-item">
-                      <Calendar size={14} strokeWidth={2} aria-hidden="true" />
-                      <span>{formatShortDate(quiz.createdAt)}</span>
-                    </span>
-                    <QuestionCountMeta count={quiz.questionCount} />
-                  </div>
-
-                  <div className="profile-quiz-actions">
-                    <StartQuizButton
-                      isStarting={startingQuizId === quiz._id}
-                      onStart={() => handleStartLiveQuiz(quiz._id)}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="profile-empty-tab quiz-empty-card">
-              <div className="empty-tab-icon-box" aria-hidden="true">
-                <ClipboardList size={28} strokeWidth={1.8} />
-              </div>
-              <h4>Ommaviy viktorinalar yo'q</h4>
-              <p>Bu foydalanuvchi hali ommaviy viktorina joylamagan.</p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* TAB CONTENTS: QUIZZES */}
       {isMe && activeTab === "quizzes" && (
-        <div className="profile-quizzes-section">
-          {/* 1. HATIFY LIVE VIKTORINALAR */}
-          <div className="profile-posts-header">
-            <div className="profile-section-heading">
-              <span
-                className="profile-section-icon-box quiz-section-icon"
-                aria-hidden="true"
-              >
-                <Gamepad2 size={18} strokeWidth={2.2} />
-              </span>
-              <div>
-                <h3 className="profile-section-title">Viktorinalar</h3>
-              </div>
-            </div>
-            <div className="profile-quiz-header-actions">
-              <button
-                type="button"
-                className="create-new-inline-btn"
-                onClick={() => navigate("/quiz/builder")}
-              >
-                <Plus size={16} strokeWidth={2.3} aria-hidden="true" />
-                <span>Yangi viktorina tuzish</span>
-              </button>
-            </div>
-          </div>
+        <>
+          <section className="profile-section">
+            <SectionHeader
+              icon={<TbListCheck />}
+              title="Viktorinalar"
+              count={myQuizzes.length || null}
+              action={
+                myQuizzes.length > 0 && (
+                  <button type="button" className="ui-btn ui-btn--soft" onClick={() => navigate("/quiz/builder")}>
+                    <TbPlus aria-hidden="true" />
+                    Yaratish
+                  </button>
+                )
+              }
+            />
+            {myQuizzes.length > 0 ? (
+              <QuizGrid>{myQuizzes.map(renderMyQuiz)}</QuizGrid>
+            ) : (
+              <EmptyState
+                sticker="stepCreate"
+                title="Birinchi viktorinangizni tuzing"
+                description="Savollarni o'zingiz yozing yoki AI'dan so'rang, keyin sinfingiz bilan jonli o'ynang."
+                action={
+                  <button type="button" className="ui-btn ui-btn--primary" onClick={() => navigate("/quiz/builder")}>
+                    <TbPlus aria-hidden="true" />
+                    Viktorina yaratish
+                  </button>
+                }
+              />
+            )}
+          </section>
 
-          {myQuizzes.length > 0 ? (
-            <div className="profile-quizzes-grid">
-              {myQuizzes.map((quiz) => {
-                const modeClass = getGameModeMeta(quiz.gameMode).className;
-                const isQuizPublic = quiz.isPublic !== false;
-                const isMenuOpen = openQuizMenuId === quiz._id;
-                const resumeSessionId =
-                  activeSession?.quizId === String(quiz._id)
-                    ? activeSession.sessionId
-                    : null;
-
-                return (
-                  <div
-                    key={quiz._id}
-                    className={`profile-quiz-card ${modeClass}${isMenuOpen ? " menu-open" : ""}`}
+          <section className="profile-section">
+            <SectionHeader
+              icon={<TbWheel />}
+              tone="orange"
+              title="Baraban"
+              count={barabanGames.length || null}
+              action={
+                barabanGames.length > 0 && (
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn--soft"
+                    onClick={() => navigate("/oyinlar/baraban/create")}
                   >
-                    <div className="quiz-card-top">
-                      <QuizModeIdentity gameMode={quiz.gameMode} />
-
-                      <div className="quiz-card-top-right">
-                        <PlayCount count={quiz.playCount} />
-
-                        <div className="quiz-card-more-wrap">
-                          <button
-                            type="button"
-                            className={`quiz-more-btn${isMenuOpen ? " active" : ""}`}
-                            onClick={() =>
-                              setOpenQuizMenuId(isMenuOpen ? null : quiz._id)
-                            }
-                            aria-label={`${quiz.title} amallari`}
-                            aria-expanded={isMenuOpen}
-                            aria-haspopup="menu"
-                          >
-                            <MoreVertical
-                              size={17}
-                              strokeWidth={2}
-                              aria-hidden="true"
-                            />
-                          </button>
-
-                          {isMenuOpen && (
-                            <div className="quiz-card-dropdown" role="menu">
-                              <button
-                                type="button"
-                                role="menuitem"
-                                className="quiz-dropdown-item"
-                                onClick={() => {
-                                  setOpenQuizMenuId(null);
-                                  navigate(`/quiz/builder/${quiz._id}`);
-                                }}
-                              >
-                                <Pencil size={15} aria-hidden="true" />
-                                <span>Viktorinani tahrirlash</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                className="quiz-dropdown-item"
-                                disabled={toggleVisibilityMutation.isPending}
-                                onClick={() => {
-                                  setOpenQuizMenuId(null);
-                                  toggleVisibilityMutation.mutate({
-                                    quizId: quiz._id,
-                                    nextPublic: !isQuizPublic,
-                                  });
-                                }}
-                              >
-                                {isQuizPublic ? (
-                                  <Lock size={15} aria-hidden="true" />
-                                ) : (
-                                  <Globe size={15} aria-hidden="true" />
-                                )}
-                                <span>
-                                  {isQuizPublic
-                                    ? "Ommaviy emas qilish"
-                                    : "Ommaviy qilish"}
-                                </span>
-                              </button>
-
-                              <div
-                                className="quiz-dropdown-divider"
-                                role="separator"
-                              />
-
-                              <button
-                                type="button"
-                                role="menuitem"
-                                className="quiz-dropdown-item danger"
-                                onClick={() => {
-                                  setOpenQuizMenuId(null);
-                                  handleDeleteQuiz(quiz._id, quiz.title);
-                                }}
-                              >
-                                <Trash2 size={15} aria-hidden="true" />
-                                <span>O'chirish</span>
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    <QuizCardBody
-                      title={quiz.title}
-                      description={quiz.description}
-                    />
-
-                    <div className="profile-quiz-meta">
-                      <span className="quiz-meta-item">
-                        <Calendar
-                          size={14}
-                          strokeWidth={2}
-                          aria-hidden="true"
-                        />
-                        <span>{formatShortDate(quiz.createdAt)}</span>
-                      </span>
-                      <QuestionCountMeta count={quiz.questionCount} />
-                      <span className="quiz-meta-sep" aria-hidden="true">
-                        ·
-                      </span>
-                      <span
-                        className={`quiz-meta-item ${isQuizPublic ? "is-public" : "is-private"}`}
-                      >
-                        {isQuizPublic ? (
-                          <Globe size={14} strokeWidth={2} aria-hidden="true" />
-                        ) : (
-                          <Lock size={14} strokeWidth={2} aria-hidden="true" />
-                        )}
-                        <span>{isQuizPublic ? "Ommaviy" : "Ommaviy emas"}</span>
-                      </span>
-                    </div>
-
-                    <div className="profile-quiz-actions">
-                      <StartQuizButton
-                        isStarting={startingQuizId === quiz._id}
-                        isResume={Boolean(resumeSessionId)}
-                        onStart={() =>
-                          resumeSessionId
-                            ? navigate(`/quiz/host/${resumeSessionId}`)
-                            : handleStartLiveQuiz(quiz._id)
-                        }
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="profile-empty-tab quiz-empty-card">
-              <div className="empty-tab-icon-box" aria-hidden="true">
-                <ClipboardList size={28} strokeWidth={1.8} />
-              </div>
-              <h4>Hali viktorinalar tuzmagansiz</h4>
-              <p>
-                O'quvchilaringiz yoki do'stlaringiz uchun qiziqarli jonli
-                viktorina yoki To'g'ri/Noto'g'ri o'yin yarating!
-              </p>
-              <button
-                type="button"
-                className="create-quiz-cta-btn"
-                onClick={() => navigate("/quiz/builder")}
-              >
-                <Plus size={16} strokeWidth={2.3} aria-hidden="true" />
-                <span>Viktorina yaratish</span>
-              </button>
-            </div>
-          )}
-
-          {/* 2. AYLANUVCHI BARABAN O'YINLARI (LOCALSTORAGE) */}
-          <div className="profile-posts-header" style={{ marginTop: "12px" }}>
-            <div className="profile-section-heading">
-              <span
-                className="profile-section-icon-box baraban-section-icon"
-                aria-hidden="true"
-              >
-                <Disc3 size={18} strokeWidth={2.2} />
-              </span>
-              <div>
-                <h3 className="profile-section-title">Baraban</h3>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="create-new-inline-btn"
-              onClick={() => navigate("/oyinlar/baraban/create")}
-            >
-              <Plus size={16} strokeWidth={2.3} aria-hidden="true" />
-              <span>Yangi Baraban yaratish</span>
-            </button>
-          </div>
-
-          {barabanGames.length > 0 ? (
-            <div className="profile-quizzes-grid">
-              {barabanGames.map((game) => (
-                <div
-                  key={game.id}
-                  className="profile-quiz-card baraban-profile-card mode-baraban"
-                >
-                  <div className="quiz-card-top">
-                    <div className="quiz-card-identity">
-                      <span
-                        className="quiz-mode-icon-box mode-baraban"
-                        aria-hidden="true"
-                      >
-                        <Disc3 size={17} strokeWidth={2.2} />
-                      </span>
-                      <span className="quiz-mode-label mode-baraban">
-                        Baraban
-                      </span>
-                    </div>
-                    <span className="quiz-play-count">
-                      <Users size={14} strokeWidth={2} aria-hidden="true" />
-                      <span>{game.namesCount || 0} ta ism</span>
-                    </span>
-                  </div>
-
-                  <QuizCardBody
-                    title={game.title || DEFAULT_BARABAN_TITLE}
-                    description={
-                      game.questionsCount > 0
-                        ? `${game.questionsCount} ta savol biriktirilgan`
-                        : "Faqat ismlar bilan tasodifiy tanlash"
-                    }
-                  />
-
-                  <div className="profile-quiz-meta">
-                    <span className="quiz-meta-item">
-                      <Calendar size={14} strokeWidth={2} aria-hidden="true" />
-                      <span>
-                        {game.updatedAt ? formatShortDate(game.updatedAt) : "—"}
-                      </span>
-                    </span>
-                    <QuestionCountMeta count={game.questionsCount} />
-                  </div>
-
-                  <div className="profile-quiz-actions">
-                    <button
-                      type="button"
-                      className="quiz-host-btn"
-                      onClick={() =>
-                        navigate(`/oyinlar/baraban/play/${game.id}`)
-                      }
-                    >
-                      <Play size={15} strokeWidth={2.2} aria-hidden="true" />
-                      <span>O'ynash</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="quiz-edit-btn"
-                      onClick={() =>
-                        navigate(`/oyinlar/baraban/create?id=${game.id}`)
-                      }
-                      title="Tahrirlash"
-                      aria-label={`${game.title || "Baraban"} o'yinini tahrirlash`}
-                    >
-                      <Pencil size={15} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="quiz-delete-btn"
-                      onClick={() => handleDeleteBaraban(game.id, game.title)}
-                      title="O'chirish"
-                      aria-label={`${game.title || "Baraban"} o'yinini o'chirish`}
-                    >
-                      <Trash2 size={15} strokeWidth={2} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="profile-empty-tab quiz-empty-card">
-              <div className="empty-tab-icon-box" aria-hidden="true">
-                <Disc3 size={28} strokeWidth={1.8} />
-              </div>
-              <h4>Hali Baraban o'yinlari yaratmagansiz</h4>
-              <p>
-                O'quvchilar yoki do'stlaringizni tasodifiy tanlash uchun
-                aylanuvchi g'ildirak yarating!
-              </p>
-              <button
-                type="button"
-                className="create-quiz-cta-btn"
-                onClick={() => navigate("/oyinlar/baraban/create")}
-              >
-                <Plus size={16} strokeWidth={2.3} aria-hidden="true" />
-                <span>Baraban yaratish</span>
-              </button>
-            </div>
-          )}
-        </div>
+                    <TbPlus aria-hidden="true" />
+                    Yaratish
+                  </button>
+                )
+              }
+            />
+            {barabanGames.length > 0 ? (
+              <QuizGrid>{barabanGames.map(renderBaraban)}</QuizGrid>
+            ) : (
+              <EmptyState
+                sticker="wheel"
+                title="Hali baraban yaratmagansiz"
+                description="Ismlarni kiriting va navbatdagi o'quvchini tasodifiy tanlang."
+                action={
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn--primary"
+                    onClick={() => navigate("/oyinlar/baraban/create")}
+                  >
+                    <TbPlus aria-hidden="true" />
+                    Baraban yaratish
+                  </button>
+                }
+              />
+            )}
+          </section>
+        </>
       )}
 
-      {/* TAB CONTENTS: SAVED */}
       {isMe && activeTab === "saved" && (
-        <div className="profile-empty-tab">
-          <div className="empty-tab-icon">
-            <IoBookmarkOutline />
-          </div>
-          <h4>Saqlangan materiallar yo'q</h4>
-          <p>
-            Sizga yoqqan test yoki o'yinlarni saqlab qo'ying, ular shu yerda
-            ko'rinadi.
-          </p>
-        </div>
+        <EmptyState
+          sticker="toolkit"
+          title="Saqlangan materiallar yo'q"
+          description="Sizga yoqqan test yoki o'yinlarni saqlab qo'ying, ular shu yerda ko'rinadi."
+        />
       )}
 
       {/* EDIT PROFILE MODAL (Faqat o'z profili uchun) */}
@@ -1356,7 +950,7 @@ function Profil() {
                 className="close-modal-btn"
                 onClick={() => setIsEditModalOpen(false)}
               >
-                <IoArrowBack />
+                <TbArrowLeft />
               </button>
               <h3>Profilni tahrirlash</h3>
               <button
@@ -1372,9 +966,9 @@ function Profil() {
                 }
               >
                 {updateProfileMutation.isPending ? (
-                  <span className="edit-save-spinner" />
+                  <span className="ui-spinner" />
                 ) : (
-                  <IoCheckmark />
+                  <TbCheck />
                 )}
               </button>
             </div>
@@ -1400,15 +994,15 @@ function Profil() {
                     }}
                     title="Rasmni tanlash"
                   >
-                    <MdAddAPhoto />
+                    <TbCameraPlus />
                   </button>
                 </div>
                 <button
                   type="button"
-                  className="edit-change-photo-btn"
+                  className="ui-btn ui-btn--soft"
                   onClick={() => setIsPhotoModalOpen(true)}
                 >
-                  <MdAddAPhoto /> Rasmni o'zgartirish
+                  Rasmni o'zgartirish
                 </button>
               </div>
 
@@ -1468,8 +1062,8 @@ function Profil() {
                           : "hint-loading"
                     }`}
                   >
-                    {usernameStatus.available === true && <IoCheckmark />}
-                    {usernameStatus.available === false && <IoClose />}
+                    {usernameStatus.available === true && <TbCheck />}
+                    {usernameStatus.available === false && <TbX />}
                     <span>{usernameStatus.message}</span>
                   </div>
                 )}
@@ -1505,7 +1099,7 @@ function Profil() {
                 className="close-modal-btn"
                 onClick={() => setIsPhotoModalOpen(false)}
               >
-                <IoClose />
+                <TbX />
               </button>
             </div>
 
@@ -1538,38 +1132,16 @@ function Profil() {
         </ModalOverlay>
       )}
 
-      {/* O'CHIRISHNI TASDIQLASH MODALI */}
-      {isMe && (
-        <ModalOverlay
-          isOpen={Boolean(confirmDeleteModal)}
-          onClose={() => setConfirmDeleteModal(null)}
-        >
-          <div className="confirm-delete-modal">
-            <h3>O'chirishni tasdiqlang</h3>
-            <p>
-              Rostdan ham{" "}
-              <strong>{confirmDeleteModal?.title || "ushbu element"}</strong>{" "}
-              o'yinini o'chirmoqchimisiz? Bu amalni ortga qaytarib bo'lmaydi.
-            </p>
-            <div className="confirm-delete-actions">
-              <button
-                type="button"
-                className="cancel-btn"
-                onClick={() => setConfirmDeleteModal(null)}
-              >
-                Bekor qilish
-              </button>
-              <button
-                type="button"
-                className="danger-confirm-btn"
-                onClick={executeConfirmDelete}
-              >
-                Ha, o'chirish
-              </button>
-            </div>
-          </div>
-        </ModalOverlay>
-      )}
+      <ConfirmDialog
+        open={isMe && Boolean(confirmDeleteModal)}
+        title="O'chirishni tasdiqlang"
+        tone="danger"
+        confirmLabel="Ha, o'chirish"
+        onClose={() => setConfirmDeleteModal(null)}
+        onConfirm={executeConfirmDelete}
+      >
+        <strong>{confirmDeleteModal?.title}</strong> o'yini o'chiriladi. Bu amalni ortga qaytarib bo'lmaydi.
+      </ConfirmDialog>
     </div>
   );
 }

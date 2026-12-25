@@ -1,0 +1,39 @@
+.sticker {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.sticker-cover {
+  --cover: var(--primary);
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: var(--space-4);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cover) 20%, var(--bg-card)) 0%,
+    color-mix(in srgb, var(--cover) 8%, var(--bg-card)) 100%
+  );
+}
+
+.sticker-cover--sky {
+  --cover: #2a9dfb;
+}
+
+.sticker-cover--green {
+  --cover: #4cb551;
+}
+
+.sticker-cover--amber {
+  --cover: #f59200;
+}
+
+/* Rasm nisbatlari har xil, lekin hammasi muqova balandligiga bir xil sig'adi */
+.sticker-cover > .sticker {
+  position: absolute;
+  inset: 10% 8%;
+  width: 84%;
+  height: 80%;
+}

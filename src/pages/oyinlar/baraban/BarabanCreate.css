@@ -2,88 +2,13 @@
    Baraban Create - Spinning Wheel Studio Styles
    ========================================================================== */
 
-.baraban-create-page {
-  max-width: 1200px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 28px 24px 80px;
-  box-sizing: border-box;
-  color: var(--text-primary);
-}
-
-/* Header */
-.baraban-create-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24px;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.baraban-header-left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.baraban-circle-btn {
-  width: 42px;
-  height: 42px;
-  min-width: 42px;
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 19px;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
-}
-
-.baraban-circle-btn:hover {
-  background: var(--bg-hover);
-  color: var(--primary);
-  border-color: var(--primary-border);
-}
-
-.baraban-circle-btn:focus-visible,
-.baraban-primary-btn:focus-visible,
-.baraban-secondary-btn:focus-visible,
-.baraban-ai-btn:focus-visible,
 .baraban-text-btn:focus-visible,
-.segmented-option:focus-visible,
 .preset-btn:focus-visible,
 .q-icon-btn:focus-visible,
 .opt-radio-btn:focus-visible,
 .modal-close-btn:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
-}
-
-.baraban-page-title {
-  font-family: var(--font-family-base), sans-serif;
-  font-size: clamp(1.25rem, 2vw, 1.5rem);
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-
-.baraban-page-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: var(--font-sm);
-  color: var(--text-muted);
-  margin: 4px 0 0;
 }
 
 /* Two-Column Studio Layout */
@@ -118,6 +43,11 @@
 }
 
 /* Left Sticky Wheel Panel */
+.baraban-wheel-panel > .baraban-card,
+.baraban-form-panel > .baraban-card:last-child {
+  margin-bottom: 0;
+}
+
 .baraban-wheel-panel {
   position: sticky;
   top: 24px;
@@ -148,7 +78,7 @@
 
 .wheel-stage-label {
   font-size: var(--font-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -200,7 +130,7 @@
 .section-title {
   font-family: var(--font-family-base), sans-serif;
   font-size: var(--font-lg);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
   margin: 0;
 }
@@ -227,155 +157,11 @@
   margin-bottom: 16px;
 }
 
-/* Segmented Control */
-.baraban-segmented {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  background: var(--bg-muted);
-  border-radius: 12px;
-  border: 1px solid var(--border-subtle);
-}
-
-.baraban-segmented.full-width {
-  display: flex;
-  width: 100%;
-}
-
-.baraban-segmented.full-width .segmented-option {
-  flex: 1;
-}
-
-.segmented-option {
-  padding: 9px 14px;
-  border-radius: 8px;
-  font-size: var(--font-sm);
-  font-weight: 500;
-  color: var(--text-secondary);
-  background: transparent;
-  cursor: pointer;
-  white-space: nowrap;
-  flex: 1;
-  text-align: center;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease,
-    box-shadow 0.16s ease;
-}
-
-.baraban-segmented.compact .segmented-option {
-  padding: 6px 12px;
-  font-size: var(--font-xs);
-  flex: initial;
-}
-
-.segmented-option:hover:not(.active) {
-  color: var(--text-primary);
-}
-
-.segmented-option.active {
-  background: var(--bg-card);
-  color: var(--text-primary);
-  font-weight: 600;
-  box-shadow: var(--shadow-xs);
-}
-
-/* Buttons */
-.baraban-primary-btn {
-  background: var(--primary);
-  color: var(--text-white);
-  border: 1.5px solid var(--primary);
-  border-radius: var(--radius-pill);
-  padding: 10px 20px;
-  font-size: var(--font-base);
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    transform 0.16s ease;
-}
-
-.baraban-primary-btn:hover:not(:disabled) {
-  background: var(--primary-hover);
-  border-color: var(--primary-hover);
-}
-
-.baraban-primary-btn:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
-.baraban-primary-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.baraban-secondary-btn {
-  background: var(--bg-card);
-  color: var(--text-primary);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 10px 18px;
-  font-size: var(--font-base);
-  font-weight: 500;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease;
-}
-
-.baraban-secondary-btn:hover:not(:disabled) {
-  background: var(--bg-hover);
-  border-color: var(--primary-border);
-}
-
-.baraban-secondary-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.baraban-ai-btn {
-  background: var(--primary-light);
-  color: var(--primary-text);
-  border: 1px solid var(--primary-border);
-  border-radius: 12px;
-  padding: 10px 16px;
-  font-size: var(--font-sm);
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease;
-}
-
-.baraban-ai-btn:hover {
-  background: var(--primary-soft);
-}
-
 .baraban-text-btn {
   background: transparent;
   color: var(--primary);
   font-size: var(--font-xs);
-  font-weight: 600;
+  font-weight: 500;
   padding: 6px 10px;
   border-radius: 8px;
   cursor: pointer;
@@ -526,7 +312,7 @@
 
 .names-list-caption {
   font-size: var(--font-xs);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-secondary);
 }
 
@@ -596,20 +382,6 @@
   flex-wrap: wrap;
 }
 
-.questions-empty {
-  padding: 24px 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.empty-icon {
-  font-size: 28px;
-  color: var(--text-light);
-}
-
 .questions-items-list {
   display: flex;
   flex-direction: column;
@@ -635,7 +407,7 @@
 
 .q-index {
   font-size: var(--font-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--primary);
   padding-top: 2px;
   flex-shrink: 0;
@@ -644,7 +416,7 @@
 .q-title-text {
   flex: 1;
   font-size: var(--font-base);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
   margin: 0;
   line-height: 1.45;
@@ -717,11 +489,11 @@
   background: var(--color-success-bg);
   border-color: var(--color-success-border);
   color: var(--color-success-dark);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .q-option-letter {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
   flex-shrink: 0;
 }
@@ -739,7 +511,7 @@
   align-items: center;
   gap: 3px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--color-success-dark);
   flex-shrink: 0;
 }
@@ -788,7 +560,7 @@
   margin: 0;
   font-family: var(--font-family-base), sans-serif;
   font-size: var(--font-lg);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -822,7 +594,7 @@
 
 .modal-label {
   font-size: var(--font-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-secondary);
   display: block;
   margin-bottom: 6px;
@@ -847,7 +619,7 @@
   border-radius: 8px;
   border: 1.5px solid var(--border-hover);
   background: var(--bg-subtle);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-secondary);
   cursor: pointer;
   display: flex;
@@ -902,7 +674,7 @@
 
 .step-title {
   font-size: var(--font-sm);
-  font-weight: 600;
+  font-weight: 500;
   color: var(--primary-text);
 }
 
@@ -968,26 +740,9 @@
    Mobile Responsiveness
    ========================================================================== */
 @media (max-width: 768px) {
-  .baraban-create-page {
-    padding: 16px 14px 104px;
-  }
-
-  .baraban-create-header {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .save-game-btn {
-    width: 100%;
-    min-height: 44px;
-  }
 
   .baraban-card {
     padding: 18px 16px;
-  }
-
-  .baraban-segmented {
-    width: 100%;
   }
 
   .name-input-row {
@@ -1017,20 +772,6 @@
   .modal-footer button {
     width: 100%;
     min-height: 44px;
-  }
-}
-
-@media (max-width: 560px) {
-  .baraban-segmented:not(.compact) {
-    flex-direction: column;
-    width: 100%;
-    box-sizing: border-box;
-  }
-
-  .baraban-segmented:not(.compact) .segmented-option {
-    width: 100%;
-    white-space: normal;
-    line-height: 1.3;
   }
 }
 

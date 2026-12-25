@@ -7,37 +7,13 @@
  * AI Tutor sahifalaridagi tugmalar sukut bo'yicha shaffof; o'z foni bor tugmalar (klass bilan) buni
  * bekor qiladi — :where() tufayli bu qoidaning ustunligi nolga teng.
  */
-:where(.tutor-hub, .tutor-page, .live-lesson, .tutor-confirm) button {
+:where(.tutor-hub, .tutor-page, .live-lesson) button {
   background: none;
 }
 
 /* Vazn tizimi: sarlavha va tugmalar 500, faqat ball/baho kabi ma'lumot 600 */
-:where(.tutor-hub, .tutor-page, .live-lesson, .tutor-confirm) :where(strong, b) {
+:where(.tutor-hub, .tutor-page, .live-lesson) :where(strong, b) {
   font-weight: 600;
-}
-
-:is(.tutor-hub, .tutor-page, .live-lesson, .tutor-confirm) .ui-btn {
-  border-radius: var(--radius-pill);
-  font-size: var(--font-md);
-  font-weight: 500;
-}
-
-.tutor-spinner {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  animation: ui-spin 0.7s linear infinite;
-  flex: none;
-}
-
-.tutor-spinner--lg {
-  width: 34px;
-  height: 34px;
-  border-width: 3px;
-  color: var(--primary);
 }
 
 .tutor-icon-btn {
@@ -99,16 +75,6 @@ select.tutor-input {
     calc(100% - 13px) 50%;
   background-size: 5px 5px;
   background-repeat: no-repeat;
-}
-
-.tutor-btn--danger {
-  background: var(--color-danger);
-  color: #fff;
-  border-radius: var(--radius-full);
-}
-
-.tutor-btn--danger:hover:not(:disabled) {
-  background: var(--color-danger-dark, var(--color-danger));
 }
 
 .tutor-badge {
@@ -202,38 +168,6 @@ select.tutor-input {
 }
 
 /* ---------- tasdiqlash oynasi ---------- */
-.tutor-confirm {
-  width: min(420px, calc(100vw - 32px));
-  padding: var(--space-6);
-  border-radius: var(--radius-2xl);
-  border: 1px solid var(--border-color);
-  background: var(--bg-card);
-  box-shadow: var(--shadow-xl);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  animation: ui-fade-up 0.22s var(--ease-out) both;
-}
-
-.tutor-confirm__title {
-  margin: 0;
-  font-size: var(--font-lg);
-  font-weight: 500;
-  color: var(--text-primary);
-}
-
-.tutor-confirm__text {
-  color: var(--text-secondary);
-  font-size: var(--font-sm);
-  line-height: 1.55;
-}
-
-.tutor-confirm__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
 
 /* ---------- natija halqasi ---------- */
 .tutor-score-ring {
@@ -826,38 +760,6 @@ details.eval-card > .eval-card__body {
   line-height: 1.4;
 }
 
-.tutor-segment {
-  display: flex;
-  padding: 3px;
-  border-radius: var(--radius-md);
-  min-height: 44px;
-  gap: 4px;
-  /* Yo'lak foni: tanlangan variant (oq "tabletka") aniq ajralib turadi */
-  background: var(--bg-muted);
-  border: 1px solid var(--border-color);
-}
-
-.tutor-segment__item {
-  flex: 1;
-  padding: 8px 14px;
-  border-radius: 10px;
-  color: var(--text-secondary);
-  font-size: var(--font-sm);
-  font-weight: 500;
-  white-space: nowrap;
-  transition:
-    background var(--transition-fast),
-    color var(--transition-fast),
-    box-shadow var(--transition-fast);
-}
-
-.tutor-segment__item.is-active {
-  background: var(--bg-card);
-  color: var(--primary);
-  font-weight: 500;
-  box-shadow: var(--shadow-sm);
-}
-
 .tutor-form-error {
   display: flex;
   align-items: center;
@@ -909,10 +811,6 @@ details.eval-card > .eval-card__body {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .tutor-segment__item {
-    padding: 8px 6px;
-  }
-
   .tutor-create__footer {
     flex-direction: column-reverse;
     align-items: stretch;
@@ -958,9 +856,6 @@ details.eval-card > .eval-card__body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tutor-spinner {
-    animation-duration: 1.6s;
-  }
 
   .tutor-file__bar.is-indeterminate > span,
   .eval-card,
@@ -971,7 +866,7 @@ details.eval-card > .eval-card__body {
 
 /* Qorong'i rejimdagi umumiy "shisha" soyasi faqat tugma ko'rinishidagilarga: karta, ikonka va
    segment tugmalarida u ortiqcha chiziq bo'lib ko'rinardi */
-html[data-theme="dark"] :is(.tutor-session__main, .tutor-back, .live-top__back, .live-dock__btn, .tutor-icon-btn, .tutor-segment__item:not(.is-active)) {
+html[data-theme="dark"] :is(.tutor-session__main, .tutor-back, .live-top__back, .live-dock__btn, .tutor-icon-btn) {
   box-shadow: none;
 }
 

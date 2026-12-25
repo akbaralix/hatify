@@ -953,10 +953,6 @@ export default function LivePlayer() {
         return;
       }
 
-      if (res.game === "bomb") {
-        navigate(`/bomba/${cleanPin}`);
-        return;
-      }
       applyPinLookup(res);
       setIsVerifyingPin(false);
       // Shu akkaunt bu o'yinda allaqachon bor (masalan, boshqa qurilmada) — ism so'ralmaydi,
@@ -1151,9 +1147,7 @@ export default function LivePlayer() {
       joinByPin(cleanPin)
         .then((res) => {
           if (cancelled) return;
-          if (res?.game === "bomb") {
-            navigate(`/bomba/${cleanPin}`, { replace: true });
-          } else if (res && res.sessionId) {
+          if (res && res.sessionId) {
             applyPinLookup(res);
             if (res.alreadyJoined) {
               const loggedUser = getLoggedInUser();
@@ -1199,7 +1193,6 @@ export default function LivePlayer() {
     clearCountdownFallback,
     getLoggedInUser,
     applyPinLookup,
-    navigate,
   ]);
 
   const handleSelectAvatar = (avatarSrc) => {

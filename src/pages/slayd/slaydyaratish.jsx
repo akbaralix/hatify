@@ -23,9 +23,6 @@ import {
   IoClose,
   IoPlayOutline,
   IoCheckmarkOutline,
-  IoSearchOutline,
-  IoFolderOpenOutline,
-  IoDocumentsOutline,
   IoLockClosedOutline,
   IoDiamondOutline,
 } from "react-icons/io5";
@@ -69,6 +66,9 @@ import {
 } from "./slideData.js";
 import { exportSlidesToPptx } from "./slidePptxExport.js";
 import { formatOrdinal } from "../../utils/format.js";
+import EmptyState from "../../components/EmptyState/EmptyState.jsx";
+import SearchField from "../../components/SearchField/SearchField.jsx";
+import SectionHeader from "../../components/SectionHeader/SectionHeader.jsx";
 import "./slayd.css";
 
 function AutoTextarea({
@@ -1758,19 +1758,17 @@ function SlaydYaratish() {
   // ================= BOSHLANG'ICH YARATISH OYNASI =================
   return (
     <div className="create-slayd-container">
-      <div className="create-top-row">
-        <button
-          type="button"
-          className="create-back-btn"
-          onClick={() => navigate(-1)}
-          title="Ortga qaytish"
-        >
-          <IoArrowBack />
-        </button>
-      </div>
+      <button
+        type="button"
+        className="ui-icon-btn"
+        onClick={() => navigate(-1)}
+        title="Ortga qaytish"
+        aria-label="Ortga qaytish"
+      >
+        <IoArrowBack />
+      </button>
 
       <div className="create-header-text">
-        <span className="create-kicker">Taqdimot studiyasi</span>
         <h2>Professional slaydlarni bir necha soniyada yarating</h2>
       </div>
 
@@ -1902,7 +1900,7 @@ function SlaydYaratish() {
             <button
               type="button"
               onClick={handleCreateSlayd}
-              className="create-slyde"
+              className="ui-btn ui-btn--primary"
               disabled={loading || !slaydText.trim()}
             >
               <IoSparkles />
@@ -1917,55 +1915,31 @@ function SlaydYaratish() {
         className="saved-decks-section"
         aria-label="Saqlangan taqdimotlar"
       >
-        <div className="saved-decks-header">
-          <div className="saved-decks-heading-group">
-            <h3>Saqlangan taqdimotlar</h3>
-            {hasAuth && !decksLoading && savedDecks.length > 0 && (
-              <span className="saved-decks-count">{savedDecks.length} ta</span>
-            )}
-          </div>
-
-          {hasAuth && savedDecks.length >= 4 && (
-            <div className="saved-decks-search">
-              <IoSearchOutline
-                className="saved-search-icon"
-                aria-hidden="true"
-              />
-              <input
-                type="text"
-                value={deckSearch}
-                onChange={(e) => setDeckSearch(e.target.value)}
-                placeholder="Taqdimot qidirish..."
-                aria-label="Saqlangan taqdimotlarni qidirish"
-              />
-              {deckSearch && (
-                <button
-                  type="button"
-                  className="saved-search-clear"
-                  onClick={() => setDeckSearch("")}
-                  title="Tozalash"
-                >
-                  <IoClose />
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+        <SectionHeader
+          title="Saqlangan taqdimotlar"
+          count={hasAuth && !decksLoading ? savedDecks.length || null : null}
+        />
+        {hasAuth && savedDecks.length >= 4 && (
+          <SearchField
+            className="saved-decks-search"
+            value={deckSearch}
+            onChange={setDeckSearch}
+            placeholder="Taqdimot qidirish..."
+            label="Saqlangan taqdimotlarni qidirish"
+          />
+        )}
 
         {!hasAuth ? (
-          <div className="saved-decks-empty-card">
-            <IoDocumentsOutline
-              className="saved-empty-icon"
-              aria-hidden="true"
-            />
-            <div className="saved-empty-copy">
-              <h4>Taqdimotlaringizni saqlash uchun tizimga kiring</h4>
-              <p>
-                Shaxsiy hisobingiz bilan kirganingizda yaratgan barcha
-                slaydlaringiz avtomatik tarzda saqlanadi va shu yerda ko'rinadi.
-              </p>
-            </div>
-          </div>
+          <EmptyState
+            sticker="stepSignIn"
+            title="Taqdimotlaringizni saqlash uchun tizimga kiring"
+            description="Hisobingizga kirsangiz, yaratgan slaydlaringiz avtomatik saqlanadi va shu yerda ko'rinadi."
+            action={
+              <button type="button" className="ui-btn ui-btn--primary" onClick={() => navigate("/login")}>
+                Kirish
+              </button>
+            }
+          />
         ) : decksLoading ? (
           <div className="saved-decks-grid">
             {[0, 1, 2].map((skeletonIdx) => (
@@ -1979,32 +1953,23 @@ function SlaydYaratish() {
             ))}
           </div>
         ) : decksError ? (
-          <div className="saved-decks-empty-card is-error">
-            <div className="saved-empty-copy">
-              <h4>Saqlangan taqdimotlarni yuklab bo'lmadi</h4>
-              <p>{decksError}</p>
-            </div>
-            <button
-              type="button"
-              className="saved-retry-btn"
-              onClick={loadSavedDecks}
-            >
-              <IoRefreshOutline /> Qayta yuklash
-            </button>
-          </div>
+          <EmptyState
+            sticker="thinking"
+            tone="danger"
+            title="Saqlangan taqdimotlarni yuklab bo'lmadi"
+            description={decksError}
+            action={
+              <button type="button" className="ui-btn ui-btn--ghost" onClick={loadSavedDecks}>
+                <IoRefreshOutline /> Qayta yuklash
+              </button>
+            }
+          />
         ) : savedDecks.length === 0 ? (
-          <div className="saved-decks-empty-card">
-            <IoFolderOpenOutline
-              className="saved-empty-icon"
-              aria-hidden="true"
-            />
-            <div className="saved-empty-copy">
-              <h4>Hozircha Taqdimotlar yo'q</h4>
-              <p>
-                Yuqoridan mavzu kiriting va birinchi taqdimotingizni yarating
-              </p>
-            </div>
-          </div>
+          <EmptyState
+            sticker="results"
+            title="Hozircha taqdimotlar yo'q"
+            description="Yuqorida mavzuni yozing va birinchi taqdimotingizni yarating."
+          />
         ) : (
           (() => {
             const q = deckSearch.trim().toLowerCase();
@@ -2016,14 +1981,11 @@ function SlaydYaratish() {
 
             if (filteredDecks.length === 0) {
               return (
-                <div className="saved-decks-empty-card">
-                  <div className="saved-empty-copy">
-                    <h4>Mos taqdimot topilmadi</h4>
-                    <p>
-                      "{deckSearch}" so'rovi bo'yicha saqlangan slayd topilmadi.
-                    </p>
-                  </div>
-                </div>
+                <EmptyState
+                  sticker="thinking"
+                  title="Mos taqdimot topilmadi"
+                  description={`"${deckSearch}" so'rovi bo'yicha saqlangan slayd topilmadi.`}
+                />
               );
             }
 
@@ -2106,7 +2068,7 @@ function SlaydYaratish() {
                           <div className="saved-delete-confirm-row">
                             <button
                               type="button"
-                              className="saved-action-danger"
+                              className="ui-btn ui-btn--danger"
                               disabled={isDeleting}
                               onClick={() => handleDeleteSavedDeck(deck._id)}
                             >
@@ -2114,7 +2076,7 @@ function SlaydYaratish() {
                             </button>
                             <button
                               type="button"
-                              className="saved-action-cancel"
+                              className="ui-btn ui-btn--ghost"
                               disabled={isDeleting}
                               onClick={() => setConfirmDeleteId(null)}
                             >
@@ -2125,7 +2087,7 @@ function SlaydYaratish() {
                           <>
                             <button
                               type="button"
-                              className="saved-action-open"
+                              className="ui-btn ui-btn--primary"
                               disabled={isOpening}
                               onClick={() =>
                                 handleOpenSavedDeck(deck._id, false)
@@ -2135,7 +2097,7 @@ function SlaydYaratish() {
                             </button>
                             <button
                               type="button"
-                              className="saved-action-icon"
+                              className="ui-icon-btn"
                               disabled={isOpening}
                               onClick={() =>
                                 handleOpenSavedDeck(deck._id, true)
@@ -2147,7 +2109,7 @@ function SlaydYaratish() {
                             </button>
                             <button
                               type="button"
-                              className="saved-action-icon delete"
+                              className="ui-icon-btn ui-icon-btn--danger"
                               disabled={isOpening}
                               onClick={() => setConfirmDeleteId(deck._id)}
                               title="Taqdimotni o'chirish"

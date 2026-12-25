@@ -3,7 +3,7 @@
  * "/oyinlar/ai-tutor/" — oxiridagi "/" bilan: AI Tutor bosh sahifasi navbar bilan qoladi,
  * dars sahifalari (tahlil, jonli dars, hisobot) esa to'liq ekranda.
  */
-const FULLSCREEN_ROUTE_PREFIXES = ["/login", "/quiz/host", "/live", "/bomba/", "/quiz/builder", "/oyinlar/ai-tutor/"];
+const FULLSCREEN_ROUTE_PREFIXES = ["/login", "/quiz/host", "/live", "/quiz/builder", "/oyinlar/ai-tutor/"];
 
 export function isFullscreenRoute(pathname) {
   return FULLSCREEN_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
@@ -13,7 +13,7 @@ export function isFullscreenRoute(pathname) {
  * Yangi yil qori yog'maydigan sahifalar: jonli o'yin, viktorina va slayd
  * muharrirlari — u yerda e'tibor savol va ish jarayonida bo'lishi kerak.
  */
-const SNOW_FREE_ROUTE_PREFIXES = ["/live", "/bomba/", "/quiz/host", "/quiz/builder", "/slayd", "/oyinlar/ai-tutor/"];
+const SNOW_FREE_ROUTE_PREFIXES = ["/live", "/quiz/host", "/quiz/builder", "/slayd", "/oyinlar/ai-tutor/"];
 
 export function isSnowFreeRoute(pathname) {
   return SNOW_FREE_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
@@ -31,7 +31,7 @@ export function isLandingRoute(pathname, token) {
 }
 
 /** O'z socketi bilan ishlaydigan jonli o'yin sahifalari (alohida presence socket kerak emas). */
-const LIVE_GAME_ROUTE_PREFIXES = ["/live", "/quiz/host", "/bomba/"];
+const LIVE_GAME_ROUTE_PREFIXES = ["/live", "/quiz/host"];
 
 export function isLiveGameRoute(pathname) {
   return LIVE_GAME_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));

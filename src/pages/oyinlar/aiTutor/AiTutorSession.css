@@ -172,11 +172,6 @@
   color: var(--primary);
 }
 
-.is-active .tutor-analysis__dot .tutor-spinner {
-  width: 14px;
-  height: 14px;
-}
-
 .tutor-analysis__time {
   display: flex;
   align-items: center;
