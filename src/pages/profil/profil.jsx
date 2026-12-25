@@ -179,6 +179,7 @@ function Profil() {
 
   // Profil rasmini tanlash modali
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const photoContainerRef = useRef(null);
@@ -613,7 +614,7 @@ function Profil() {
   // Boshqa foydalanuvchi profili: yuklanmaguncha yoki topilmasa soxta ma'lumot ko'rsatmaymiz
   if (!isMe && !u) {
     if (isOtherProfileLoading) {
-      return <PageLoader variant="profile" />;
+      return <PageLoader variant="profile" instant />;
     }
 
     const notFound = !otherProfileError || otherProfileError.status === 404;
@@ -812,8 +813,7 @@ function Profil() {
               <button
                 type="button"
                 className="ui-btn ui-btn--danger-soft"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
+                onClick={() => setIsLogoutConfirmOpen(true)}
               >
                 <TbLogout aria-hidden="true" />
                 Chiqish
@@ -947,7 +947,8 @@ function Profil() {
             <div className="edit-modal-header">
               <button
                 type="button"
-                className="close-modal-btn"
+                className="ui-icon-btn"
+                aria-label="Yopish"
                 onClick={() => setIsEditModalOpen(false)}
               >
                 <TbArrowLeft />
@@ -956,7 +957,7 @@ function Profil() {
               <button
                 type="submit"
                 form="edit-profile-form"
-                className="edit-save-icon-btn"
+                className="ui-icon-btn"
                 title="Saqlash"
                 aria-label="Saqlash"
                 disabled={
@@ -1096,7 +1097,8 @@ function Profil() {
               <h3>Profil rasmini tanlang</h3>
               <button
                 type="button"
-                className="close-modal-btn"
+                className="ui-icon-btn"
+                aria-label="Yopish"
                 onClick={() => setIsPhotoModalOpen(false)}
               >
                 <TbX />
@@ -1141,6 +1143,18 @@ function Profil() {
         onConfirm={executeConfirmDelete}
       >
         <strong>{confirmDeleteModal?.title}</strong> o'yini o'chiriladi. Bu amalni ortga qaytarib bo'lmaydi.
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={isMe && isLogoutConfirmOpen}
+        title="Tizimdan chiqasizmi?"
+        tone="danger"
+        confirmLabel="Ha, chiqish"
+        busy={isLoggingOut}
+        onClose={() => setIsLogoutConfirmOpen(false)}
+        onConfirm={handleLogout}
+      >
+        Hisobingizga qaytish uchun yana tizimga kirishingiz kerak bo'ladi.
       </ConfirmDialog>
     </div>
   );

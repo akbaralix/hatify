@@ -632,41 +632,6 @@
 }
 
 /* ---------------- Skelet va "Siz" qatori ---------------- */
-.reyting-page .reyting-row--skeleton {
-  cursor: default;
-}
-
-.reyting-page .reyting-row--skeleton:hover {
-  background: transparent;
-}
-
-.reyting-page .reyting-skel-rank {
-  display: block;
-  width: 36px;
-  height: 36px;
-}
-
-.reyting-page .reyting-skel-avatar {
-  display: block;
-  width: 42px;
-  height: 42px;
-  flex-shrink: 0;
-}
-
-.reyting-page .reyting-skel-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.reyting-page .reyting-skel-xp {
-  display: block;
-  width: 88px;
-  height: 30px;
-  border-radius: var(--radius-pill);
-  margin-left: auto;
-}
 
 .reyting-page .leaderboard-list > .empty-state {
   margin: var(--space-4);

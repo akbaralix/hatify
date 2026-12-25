@@ -96,7 +96,7 @@
   color: #fff;
   font-weight: 500;
   font-size: var(--font-sm);
-  box-shadow: 0 6px 14px rgba(var(--primary-rgb), 0.28);
+  box-shadow: var(--shadow-sticker);
 }
 
 .vc-steps__item strong,

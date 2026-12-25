@@ -1,6 +1,7 @@
 .sticker {
   display: block;
   object-fit: contain;
+  filter: var(--drop-sticker);
   pointer-events: none;
 }
 

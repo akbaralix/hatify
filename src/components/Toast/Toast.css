@@ -72,6 +72,7 @@ html[data-theme="dark"] .tg-toast {
   font-size: 17px;
   color: #ffffff;
   background: var(--tile-violet);
+  box-shadow: var(--shadow-sticker);
 }
 
 .tg-toast-icon svg {

@@ -582,7 +582,7 @@ details.eval-card > .eval-card__body {
   background: var(--tile-violet);
   color: #fff;
   font-size: 1.7rem;
-  box-shadow: 0 10px 22px rgba(var(--primary-rgb), 0.3);
+  box-shadow: var(--shadow-sticker);
 }
 
 .tutor-drop__title {
