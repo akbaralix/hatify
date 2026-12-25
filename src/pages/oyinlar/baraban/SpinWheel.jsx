@@ -8,6 +8,7 @@ import {
 import { sfx } from "../../../utils/soundEffects.js";
 import { WHEEL_COLORS } from "./barabanUtils.js";
 import { prefersReducedMotion } from "../../../utils/motion.js";
+import { useTheme } from "../../../theme/theme.js";
 
 /** Yuqoridagi ko'rsatkich; `kickAngle` — sektor almashganda biroz silkinishi. */
 function drawPointer(ctx, cx, cy, radius, kickAngle = 0) {
@@ -56,13 +57,17 @@ function drawPointer(ctx, cx, cy, radius, kickAngle = 0) {
 
 /** Ismlar hali qo'shilmagan holatdagi bezakli bo'sh g'ildirak. */
 function drawEmptyWheel(ctx, cx, cy, radius) {
+  // Ranglar mavzudan olinadi: qorong'i rejimda oq doira ko'zni qamashtirmasin
+  const theme = getComputedStyle(document.documentElement);
+  const color = (token) => theme.getPropertyValue(token).trim();
+
   // Decorative empty wheel state
   ctx.save();
   ctx.shadowColor = "rgba(15, 23, 42, 0.08)";
   ctx.shadowBlur = 16;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-  ctx.fillStyle = "#F8FAFC";
+  ctx.fillStyle = color("--bg-subtle");
   ctx.fill();
   ctx.restore();
 
@@ -71,7 +76,7 @@ function drawEmptyWheel(ctx, cx, cy, radius) {
   ctx.setLineDash([6, 6]);
   ctx.arc(cx, cy, radius - 16, 0, 2 * Math.PI);
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "#CBD5E1";
+  ctx.strokeStyle = color("--border-color");
   ctx.stroke();
   ctx.setLineDash([]);
 
@@ -79,20 +84,20 @@ function drawEmptyWheel(ctx, cx, cy, radius) {
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
   ctx.lineWidth = 8;
-  ctx.strokeStyle = "#E2E8F0";
+  ctx.strokeStyle = color("--border-color");
   ctx.stroke();
 
   // Center hub
   ctx.beginPath();
   ctx.arc(cx, cy, 28, 0, 2 * Math.PI);
-  ctx.fillStyle = "#FFFFFF";
+  ctx.fillStyle = color("--bg-card");
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = "#CBD5E1";
+  ctx.strokeStyle = color("--border-color");
   ctx.stroke();
 
-  ctx.fillStyle = "#64748B";
-  ctx.font = '600 14px Poppins, sans-serif';
+  ctx.fillStyle = color("--text-secondary");
+  ctx.font = '500 14px Poppins, sans-serif';
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("Ismlar qo‘shing", cx, cy + 56);
@@ -252,6 +257,7 @@ const SpinWheel = forwardRef(function SpinWheel(
   const pointerKickRef = useRef(0);
   const isSpinningRef = useRef(false);
   const animFrameRef = useRef(null);
+  const { isDark } = useTheme();
   const lastTickSliceRef = useRef(-1);
   const isMountedRef = useRef(true);
 
@@ -304,9 +310,10 @@ const SpinWheel = forwardRef(function SpinWheel(
     ctx.restore();
   }, [items, size, disabled]);
 
+  // `isDark`: bo'sh g'ildirak ranglari mavzuga bog'liq, almashganda qayta chiziladi
   useEffect(() => {
     drawWheel();
-  }, [drawWheel]);
+  }, [drawWheel, isDark]);
 
   const getWinnerIndex = useCallback(
     (rotation) => {

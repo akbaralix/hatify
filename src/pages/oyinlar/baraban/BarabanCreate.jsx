@@ -1,19 +1,18 @@
 import { useMemo, useState, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  IoArrowBack,
-  IoAdd,
-  IoTrashOutline,
-  IoCopyOutline,
-  IoSparkles,
-  IoClose,
-  IoCheckmark,
-  IoPlayOutline,
-  IoPersonAddOutline,
-  IoHelpCircleOutline,
-  IoCreateOutline,
-  IoShuffleOutline,
-} from "react-icons/io5";
+  TbArrowsShuffle,
+  TbCheck,
+  TbCopy,
+  TbHelpCircle,
+  TbPencil,
+  TbPlayerPlay,
+  TbPlus,
+  TbSparkles,
+  TbTrash,
+  TbUserPlus,
+  TbX,
+} from "react-icons/tb";
 import { toast } from "../../../components/Toast/toast.js";
 import SpinWheel from "./SpinWheel.jsx";
 import {
@@ -33,6 +32,24 @@ import { generateAiQuizQuestions } from "../../../api/quizApi.js";
 import { getAuthToken } from "../../../utils/authSession.js";
 import { parseStoredJson } from "../../../utils/storageMigration.js";
 import "./BarabanCreate.css";
+import EmptyState from "../../../components/EmptyState/EmptyState.jsx";
+import PageHeader from "../../../components/PageHeader/PageHeader.jsx";
+import SegmentedControl from "../../../components/SegmentedControl/SegmentedControl.jsx";
+
+const RULE_OPTIONS = [
+  { value: true, label: "Tushgan ism olib tashlansin" },
+  { value: false, label: "Barabanda qolsin" },
+];
+
+const NAME_ENTRY_OPTIONS = [
+  { value: "single", label: "Bittadan" },
+  { value: "bulk", label: "Ro‘yxatdan" },
+];
+
+const AI_TAB_OPTIONS = [
+  { value: "direct", label: "1 bosishda AI yaratish" },
+  { value: "json", label: "Prompt / JSON orqali" },
+];
 
 const QUICK_AI_TOPICS = [
   "Matematika",
@@ -402,41 +419,17 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
   };
 
   return (
-    <div className="baraban-create-page">
-      {/* Top Header */}
-      <header className="baraban-create-header">
-        <div className="baraban-header-left">
-          <button
-            type="button"
-            className="baraban-circle-btn"
-            onClick={() => navigate("/oyinlar")}
-            aria-label="O‘yinlarga qaytish"
-            title="O‘yinlarga qaytish"
-          >
-            <IoArrowBack />
+    <div className="ui-page baraban-create-page">
+      <PageHeader
+        title={editId ? "Barabanni tahrirlash" : "Aylanuvchi Baraban yaratish"}
+        subtitle={`${names.length} ta qatnashchi · ${questions.length} ta savol · ${removeWinner ? "Bir martalik" : "Takroriy"}`}
+        onBack={() => navigate("/oyinlar")}
+        actions={
+          <button type="button" className="ui-btn ui-btn--primary" onClick={handleSaveGame}>
+            <TbPlayerPlay aria-hidden="true" /> Saqlash va o‘ynash
           </button>
-          <div>
-            <h1 className="baraban-page-title">
-              {editId ? "Barabanni tahrirlash" : "Aylanuvchi Baraban yaratish"}
-            </h1>
-            <p className="baraban-page-meta tabular-nums">
-              <span>{names.length} ta qatnashchi</span>
-              <span aria-hidden="true">·</span>
-              <span>{questions.length} ta savol</span>
-              <span aria-hidden="true">·</span>
-              <span>{removeWinner ? "Bir martalik" : "Takroriy"}</span>
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="baraban-primary-btn save-game-btn"
-          onClick={handleSaveGame}
-        >
-          <IoPlayOutline /> Saqlash va o‘ynash
-        </button>
-      </header>
+        }
+      />
 
       <div className="baraban-create-layout">
         {/* Left Column: Studio Wheel Preview */}
@@ -456,11 +449,11 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             <div className="wheel-preview-footer">
               <button
                 type="button"
-                className="baraban-secondary-btn wheel-test-spin-btn"
+                className="ui-btn ui-btn--ghost wheel-test-spin-btn"
                 onClick={() => wheelRef.current?.spin()}
                 disabled={names.length < 2}
               >
-                <IoPlayOutline /> Sinov uchun aylantirish
+                <TbPlayerPlay /> Sinov uchun aylantirish
               </button>
               <p className="wheel-helper-text">
                 {names.length < 2
@@ -496,22 +489,13 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
               <div className="rule-header-line">
                 <span className="section-title">Aylanish qoidasi</span>
               </div>
-              <div className="baraban-segmented" role="group" aria-label="Baraban qoidasi">
-                <button
-                  type="button"
-                  className={`segmented-option ${removeWinner ? "active" : ""}`}
-                  onClick={() => setRemoveWinner(true)}
-                >
-                  Tushgan ism olib tashlansin
-                </button>
-                <button
-                  type="button"
-                  className={`segmented-option ${!removeWinner ? "active" : ""}`}
-                  onClick={() => setRemoveWinner(false)}
-                >
-                  Barabanda qolsin
-                </button>
-              </div>
+              <SegmentedControl
+                block
+                label="Baraban qoidasi"
+                value={removeWinner}
+                onChange={setRemoveWinner}
+                options={RULE_OPTIONS}
+              />
               <p className="section-hint">
                 {removeWinner
                   ? "Har bir qatnashchi faqat bir marta tanlanadi — darsda hamma navbat olishi uchun qulay."
@@ -532,26 +516,12 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 </p>
               </div>
 
-              <div className="baraban-segmented compact" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={nameEntryMode === "single"}
-                  className={`segmented-option ${nameEntryMode === "single" ? "active" : ""}`}
-                  onClick={() => setNameEntryMode("single")}
-                >
-                  Bittadan
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={nameEntryMode === "bulk"}
-                  className={`segmented-option ${nameEntryMode === "bulk" ? "active" : ""}`}
-                  onClick={() => setNameEntryMode("bulk")}
-                >
-                  Ro‘yxatdan
-                </button>
-              </div>
+              <SegmentedControl
+                label="Ism kiritish usuli"
+                value={nameEntryMode}
+                onChange={setNameEntryMode}
+                options={NAME_ENTRY_OPTIONS}
+              />
             </div>
 
             {nameEntryMode === "single" ? (
@@ -566,10 +536,10 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 />
                 <button
                   type="submit"
-                  className="baraban-primary-btn add-btn"
+                  className="ui-btn ui-btn--primary add-btn"
                   disabled={!nameInput.trim()}
                 >
-                  <IoPersonAddOutline /> Qo‘shish
+                  <TbUserPlus /> Qo‘shish
                 </button>
               </form>
             ) : (
@@ -587,11 +557,11 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                   </span>
                   <button
                     type="button"
-                    className="baraban-primary-btn"
+                    className="ui-btn ui-btn--primary"
                     onClick={handleAddBulkNames}
                     disabled={!bulkInput.trim()}
                   >
-                    <IoCheckmark /> Ro‘yxatni qo‘shish
+                    <TbCheck /> Ro‘yxatni qo‘shish
                   </button>
                 </div>
               </div>
@@ -626,7 +596,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                       className="baraban-text-btn"
                       onClick={handleShuffleNames}
                     >
-                      <IoShuffleOutline /> Aralashtirish
+                      <TbArrowsShuffle /> Aralashtirish
                     </button>
                   )}
                   <button
@@ -664,7 +634,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                       aria-label={`${name} ismini o‘chirish`}
                       title="O‘chirish"
                     >
-                      <IoClose />
+                      <TbX />
                     </button>
                   </span>
                 ))
@@ -687,32 +657,29 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
               <div className="question-tools-row">
                 <button
                   type="button"
-                  className="baraban-ai-btn"
+                  className="ui-btn ui-btn--soft"
                   onClick={() => {
                     setAiErrorMsg("");
                     setShowAiModal(true);
                   }}
                 >
-                  <IoSparkles /> AI bilan tuzish
+                  <TbSparkles /> AI bilan tuzish
                 </button>
                 <button
                   type="button"
-                  className="baraban-secondary-btn"
+                  className="ui-btn ui-btn--ghost"
                   onClick={openCreateQuestionModal}
                 >
-                  <IoAdd /> Savol qo‘shish
+                  <TbPlus /> Savol qo‘shish
                 </button>
               </div>
             </div>
 
             {questions.length === 0 ? (
-              <div className="empty-notice questions-empty">
-                <IoHelpCircleOutline className="empty-icon" />
-                <p>
-                  Savol qo‘shish shart emas — bo‘sh qoldirsangiz baraban faqat
-                  ishtirokchi tanlash uchun ishlaydi.
-                </p>
-              </div>
+              <EmptyState
+                icon={<TbHelpCircle />}
+                description="Savol qo‘shish shart emas: bo‘sh qoldirsangiz, baraban faqat ishtirokchi tanlaydi."
+              />
             ) : (
               <div className="questions-items-list">
                 {questions.map((q, idx) => (
@@ -730,7 +697,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                           aria-label="Savolni tahrirlash"
                           title="Tahrirlash"
                         >
-                          <IoCreateOutline />
+                          <TbPencil />
                         </button>
                         <button
                           type="button"
@@ -739,7 +706,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                           aria-label="Savolni o‘chirish"
                           title="O‘chirish"
                         >
-                          <IoTrashOutline />
+                          <TbTrash />
                         </button>
                       </div>
                     </div>
@@ -758,7 +725,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                             <span className="q-option-val">{opt}</span>
                             {isCorrect && (
                               <span className="q-correct-mark">
-                                <IoCheckmark /> To‘g‘ri
+                                <TbCheck /> To‘g‘ri
                               </span>
                             )}
                           </div>
@@ -794,7 +761,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 onClick={() => setShowManualQuestionModal(false)}
                 aria-label="Yopish"
               >
-                <IoClose />
+                <TbX />
               </button>
             </div>
 
@@ -855,17 +822,17 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             <div className="modal-footer">
               <button
                 type="button"
-                className="baraban-secondary-btn"
+                className="ui-btn ui-btn--ghost"
                 onClick={() => setShowManualQuestionModal(false)}
               >
                 Bekor qilish
               </button>
               <button
                 type="button"
-                className="baraban-primary-btn"
+                className="ui-btn ui-btn--primary"
                 onClick={handleSaveManualQuestion}
               >
-                <IoCheckmark />{" "}
+                <TbCheck />{" "}
                 {editingQuestionIndex !== null ? "Saqlash" : "Qo‘shish"}
               </button>
             </div>
@@ -885,7 +852,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             <div className="modal-header">
               <div className="ai-modal-title-box">
                 <span className="ai-icon-bubble">
-                  <IoSparkles />
+                  <TbSparkles />
                 </span>
                 <div>
                   <h3 id="ai-q-modal-title">AI bilan savollar yaratish</h3>
@@ -897,31 +864,18 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                 onClick={() => setShowAiModal(false)}
                 aria-label="Yopish"
               >
-                <IoClose />
+                <TbX />
               </button>
             </div>
 
             <div className="modal-body">
-              <div className="baraban-segmented full-width" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={aiTab === "direct"}
-                  className={`segmented-option ${aiTab === "direct" ? "active" : ""}`}
-                  onClick={() => setAiTab("direct")}
-                >
-                  1 bosishda AI yaratish
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={aiTab === "json"}
-                  className={`segmented-option ${aiTab === "json" ? "active" : ""}`}
-                  onClick={() => setAiTab("json")}
-                >
-                  Prompt / JSON orqali
-                </button>
-              </div>
+              <SegmentedControl
+                block
+                label="Savol yaratish usuli"
+                value={aiTab}
+                onChange={setAiTab}
+                options={AI_TAB_OPTIONS}
+              />
 
               {aiTab === "direct" ? (
                 <div className="ai-step-box">
@@ -1030,10 +984,10 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                       <pre className="prompt-code-block">{getAiPrompt()}</pre>
                       <button
                         type="button"
-                        className="baraban-secondary-btn copy-prompt-btn"
+                        className="ui-btn ui-btn--ghost copy-prompt-btn"
                         onClick={handleCopyAiPrompt}
                       >
-                        <IoCopyOutline /> Promptni nusxalash
+                        <TbCopy /> Promptni nusxalash
                       </button>
                     </div>
                   </div>
@@ -1057,7 +1011,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
             <div className="modal-footer">
               <button
                 type="button"
-                className="baraban-secondary-btn"
+                className="ui-btn ui-btn--ghost"
                 onClick={() => setShowAiModal(false)}
               >
                 Bekor qilish
@@ -1065,20 +1019,20 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
               {aiTab === "direct" ? (
                 <button
                   type="button"
-                  className="baraban-primary-btn"
+                  className="ui-btn ui-btn--primary"
                   onClick={handleDirectAiGenerate}
                   disabled={isGeneratingAi}
                 >
-                  <IoSparkles />{" "}
+                  <TbSparkles />{" "}
                   {isGeneratingAi ? "Yaratilmoqda..." : "Savollar yaratish"}
                 </button>
               ) : (
                 <button
                   type="button"
-                  className="baraban-primary-btn"
+                  className="ui-btn ui-btn--primary"
                   onClick={handleImportJson}
                 >
-                  <IoCheckmark /> JSON’dan yuklash
+                  <TbCheck /> JSON’dan yuklash
                 </button>
               )}
             </div>

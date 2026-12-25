@@ -1,0 +1,82 @@
+.quiz-menu {
+  position: relative;
+  margin-right: -8px;
+}
+
+/* Menyusi ochiq karta qo'shnilarining ustida turadi */
+.quiz-card:has(.quiz-menu__panel) {
+  z-index: 25;
+}
+
+.quiz-menu__trigger {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 19px;
+}
+
+.quiz-menu__trigger:is(:hover, [aria-expanded="true"]) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.quiz-menu__panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 214px;
+  padding: 6px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-lg);
+  animation: ui-fade-up 0.15s var(--ease-out);
+}
+
+.quiz-menu__panel button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.quiz-menu__panel svg {
+  flex-shrink: 0;
+  font-size: 18px;
+}
+
+.quiz-menu__panel button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.quiz-menu__panel button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.quiz-menu__panel .is-danger {
+  color: var(--color-danger-dark);
+}
+
+.quiz-menu__panel .is-danger:hover {
+  background: var(--color-danger-bg);
+}
+
+html[data-theme="dark"] :is(.quiz-menu__trigger, .quiz-menu__panel button) {
+  box-shadow: none;
+}

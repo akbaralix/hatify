@@ -19,8 +19,9 @@ import {
 } from "react-icons/tb";
 import TutorAvatar from "./avatar/TutorAvatar.jsx";
 import CreateLessonForm from "./components/CreateLessonForm.jsx";
-import TutorConfirm from "./components/TutorConfirm.jsx";
+import ConfirmDialog from "../../../components/ConfirmDialog/ConfirmDialog.jsx";
 import EmptyState from "../../../components/EmptyState/EmptyState.jsx";
+import SectionHeader from "../../../components/SectionHeader/SectionHeader.jsx";
 import { toast } from "../../../components/Toast/toast.js";
 import { deleteTutorSession, listTutorSessions } from "../../../api/aiTutorApi.js";
 import { GRADE_LABELS, STATUS_LABELS, formatTutorDate, languageLabel, lessonProgress, levelLabel } from "./tutorUtils.js";
@@ -136,7 +137,7 @@ function ResumeCard({ s, onOpen }) {
   const progress = sessionProgress(s);
   return (
     <section className="tutor-resume" aria-label="Tugallanmagan dars">
-      <span className="tutor-resume__icon" aria-hidden="true">
+      <span className="ui-tile" aria-hidden="true">
         {started ? <TbMicrophone2 /> : <TbPlayerPlay />}
       </span>
       <div className="tutor-resume__info">
@@ -151,7 +152,7 @@ function ResumeCard({ s, onOpen }) {
           </span>
         )}
       </div>
-      <button type="button" className="ui-btn ui-btn--primary tutor-resume__btn" onClick={() => onOpen(s)}>
+      <button type="button" className="ui-btn ui-btn--primary" onClick={() => onOpen(s)}>
         <TbPlayerPlay aria-hidden="true" />
         {started ? "Davom ettirish" : "Darsni boshlash"}
       </button>
@@ -199,7 +200,7 @@ export default function AiTutorHub() {
   };
 
   return (
-    <div className="tutor-hub">
+    <div className="ui-page tutor-hub">
       <button type="button" className="tutor-back tutor-hub__back" onClick={() => navigate("/oyinlar")}>
         <TbArrowLeft aria-hidden="true" /> O‘yinlar
       </button>
@@ -243,10 +244,7 @@ export default function AiTutorHub() {
       </section>
 
       <section className="tutor-history" aria-labelledby="tutor-history-title">
-        <div className="tutor-history__head">
-          <h2 id="tutor-history-title">Darslarim</h2>
-          {sessions.length > 0 && <span className="tutor-history__count">{sessions.length}</span>}
-        </div>
+        <SectionHeader id="tutor-history-title" title="Darslarim" count={sessions.length || null} />
 
         {sessionsQuery.isLoading ? (
           <div className="tutor-history__skeleton" aria-hidden="true">
@@ -257,7 +255,7 @@ export default function AiTutorHub() {
         ) : sessionsQuery.isError ? (
           <EmptyState
             tone="danger"
-            icon={<TbAlertTriangle />}
+            sticker="thinking"
             title="Darslarni yuklab bo‘lmadi"
             description={sessionsQuery.error?.message}
             action={
@@ -268,7 +266,7 @@ export default function AiTutorHub() {
           />
         ) : sessions.length === 0 ? (
           <EmptyState
-            icon={<TbSchool />}
+            sticker="classroom"
             title="Hali darslar yo‘q"
             description="Birinchi materialingizni yuklang — AI ustoz uni o‘rganib, sinfingizga ovozli dars o‘tadi va talabalarni baholaydi."
           />
@@ -281,7 +279,7 @@ export default function AiTutorHub() {
         )}
       </section>
 
-      <TutorConfirm
+      <ConfirmDialog
         open={Boolean(toDelete)}
         title="Darsni o‘chirasizmi?"
         tone="danger"
@@ -292,7 +290,7 @@ export default function AiTutorHub() {
       >
         <strong>“{toDelete?.title}”</strong> darsi, uning materiallari, suhbat tarixi va natijalari butunlay o‘chiriladi. Bu amalni ortga
         qaytarib bo‘lmaydi.
-      </TutorConfirm>
+      </ConfirmDialog>
     </div>
   );
 }

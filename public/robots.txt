@@ -6,6 +6,5 @@ Disallow: /oyinlar
 Disallow: /slayd
 Disallow: /reytinglar
 Disallow: /live/
-Disallow: /bomba/
 
 Sitemap: https://hatify-uz.web.app/sitemap.xml

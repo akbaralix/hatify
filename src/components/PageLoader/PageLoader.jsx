@@ -9,7 +9,7 @@ import "./PageLoader.css";
 /** Manzil bo'yicha skelet turini aniqlaydi (router va boshqa joylar uchun umumiy). */
 export function getLoaderVariant(pathname = "", token = null) {
   if (pathname.startsWith("/login")) return "login";
-  if (pathname.startsWith("/live") || pathname.startsWith("/quiz/host") || pathname.startsWith("/bomba/")) return "live";
+  if (pathname.startsWith("/live") || pathname.startsWith("/quiz/host")) return "live";
   if (pathname.startsWith("/quiz/builder")) return "builder";
   if (pathname.startsWith("/oyinlar/baraban/create")) return "wheelCreate";
   if (pathname.startsWith("/oyinlar/baraban/play")) return "wheel";
@@ -69,7 +69,7 @@ function WheelHeader() {
 
 const VARIANTS = {
   home: () => (
-    <div className="pl-page pl-page--wide">
+    <div className="pl-page">
       <div className="pl-topbar">
         <S className="pl-logo" />
         <div className="pl-row">
@@ -77,28 +77,16 @@ const VARIANTS = {
           <S className="pl-pill" />
         </div>
       </div>
-      <div className="pl-panel">
-        <S className="skeleton--line pl-w-30" />
-        <div className="pl-grid pl-grid--3">
-          {repeat(3, (i) => (
-            <div key={i} className="pl-card">
-              <S className="pl-card__media" style={{ height: 130 }} />
-              <S className="skeleton--line pl-w-70" />
-              <S className="skeleton--line skeleton--short" />
-            </div>
-          ))}
-        </div>
+      <S className="skeleton--title pl-w-30" />
+      <div className="pl-grid pl-grid--3">
+        {repeat(3, (i) => (
+          <S key={i} className="pl-homecard" />
+        ))}
       </div>
       <S className="pl-banner" />
       <div className="pl-grid pl-grid--2">
         {repeat(2, (i) => (
-          <div key={i} className="pl-navcard">
-            <S className="pl-icon pl-icon--lg" />
-            <div className="pl-stack">
-              <S className="skeleton--line pl-w-50" />
-              <S className="skeleton--line pl-w-80" />
-            </div>
-          </div>
+          <S key={i} className="pl-banner" />
         ))}
       </div>
     </div>
@@ -107,15 +95,9 @@ const VARIANTS = {
   games: () => (
     <div className="pl-page">
       <PageHead />
-      <div className="pl-grid pl-grid--3">
+      <div className="pl-grid pl-grid--games">
         {repeat(4, (i) => (
-          <div key={i} className="pl-card pl-card--game">
-            <S className="pl-card__media pl-ratio-16x10" />
-            <S className="skeleton--line pl-w-60" />
-            <S className="skeleton--line" />
-            <S className="skeleton--line skeleton--short" />
-            <S className="pl-btn" />
-          </div>
+          <S key={i} className="pl-gamecard" />
         ))}
       </div>
     </div>
@@ -167,23 +149,10 @@ const VARIANTS = {
 
   catalog: () => (
     <div className="pl-page">
-      <div className="pl-panel">
-        <div className="pl-row">
-          <S className="pl-icon pl-icon--lg" />
-          <div className="pl-stack pl-grow">
-            <S className="skeleton--line pl-w-40" />
-            <S className="skeleton--line pl-w-60" />
-          </div>
-          <S className="pl-btn pl-hide-sm" />
-        </div>
-        <div className="pl-row pl-wrap">
-          <S className="pl-input pl-grow" />
-          <S className="pl-segment" />
-        </div>
-      </div>
-      <div className="pl-row">
-        <S className="pl-icon" />
-        <S className="skeleton--line pl-w-25" />
+      <PageHead />
+      <div className="pl-row pl-wrap">
+        <S className="pl-input pl-grow" />
+        <S className="pl-segment" />
       </div>
       <div className="pl-grid">
         {repeat(6, (i) => (
@@ -194,7 +163,7 @@ const VARIANTS = {
   ),
 
   profile: () => (
-    <div className="pl-page pl-page--narrow">
+    <div className="pl-page">
       <div className="pl-profile">
         <S className="skeleton--circle pl-avatar pl-avatar--xl" />
         <div className="pl-stack pl-grow">
@@ -227,7 +196,6 @@ const VARIANTS = {
   slides: () => (
     <div className="pl-page pl-page--slides">
       <div className="pl-stack pl-centered">
-        <S className="skeleton--line pl-kicker" />
         <S className="skeleton--title" />
         <S className="skeleton--line pl-w-50" />
       </div>

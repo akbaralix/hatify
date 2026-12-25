@@ -32,13 +32,7 @@ import LiveLeaderboard from "./LiveLeaderboard.jsx";
 import TutorLessonMock from "./TutorLessonMock.jsx";
 import "./landing.css";
 import "./home.css";
-import artOylayotgan from "../../assets/images/illustrations/stickers/oylayotgan.webp";
-import artKubok from "../../assets/images/illustrations/stickers/kubok.webp";
-import artFaolSinf from "../../assets/images/illustrations/outcomes/faol-sinf.webp";
-import artAiVaqt from "../../assets/images/illustrations/outcomes/ai-vaqt.webp";
-import artNatijalar from "../../assets/images/illustrations/outcomes/natijalar.webp";
-import artXpReyting from "../../assets/images/illustrations/outcomes/xp-reyting.webp";
-import artHammasiBirda from "../../assets/images/illustrations/outcomes/hammasi-birda.webp";
+import { STICKERS } from "../../components/Sticker/stickers.js";
 
 /* ==========================================================================
    Ma'lumotlar
@@ -53,27 +47,27 @@ const FACTS = [
 
 const OUTCOMES = [
   {
-    art: artFaolSinf,
+    art: STICKERS.activeClass,
     title: "Har bir o'quvchi darsda faol qatnashadi",
     text: "Savol ekranda, javob telefonda. Jim o'tirganlar ham bellashuvga qo'shiladi.",
   },
   {
-    art: artAiVaqt,
+    art: STICKERS.robot,
     title: "Dars tayyorlashga ketadigan vaqt qisqaradi",
     text: "Mavzuni yozing, AI savollar va javob variantlarini o'zi tayyorlaydi.",
   },
   {
-    art: artNatijalar,
+    art: STICKERS.results,
     title: "Kim nimani tushunmaganini darhol ko'rasiz",
     text: "Har bir savol bo'yicha natijalar real vaqtda chiqadi.",
   },
   {
-    art: artXpReyting,
+    art: STICKERS.champion,
     title: "O'quvchilar yana o'ynashni xohlaydi",
     text: "XP, darajalar va peshqadamlar jadvali qiziqishni saqlaydi.",
   },
   {
-    art: artHammasiBirda,
+    art: STICKERS.toolkit,
     title: "Hammasi bitta joyda",
     text: "Viktorina, baraban, slaydlar, AI ustoz va kutubxona: boshqa ilova kerak emas.",
   },
@@ -796,7 +790,7 @@ function Faq() {
         <div className="lh-faq-side">
           <img
             className="lh-faq-art"
-            src={artOylayotgan}
+            src={STICKERS.thinking}
             alt=""
             aria-hidden="true"
             loading="lazy"
@@ -836,7 +830,7 @@ function FinalCta() {
           <div className="lh-final-glow" aria-hidden="true" />
           <img
             className="lh-final-art"
-            src={artKubok}
+            src={STICKERS.trophy}
             alt=""
             aria-hidden="true"
             loading="lazy"

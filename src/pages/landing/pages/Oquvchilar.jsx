@@ -15,24 +15,21 @@ import LiveLeaderboard from "../LiveLeaderboard.jsx";
 import { CardGrid, Faq, Steps } from "./blocks.jsx";
 import { LeaderboardMock } from "./mocks.jsx";
 import "./landingPages.css";
-import artPin from "../../../assets/images/illustrations/stickers/qadam-pin.webp";
-import artIsm from "../../../assets/images/illustrations/stickers/qadam-ism.webp";
-import artJavob from "../../../assets/images/illustrations/stickers/qadam-javob.webp";
-import artOylayotgan from "../../../assets/images/illustrations/stickers/oylayotgan.webp";
+import { STICKERS } from "../../../components/Sticker/stickers.js";
 
 const STEPS = [
   {
-    art: artPin,
+    art: STICKERS.enterPin,
     title: "Kodni kiriting",
     text: "O'qituvchingiz ekranda ko'rsatgan PIN-kodni shu sahifada yoki hatify-uz.web.app/live da kiriting.",
   },
   {
-    art: artIsm,
+    art: STICKERS.enterName,
     title: "Avatar tanlang",
     text: "Ismingizni yozing va o'zingizga yoqqan avatarni yarating — u reytingda ko'rinadi.",
   },
   {
-    art: artJavob,
+    art: STICKERS.correctAnswer,
     title: "Javob bering",
     text: "Savol chiqishi bilan to'g'ri variantni bosing. Qanchalik tez bo'lsangiz, shuncha ko'p ball!",
   },
@@ -169,7 +166,7 @@ export default function Oquvchilar() {
           <div className="lp-faq-side">
             <img
               className="lp-faq-art"
-              src={artOylayotgan}
+              src={STICKERS.thinking}
               alt=""
               aria-hidden="true"
               loading="lazy"

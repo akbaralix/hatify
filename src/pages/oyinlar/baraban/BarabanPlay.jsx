@@ -2,19 +2,18 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import confetti from "canvas-confetti";
 import {
-  IoArrowBack,
-  IoPlay,
-  IoRefreshOutline,
-  IoSettingsOutline,
-  IoTrophyOutline,
-  IoCheckmarkCircle,
-  IoCloseCircle,
-  IoHelpCircleOutline,
-  IoClose,
-  IoVolumeHighOutline,
-  IoVolumeMuteOutline,
-  IoPersonAddOutline,
-} from "react-icons/io5";
+  TbCircleCheck,
+  TbCircleX,
+  TbHelpCircle,
+  TbPencil,
+  TbPlayerPlay,
+  TbRefresh,
+  TbTrophy,
+  TbUserPlus,
+  TbVolume,
+  TbVolumeOff,
+  TbX,
+} from "react-icons/tb";
 import { toast } from "../../../components/Toast/toast.js";
 import SpinWheel from "./SpinWheel.jsx";
 import {
@@ -29,6 +28,7 @@ import { prefersReducedMotion } from "../../../utils/motion.js";
 import { sfx } from "../../../utils/soundEffects.js";
 import { parseStoredJson } from "../../../utils/storageMigration.js";
 import "./BarabanPlay.css";
+import PageHeader from "../../../components/PageHeader/PageHeader.jsx";
 
 const DEMO_GAME_ID = "demo";
 
@@ -261,70 +261,48 @@ export default function BarabanPlay() {
   const editPath = `/oyinlar/baraban/create${game?.id && game.id !== DEMO_GAME_ID ? `?id=${game.id}` : ""}`;
 
   return (
-    <div className="baraban-play-page">
-      {/* Play Header */}
-      <header className="baraban-play-header">
-        <div className="play-header-left">
+    <div className="ui-page baraban-play-page">
+      <PageHeader
+        title={game?.title || DEFAULT_BARABAN_TITLE}
+        subtitle={[
+          `${activeNames.length} ta faol`,
+          game?.removeWinner ? "Tushgan ism chiqariladi" : "Ism barabanda qoladi",
+          game?.questions?.length > 0 && `${game.questions.length} ta savol`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        onBack={() => navigate("/oyinlar")}
+        actions={
+          <>
           <button
             type="button"
-            className="baraban-circle-btn"
-            onClick={() => navigate("/oyinlar")}
-            aria-label="O‘yinlarga qaytish"
-            title="O‘yinlarga qaytish"
-          >
-            <IoArrowBack />
-          </button>
-          <div>
-            <h1 className="play-title">
-              {game?.title || DEFAULT_BARABAN_TITLE}
-            </h1>
-            <p className="play-meta-line tabular-nums">
-              <span>{activeNames.length} ta faol</span>
-              <span aria-hidden="true">·</span>
-              <span>
-                {game?.removeWinner
-                  ? "Tushgan ism chiqariladi"
-                  : "Ism barabanda qoladi"}
-              </span>
-              {game?.questions?.length > 0 && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{game.questions.length} ta savol</span>
-                </>
-              )}
-            </p>
-          </div>
-        </div>
-
-        <div className="play-header-actions">
-          <button
-            type="button"
-            className="baraban-circle-btn"
+            className="ui-icon-btn"
             onClick={handleToggleSound}
             aria-label={isMuted ? "Ovozni yoqish" : "Ovozni o‘chirish"}
             title={isMuted ? "Ovozni yoqish" : "Ovozni o‘chirish"}
           >
-            {isMuted ? <IoVolumeMuteOutline /> : <IoVolumeHighOutline />}
+            {isMuted ? <TbVolumeOff /> : <TbVolume />}
           </button>
 
           <button
             type="button"
-            className="baraban-secondary-btn"
+            className="ui-btn ui-btn--ghost"
             onClick={handleResetAllNames}
             title="Ismlarni qayta tiklash"
           >
-            <IoRefreshOutline /> Qayta boshlash
+            <TbRefresh /> Qayta boshlash
           </button>
 
           <button
             type="button"
-            className="baraban-secondary-btn"
+            className="ui-btn ui-btn--ghost"
             onClick={() => navigate(editPath)}
           >
-            <IoSettingsOutline /> Tahrirlash
+            <TbPencil /> Tahrirlash
           </button>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       {/* Main Play Arena */}
       <div className="baraban-play-arena">
@@ -354,18 +332,18 @@ export default function BarabanPlay() {
                 {game?.names?.length > 0 ? (
                   <button
                     type="button"
-                    className="baraban-primary-btn"
+                    className="ui-btn ui-btn--primary"
                     onClick={handleResetAllNames}
                   >
-                    <IoRefreshOutline /> Ro‘yxatni yangidan boshlash
+                    <TbRefresh /> Ro‘yxatni yangidan boshlash
                   </button>
                 ) : (
                   <button
                     type="button"
-                    className="baraban-primary-btn"
+                    className="ui-btn ui-btn--primary"
                     onClick={() => navigate(editPath)}
                   >
-                    <IoSettingsOutline /> Qatnashchi qo‘shish
+                    <TbPencil /> Qatnashchi qo‘shish
                   </button>
                 )}
               </div>
@@ -373,11 +351,11 @@ export default function BarabanPlay() {
               <div className="spin-action-stack">
                 <button
                   type="button"
-                  className="baraban-primary-btn big-spin-btn"
+                  className="ui-btn ui-btn--primary big-spin-btn"
                   disabled={isSpinning || activeNames.length < 2}
                   onClick={triggerSpin}
                 >
-                  <IoPlay />{" "}
+                  <TbPlayerPlay />{" "}
                   {isSpinning ? "Aylanmoqda..." : "Barabanni aylantirish"}
                 </button>
                 <span className="spin-shortcut-hint">
@@ -435,7 +413,7 @@ export default function BarabanPlay() {
                 aria-label="Ism qo‘shish"
                 title="Qo‘shish"
               >
-                <IoPersonAddOutline />
+                <TbUserPlus />
               </button>
             </form>
           </div>
@@ -456,12 +434,12 @@ export default function BarabanPlay() {
                     <span className="history-name">{entry.name}</span>
                     {entry.answerStatus === "correct" && (
                       <span className="history-status success">
-                        <IoCheckmarkCircle /> To‘g‘ri
+                        <TbCircleCheck /> To‘g‘ri
                       </span>
                     )}
                     {entry.answerStatus === "wrong" && (
                       <span className="history-status wrong">
-                        <IoCloseCircle /> Noto‘g‘ri
+                        <TbCircleX /> Noto‘g‘ri
                       </span>
                     )}
                   </div>
@@ -498,14 +476,14 @@ export default function BarabanPlay() {
                 onClick={handleCloseWinnerModal}
                 aria-label="Yopish"
               >
-                <IoClose />
+                <TbX />
               </button>
             </div>
 
             <div className="winner-content">
               <div className="winner-trophy-row">
                 <span className="winner-trophy-icon">
-                  <IoTrophyOutline />
+                  <TbTrophy />
                 </span>
               </div>
               <h2 id="winner-modal-name" className="winner-name-highlight">
@@ -515,7 +493,7 @@ export default function BarabanPlay() {
               {currentQuestion && (
                 <div className="winner-question-card">
                   <div className="question-header-tag">
-                    <IoHelpCircleOutline /> {winner} uchun savol
+                    <TbHelpCircle /> {winner} uchun savol
                   </div>
                   <h3 className="question-main-text">
                     {currentQuestion.question}
@@ -545,12 +523,12 @@ export default function BarabanPlay() {
                           <span className="opt-text">{opt}</span>
                           {answeredQuestion && isCorrect && (
                             <span className="opt-feedback success">
-                              <IoCheckmarkCircle /> To‘g‘ri
+                              <TbCircleCheck /> To‘g‘ri
                             </span>
                           )}
                           {answeredQuestion && isSelected && !isCorrect && (
                             <span className="opt-feedback error">
-                              <IoCloseCircle /> Noto‘g‘ri
+                              <TbCircleX /> Noto‘g‘ri
                             </span>
                           )}
                         </button>
@@ -564,7 +542,7 @@ export default function BarabanPlay() {
             <div className="modal-footer winner-footer">
               <button
                 type="button"
-                className="baraban-primary-btn winner-next-btn"
+                className="ui-btn ui-btn--primary winner-next-btn"
                 onClick={handleCloseWinnerModal}
               >
                 {game?.removeWinner

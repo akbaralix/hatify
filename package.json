@@ -9,7 +9,7 @@
     "start": "node server/server.js",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node --test server/config/env.test.js server/utils/telegramInitData.test.js server/utils/resilience.test.js src/pages/oyinlar/baraban/barabanUtils.test.js server/utils/slideDeck.test.js server/bot/support.test.js server/utils/playerAvatar.test.js src/pages/quiz/quizDraft.test.js server/services/aiTutor/aiTutor.test.js server/services/bomb/bombGame.test.js src/pages/oyinlar/bomba/scene/layout.test.js src/pages/oyinlar/aiTutor/tutorUtils.test.js"
+    "test": "node --test server/config/env.test.js server/utils/telegramInitData.test.js server/utils/resilience.test.js src/pages/oyinlar/baraban/barabanUtils.test.js server/utils/slideDeck.test.js server/bot/support.test.js server/utils/playerAvatar.test.js src/pages/quiz/quizDraft.test.js server/services/aiTutor/aiTutor.test.js src/pages/oyinlar/aiTutor/tutorUtils.test.js"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
@@ -32,8 +32,7 @@
     "react-router-dom": "^7.18.4",
     "socket.io": "^4.8.4",
     "socket.io-client": "^4.8.4",
-    "telegraf": "^4.16.3",
-    "three": "^0.188.0"
+    "telegraf": "^4.16.3"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",

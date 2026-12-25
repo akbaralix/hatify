@@ -1,0 +1,30 @@
+.resume-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--pastel-lavender);
+  border-radius: var(--radius-xl);
+  background: var(--pastel-mist);
+}
+
+.resume-banner__text {
+  flex: 1 1 160px;
+  min-width: 0;
+  font-size: var(--font-base);
+  line-height: 1.45;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.resume-banner__text strong {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+@media (max-width: 480px) {
+  .resume-banner > .ui-btn {
+    width: 100%;
+  }
+}

@@ -50,11 +50,6 @@ const PAGES = {
     description:
       "PDF yoki PowerPoint dars materialini yuklang va darsda yoqing: AI ustoz mavzuni sinfga ovozda tushuntiradi, savol-javob o‘tkazib, talabalarni baholaydi.",
   },
-  "/oyinlar/bomba": {
-    title: "Bomba – jonli 3D savol-javob o‘yini | Hatify",
-    description:
-      "Bombani do‘stingizga oting! Kimda portlasa, savol o‘shanga: topsa qoladi, topolmasa chiqadi. Sinf uchun jonli 3D o‘yin.",
-  },
   "/live": {
     title: "O‘yinga qo‘shilish – PIN kodni kiriting | Hatify",
     description:

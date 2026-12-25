@@ -1,3 +1,4 @@
+import SegmentedControl from "../../../../components/SegmentedControl/SegmentedControl.jsx";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -343,21 +344,13 @@ export default function CreateLessonForm({ session = null, materials = [], onSta
 
             <fieldset className="tutor-field">
               <legend className="tutor-field__label">Daraja</legend>
-              <div className="tutor-segment" role="radiogroup" aria-label="Daraja">
-                {LEVEL_OPTIONS.map((o) => (
-                  <button
-                    key={o.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={level === o.value}
-                    className={`tutor-segment__item ${level === o.value ? "is-active" : ""}`}
-                    onClick={() => setLevel(o.value)}
-                    title={o.hint}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                block
+                label="Daraja"
+                value={level}
+                onChange={setLevel}
+                options={LEVEL_OPTIONS}
+              />
             </fieldset>
 
             <label className="tutor-field">
@@ -383,7 +376,7 @@ export default function CreateLessonForm({ session = null, materials = [], onSta
               Materiallar faqat sizga ko‘rinadi. AI ularni o‘qib, dars rejasi, misollar va savol-javob uchun savollarni tayyorlaydi — odatda 1–2 daqiqa.
             </p>
             <button type="submit" className="ui-btn ui-btn--primary tutor-create__submit" disabled={submitting || busy}>
-              {submitting ? <span className="tutor-spinner" aria-hidden="true" /> : <TbSparkles aria-hidden="true" />}
+              {submitting ? <span className="ui-spinner" aria-hidden="true" /> : <TbSparkles aria-hidden="true" />}
               {retrying ? "Qayta tahlil qilish" : "Darsni tayyorlash"}
             </button>
           </div>

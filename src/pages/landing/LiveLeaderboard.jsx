@@ -4,7 +4,7 @@ import { TbArrowRight, TbTrophy } from "react-icons/tb";
 import { DEFAULT_USER_AVATAR as userPic } from "../../utils/defaultAvatars.js";
 import { getRatings } from "../../api/ratingApi.js";
 import { SectionHead } from "./LandingShell.jsx";
-import artReyting from "../../assets/images/illustrations/stickers/reyting-quvonch.webp";
+import { STICKERS } from "../../components/Sticker/stickers.js";
 
 const TOP_COUNT = 5;
 
@@ -59,7 +59,7 @@ export default function LiveLeaderboard({
           </div>
           <img
             className="lb-art"
-            src={artReyting}
+            src={STICKERS.rankingJoy}
             alt=""
             aria-hidden="true"
             loading="lazy"

@@ -1,0 +1,69 @@
+.segmented {
+  display: inline-flex;
+  max-width: 100%;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--bg-muted);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.segmented--block {
+  display: flex;
+  width: 100%;
+}
+
+.segmented__item {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.segmented--block .segmented__item {
+  flex-shrink: 1;
+  white-space: normal;
+}
+
+.segmented__item svg {
+  font-size: 17px;
+}
+
+.segmented__item:hover:not(.is-active) {
+  color: var(--text-primary);
+}
+
+.segmented__item.is-active {
+  background: var(--bg-card);
+  color: var(--primary-text);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Umumiy "glass" soyasi tanlanmagan bandda ortiqcha chiziq bo'lib ko'rinadi */
+html[data-theme="dark"] .segmented__item:not(.is-active) {
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .segmented__item.is-active {
+  background: var(--bg-active);
+  color: #ffffff;
+}
+
+@media (max-width: 480px) {
+  .segmented__item {
+    padding-inline: 10px;
+  }
+}

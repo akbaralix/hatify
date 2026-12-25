@@ -1,25 +1,21 @@
 import { useState, useMemo, useDeferredValue } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { GoTrophy, GoSearch, GoFlame } from "react-icons/go";
-import {
-  IoMedalOutline,
-  IoGameControllerOutline,
-  IoRibbonOutline,
-  IoCloudOfflineOutline,
-} from "react-icons/io5";
-import { FaCrown } from "react-icons/fa";
+import { TbAward, TbDeviceGamepad2, TbFlame, TbMedal, TbTrophy } from "react-icons/tb";
 import { DEFAULT_USER_AVATAR as userPic } from "../../utils/defaultAvatars.js";
 import { getRatings } from "../../api/ratingApi.js";
 import { useAuthToken, useAuthUser } from "../../hooks/useAuth.js";
 import EmptyState from "../../components/EmptyState/EmptyState.jsx";
+import { Sticker } from "../../components/Sticker/Sticker.jsx";
+import PageHeader from "../../components/PageHeader/PageHeader.jsx";
+import SearchField from "../../components/SearchField/SearchField.jsx";
 import "./reytinglar.css";
 import ProBadge from "../../components/ProBadge/ProBadge.jsx";
 
 const PODIUM_META = {
-  1: { tone: "gold", label: "G'olib", Icon: GoTrophy },
-  2: { tone: "silver", label: "Kumush", Icon: GoFlame },
-  3: { tone: "bronze", label: "Bronza", Icon: IoMedalOutline },
+  1: { tone: "gold", label: "G'olib", Icon: TbTrophy },
+  2: { tone: "silver", label: "Kumush", Icon: TbMedal },
+  3: { tone: "bronze", label: "Bronza", Icon: TbAward },
 };
 // Vizual tartib: 2-o'rin chapda, 1-o'rin markazda, 3-o'rin o'ngda
 const PODIUM_ORDER = [2, 1, 3];
@@ -64,11 +60,6 @@ function PodiumItem({ user, rank, clickableProps }) {
 
   return (
     <div className={`podium-item podium-${placeClass}`} {...clickableProps(user)}>
-      {rank === 1 && (
-        <div className="crown-icon" aria-hidden="true">
-          <FaCrown />
-        </div>
-      )}
       <div className={`podium-user-card ${rank === 1 ? "first-card" : ""}`}>
         <div className={`podium-avatar-wrapper rank-${rank}`}>
           <img
@@ -78,7 +69,6 @@ function PodiumItem({ user, rank, clickableProps }) {
             referrerPolicy="no-referrer"
             onError={handleAvatarError}
           />
-          <div className={`podium-rank-badge ${tone}`}>{rank}</div>
         </div>
         <h3 className="podium-user-name">
           {user.isPro ? (
@@ -144,14 +134,14 @@ function LeaderboardRow({ user, isMe, clickableProps, className = "" }) {
 
       <div className="col-stats hide-mobile">
         <span className="act-pill" title="Yechilgan viktorinalar">
-          <IoGameControllerOutline aria-hidden="true" />
+          <TbDeviceGamepad2 aria-hidden="true" />
           {user.solvedQuizzes || 0} ta viktorina
         </span>
       </div>
 
       <div className="col-xp">
         <div className="xp-display-chip">
-          <GoFlame className="xp-flame" aria-hidden="true" />
+          <TbFlame className="xp-flame" aria-hidden="true" />
           <span className="xp-bold">{formatXp(user.xp)}</span>
           <span className="xp-unit">XP</span>
         </div>
@@ -232,7 +222,7 @@ function Reytinglar() {
       return (
         <EmptyState
           tone="danger"
-          icon={<IoCloudOfflineOutline />}
+          sticker="thinking"
           title="Reytingni yuklab bo'lmadi"
           description="Server bilan aloqa uzildi. Internet aloqasini tekshirib, qayta urinib ko'ring."
           action={
@@ -251,7 +241,7 @@ function Reytinglar() {
     if (filteredUsers.length === 0) {
       return (
         <EmptyState
-          icon={<IoRibbonOutline />}
+          sticker={query ? "thinking" : "trophy"}
           title={query ? "Hech kim topilmadi" : "Reyting hali bo'sh"}
           description={
             query
@@ -274,36 +264,26 @@ function Reytinglar() {
   const showTable = isLoading || loadFailed || query || tableRows.length > 0 || filteredUsers.length === 0;
 
   return (
-    <div className="reyting-page">
-      <div className="reyting-controls">
-        <div className="reyting-header-row">
-          <div className="reyting-title-group">
-            <h1 className="reyting-title">Reytinglar</h1>
-            {data?.totalUsers > 0 && (
-              <p className="reyting-subtitle">
-                Jami {data.totalUsers.toLocaleString("uz-UZ")} ta ishtirokchi
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="reyting-search" role="search">
-          <GoSearch className="search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            placeholder="Ism yoki username bo'yicha qidirish..."
-            aria-label="Foydalanuvchini qidirish"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
-      </div>
+    <div className="ui-page reyting-page">
+      <PageHeader
+        title="Reytinglar"
+        subtitle={
+          data?.totalUsers > 0
+            ? `Jami ${data.totalUsers.toLocaleString("uz-UZ")} ta ishtirokchi`
+            : "XP to'plang va peshqadamlar safiga qo'shiling"
+        }
+      />
+      <SearchField
+        className="reyting-search"
+        value={searchQuery}
+        onChange={setSearchQuery}
+        placeholder="Ism yoki username bo'yicha qidiring..."
+        label="Foydalanuvchini qidirish"
+      />
 
       {isGuest && (
         <aside className="reyting-guest-cta">
-          <span className="reyting-guest-icon" aria-hidden="true">
-            <GoTrophy />
-          </span>
+          <Sticker name="champion" className="reyting-guest-sticker" />
           <div className="reyting-guest-text">
             <strong>Siz ham shu ro'yxatda bo'lishingiz mumkin!</strong>
             <span>
@@ -311,7 +291,7 @@ function Reytinglar() {
               reytingda ko'tariling.
             </span>
           </div>
-          <Link to="/login" className="reyting-guest-btn">
+          <Link to="/login" className="ui-btn ui-btn--primary">
             Bepul qo'shilish
           </Link>
         </aside>

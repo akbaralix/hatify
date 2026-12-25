@@ -1,15 +1,4 @@
 /* /oyinlar/ai-tutor — AI Tutor bosh sahifasi */
-.tutor-hub {
-  width: 100%;
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-5) var(--space-12);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
-  color: var(--text-primary);
-}
-
 .tutor-hub__back {
   margin: 0 0 calc(-1 * var(--space-3)) -8px;
 }
@@ -121,19 +110,6 @@
   animation: ui-fade-up 0.45s var(--ease-out) 0.05s both;
 }
 
-.tutor-resume__icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: var(--primary);
-  color: #ffffff;
-  font-size: 1.4rem;
-  box-shadow: 0 8px 20px -8px rgba(var(--primary-rgb), 0.7);
-}
-
 .tutor-resume__info {
   flex: 1;
   min-width: 0;
@@ -156,39 +132,12 @@
   font-weight: 500;
 }
 
-.tutor-resume__btn {
-  flex: none;
-  gap: 6px;
-}
-
 /* --- tarix --- */
 .tutor-history {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   animation: ui-fade-up 0.45s var(--ease-out) 0.14s both;
-}
-
-.tutor-history__head h2 {
-  margin: 0;
-  font-size: var(--font-xl);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-}
-
-.tutor-history__head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.tutor-history__count {
-  padding: 2px 9px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-muted);
-  color: var(--text-secondary);
-  font-size: var(--font-xs);
-  font-weight: 500;
 }
 
 .tutor-history__skeleton {
@@ -348,27 +297,6 @@
   flex: none;
 }
 
-.tutor-session__score {
-  font-size: var(--font-xl);
-  font-weight: 600;
-  line-height: 1;
-  color: var(--primary);
-}
-
-.tutor-session__score small {
-  color: var(--text-muted);
-  font-size: var(--font-xs);
-  font-weight: 500;
-}
-
-.tutor-session__score--great {
-  color: var(--color-success);
-}
-
-.tutor-session__score--weak {
-  color: var(--color-warning);
-}
-
 .tutor-session__grade {
   display: inline-flex;
   align-items: baseline;
@@ -510,6 +438,14 @@
 }
 
 @media (max-width: 760px) {
+  .tutor-resume {
+    flex-wrap: wrap;
+  }
+
+  .tutor-resume > .ui-btn {
+    width: 100%;
+  }
+
   .tutor-hub {
     padding: var(--space-4) var(--space-3) var(--space-10);
     gap: var(--space-5);
@@ -574,10 +510,6 @@
     padding-left: calc(40px + var(--space-3));
   }
 
-  .tutor-session__score {
-    font-size: var(--font-lg, 1.1rem);
-  }
-
   .tutor-session__action {
     min-width: 0;
     white-space: nowrap;
@@ -598,18 +530,7 @@
     padding: var(--space-4);
     gap: var(--space-3);
   }
-
-  .tutor-resume__icon {
-    width: 42px;
-    height: 42px;
-    font-size: 1.25rem;
-  }
-
-  .tutor-resume__btn {
-    width: 100%;
-  }
 }
-
 
 :root[data-theme="dark"] .tutor-hero {
   background:

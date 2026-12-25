@@ -13,11 +13,7 @@ import LandingShell, { SectionHead } from "../LandingShell.jsx";
 import { CardGrid, CheckList, Faq, Steps } from "./blocks.jsx";
 import { LiveQuizMock } from "./mocks.jsx";
 import "./landingPages.css";
-import artOylayotgan from "../../../assets/images/illustrations/stickers/oylayotgan.webp";
-import artKiring from "../../../assets/images/illustrations/steps/kiring.webp";
-import artYarating from "../../../assets/images/illustrations/steps/yarating.webp";
-import artBoshlang from "../../../assets/images/illustrations/steps/boshlang.webp";
-import artNatija from "../../../assets/images/illustrations/steps/natija.webp";
+import { STICKERS } from "../../../components/Sticker/stickers.js";
 
 const BENEFITS = [
   {
@@ -93,22 +89,22 @@ const LESSON_FLOW = [
 
 const STEPS = [
   {
-    art: artKiring,
+    art: STICKERS.stepSignIn,
     title: "Kiring",
     text: "Google yoki Telegram orqali bir daqiqada ro'yxatdan o'ting.",
   },
   {
-    art: artYarating,
+    art: STICKERS.stepCreate,
     title: "Viktorina yarating",
     text: "Savollarni o'zingiz yozing, AI'dan so'rang yoki slayd/PDF yuklang.",
   },
   {
-    art: artBoshlang,
+    art: STICKERS.stepStart,
     title: "O'yinni boshlang",
     text: "Ekranni proyektorga chiqaring — o'quvchilar PIN-kodni kiritadi.",
   },
   {
-    art: artNatija,
+    art: STICKERS.stepResult,
     title: "Natijani ko'ring",
     text: "G'oliblar e'lon qilinadi, siz esa sinf bilimining manzarasini olasiz.",
   },
@@ -243,7 +239,7 @@ export default function Oqituvchilar() {
           <div className="lp-faq-side">
             <img
               className="lp-faq-art"
-              src={artOylayotgan}
+              src={STICKERS.thinking}
               alt=""
               aria-hidden="true"
               loading="lazy"

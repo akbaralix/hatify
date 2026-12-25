@@ -25,7 +25,6 @@ import {
   isUserInSession,
   linkNextGameSession,
 } from "../socket/gameSocket.js";
-import { findBombRoomByPin } from "../socket/bombSocket.js";
 import { resolveUserIdFromToken } from "../middleware/authMiddleware.js";
 import { extractRequestToken } from "../utils/tokenExtractor.js";
 import { discardLiveSession, peekLiveSession } from "../socket/liveSessionStore.js";
@@ -60,7 +59,7 @@ const publicQuizzesCache = createMicroCache({ ttlMs: 20 * 1000, maxEntries: 300 
 const invalidatePublicQuizzes = () => publicQuizzesCache.clear();
 
 // 6 raqamli noyob PIN yaratish (kriptografik tasodifiy — taxmin qilib bo'lmaydi)
-export function generatePin() {
+function generatePin() {
   return String(crypto.randomInt(100000, 1000000));
 }
 
@@ -433,7 +432,7 @@ export async function getPublicQuizGames(req, res) {
 // ===================== GAME SESSION =====================
 
 /** Host o'zining yoki istalgan ommaviy viktorinani o'ynatishi mumkin. */
-export async function findPlayableQuiz(quizId, userId, dbOnline) {
+async function findPlayableQuiz(quizId, userId, dbOnline) {
   if (dbOnline) {
     return QuizGame.findOne({
       _id: quizId,
@@ -498,7 +497,6 @@ async function createDbGameSession(quiz, hostId) {
 
   for (let attempt = 0; attempt < PIN_CREATE_ATTEMPTS; attempt++) {
     const pin = generatePin();
-    if (findBombRoomByPin(pin)) continue;
     const exists = await GameSession.findOne({
       pin,
       status: { $ne: "ended" },
@@ -728,12 +726,6 @@ export async function joinByPin(req, res) {
     // Format noto'g'ri bo'lsa bazaga murojaat qilinmaydi (PIN har doim 6 ta raqam)
     if (!PIN_RE.test(cleanPin)) {
       return res.status(404).json({ error: PIN_NOT_FOUND });
-    }
-
-    // "Bomba" xonasi ham shu PIN maydonidan topiladi — frontend o'yinchini o'sha sahifaga o'tkazadi
-    const bombRoom = findBombRoomByPin(cleanPin);
-    if (bombRoom) {
-      return res.json({ game: "bomb", sessionId: bombRoom.id, pin: cleanPin, quizTitle: bombRoom.quizTitle });
     }
 
     // Ixtiyoriy: tizimga kirgan bo'lsa, akkaunt shu o'yinda bormi — tekshiriladi
