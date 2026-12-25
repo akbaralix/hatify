@@ -92,23 +92,6 @@
   color: var(--text-primary);
 }
 
-/* Seriya nishoni (StreakBadge) — host ekranida saytning "ogohlantirish" chipi ko'rinishida */
-.live-host-screen .player-streak-fire {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 24px;
-  padding: 0 9px;
-  border-radius: var(--radius-pill);
-  background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning-border);
-  color: var(--color-warning);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
 /* ==================== NAVBAR ==================== */
 .live-host-nav {
   display: grid;
@@ -273,117 +256,74 @@
   box-sizing: border-box;
 }
 
-/* Qo'shilish kartasi: havola | PIN | QR */
+/* Qo'shilish kartasi: ikki qadam (sayt, kod) yoki QR. Proyektorda uzoqdan o'qiladi */
 .lobby-hero-card {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   background: var(--bg-card);
   color: var(--text-primary);
-  border: 1px solid var(--border-color);
   border-radius: var(--host-card-radius);
   box-shadow: var(--host-card-shadow);
   overflow: hidden;
   animation: host-rise 0.4s var(--ease-out) both;
 }
 
-.lobby-join-zone {
+.lobby-steps {
   min-width: 0;
-  padding: clamp(20px, 2.6vw, 32px);
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 10px;
+  padding: clamp(8px, 1vw, 12px) clamp(18px, 3vw, 36px);
 }
 
-.lobby-join-zone h2 {
-  margin: 0 0 4px;
-  font-size: clamp(19px, 2vw, 26px);
-  font-weight: 600;
-  letter-spacing: var(--tracking-heading);
-  line-height: 1.2;
-  color: var(--text-primary);
-}
-
-.lobby-url-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.lobby-url-field {
+.lobby-step {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: clamp(12px, 1.6vw, 20px);
+  padding: clamp(14px, 1.6vw, 20px) 0;
 }
 
-.lobby-url-text {
+.lobby-step + .lobby-step {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.lobby-step__num {
+  align-self: flex-start;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.lobby-step__body {
   flex: 1;
   min-width: 0;
-  font-size: clamp(16px, 1.7vw, 22px);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.live-copy-btn {
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  border: 1px solid var(--border-color);
-  background: var(--bg-card);
-  color: var(--text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  cursor: pointer;
-  transition:
-    color var(--transition-fast),
-    border-color var(--transition-fast);
-}
-
-.live-copy-btn:hover {
-  color: var(--primary);
-  border-color: var(--color-info-border);
-}
-
-.lobby-pin-box {
-  min-width: 0;
-  padding: clamp(20px, 2.6vw, 32px);
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 2px;
-
-  border-left: 3px solid var(--border-subtle);
 }
 
-.pin-label {
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+.lobby-step__label {
+  font-size: clamp(14px, 1.3vw, 17px);
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
-.pin-digits {
-  padding: 0;
-  border: none;
-  background: none;
-  font-family: inherit;
-  font-size: clamp(52px, 7vw, 96px);
+.lobby-url {
+  font-size: clamp(17px, 2.5vw, 32px);
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--primary-text);
+  overflow-wrap: anywhere;
+}
+
+.lobby-pin {
+  display: flex;
+  gap: 0.24em;
+  font-size: clamp(50px, 9.4vw, 124px);
   font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: 0.03em;
-  color: var(--text-primary);
+  line-height: 1.08;
+  letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
-  cursor: copy;
-  transition: color var(--transition-fast);
+  white-space: nowrap;
 }
 
 /* PIN yuklanayotganda: nuqtalar birin-ketin tepadan tushib, joyiga qo'nadi,
@@ -434,40 +374,64 @@
   }
 }
 
-.pin-digits:hover {
-  color: var(--primary);
-}
-
-.lobby-qr-box {
+.lobby-qr {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: clamp(16px, 2vw, 24px);
-  border: none;
-  border-left: 3px solid var(--border-subtle);
-  background: var(--bg-card);
-  font: inherit;
+  gap: 14px;
+  padding: clamp(18px, 2.4vw, 30px) clamp(24px, 3vw, 40px);
+  background: var(--pastel-mist);
+  color: var(--text-primary);
   cursor: zoom-in;
 }
 
-.lobby-qr-img {
+.lobby-qr__frame {
+  padding: 10px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(var(--primary-rgb), 0.16);
+  transition: transform var(--transition-normal);
+}
+
+.lobby-qr__frame img {
   display: block;
-  width: clamp(120px, 11vw, 160px);
-  height: clamp(120px, 11vw, 160px);
-  border-radius: 12px;
-  transition: transform var(--transition-fast);
+  width: clamp(150px, 16vw, 208px);
+  aspect-ratio: 1;
+  border-radius: 10px;
 }
 
-.lobby-qr-box:hover .lobby-qr-img {
-  transform: scale(1.04);
+.lobby-qr:hover .lobby-qr__frame {
+  transform: scale(1.03);
 }
 
-.qr-caption {
-  font-size: 12.5px;
+.lobby-qr__caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: clamp(14px, 1.2vw, 16px);
   font-weight: 500;
-  color: var(--text-muted);
+}
+
+.lobby-qr__caption svg {
+  color: var(--primary);
+}
+
+/* Ikki yo'lni ajratuvchi "yoki" belgisi — chegara ustida turadi */
+.lobby-or {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  padding: 6px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-pill);
+  background: var(--bg-card);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
 /* QR kattalashtirilgan ko'rinish */
@@ -2495,27 +2459,20 @@
   }
 
   .lobby-hero-card {
-    grid-template-columns: 1fr;
-    text-align: center;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .lobby-join-zone {
-    align-items: center;
+  .lobby-pin {
+    font-size: clamp(34px, calc(18vw - 22px), 84px);
   }
 
-  .lobby-url-field {
-    width: 100%;
+  .lobby-or {
+    left: 50%;
+    top: 0;
   }
 
-  .lobby-pin-box {
-    align-items: center;
-    border-left: none;
-    border-top: 1px solid var(--border-subtle);
-  }
-
-  .lobby-qr-box {
-    border-left: none;
-    border-top: 1px solid var(--border-subtle);
+  .lobby-qr {
+    padding-top: 32px;
   }
 
   .question-top-bar {
@@ -2594,11 +2551,7 @@
   align-items: center;
   gap: 8px;
   padding: 14px 10px 12px;
-  border-radius: 22px;
-  border: 1px solid var(--stage-line);
-  /* Blur yo'q: har bir kartochkadagi backdrop-filter o'yinchilar ko'payganda telefon GPU'sini
-     to'ldirib, ekran oqarib lip-lip qilardi. Biroz quyuqroq fon shu ko'rinishni beradi. */
-  background: rgba(20, 20, 38, 0.46);
+
   color: #ffffff;
 }
 

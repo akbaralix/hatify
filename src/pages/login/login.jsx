@@ -222,7 +222,6 @@ function Login() {
           secret: res.secret,
           telegramData: res.telegramData,
         });
-        setAuthProvider("telegram");
         setSessionToken(res.token);
         setSessionSecret(res.secret);
         setTelegramInfo({
@@ -246,6 +245,7 @@ function Login() {
   // Telegram login jarayonini boshlash
   const handleStartTelegramAuth = async () => {
     if (loading) return;
+    setAuthProvider("telegram");
     const webApp = getTelegramWebApp();
     if (webApp) {
       stopPolling();
@@ -390,6 +390,7 @@ function Login() {
   // Google orqali kirish: Google oynasi bergan access token serverda tekshiriladi
   const handleGoogleAccessToken = async (accessToken) => {
     if (loading) return;
+    setAuthProvider("google");
     stopPolling();
     setStepTelegram(false);
     setLoading(true);
@@ -403,7 +404,6 @@ function Login() {
         }, REDIRECT_DELAY_MS);
       } else if (res?.success && res.isNewUser && res.token && res.secret) {
         // Yangi foydalanuvchi: Telegram'dagi kabi bosqichlardan o'tadi
-        setAuthProvider("google");
         setSessionToken(res.token);
         setSessionSecret(res.secret);
         setUserData((prev) => ({
@@ -519,6 +519,9 @@ function Login() {
     return <Navigate to="/" replace />;
   }
 
+  // "Yuklanmoqda" faqat foydalanuvchi tanlagan usul tugmasida ko'rinadi
+  const isTelegramLoading = loading && authProvider === "telegram";
+
   return (
     <div className="login-card">
       {/* DASTLABKI EKRAN (Kirish usuli tanlovi) */}
@@ -539,13 +542,14 @@ function Login() {
             className="btn-telegram"
             disabled={loading}
           >
-            <FaTelegram />
-            {loading ? "Yuklanmoqda..." : "Telegram orqali kirish"}
+            {isTelegramLoading ? <span className="ui-spinner" aria-hidden="true" /> : <FaTelegram />}
+            {isTelegramLoading ? "Yuklanmoqda..." : "Telegram orqali kirish"}
           </button>
 
           <GoogleSignInButton
             onAccessToken={handleGoogleAccessToken}
             disabled={loading}
+            loading={loading && authProvider === "google"}
           />
         </div>
       )}
