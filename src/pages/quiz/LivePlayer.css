@@ -1084,36 +1084,6 @@
   margin-top: 2px;
 }
 
-/* Streak Flame Badge */
-/* Seriya nishoni — saytning "ogohlantirish" chipi */
-.player-streak-fire {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 22px;
-  padding: 0 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning-border);
-  color: var(--color-warning);
-  font-size: 11.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-@keyframes streakPulse {
-  0%,
-  100% {
-    transform: scale(1);
-    box-shadow: 0 1px 4px rgba(234, 88, 12, 0.2);
-  }
-  50% {
-    transform: scale(1.08);
-    box-shadow: 0 2px 10px rgba(234, 88, 12, 0.45);
-  }
-}
-
 /* --- Tablar --- */
 .ended-subtabs {
   display: grid;

@@ -10,7 +10,7 @@ import { createGoogleTokenClient, loadGoogleOAuth } from "../../auth/googleIdent
  * Google sozlamasi va skripti sahifa ochilishi bilan oldindan tayyorlanadi: brauzer
  * oynani faqat bosish paytida darhol ochilsa bloklamaydi.
  */
-function GoogleSignInButton({ onAccessToken, disabled }) {
+function GoogleSignInButton({ onAccessToken, disabled, loading = false }) {
   const clientRef = useRef(null);
   const setupRef = useRef(null); // tayyorlash jarayoni (Promise)
 
@@ -65,8 +65,8 @@ function GoogleSignInButton({ onAccessToken, disabled }) {
 
   return (
     <button type="button" className="btn-google" onClick={handleClick} disabled={disabled}>
-      <FcGoogle />
-      Google orqali kirish
+      {loading ? <span className="ui-spinner" aria-hidden="true" /> : <FcGoogle />}
+      {loading ? "Yuklanmoqda..." : "Google orqali kirish"}
     </button>
   );
 }

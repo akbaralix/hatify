@@ -31,6 +31,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  ScanLine,
 } from "lucide-react";
 import { toast } from "../../components/Toast/toast.js";
 import { sfx } from "../../utils/soundEffects.js";
@@ -99,6 +100,43 @@ const LOCK_ACK_TIMEOUT_MS = 5000;
 const CONFETTI_DURATION_MS = 3500;
 const CONFETTI_COLORS = ["#6161ff", "#ffffff", "#fdab3d", "#ff7575", "#00c875"];
 const LEADERBOARD_ROW_STAGGER_SEC = 0.1;
+
+/** PIN uchtadan ajratib ko'rsatiladi: uzoqdan o'qish va terish oson (nusxalanganda bo'shliqsiz). */
+function PinDigits({ pin }) {
+  const digits = String(pin);
+  const middle = Math.ceil(digits.length / 2);
+  return (
+    <>
+      <span>{digits.slice(0, middle)}</span>
+      <span>{digits.slice(middle)}</span>
+    </>
+  );
+}
+
+/** Lobbidagi qo'shilish qadami: raqam, ko'rsatma, qiymat va nusxalash tugmasi. */
+function LobbyStep({ number, label, copyTitle, onCopy, disabled, children }) {
+  return (
+    <div className="lobby-step">
+      <span className="ui-tile ui-tile--sm lobby-step__num" aria-hidden="true">
+        {number}
+      </span>
+      <div className="lobby-step__body">
+        <span className="lobby-step__label">{label}</span>
+        {children}
+      </div>
+      <button
+        type="button"
+        className="ui-icon-btn"
+        onClick={onCopy}
+        disabled={disabled}
+        title={copyTitle}
+        aria-label={copyTitle}
+      >
+        <Copy size={18} strokeWidth={2.2} />
+      </button>
+    </div>
+  );
+}
 
 /** PIN kelguncha: 6 ta nuqta birin-ketin tepadan tushib, joyiga qo'nadi. */
 function PinLoadingDots() {
@@ -1613,63 +1651,59 @@ function LiveHostScreen() {
       {gameState === "lobby" && (
         <div className="host-lobby-view">
           <div className="lobby-hero-card">
-            <div className="lobby-join-zone">
-              <h2>O'yinga qo'shiling! 🚀</h2>
-              <span className="lobby-url-label">Brauzerda kiring:</span>
-              <div className="lobby-url-field">
-                <span className="lobby-url-text">
-                  {window.location.host}/live/{pin}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    copyToClipboard(
-                      `${window.location.host}/live/${pin}`,
-                      "O'yin URL manzili nusxalandi!",
-                      "URL manzilini nusxalab bo'lmadi",
-                    )
-                  }
-                  className="live-copy-btn"
-                  title="Havolani nusxalash"
-                  aria-label="Havolani nusxalash"
-                >
-                  <Copy size={16} strokeWidth={2.2} />
-                </button>
-              </div>
-            </div>
-
-            <div className="lobby-pin-box">
-              <span className="pin-label">O'yin kodi (PIN)</span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!pin) return;
-                  navigator.clipboard
-                    .writeText(pin)
-                    .then(() => {
-                      toast.success("PIN nusxalandi: " + pin);
-                    })
-                    .catch((err) => {
-                      console.error("Nusxalashda xatolik:", err);
-                    });
-                }}
-                className="pin-digits"
-                title="Nusxalash uchun bosing"
+            <div className="lobby-steps">
+              <LobbyStep
+                number={1}
+                label="Saytga kiring"
+                copyTitle="O'yin havolasini nusxalash"
+                onCopy={() =>
+                  copyToClipboard(
+                    `${window.location.host}/live/${pin}`,
+                    "O'yin havolasi nusxalandi!",
+                    "Havolani nusxalab bo'lmadi",
+                  )
+                }
               >
-                {pin || <PinLoadingDots />}
-              </button>
+                <span className="lobby-url">
+                  {window.location.host}
+                  <wbr />
+                  /live
+                </span>
+              </LobbyStep>
+
+              <LobbyStep
+                number={2}
+                label="O'yin kodini tering"
+                copyTitle="Kodni nusxalash"
+                onCopy={() =>
+                  copyToClipboard(pin, `Kod nusxalandi: ${pin}`, "Kodni nusxalab bo'lmadi")
+                }
+                disabled={!pin}
+              >
+                <span className="lobby-pin">
+                  {pin ? <PinDigits pin={pin} /> : <PinLoadingDots />}
+                </span>
+              </LobbyStep>
             </div>
 
             {qrDataUrl && (
               <button
                 type="button"
-                className="lobby-qr-box"
+                className="lobby-qr"
                 onClick={() => setIsQrZoomed(true)}
                 title="Kattalashtirish"
                 aria-label="QR kodni kattalashtirish"
               >
-                <img src={qrDataUrl} alt="QR kod" className="lobby-qr-img" />
-                <span className="qr-caption">Kamera orqali skanerlang</span>
+                <span className="lobby-or" aria-hidden="true">
+                  yoki
+                </span>
+                <span className="lobby-qr__frame">
+                  <img src={qrDataUrl} alt="" />
+                </span>
+                <span className="lobby-qr__caption">
+                  <ScanLine size={18} strokeWidth={2.2} aria-hidden="true" />
+                  Kamera bilan skanerlang
+                </span>
               </button>
             )}
           </div>

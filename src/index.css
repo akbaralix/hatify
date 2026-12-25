@@ -141,8 +141,7 @@
   --shadow-elevated: 0 2px 48px rgba(205, 208, 223, 0.4);
   --shadow-modal: 0 20px 40px -10px rgba(0, 0, 0, 0.2);
   /* Rangli plitka va belgilar: ustidan yorug'lik, ostidan yumshoq soya */
-  --shadow-sticker:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 14px -4px rgba(0, 0, 0, 0.25);
+  --shadow-sticker: inset 0 1px 0 rgba(255, 255, 255, 0.3);
   /* Shaffof fonli 3D stikerlar uchun (filter: ...) — soya rasm shakliga ergashadi */
   --drop-sticker: drop-shadow(0 8px 12px rgba(40, 20, 120, 0.18));
 
@@ -263,8 +262,7 @@
   --shadow-card: 0 2px 24px rgba(0, 0, 0, 0.3);
   --shadow-elevated: 0 4px 32px rgba(0, 0, 0, 0.4);
   --shadow-modal: 0 24px 60px -10px rgba(0, 0, 0, 0.6);
-  --shadow-sticker:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 14px -4px rgba(0, 0, 0, 0.6);
+  --shadow-sticker: inset 0 1px 0 rgba(255, 255, 255, 0.22);
   --drop-sticker: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.4));
 
   --surface-glass: rgba(33, 33, 33, 0.88);
