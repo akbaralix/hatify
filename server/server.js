@@ -12,7 +12,8 @@ import visitorTracker from "./middleware/visitorTracker.js";
 import securityHeaders from "./middleware/securityHeaders.js";
 import { apiNotFound, errorHandler } from "./middleware/errorHandler.js";
 import { createRateLimiter } from "./middleware/rateLimit.js";
-import authRoutes from "./routes/authRoutes.js";
+import { requireDb } from "./middleware/requireDb.js";
+import authRoutes, { LOGIN_CHECK_PATH } from "./routes/authRoutes.js";
 import quizRoutes, { AI_QUIZ_GENERATE_PATH } from "./routes/quizRoutes.js";
 import ratingRoutes from "./routes/ratingRoutes.js";
 import slideRoutes from "./routes/slideRoutes.js";
@@ -25,6 +26,7 @@ import {
   startStaleSessionSweeper,
 } from "./socket/gameSocket.js";
 import { flushPendingVisits, initPresenceSocket } from "./services/analyticsService.js";
+import { flushPendingXp } from "./services/xpLedger.js";
 import env, { assertValidEnv } from "./config/env.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -38,7 +40,7 @@ try {
 }
 if (envCheck.missingErrors.length > 0) {
   console.warn(
-    "⚠️ Muhit o'zgaruvchilari (.env) to'liq emas (zaxira rejimida ishlamoqda):\n" +
+    "⚠️ Muhit o'zgaruvchilari (.env) to'liq emas, ba'zi imkoniyatlar ishlamaydi:\n" +
       envCheck.missingErrors.map((e) => `  • ${e}`).join("\n"),
   );
 }
@@ -119,6 +121,8 @@ app.use(
   createRateLimiter({
     windowMs: 60 * 1000,
     max: Number(process.env.API_RATE_LIMIT_PER_MIN) || 1500,
+    // Butun sinf kirayotganda bu so'rovlar umumiy limitni yeb qo'ymasin — o'z limiti bor
+    skip: (req) => req.path === `/auth${LOGIN_CHECK_PATH}`,
     message: "Juda ko'p so'rov yuborildi. Bir daqiqadan so'ng qayta urinib ko'ring.",
   }),
 );
@@ -131,14 +135,14 @@ app.use((req, res, next) =>
 );
 app.use(visitorTracker);
 
-// Marshrutlar
+// Marshrutlar (auth ichida bazasiz ham ishlaydigan yo'llar bor — requireDb o'sha yerda qo'yilgan)
 app.use("/api/auth", authRoutes);
-app.use("/api/quiz", quizRoutes);
-app.use("/api/slides", slideRoutes);
-app.use("/api/ratings", ratingRoutes);
-app.use("/api/notifications", notificationRoutes);
+app.use("/api/quiz", requireDb, quizRoutes);
+app.use("/api/slides", requireDb, slideRoutes);
+app.use("/api/ratings", requireDb, ratingRoutes);
+app.use("/api/notifications", requireDb, notificationRoutes);
 // Hatify AI Tutor: material yuklash, tahlil, ovozli dars tokeni, baholash va hisobot
-app.use("/api/ai-tutor", aiTutorRoutes);
+app.use("/api/ai-tutor", requireDb, aiTutorRoutes);
 // Admin panel serveri uchun ichki API (INTERNAL_ADMIN_KEY bo'lmasa o'chiq)
 app.use("/api/internal/admin", internalAdminRoutes);
 
@@ -196,36 +200,42 @@ httpServer.listen(env.port, "0.0.0.0", 4096, () => {
 
 // Graceful shutdown: yangi ulanishlarni to'xtatib, resurslarni tartibli yopish
 let shuttingDown = false;
-async function shutdown(signal) {
+async function shutdown(reason, exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`\n${signal} qabul qilindi — server to'xtatilmoqda...`);
+  console.log(`\n${reason} — server to'xtatilmoqda...`);
 
   const forceExit = setTimeout(() => process.exit(1), 10000);
   forceExit.unref();
 
   try {
-    getBot()?.stop?.(signal);
+    getBot()?.stop?.(reason);
   } catch {
     // bot ishga tushmagan bo'lishi mumkin
   }
   io.close(); // Socket.IO bilan birga asosiy HTTP serverni ham yopadi
   try {
-    // Jonli o'yinlarning hali bazaga yozilmagan o'zgarishlari yo'qolmasin
-    await Promise.all([flushAllLiveSessions(), flushPendingVisits()]);
+    // Hali bazaga yozilmagan o'yin holati va XP yo'qolmasin
+    await Promise.all([flushAllLiveSessions(), flushPendingXp(), flushPendingVisits()]);
   } catch (err) {
-    console.error("Jonli o'yinlarni saqlashda xatolik:", err?.message || err);
+    console.error("O'yin ma'lumotlarini saqlashda xatolik:", err?.message || err);
   }
   try {
     await mongoose.connection.close();
   } catch {
     // ulanish allaqachon yopilgan
   }
-  process.exit(0);
+  process.exit(exitCode);
 }
 
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("unhandledRejection", (reason) => {
   console.error("Ushlanmagan Promise rad etilishi:", reason);
+});
+// Kutilmagan xatodan keyin jarayon holati ishonchsiz — davom etmaymiz. Lekin darhol yiqilish o'rniga
+// jonli o'yinlar bazaga yoziladi: hosting serverni qayta ishga tushirgach ular shu joyidan davom etadi.
+process.on("uncaughtException", (err) => {
+  console.error("❌ Kutilmagan xato:", err);
+  shutdown("Kutilmagan xato", 1);
 });

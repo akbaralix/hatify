@@ -1,24 +1,6 @@
 import crypto from "node:crypto";
 import QuizGame from "../db/Quiz/QuizGame.js";
 import GameSession from "../db/Quiz/GameSession.js";
-import { isDbConnected } from "../db/db.js";
-import {
-  createMemoryGameSession,
-  createMemoryQuiz,
-  deleteMemoryQuizByIdAndHost,
-  endMemorySessionsForHost,
-  findActiveMemorySessionForHost,
-  listActiveMemorySessionIdsForHost,
-  findMemoryQuizById,
-  findMemoryQuizByIdAndHost,
-  findMemoryQuizzesByHost,
-  findMemorySessionById,
-  findMemorySessionByPin,
-  findMemoryUserById,
-  listPublicMemoryQuizzes,
-  toggleMemoryQuizVisibility,
-  updateMemoryQuizByIdAndHost,
-} from "../db/memoryStore.js";
 import {
   clearSessionTimers,
   endGameByHost,
@@ -48,7 +30,6 @@ const SERVER_ERROR = "Server xatosi";
 const PIN_NOT_FOUND = "Bunday PIN topilmadi yoki o'yin tugagan";
 const PUBLIC_QUIZZES_LIMIT = 80;
 const PIN_CREATE_ATTEMPTS = 6;
-const MEMORY_PIN_ATTEMPTS = 20;
 const PIN_RE = /^\d{6}$/;
 
 /**
@@ -196,15 +177,7 @@ export async function createQuizGame(req, res) {
       return res.status(400).json({ error });
     }
 
-    const quiz = isDbConnected()
-      ? await QuizGame.create({
-          host: req.user._id,
-          ...data,
-        })
-      : createMemoryQuiz({
-          host: req.user._id,
-          ...data,
-        });
+    const quiz = await QuizGame.create({ host: req.user._id, ...data });
 
     invalidatePublicQuizzes();
     res.status(201).json({ success: true, quiz });
@@ -217,11 +190,9 @@ export async function createQuizGame(req, res) {
 // Foydalanuvchining barcha viktorinalari
 export async function getMyQuizGames(req, res) {
   try {
-    const games = isDbConnected()
-      ? await QuizGame.find({ host: req.user._id })
-          .sort({ createdAt: -1 })
-          .select("-questions")
-      : findMemoryQuizzesByHost(req.user._id);
+    const games = await QuizGame.find({ host: req.user._id })
+      .sort({ createdAt: -1 })
+      .select("-questions");
     res.json({ games });
   } catch (err) {
     console.error("getMyQuizGames error:", err);
@@ -232,16 +203,13 @@ export async function getMyQuizGames(req, res) {
 // Bitta viktorina (savollar bilan) - faqat host uchun
 export async function getQuizGameById(req, res) {
   try {
-    const dbOnline = isDbConnected();
-    if (dbOnline && !isValidObjectId(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
-    const quiz = dbOnline
-      ? await QuizGame.findOne({
-          _id: req.params.id,
-          host: req.user._id,
-        })
-      : findMemoryQuizByIdAndHost(req.params.id, req.user._id);
+    const quiz = await QuizGame.findOne({
+      _id: req.params.id,
+      host: req.user._id,
+    });
     if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
     res.json({ quiz });
   } catch (err) {
@@ -253,8 +221,7 @@ export async function getQuizGameById(req, res) {
 // Viktorinani yangilash
 export async function updateQuizGame(req, res) {
   try {
-    const dbOnline = isDbConnected();
-    if (dbOnline && !isValidObjectId(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
     const { error, data } = normalizeAndValidateQuizPayload(req.body);
@@ -262,13 +229,11 @@ export async function updateQuizGame(req, res) {
       return res.status(400).json({ error });
     }
 
-    const quiz = dbOnline
-      ? await QuizGame.findOneAndUpdate(
-          { _id: req.params.id, host: req.user._id },
-          data,
-          { returnDocument: "after", runValidators: true },
-        )
-      : updateMemoryQuizByIdAndHost(req.params.id, req.user._id, data);
+    const quiz = await QuizGame.findOneAndUpdate(
+      { _id: req.params.id, host: req.user._id },
+      data,
+      { returnDocument: "after", runValidators: true },
+    );
     if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
     invalidatePublicQuizzes();
     res.json({ success: true, quiz });
@@ -281,16 +246,13 @@ export async function updateQuizGame(req, res) {
 // Viktorinani o'chirish
 export async function deleteQuizGame(req, res) {
   try {
-    const dbOnline = isDbConnected();
-    if (dbOnline && !isValidObjectId(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
-    const quiz = dbOnline
-      ? await QuizGame.findOneAndDelete({
-          _id: req.params.id,
-          host: req.user._id,
-        })
-      : deleteMemoryQuizByIdAndHost(req.params.id, req.user._id);
+    const quiz = await QuizGame.findOneAndDelete({
+      _id: req.params.id,
+      host: req.user._id,
+    });
     if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
     invalidatePublicQuizzes();
     res.json({ success: true });
@@ -303,45 +265,31 @@ export async function deleteQuizGame(req, res) {
 // Viktorinaning ommaviylik holatini o'zgartirish (Ommaviy / Shaxsiy)
 export async function toggleQuizVisibility(req, res) {
   try {
-    const dbOnline = isDbConnected();
-    if (dbOnline && !isValidObjectId(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
 
     const requestedPublic =
       typeof req.body?.isPublic === "boolean" ? req.body.isPublic : undefined;
 
-    if (dbOnline) {
-      const existing = await QuizGame.findOne({
-        _id: req.params.id,
-        host: req.user._id,
-      }).select("_id isPublic");
-      if (!existing) {
-        return res.status(404).json({ error: QUIZ_NOT_FOUND });
-      }
-      const nextPublic =
-        requestedPublic !== undefined
-          ? requestedPublic
-          : existing.isPublic === false;
-      const updated = await QuizGame.findOneAndUpdate(
-        { _id: req.params.id, host: req.user._id },
-        { isPublic: nextPublic },
-        { returnDocument: "after" },
-      ).select("-questions");
-      invalidatePublicQuizzes();
-      return res.json({ success: true, quiz: updated });
-    }
-
-    const updatedMem = toggleMemoryQuizVisibility(
-      req.params.id,
-      req.user._id,
-      requestedPublic,
-    );
-    if (!updatedMem) {
+    const existing = await QuizGame.findOne({
+      _id: req.params.id,
+      host: req.user._id,
+    }).select("_id isPublic");
+    if (!existing) {
       return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
-    const { questions: _q, ...safeQuiz } = updatedMem;
-    return res.json({ success: true, quiz: safeQuiz });
+    const nextPublic =
+      requestedPublic !== undefined
+        ? requestedPublic
+        : existing.isPublic === false;
+    const updated = await QuizGame.findOneAndUpdate(
+      { _id: req.params.id, host: req.user._id },
+      { isPublic: nextPublic },
+      { returnDocument: "after" },
+    ).select("-questions");
+    invalidatePublicQuizzes();
+    return res.json({ success: true, quiz: updated });
   } catch (err) {
     console.error("toggleQuizVisibility error:", err);
     res.status(500).json({ error: SERVER_ERROR });
@@ -364,63 +312,45 @@ export async function getPublicQuizGames(req, res) {
     if (rawHost && !/^[a-zA-Z0-9_-]{1,64}$/.test(rawHost)) {
       return res.status(400).json({ error: "Noto'g'ri foydalanuvchi ID" });
     }
-
-    if (isDbConnected()) {
-      if (rawHost && !isValidObjectId(rawHost)) {
-        return res.json({ games: [] });
-      }
-      const filter = { isPublic: true };
-      if (rawHost) {
-        filter.host = rawHost;
-      }
-      if (modeFilter) {
-        filter.gameMode = modeFilter;
-      }
-      if (rawSearch) {
-        const searchRegex = new RegExp(escapeRegex(rawSearch), "i");
-        filter.$or = [{ title: searchRegex }, { description: searchRegex }];
-      }
-
-      const cacheKey = JSON.stringify([rawHost, modeFilter, rawSearch.toLowerCase()]);
-      const games = await publicQuizzesCache.get(cacheKey, async () => {
-        const docs = await QuizGame.find(filter)
-          .select("-questions")
-          .populate(
-            "host",
-            "firstName lastName username profilePic isPro proUntil",
-          )
-          .sort({ playCount: -1, createdAt: -1 })
-          .limit(PUBLIC_QUIZZES_LIMIT)
-          .lean();
-
-        return docs.map((doc) => {
-          const hostObj =
-            doc.host && typeof doc.host === "object" ? doc.host : null;
-          return {
-            ...doc,
-            host: hostObj?._id || doc.host,
-            isPublic: true,
-            author: buildQuizAuthor(hostObj),
-          };
-        });
-      });
-
-      return res.json({ games });
+    if (rawHost && !isValidObjectId(rawHost)) {
+      return res.json({ games: [] });
     }
 
-    const matchesQuery = (item) => {
-      if (rawHost && String(item.host) !== rawHost) return false;
-      if (modeFilter && item.gameMode !== modeFilter) return false;
-      if (rawSearch) {
-        const needle = rawSearch.toLowerCase();
-        const titleHit = (item.title || "").toLowerCase().includes(needle);
-        const descHit = (item.description || "").toLowerCase().includes(needle);
-        if (!titleHit && !descHit) return false;
-      }
-      return true;
-    };
+    const filter = { isPublic: true };
+    if (rawHost) {
+      filter.host = rawHost;
+    }
+    if (modeFilter) {
+      filter.gameMode = modeFilter;
+    }
+    if (rawSearch) {
+      const searchRegex = new RegExp(escapeRegex(rawSearch), "i");
+      filter.$or = [{ title: searchRegex }, { description: searchRegex }];
+    }
 
-    const games = listPublicMemoryQuizzes().filter(matchesQuery);
+    const cacheKey = JSON.stringify([rawHost, modeFilter, rawSearch.toLowerCase()]);
+    const games = await publicQuizzesCache.get(cacheKey, async () => {
+      const docs = await QuizGame.find(filter)
+        .select("-questions")
+        .populate(
+          "host",
+          "firstName lastName username profilePic isPro proUntil",
+        )
+        .sort({ playCount: -1, createdAt: -1 })
+        .limit(PUBLIC_QUIZZES_LIMIT)
+        .lean();
+
+      return docs.map((doc) => {
+        const hostObj =
+          doc.host && typeof doc.host === "object" ? doc.host : null;
+        return {
+          ...doc,
+          host: hostObj?._id || doc.host,
+          isPublic: true,
+          author: buildQuizAuthor(hostObj),
+        };
+      });
+    });
 
     return res.json({ games });
   } catch (err) {
@@ -432,21 +362,11 @@ export async function getPublicQuizGames(req, res) {
 // ===================== GAME SESSION =====================
 
 /** Host o'zining yoki istalgan ommaviy viktorinani o'ynatishi mumkin. */
-async function findPlayableQuiz(quizId, userId, dbOnline) {
-  if (dbOnline) {
-    return QuizGame.findOne({
-      _id: quizId,
-      $or: [{ host: userId }, { isPublic: true }],
-    });
-  }
-  const memQuiz = findMemoryQuizById(quizId);
-  if (
-    memQuiz &&
-    (String(memQuiz.host) === String(userId) || memQuiz.isPublic === true)
-  ) {
-    return memQuiz;
-  }
-  return null;
+function findPlayableQuiz(quizId, userId) {
+  return QuizGame.findOne({
+    _id: quizId,
+    $or: [{ host: userId }, { isPublic: true }],
+  });
 }
 
 /**
@@ -468,7 +388,7 @@ async function endPreviousHostSessions(sessionIds, hostId) {
  * Hostning avvalgi faol sessiyalarini yakunlab, noyob PIN bilan yangi sessiya yaratadi.
  * PIN band bo'lsa yoki parallel so'rov uni olib qo'ysa (E11000) — qayta urinadi.
  */
-async function createDbGameSession(quiz, hostId) {
+async function createSessionForHost(quiz, hostId) {
   const activeSessions = await GameSession.find({
     host: hostId,
     status: { $in: ACTIVE_SESSION_STATUSES },
@@ -520,32 +440,6 @@ async function createDbGameSession(quiz, hostId) {
   return null;
 }
 
-async function createMemoryGameSessionForHost(quiz, hostId) {
-  await endPreviousHostSessions(listActiveMemorySessionIdsForHost(hostId), hostId);
-  const endedIds = endMemorySessionsForHost(hostId);
-  for (const id of endedIds) {
-    clearSessionTimers(id);
-  }
-
-  let pin = generatePin();
-  for (
-    let attempt = 0;
-    attempt < MEMORY_PIN_ATTEMPTS && findMemorySessionByPin(pin);
-    attempt++
-  ) {
-    pin = generatePin();
-  }
-
-  const session = createMemoryGameSession({
-    quiz: quiz._id,
-    quizSnapshot: buildQuizSnapshot(quiz),
-    host: hostId,
-    pin,
-  });
-  quiz.playCount = (quiz.playCount || 0) + 1;
-  return session;
-}
-
 /**
  * Bitta hostning sessiya yaratish so'rovlari navbat bilan bajariladi: tez ketma-ket ikki so'rov
  * kelganda ikkalasi ham "faol o'yin yo'q" deb ko'rib, ikkita faol o'yin yaratib qo'ymasin.
@@ -569,17 +463,13 @@ export function createGameSession(req, res) {
 
 async function createGameSessionLocked(req, res) {
   try {
-    const dbOnline = isDbConnected();
-    if (dbOnline && !isValidObjectId(req.params.quizId)) {
+    if (!isValidObjectId(req.params.quizId)) {
       return res.status(404).json({ error: QUIZ_NOT_FOUND });
     }
-    const quiz = await findPlayableQuiz(req.params.quizId, req.user._id, dbOnline);
+    const quiz = await findPlayableQuiz(req.params.quizId, req.user._id);
     if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
 
-    const session = dbOnline
-      ? await createDbGameSession(quiz, req.user._id)
-      : await createMemoryGameSessionForHost(quiz, req.user._id);
-
+    const session = await createSessionForHost(quiz, req.user._id);
     if (!session) {
       return res
         .status(500)
@@ -632,22 +522,15 @@ function sessionQuizInfo(session, liveQuiz) {
  * saqlangani uchun viktorina keyin o'chirilgan bo'lsa ham o'yinni davom ettirish mumkin.
  */
 async function findResumableHostSession(hostId) {
-  if (isDbConnected()) {
-    const session = await GameSession.findOne({
-      host: hostId,
-      status: { $in: ACTIVE_SESSION_STATUSES },
-    })
-      .sort({ createdAt: -1 })
-      .select("quiz quizSnapshot._id quizSnapshot.title")
-      .populate("quiz", "title")
-      .lean();
-    const quiz = session ? sessionQuizInfo(session, session.quiz) : null;
-    return quiz ? { sessionId: session._id, quiz } : null;
-  }
-  const session = findActiveMemorySessionForHost(hostId);
-  const quiz = session
-    ? sessionQuizInfo(session, findMemoryQuizById(session.quiz))
-    : null;
+  const session = await GameSession.findOne({
+    host: hostId,
+    status: { $in: ACTIVE_SESSION_STATUSES },
+  })
+    .sort({ createdAt: -1 })
+    .select("quiz quizSnapshot._id quizSnapshot.title")
+    .populate("quiz", "title")
+    .lean();
+  const quiz = session ? sessionQuizInfo(session, session.quiz) : null;
   return quiz ? { sessionId: session._id, quiz } : null;
 }
 
@@ -696,7 +579,7 @@ function toJoinInfo(session, quiz, questionsCount, userId = null) {
  * o'z javoblarini oladi — boshqalarning qaysi variantni tanlagani maxfiy.
  * Bir xil ball to'plaganlar bir xil o'rinni oladi (jonli o'yindagi kabi).
  */
-function buildResultsLeaderboard(session, viewerId, getName) {
+function buildResultsLeaderboard(session, viewerId) {
   const viewer = viewerId ? String(viewerId) : "";
   const hostId = session.host?._id || session.host;
   const isHost = Boolean(viewer) && String(hostId || "") === viewer;
@@ -712,7 +595,7 @@ function buildResultsLeaderboard(session, viewerId, getName) {
     const isMe = Boolean(playerUserId) && String(playerUserId) === viewer;
     return {
       rank,
-      name: getName(p),
+      name: p.name,
       score: p.score || 0,
       ...(isHost || isMe ? { answers: p.answers || [] } : {}),
     };
@@ -734,56 +617,45 @@ export async function joinByPin(req, res) {
       ? await resolveUserIdFromToken(token).catch(() => null)
       : null;
 
-    if (isDbConnected()) {
-      const session = await GameSession.findOne({
-        pin: cleanPin,
-        status: { $ne: "ended" },
-      })
-        .select(
-          "quiz quizSnapshot.title quizSnapshot.questions._id status isLocked reactionsEnabled players._id players.userId",
-        )
-        .populate("quiz", "title questionCount questions._id")
-        .lean();
+    const session = await GameSession.findOne({
+      pin: cleanPin,
+      status: { $ne: "ended" },
+    })
+      .select(
+        "quiz quizSnapshot.title quizSnapshot.questions._id status isLocked reactionsEnabled players._id players.userId",
+      )
+      .populate("quiz", "title questionCount questions._id")
+      .lean();
 
-      if (!session) {
-        return res.status(404).json({ error: PIN_NOT_FOUND });
-      }
-
-      // Jonli o'yin holati bazaga 5 s gacha kechikib yoziladi — keshdagi eng so'nggi
-      // holat ustun (aks holda endigina boshlangan o'yin "waiting" bo'lib ko'rinardi)
-      const live = peekLiveSession(session._id);
-      if (live) {
-        if (live.status === "ended") {
-          return res.status(404).json({ error: PIN_NOT_FOUND });
-        }
-        session.status = live.status;
-        session.isLocked = live.isLocked;
-        session.reactionsEnabled = live.reactionsEnabled;
-        session.players = live.players;
-      }
-
-      // O'yin boshlangandagi nusxa ustun: viktorina keyin o'zgargan/o'chirilgan bo'lishi mumkin
-      const snapshot = session.quizSnapshot;
-      return res.json(
-        toJoinInfo(
-          session,
-          snapshot?.title !== undefined ? snapshot : session.quiz,
-          snapshot?.questions?.length ||
-            session.quiz?.questionCount ||
-            session.quiz?.questions?.length ||
-            0,
-          viewerId,
-        ),
-      );
-    }
-
-    const memSession = findMemorySessionByPin(cleanPin);
-    if (!memSession) {
+    if (!session) {
       return res.status(404).json({ error: PIN_NOT_FOUND });
     }
-    const memQuiz = memSession.quizSnapshot || findMemoryQuizById(memSession.quiz);
+
+    // Jonli o'yin holati bazaga 5 s gacha kechikib yoziladi — keshdagi eng so'nggi
+    // holat ustun (aks holda endigina boshlangan o'yin "waiting" bo'lib ko'rinardi)
+    const live = peekLiveSession(session._id);
+    if (live) {
+      if (live.status === "ended") {
+        return res.status(404).json({ error: PIN_NOT_FOUND });
+      }
+      session.status = live.status;
+      session.isLocked = live.isLocked;
+      session.reactionsEnabled = live.reactionsEnabled;
+      session.players = live.players;
+    }
+
+    // O'yin boshlangandagi nusxa ustun: viktorina keyin o'zgargan/o'chirilgan bo'lishi mumkin
+    const snapshot = session.quizSnapshot;
     return res.json(
-      toJoinInfo(memSession, memQuiz, memQuiz?.questions?.length || 0, viewerId),
+      toJoinInfo(
+        session,
+        snapshot?.title !== undefined ? snapshot : session.quiz,
+        snapshot?.questions?.length ||
+          session.quiz?.questionCount ||
+          session.quiz?.questions?.length ||
+          0,
+        viewerId,
+      ),
     );
   } catch (err) {
     console.error("joinByPin error:", err);
@@ -806,44 +678,21 @@ function canViewSessionResults(session, userId) {
 
 export async function getSessionResults(req, res) {
   try {
-    const dbOnline = isDbConnected();
-    if (dbOnline && !isValidObjectId(req.params.sessionId)) {
+    if (!isValidObjectId(req.params.sessionId)) {
       return res.status(404).json({ error: SESSION_NOT_FOUND });
     }
-    if (dbOnline) {
-      const session = await GameSession.findById(req.params.sessionId)
-        .populate("quiz", "title")
-        .lean();
+    const session = await GameSession.findById(req.params.sessionId)
+      .populate("quiz", "title")
+      .lean();
 
-      if (!session || !canViewSessionResults(session, req.user?._id)) {
-        return res.status(404).json({ error: SESSION_NOT_FOUND });
-      }
-
-      const leaderboard = buildResultsLeaderboard(
-        session,
-        req.user?._id,
-        (p) => p.name,
-      );
-
-      return res.json({
-        leaderboard,
-        quizTitle: session.quizSnapshot?.title || session.quiz?.title,
-      });
-    }
-
-    const memSession = findMemorySessionById(req.params.sessionId);
-    if (!memSession || !canViewSessionResults(memSession, req.user?._id)) {
+    if (!session || !canViewSessionResults(session, req.user?._id)) {
       return res.status(404).json({ error: SESSION_NOT_FOUND });
     }
-    const memQuiz = memSession.quizSnapshot || findMemoryQuizById(memSession.quiz);
 
-    const leaderboard = buildResultsLeaderboard(memSession, req.user?._id, (p) => {
-      if (p.name) return p.name;
-      const u = p.userId ? findMemoryUserById(p.userId) : null;
-      return u ? `${u.firstName} ${u.lastName}`.trim() : "O'yinchi";
+    return res.json({
+      leaderboard: buildResultsLeaderboard(session, req.user?._id),
+      quizTitle: session.quizSnapshot?.title || session.quiz?.title,
     });
-
-    return res.json({ leaderboard, quizTitle: memQuiz?.title });
   } catch (err) {
     console.error("getSessionResults error:", err);
     res.status(500).json({ error: SERVER_ERROR });
@@ -853,7 +702,7 @@ export async function getSessionResults(req, res) {
 // Jonli o'yin sessiyasini yakunlash (REST zaxira usuli)
 export async function endGameSession(req, res) {
   try {
-    if (isDbConnected() && !isValidObjectId(req.params.sessionId)) {
+    if (!isValidObjectId(req.params.sessionId)) {
       return res.status(404).json({ error: SESSION_NOT_FOUND });
     }
     const result = await endGameByHost(req.params.sessionId, req.user?._id);

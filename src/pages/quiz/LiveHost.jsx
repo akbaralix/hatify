@@ -31,7 +31,6 @@ import {
   Volume2,
   VolumeX,
   X,
-  ScanLine,
 } from "lucide-react";
 import { toast } from "../../components/Toast/toast.js";
 import { sfx } from "../../utils/soundEffects.js";
@@ -97,6 +96,9 @@ const AUTO_NEXT_COUNTDOWN_SEC = 4;
 const AUTO_NEXT_DELAY_MS = AUTO_NEXT_COUNTDOWN_SEC * 1000;
 const END_GAME_SOCKET_TIMEOUT_MS = 1800;
 const LOCK_ACK_TIMEOUT_MS = 5000;
+const REMOVE_ACK_TIMEOUT_MS = 5000;
+/** Sensorli ekranda birinchi bosish chiziqni tortadi, shu vaqt ichida ikkinchisi chiqaradi. */
+const REMOVE_ARMED_MS = 2500;
 const CONFETTI_DURATION_MS = 3500;
 const CONFETTI_COLORS = ["#6161ff", "#ffffff", "#fdab3d", "#ff7575", "#00c875"];
 const LEADERBOARD_ROW_STAGGER_SEC = 0.1;
@@ -113,28 +115,22 @@ function PinDigits({ pin }) {
   );
 }
 
-/** Lobbidagi qo'shilish qadami: raqam, ko'rsatma, qiymat va nusxalash tugmasi. */
-function LobbyStep({ number, label, copyTitle, onCopy, disabled, children }) {
+/** Qo'shilish panelidagi katak: nomi va qiymati. Bosilsa nusxalanadi. */
+function LobbyCell({ label, copyTitle, onCopy, disabled, children }) {
   return (
-    <div className="lobby-step">
-      <span className="ui-tile ui-tile--sm lobby-step__num" aria-hidden="true">
-        {number}
+    <button
+      type="button"
+      className="lobby-cell"
+      onClick={onCopy}
+      disabled={disabled}
+      title={copyTitle}
+    >
+      <span className="lobby-cell__label">
+        {label}
+        <Copy size={15} strokeWidth={2.2} aria-hidden="true" />
       </span>
-      <div className="lobby-step__body">
-        <span className="lobby-step__label">{label}</span>
-        {children}
-      </div>
-      <button
-        type="button"
-        className="ui-icon-btn"
-        onClick={onCopy}
-        disabled={disabled}
-        title={copyTitle}
-        aria-label={copyTitle}
-      >
-        <Copy size={18} strokeWidth={2.2} />
-      </button>
-    </div>
+      {children}
+    </button>
   );
 }
 
@@ -215,17 +211,53 @@ const WAITING_HEROES = [3, 17, 1];
 const JOIN_SOUND_MIN_GAP_MS = 180;
 
 /**
- * Lobbidagi bitta o'yinchi. memo: yangi o'yinchi qo'shilganda faqat o'sha element chiziladi —
- * aks holda yuzlab o'yinchili lobbida har bir qo'shilish butun ro'yxatni qayta chizardi.
+ * Lobbidagi bitta o'yinchi. Kahoot'dagi kabi: ustiga borilsa ism ustidan chiziq tortiladi,
+ * bosilsa o'yinchi chiqariladi. Sensorli ekranda "ustiga borish" yo'q — birinchi bosish faqat
+ * chiziqni tortadi, ikkinchisi chiqaradi (bexos tegib ketish o'yinchini chiqarib yubormasin).
+ * memo: yangi o'yinchi qo'shilganda faqat o'sha element chiziladi — aks holda yuzlab
+ * o'yinchili lobbida har bir qo'shilish butun ro'yxatni qayta chizardi.
  */
-const LobbyPlayerChip = memo(function LobbyPlayerChip({ player }) {
+const LobbyPlayerChip = memo(function LobbyPlayerChip({ player, onRemove }) {
+  const [removal, setRemoval] = useState("idle"); // idle | armed | removing
+  const isTouchRef = useRef(false);
+
+  useEffect(() => {
+    if (removal !== "armed") return undefined;
+    const timer = setTimeout(() => setRemoval("idle"), REMOVE_ARMED_MS);
+    return () => clearTimeout(timer);
+  }, [removal]);
+
+  const handleClick = async (event) => {
+    // Ikki marta bosishning ikkinchisi: birinchisida o'yinchi ketadi va o'rniga qo'shnisi
+    // suriladi — hisobga olinmasa, begunoh o'yinchi ham chiqib ketardi
+    if (!isTouchRef.current && event.detail > 1) return;
+    if (isTouchRef.current && removal !== "armed") {
+      setRemoval("armed");
+      toast.info("Chiqarish uchun yana bir marta bosing", {
+        toastId: "remove-player-hint",
+        autoClose: REMOVE_ARMED_MS,
+      });
+      return;
+    }
+    setRemoval("removing");
+    const removed = await onRemove(getPlayerKey(player));
+    if (!removed) setRemoval("idle");
+  };
+
   return (
-    <motion.div
+    <motion.button
+      type="button"
       initial={{ scale: 0, opacity: 0 }}
       animate={{ scale: 1, opacity: 1 }}
       exit={{ scale: 0, opacity: 0 }}
-      className={`lobby-player-chip ${heroClass(player.profilePic)} ${player.connected === false ? "is-offline" : ""}`}
-      title={player.connected === false ? "Aloqa uzilgan" : undefined}
+      className={`lobby-player-chip ${heroClass(player.profilePic)} ${player.connected === false ? "is-offline" : ""} ${removal === "idle" ? "" : `is-${removal}`}`}
+      onPointerDown={(e) => {
+        isTouchRef.current = e.pointerType !== "mouse";
+      }}
+      onClick={handleClick}
+      disabled={removal === "removing"}
+      aria-label={`${player.name} — o'yindan chiqarish`}
+      title={player.connected === false ? "Aloqa uzilgan" : "O'yindan chiqarish"}
     >
       <span className="player-avatar-circle">
         {player.profilePic ? (
@@ -241,7 +273,7 @@ const LobbyPlayerChip = memo(function LobbyPlayerChip({ player }) {
         )}
       </span>
       <span className="player-chip-name">{player.name}</span>
-    </motion.div>
+    </motion.button>
   );
 });
 
@@ -523,9 +555,13 @@ function LiveHostScreen() {
   /** E'lon musiqasi bilan ketyaptimi (aks holda sintez tovushlar ishlatilgan). */
   const podiumSongActiveRef = useRef(false);
 
+  // Musiqa faqat o'yin ochilganda yangraydi: server boshlovchini tasdiqlaguncha
+  // va "O'yin ochilmadi" ekranida jim turadi
+  const isRoomOpen = isServerAuthorizedHost && !sessionError;
+
   const safePlay = useCallback(
     (audio) => {
-      if (!audio || isMuted) return;
+      if (!audio || isMuted || !isRoomOpen) return;
       try {
         const playPromise = audio.play();
         if (playPromise !== undefined) {
@@ -539,7 +575,7 @@ function LiveHostScreen() {
         console.warn("Audio error:", e);
       }
     },
-    [isMuted],
+    [isMuted, isRoomOpen],
   );
 
   useEffect(() => {
@@ -1401,6 +1437,30 @@ function LiveHostScreen() {
       );
   }, [gameState, isRoomLocked, socket, sessionId]);
 
+  /** O'yinchini lobbidan chiqaradi. true — server bajardi (kartochkani "player:left" oladi). */
+  const handleRemovePlayer = useCallback(
+    (playerId) =>
+      new Promise((resolve) => {
+        const activeSocket = socketRef.current;
+        if (!activeSocket?.connected) {
+          toast.warning("Server bilan aloqa tiklanmoqda, biroz kuting...");
+          activeSocket?.connect();
+          resolve(false);
+          return;
+        }
+        activeSocket
+          .timeout(REMOVE_ACK_TIMEOUT_MS)
+          .emit("host:remove-player", { sessionId, playerId }, (err, ack) => {
+            const removed = !err && Boolean(ack?.ok);
+            if (!removed) {
+              toast.error(ack?.msg || "O'yinchini chiqarib bo'lmadi. Qayta urinib ko'ring.");
+            }
+            resolve(removed);
+          });
+      }),
+    [sessionId],
+  );
+
   const handleSelectBackground = useCallback(
     (bgId) => {
       setSelectedBgId(bgId);
@@ -1651,61 +1711,47 @@ function LiveHostScreen() {
       {gameState === "lobby" && (
         <div className="host-lobby-view">
           <div className="lobby-hero-card">
-            <div className="lobby-steps">
-              <LobbyStep
-                number={1}
-                label="Saytga kiring"
-                copyTitle="O'yin havolasini nusxalash"
-                onCopy={() =>
-                  copyToClipboard(
-                    `${window.location.host}/live/${pin}`,
-                    "O'yin havolasi nusxalandi!",
-                    "Havolani nusxalab bo'lmadi",
-                  )
-                }
-              >
-                <span className="lobby-url">
-                  {window.location.host}
-                  <wbr />
-                  /live
-                </span>
-              </LobbyStep>
+            <LobbyCell
+              label="Saytga kiring"
+              copyTitle="O'yin havolasini nusxalash"
+              onCopy={() =>
+                copyToClipboard(
+                  `${window.location.host}/live/${pin}`,
+                  "O'yin havolasi nusxalandi!",
+                  "Havolani nusxalab bo'lmadi",
+                )
+              }
+            >
+              <span className="lobby-url">
+                {window.location.host}
+                <wbr />
+                /live
+              </span>
+            </LobbyCell>
 
-              <LobbyStep
-                number={2}
-                label="O'yin kodini tering"
-                copyTitle="Kodni nusxalash"
-                onCopy={() =>
-                  copyToClipboard(pin, `Kod nusxalandi: ${pin}`, "Kodni nusxalab bo'lmadi")
-                }
-                disabled={!pin}
-              >
-                <span className="lobby-pin">
-                  {pin ? <PinDigits pin={pin} /> : <PinLoadingDots />}
-                </span>
-              </LobbyStep>
-            </div>
+            <LobbyCell
+              label="O'yin kodi"
+              copyTitle="Kodni nusxalash"
+              onCopy={() =>
+                copyToClipboard(pin, `Kod nusxalandi: ${pin}`, "Kodni nusxalab bo'lmadi")
+              }
+              disabled={!pin}
+            >
+              <span className="lobby-pin">
+                {pin ? <PinDigits pin={pin} /> : <PinLoadingDots />}
+              </span>
+            </LobbyCell>
 
-            {qrDataUrl && (
-              <button
-                type="button"
-                className="lobby-qr"
-                onClick={() => setIsQrZoomed(true)}
-                title="Kattalashtirish"
-                aria-label="QR kodni kattalashtirish"
-              >
-                <span className="lobby-or" aria-hidden="true">
-                  yoki
-                </span>
-                <span className="lobby-qr__frame">
-                  <img src={qrDataUrl} alt="" />
-                </span>
-                <span className="lobby-qr__caption">
-                  <ScanLine size={18} strokeWidth={2.2} aria-hidden="true" />
-                  Kamera bilan skanerlang
-                </span>
-              </button>
-            )}
+            <button
+              type="button"
+              className="lobby-qr"
+              onClick={() => setIsQrZoomed(true)}
+              disabled={!qrDataUrl}
+              title="Kattalashtirish"
+              aria-label="QR kodni kattalashtirish"
+            >
+              {qrDataUrl && <img src={qrDataUrl} alt="" />}
+            </button>
           </div>
 
           <AnimatePresence>
@@ -1762,7 +1808,11 @@ function LiveHostScreen() {
             <div className="lobby-players-grid">
               <AnimatePresence>
                 {players.map((p, idx) => (
-                  <LobbyPlayerChip key={p.id || p._id || idx} player={p} />
+                  <LobbyPlayerChip
+                    key={p.id || p._id || idx}
+                    player={p}
+                    onRemove={handleRemovePlayer}
+                  />
                 ))}
               </AnimatePresence>
 

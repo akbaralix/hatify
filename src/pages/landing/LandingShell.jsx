@@ -81,7 +81,7 @@ function MobileMenu({ open, onClose, token }) {
       }
       if (e.key !== "Tab" || !panelRef.current) return;
       const items = panelRef.current.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled])',
+        "a[href], button:not([disabled]), input:not([disabled])",
       );
       if (!items.length) return;
       const first = items[0];
@@ -116,7 +116,12 @@ function MobileMenu({ open, onClose, token }) {
         aria-label="Sayt menyusi"
       >
         <div className="lm-top">
-          <Link to="/" className="landing-logo" aria-label="Hatify bosh sahifa" onClick={onClose}>
+          <Link
+            to="/"
+            className="landing-logo"
+            aria-label="Hatify bosh sahifa"
+            onClick={onClose}
+          >
             <img src={logo} alt="Hatify" />
           </Link>
           <button
@@ -137,7 +142,9 @@ function MobileMenu({ open, onClose, token }) {
               to={p.to}
               end={p.to === "/"}
               onClick={onClose}
-              className={({ isActive }) => `lm-link ${isActive ? "is-active" : ""}`}
+              className={({ isActive }) =>
+                `lm-link ${isActive ? "is-active" : ""}`
+              }
               style={{ "--i": i }}
             >
               {p.label}
@@ -154,16 +161,28 @@ function MobileMenu({ open, onClose, token }) {
         <div className="lm-bottom">
           <div className="lm-actions">
             {token ? (
-              <Link to="/" className="landing-btn landing-btn--primary landing-btn--lg" onClick={onClose}>
+              <Link
+                to="/"
+                className="landing-btn landing-btn--primary landing-btn--lg"
+                onClick={onClose}
+              >
                 Platformaga o'tish
                 <TbArrowRight aria-hidden="true" />
               </Link>
             ) : (
               <>
-                <Link to="/login" className="landing-btn landing-btn--ghost landing-btn--lg" onClick={onClose}>
+                <Link
+                  to="/login"
+                  className="landing-btn landing-btn--ghost landing-btn--lg"
+                  onClick={onClose}
+                >
                   Kirish
                 </Link>
-                <Link to="/login" className="landing-btn landing-btn--primary landing-btn--lg" onClick={onClose}>
+                <Link
+                  to="/login"
+                  className="landing-btn landing-btn--primary landing-btn--lg"
+                  onClick={onClose}
+                >
                   Bepul boshlash
                   <TbArrowRight aria-hidden="true" />
                 </Link>
@@ -311,22 +330,31 @@ export function LandingFooter() {
       <div className="landing-container">
         {/* Yordam kartasi */}
         <div className="lf-support">
-          <span className="landing-tile landing-tile--violet lf-support-icon" aria-hidden="true">
+          <span
+            className="landing-tile landing-tile--violet lf-support-icon"
+            aria-hidden="true"
+          >
             <TbLifebuoy />
           </span>
           <div className="lf-support-text">
             <h2>Savolingiz bormi?</h2>
             <p>
-              Telegram botimizda tez-tez so'raladigan savollarga javob topasiz yoki
-              to'g'ridan-to'g'ri admin bilan yozishasiz.
+              Telegram botimizda tez-tez so'raladigan savollarga javob topasiz
+              yoki to'g'ridan-to'g'ri admin bilan yozishasiz.
             </p>
           </div>
           <div className="lf-support-actions">
-            <ExternalLink href={SUPPORT_URL} className="landing-btn landing-btn--primary">
+            <ExternalLink
+              href={SUPPORT_URL}
+              className="landing-btn landing-btn--primary"
+            >
               <TbMessageCircle aria-hidden="true" />
               Admin bilan chat
             </ExternalLink>
-            <ExternalLink href={SUPPORT_URL} className="landing-btn landing-btn--ghost">
+            <ExternalLink
+              href={SUPPORT_URL}
+              className="landing-btn landing-btn--ghost"
+            >
               Yordam markazi
             </ExternalLink>
           </div>
@@ -339,7 +367,7 @@ export function LandingFooter() {
             </Link>
             <p>
               Darsni jonli o'yinga aylantiruvchi o'zbek tilidagi platforma:
-              viktorina, baraban, AI&nbsp;slaydlar, AI&nbsp;ustoz va reyting — bir joyda.
+              viktorina, baraban, AI slaydlar, AI ustoz va reyting — bir joyda.
             </p>
             <ul className="lf-socials" aria-label="Ijtimoiy tarmoqlar">
               {SOCIAL_LINKS.map(({ href, label, Icon, tone }) => (
@@ -429,7 +457,10 @@ export function LandingCTA({
           <h2>{title}</h2>
           <p>{text}</p>
           <div className="landing-cta-actions">
-            <Link to="/login" className="landing-btn landing-btn--white landing-btn--lg">
+            <Link
+              to="/login"
+              className="landing-btn landing-btn--white landing-btn--lg"
+            >
               Bepul boshlash
               <TbArrowRight aria-hidden="true" />
             </Link>

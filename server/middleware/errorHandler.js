@@ -9,6 +9,19 @@ function isDbOfflineError(err) {
   );
 }
 
+const DB_OFFLINE_MESSAGE = "Serverda vaqtincha uzilish. Birozdan so'ng qayta urinib ko'ring.";
+
+/** Baza bilan aloqa yo'q: ma'lumot o'qib yoki saqlab bo'lmaydi. Mijoz `offline` bo'yicha taniydi. */
+export function sendDbOffline(res) {
+  res.set("Retry-After", "5");
+  return res.status(503).json({
+    success: false,
+    offline: true,
+    error: DB_OFFLINE_MESSAGE,
+    message: DB_OFFLINE_MESSAGE,
+  });
+}
+
 /** Mavjud bo'lmagan API yo'llari uchun JSON 404. */
 export function apiNotFound(req, res) {
   res.status(404).json({
@@ -41,11 +54,7 @@ export function errorHandler(err, req, res, next) {
 
   if (isDbOfflineError(err)) {
     console.warn("Ma'lumotlar bazasi bilan aloqa yo'q:", err.message);
-    return res.status(503).json({
-      success: false,
-      offline: true,
-      error: "Xizmat vaqtincha mavjud emas (ma'lumotlar bazasi bilan aloqa yo'q)",
-    });
+    return sendDbOffline(res);
   }
 
   const status =

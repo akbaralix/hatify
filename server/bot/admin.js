@@ -2,12 +2,6 @@ import { Markup } from "telegraf";
 import User, { hasActivePro } from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
 import {
-  findMemoryUserById,
-  findMemoryUserByIdentifier,
-  listMemoryUsers,
-  saveMemoryUser,
-} from "../db/memoryStore.js";
-import {
   formatTashkentTime,
   getFullDashboardStats,
   getUserStats,
@@ -88,6 +82,14 @@ function formatProTag(u) {
 }
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Telegram tugma javobini 200 belgi bilan cheklaydi — uzunroq matn umuman ko'rsatilmaydi. */
+function describeError(error) {
+  if (!isDbConnected()) {
+    return "Ma'lumotlar bazasi bilan aloqa yo'q. Birozdan so'ng qayta urinib ko'ring.";
+  }
+  return `Xatolik: ${error?.message || error}`.slice(0, 200);
+}
 
 // Faqat admin uchun ko'rinadigan doimiy pastki tugmalar (Reply Keyboard)
 export function getAdminReplyKeyboard() {
@@ -383,13 +385,11 @@ function clearAdminInteraction(userId) {
 }
 
 async function getBroadcastRecipients() {
-  const users = isDbConnected()
-    ? await User.find({
-        telegramId: { $exists: true, $ne: "" },
-      })
-        .select("telegramId")
-        .lean()
-    : listMemoryUsers().filter((u) => u.telegramId);
+  const users = await User.find({
+    telegramId: { $exists: true, $ne: "" },
+  })
+    .select("telegramId")
+    .lean();
 
   const uniqueIds = new Set();
   for (const u of users) {
@@ -587,15 +587,11 @@ async function findTargetUserForPro(rawIdentifier) {
   const cleanId = String(rawIdentifier || "").replace(/^@/, "").trim();
   if (!cleanId) return null;
 
-  if (isDbConnected()) {
-    const orClauses = [{ telegramId: cleanId }, { username: cleanId.toLowerCase() }];
-    if (isValidObjectId(cleanId)) {
-      orClauses.push({ _id: cleanId });
-    }
-    return await User.findOne({ $or: orClauses }).lean();
+  const orClauses = [{ telegramId: cleanId }, { username: cleanId.toLowerCase() }];
+  if (isValidObjectId(cleanId)) {
+    orClauses.push({ _id: cleanId });
   }
-
-  return findMemoryUserByIdentifier(cleanId);
+  return await User.findOne({ $or: orClauses }).lean();
 }
 
 async function updateTargetUserPro(targetId, mode) {
@@ -609,22 +605,12 @@ async function updateTargetUserPro(targetId, mode) {
   const nextProUntil =
     nextIsPro && days ? new Date(Date.now() + days * DAY_MS) : null;
 
-  if (isDbConnected()) {
-    if (!isValidObjectId(targetId)) return null;
-    return await User.findOneAndUpdate(
-      { _id: targetId },
-      { $set: { isPro: nextIsPro, proUntil: nextProUntil } },
-      { returnDocument: "after" },
-    ).lean();
-  }
-
-  const memUser = findMemoryUserById(targetId);
-  if (!memUser) return null;
-  return saveMemoryUser({
-    ...memUser,
-    isPro: nextIsPro,
-    proUntil: nextProUntil,
-  });
+  if (!isValidObjectId(targetId)) return null;
+  return await User.findOneAndUpdate(
+    { _id: targetId },
+    { $set: { isPro: nextIsPro, proUntil: nextProUntil } },
+    { returnDocument: "after" },
+  ).lean();
 }
 
 function renderProUserCard(userDoc, noticeLine = "") {
@@ -813,7 +799,7 @@ export function handleRegisterAdmin(bot) {
       }
     } catch (error) {
       console.error("Admin callback xatosi:", error);
-      await ctx.answerCbQuery("Xatolik: " + error.message, {
+      await ctx.answerCbQuery(describeError(error), {
         show_alert: true,
       });
     }
@@ -894,7 +880,12 @@ export function handleRegisterAdmin(bot) {
 
     if (mode === "broadcast") {
       adminInteractionMode.delete(userId);
-      await promptBroadcastPreview(ctx, userId, text);
+      try {
+        await promptBroadcastPreview(ctx, userId, text);
+      } catch (err) {
+        console.error("Admin xabar tayyorlash xatosi:", err);
+        await ctx.reply(`❌ ${describeError(err)}`);
+      }
       return;
     }
 

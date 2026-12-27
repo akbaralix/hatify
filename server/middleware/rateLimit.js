@@ -14,6 +14,8 @@ export function createRateLimiter({
   message = "Juda ko'p so'rov yuborildi. Birozdan so'ng qayta urinib ko'ring.",
   // true bo'lsa faqat muvaffaqiyatsiz (status >= 400) so'rovlar hisoblanadi
   skipSuccessfulRequests = false,
+  // true qaytargan so'rovlar umuman hisoblanmaydi (masalan, o'z limiti bor yo'l)
+  skip = () => false,
 }) {
   const hits = new Map();
 
@@ -26,6 +28,7 @@ export function createRateLimiter({
   cleanupTimer.unref?.();
 
   return function rateLimit(req, res, next) {
+    if (skip(req)) return next();
     const key = String(keyFn(req) || "unknown");
     const now = Date.now();
     let entry = hits.get(key);

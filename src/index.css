@@ -1,13 +1,3 @@
-/* Shriftlar index.html da <link> orqali yuklanadi (CSS @import render'ni bloklaydi). */
-
-/*
- * MAVZU TIZIMI
- * - :root            — yorug' (light) tokenlar (standart)
- * - [data-theme=dark] — qorong'i tokenlar (Telegram Web palitrasi), pastda
- * - .theme-light      — ichidagi hamma narsa har doim yorug' qoladi
- *                       (masalan, o'z dizayniga ega o'yin ekranlari)
- * data-theme atributini src/theme/theme.js boshqaradi.
- */
 :root,
 .theme-light {
   color-scheme: light;
@@ -72,7 +62,9 @@
   --text-white: #ffffff;
 
   /* --- Typography Scale --- */
-  --font-family-base: "Poppins";
+  /* RoobertPro — pullik shrift (displaay.net), Google Fonts'da yo'q. Fayli @font-face bilan
+     ulanmaguncha o'rnida Poppins ko'rinadi (u index.html da yuklanadi) */
+  --font-family-base: "RoobertPro", "Poppins";
   --font-xs: 0.75rem; /* 12px micro */
   --font-sm: 0.8125rem; /* 13px caption */
   --font-base: 0.875rem; /* 14px body-sm */

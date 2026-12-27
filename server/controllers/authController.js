@@ -3,17 +3,6 @@ import jwt from "jsonwebtoken";
 import OTP from "../db/OTP/otp.js";
 import QuizGame from "../db/Quiz/QuizGame.js";
 import User, { hasActivePro } from "../db/User/User.js";
-import { isDbConnected } from "../db/db.js";
-import {
-  calculateMemoryUserRank,
-  createMemoryOtpSession,
-  findMemoryOtpByToken,
-  findMemoryQuizzesByHost,
-  findMemoryUserByGoogleId,
-  findMemoryUserByIdentifier,
-  findMemoryUserByTelegramId,
-  saveMemoryUser,
-} from "../db/memoryStore.js";
 import { env, JWT_SECRET } from "../config/env.js";
 import { getBotUsername } from "../bot/bot.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
@@ -166,18 +155,12 @@ export const initTelegramSession = async (req, res) => {
     const rawToken = crypto.randomBytes(20).toString("hex");
     const loginSecret = crypto.randomBytes(32).toString("base64url");
     const expiresAt = new Date(Date.now() + LOGIN_SESSION_TTL_MS);
-    const sessionData = {
+    await new OTP({
       token: rawToken,
       secretHash: hashLoginSecret(loginSecret),
       requestDevice: describeLoginDevice(req.headers["user-agent"]),
       expiresAt,
-    };
-
-    if (isDbConnected()) {
-      await new OTP(sessionData).save();
-    } else {
-      createMemoryOtpSession(sessionData);
-    }
+    }).save();
 
     const botUsername = getBotUsername();
     if (!botUsername) {
@@ -218,19 +201,7 @@ export const checkTelegramSession = async (req, res) => {
       });
     }
 
-    const dbOnline = isDbConnected();
-    let session = null;
-    let isDbSession = false;
-
-    if (dbOnline) {
-      session = await OTP.findOne({ token });
-      if (session) {
-        isDbSession = true;
-      }
-    }
-    if (!session) {
-      session = findMemoryOtpByToken(token);
-    }
+    const session = await OTP.findOne({ token });
 
     // Kalit mos kelmasa — sessiya umuman yo'qdek javob (mavjudligini ham oshkor qilmaymiz)
     if (!session || !isLoginSecretValid(session, secret)) {
@@ -268,23 +239,17 @@ export const checkTelegramSession = async (req, res) => {
     const cleanTelegramId = String(session.telegramId);
 
     // Botda tasdiqlangan: Foydalanuvchini bazadan qidiramiz
-    const user = dbOnline
-      ? await User.findOne({ telegramId: cleanTelegramId })
-      : findMemoryUserByTelegramId(cleanTelegramId);
+    const user = await User.findOne({ telegramId: cleanTelegramId });
 
     if (user) {
       // Mavjud foydalanuvchi -> OTP sessiyasini atomik tarzda band qilamiz va JWT beramiz
-      if (isDbSession) {
-        const claimed = await OTP.findOneAndUpdate(
-          { _id: session._id, isClaimed: { $ne: true } },
-          { $set: { isClaimed: true } },
-          { returnDocument: "after" },
-        );
-        if (!claimed) {
-          return res.json(LOGIN_LINK_USED_RESPONSE);
-        }
-      } else {
-        session.isClaimed = true;
+      const claimed = await OTP.findOneAndUpdate(
+        { _id: session._id, isClaimed: { $ne: true } },
+        { $set: { isClaimed: true } },
+        { returnDocument: "after" },
+      );
+      if (!claimed) {
+        return res.json(LOGIN_LINK_USED_RESPONSE);
       }
 
       if (user.isBanned === true) return sendBanned(res);
@@ -332,10 +297,7 @@ export const loginWithTelegramWebApp = async (req, res) => {
 
     const tgUser = verified.user;
     const telegramId = String(tgUser.id);
-    const dbOnline = isDbConnected();
-    const user = dbOnline
-      ? await User.findOne({ telegramId })
-      : findMemoryUserByTelegramId(telegramId);
+    const user = await User.findOne({ telegramId });
 
     if (user) {
       if (user.isBanned === true) return sendBanned(res);
@@ -361,11 +323,7 @@ export const loginWithTelegramWebApp = async (req, res) => {
       verified: true,
       verifiedAt: now,
     };
-    if (dbOnline) {
-      await new OTP(sessionData).save();
-    } else {
-      Object.assign(createMemoryOtpSession(sessionData), sessionData);
-    }
+    await new OTP(sessionData).save();
 
     return res.json({
       success: true,
@@ -423,40 +381,21 @@ function parseRegistrationProfile(body) {
 
 /**
  * Tasdiqlangan, ishlatilmagan va muddati o'tmagan login sessiyasini atomik band qiladi.
- * dbFilter / matchesMemory sessiya qaysi kirish usuliga tegishli ekanini tekshiradi.
+ * ownerFilter — sessiya qaysi kirish usuliga tegishli ekanini tekshiradigan shart.
  */
-async function claimVerifiedSession({ token, secret, dbFilter, matchesMemory }) {
-  const cleanToken = token.trim();
-
-  if (isDbConnected()) {
-    const session = await OTP.findOneAndUpdate(
-      {
-        token: cleanToken,
-        secretHash: hashLoginSecret(secret),
-        verified: true,
-        isClaimed: { $ne: true },
-        expiresAt: { $gt: new Date() },
-        ...dbFilter,
-      },
-      { $set: { isClaimed: true } },
-      { returnDocument: "after" },
-    );
-    if (session) return session;
-  }
-
-  const memSession = findMemoryOtpByToken(cleanToken);
-  if (
-    memSession &&
-    isLoginSecretValid(memSession, secret) &&
-    memSession.verified &&
-    !memSession.isClaimed &&
-    new Date(memSession.expiresAt) > new Date() &&
-    matchesMemory(memSession)
-  ) {
-    memSession.isClaimed = true;
-    return memSession;
-  }
-  return null;
+function claimVerifiedSession({ token, secret, ownerFilter }) {
+  return OTP.findOneAndUpdate(
+    {
+      token: token.trim(),
+      secretHash: hashLoginSecret(secret),
+      verified: true,
+      isClaimed: { $ne: true },
+      expiresAt: { $gt: new Date() },
+      ...ownerFilter,
+    },
+    { $set: { isClaimed: true } },
+    { returnDocument: "after" },
+  );
 }
 
 /**
@@ -464,30 +403,21 @@ async function claimVerifiedSession({ token, secret, dbFilter, matchesMemory }) 
  * Shu hisob allaqachon ro'yxatdan o'tgan bo'lsa null qaytaradi.
  */
 async function createRegisteredUser(identity, profile) {
-  const byGoogle = Boolean(identity.googleId);
-  const data = { ...identity, ...profile };
-
-  if (isDbConnected()) {
-    const existing = await User.findOne(
-      byGoogle ? { googleId: identity.googleId } : { telegramId: identity.telegramId },
-    );
-    if (existing) return null;
-
-    const user = new User(data);
-    try {
-      await user.save();
-    } catch (saveErr) {
-      if (saveErr?.code === 11000) return null;
-      throw saveErr;
-    }
-    return user;
-  }
-
-  const existing = byGoogle
-    ? findMemoryUserByGoogleId(identity.googleId)
-    : findMemoryUserByTelegramId(identity.telegramId);
+  const existing = await User.findOne(
+    identity.googleId
+      ? { googleId: identity.googleId }
+      : { telegramId: identity.telegramId },
+  );
   if (existing) return null;
-  return saveMemoryUser(data);
+
+  const user = new User({ ...identity, ...profile });
+  try {
+    await user.save();
+  } catch (saveErr) {
+    if (saveErr?.code === 11000) return null;
+    throw saveErr;
+  }
+  return user;
 }
 
 // 3. Yangi foydalanuvchi ma'lumotlarini to'ldirib ro'yxatdan o'tishi
@@ -530,8 +460,7 @@ export const registerTelegramUser = async (req, res) => {
     const session = await claimVerifiedSession({
       token,
       secret,
-      dbFilter: { telegramId: cleanTelegramId },
-      matchesMemory: (s) => String(s.telegramId) === cleanTelegramId,
+      ownerFilter: { telegramId: cleanTelegramId },
     });
 
     if (!session) {
@@ -598,10 +527,7 @@ export const loginWithGoogle = async (req, res) => {
       });
     }
 
-    const dbOnline = isDbConnected();
-    const user = dbOnline
-      ? await User.findOne({ googleId: google.googleId })
-      : findMemoryUserByGoogleId(google.googleId);
+    const user = await User.findOne({ googleId: google.googleId });
 
     if (user) {
       if (user.isBanned === true) return sendBanned(res);
@@ -615,7 +541,7 @@ export const loginWithGoogle = async (req, res) => {
     const rawToken = crypto.randomBytes(20).toString("hex");
     const loginSecret = crypto.randomBytes(32).toString("base64url");
     const now = new Date();
-    const sessionData = {
+    await new OTP({
       token: rawToken,
       secretHash: hashLoginSecret(loginSecret),
       requestDevice: "Google",
@@ -624,12 +550,7 @@ export const loginWithGoogle = async (req, res) => {
       googleEmail: google.email,
       verified: true,
       verifiedAt: now,
-    };
-    if (dbOnline) {
-      await new OTP(sessionData).save();
-    } else {
-      Object.assign(createMemoryOtpSession(sessionData), sessionData);
-    }
+    }).save();
 
     return res.json({
       success: true,
@@ -674,8 +595,7 @@ export const registerGoogleUser = async (req, res) => {
     const session = await claimVerifiedSession({
       token,
       secret,
-      dbFilter: { googleId: { $type: "string", $ne: "" } },
-      matchesMemory: (s) => typeof s.googleId === "string" && s.googleId !== "",
+      ownerFilter: { googleId: { $type: "string", $ne: "" } },
     });
     if (!session) {
       return res.status(400).json({ success: false, message: GOOGLE_SESSION_MISSING_MSG });
@@ -704,12 +624,8 @@ export const registerGoogleUser = async (req, res) => {
   }
 };
 
-// Foydalanuvchining real reytingdagi o'rnini (rank) hisoblash
+/** Foydalanuvchining reytingdagi o'rni. Hisoblab bo'lmasa null: yolg'on "1-o'rin" ko'rsatilmaydi. */
 export const calculateUserRank = async (user) => {
-  if (!user) return 1;
-  if (!isDbConnected()) {
-    return calculateMemoryUserRank(user);
-  }
   try {
     // Tezkor yo'l: xotiradagi saralangan nusxadan binar qidiruv (rankService.js)
     const fastRank = await getRankFromSnapshot(user);
@@ -735,7 +651,7 @@ export const calculateUserRank = async (user) => {
     return higherCount + 1;
   } catch (err) {
     console.error("calculateUserRank xatosi:", err);
-    return 1;
+    return null;
   }
 };
 
@@ -787,7 +703,6 @@ export const updateProfile = async (req, res) => {
       course,
     } = req.body;
     const user = req.user;
-    const dbOnline = isDbConnected();
 
     if (typeof firstName === "string" && firstName.trim()) {
       user.firstName = firstName.trim().slice(0, 50);
@@ -850,11 +765,7 @@ export const updateProfile = async (req, res) => {
       user.course = course.trim().slice(0, 40);
     }
 
-    if (dbOnline && typeof user.save === "function") {
-      await user.save();
-    } else {
-      saveMemoryUser(user);
-    }
+    await user.save();
 
     const rank = await calculateUserRank(user);
     const userObj = sanitizeSelfUser(user, rank);
@@ -957,18 +868,14 @@ export const getUserProfileById = async (req, res) => {
     let user = null;
     const cleanUsername = idOrUsername.replace(/^@/, "").trim();
 
-    if (isDbConnected()) {
-      if (isValidObjectId(cleanUsername)) {
-        user = await User.findById(cleanUsername);
-      }
+    if (isValidObjectId(cleanUsername)) {
+      user = await User.findById(cleanUsername);
+    }
 
-      // Faqat username bo'yicha: telegramId orqali qidirish begona odamga istalgan Telegram
-      // hisobi saytda ro'yxatdan o'tganini tekshirish imkonini berardi (maxfiylik)
-      if (!user) {
-        user = await User.findOne({ username: cleanUsername.toLowerCase() });
-      }
-    } else {
-      user = findMemoryUserByIdentifier(cleanUsername, { includeTelegramId: false });
+    // Faqat username bo'yicha: telegramId orqali qidirish begona odamga istalgan Telegram
+    // hisobi saytda ro'yxatdan o'tganini tekshirish imkonini berardi (maxfiylik)
+    if (!user) {
+      user = await User.findOne({ username: cleanUsername.toLowerCase() });
     }
 
     if (!user) {
@@ -982,14 +889,10 @@ export const getUserProfileById = async (req, res) => {
     const userObj = sanitizePublicUser(user, rank);
     // Boshqalarga faqat ommaviy o'yinlar soni ko'rsatiladi
     const isOwner = req.user && String(req.user._id) === String(user._id);
-    userObj.createdGamesCount = isDbConnected()
-      ? await QuizGame.countDocuments({
-          host: user._id,
-          ...(isOwner ? {} : { isPublic: true }),
-        })
-      : findMemoryQuizzesByHost(user._id).filter(
-          (q) => isOwner || q.isPublic !== false,
-        ).length;
+    userObj.createdGamesCount = await QuizGame.countDocuments({
+      host: user._id,
+      ...(isOwner ? {} : { isPublic: true }),
+    });
 
     return res.json({
       success: true,

@@ -104,7 +104,7 @@ function LeaderboardRow({ user, isMe, clickableProps, className = "" }) {
       {...clickableProps(user)}
     >
       <div className="col-rank">
-        <span className="rank-circle">#{user.rank}</span>
+        <span className="rank-circle">{user.rank ? `#${user.rank}` : "—"}</span>
       </div>
 
       <div className="col-user">

@@ -7,13 +7,6 @@ import GameSession from "../db/Quiz/GameSession.js";
 import OTP from "../db/OTP/otp.js";
 import VisitLog from "../db/Analytics/VisitLog.js";
 import { isDbConnected } from "../db/db.js";
-import {
-  findMemoryUserById,
-  getMemoryOtpStats,
-  listMemoryQuizzes,
-  listMemorySessions,
-  listMemoryUsers,
-} from "../db/memoryStore.js";
 import { extractSocketToken } from "../utils/tokenExtractor.js";
 import { getClientIp, getSocketClientIp } from "../utils/clientIp.js";
 import { getUserIdFromToken } from "../utils/jwtUser.js";
@@ -32,7 +25,6 @@ const ACTIVE_SHORT_WINDOW_MS = 5 * MINUTE_MS;
 const ACTIVE_LONG_WINDOW_MS = 15 * MINUTE_MS;
 const USER_SUMMARY_FRESH_MS = 5 * MINUTE_MS;
 const USER_SUMMARY_MAX_AGE_MS = 10 * MINUTE_MS;
-const MEMORY_VISIT_DAYS_KEPT = 45;
 const MAX_ACTIVE_USERS_LISTED = 12;
 const TOP_LIST_SIZE = 5;
 const BYTES_PER_MB = 1024 * 1024;
@@ -52,10 +44,6 @@ const userSummaryCache = new Map();
 const recentActiveClients = new Map();
 // IP -> Map<userKey, lastSeen> (O(1) anonim IP dublikat tekshiruvi uchun)
 const activeUsersByIpHash = new Map();
-
-// Baza ulanmagan holatda ham kunlik/haftalik/oylik tashriflar statistikasi
-// dateStr -> Map<ipHash, { hits, device, lastSeenAt }>
-const memoryVisitsByDate = new Map();
 
 function getTashkentDateStr(date = new Date()) {
   return new Date(date.getTime() + TASHKENT_OFFSET_MS)
@@ -149,7 +137,7 @@ function detectDevice(userAgent = "") {
 }
 
 
-function canUpdateUserInDb(userId) {
+function canQueryUser(userId) {
   return Boolean(userId) && isDbConnected() && mongoose.Types.ObjectId.isValid(userId);
 }
 
@@ -162,7 +150,7 @@ const lastActiveWrittenAt = new Map();
  * Har so'rov/ulanishda emas — foydalanuvchi boshiga daqiqasiga ko'pi bilan bir marta.
  */
 function touchUserLastActive(userId, at = new Date()) {
-  if (!canUpdateUserInDb(userId)) return;
+  if (!canQueryUser(userId)) return;
   const key = String(userId);
   const nowMs = at.getTime();
   if (nowMs - (lastActiveWrittenAt.get(key) || 0) < LAST_ACTIVE_WRITE_INTERVAL_MS) return;
@@ -213,13 +201,11 @@ async function resolveUserSummary(userId) {
 
   let userDoc = null;
   try {
-    if (isDbConnected() && mongoose.Types.ObjectId.isValid(uid)) {
+    if (canQueryUser(uid)) {
       userDoc = await User.findById(
         uid,
         "firstName lastName username",
       ).lean();
-    } else {
-      userDoc = findMemoryUserById(uid);
     }
   } catch {
     userDoc = null;
@@ -393,29 +379,8 @@ export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
     // In-memory active tracker yangilash
     touchRecentClient({ userId, ipHash });
 
-    if (isDbConnected()) {
-      touchUserLastActive(userId, now);
-      recordVisitInDb({ todayStr, ipHash, device, path, userId, now });
-      return;
-    }
-
-    // Baza ulanmagan holat uchun xotiradagi tashriflar jurnali (statistika shundan hisoblanadi)
-    let dayMap = memoryVisitsByDate.get(todayStr);
-    if (!dayMap) {
-      dayMap = new Map();
-      memoryVisitsByDate.set(todayStr, dayMap);
-      // Eski kunlarni tozalab boramiz
-      if (memoryVisitsByDate.size > MEMORY_VISIT_DAYS_KEPT) {
-        const oldestKey = memoryVisitsByDate.keys().next().value;
-        if (oldestKey) memoryVisitsByDate.delete(oldestKey);
-      }
-    }
-    const prevMemVisit = dayMap.get(ipHash);
-    dayMap.set(ipHash, {
-      hits: (prevMemVisit?.hits || 0) + 1,
-      device,
-      lastSeenAt: now,
-    });
+    touchUserLastActive(userId, now);
+    queueVisit({ todayStr, ipHash, device, path, userId, now });
   } catch {
     // Analytics xatosi asosiy so'rovga xalal bermasligi kerak
   }
@@ -425,11 +390,12 @@ export async function recordVisit(req, { userId: explicitUserId = null } = {}) {
  * Tashriflar har so'rovda emas, xotirada yig'ilib VISIT_FLUSH_INTERVAL_MS da bir marta
  * bitta bulkWrite bilan yoziladi (yuklama ostida har so'rovga upsert CPU va bazani band qilardi).
  * Kalit: "kun|ipHash" — natija avvalgidek: kun/IP boshiga bitta yozuv, hits yig'indisi.
+ * Baza uzilgan paytdagi tashriflar ham shu yerda kutadi va aloqa tiklangach yoziladi.
  */
 const VISIT_FLUSH_INTERVAL_MS = 10 * 1000;
 const pendingVisits = new Map();
 
-function recordVisitInDb({ todayStr, ipHash, device, path, userId, now }) {
+function queueVisit({ todayStr, ipHash, device, path, userId, now }) {
   const key = `${todayStr}|${ipHash}`;
   const prev = pendingVisits.get(key);
   pendingVisits.set(key, {
@@ -438,7 +404,7 @@ function recordVisitInDb({ todayStr, ipHash, device, path, userId, now }) {
     hits: (prev?.hits || 0) + 1,
     device,
     path,
-    userId: canUpdateUserInDb(userId) ? userId : prev?.userId || null,
+    userId: mongoose.Types.ObjectId.isValid(userId) ? userId : prev?.userId || null,
     lastSeenAt: now,
   });
 }
@@ -611,58 +577,7 @@ export function getOnlineStats() {
 
 // Tashriflar (Saytga kirganlar) statistikasi
 export async function getTrafficStats() {
-  const now = new Date();
-  const todayStr = getTashkentDateStr(now);
-
-  if (!isDbConnected()) {
-    const todayMap = memoryVisitsByDate.get(todayStr) || new Map();
-    let todayHits = 0;
-    let mobile = 0;
-    let desktop = 0;
-    let tablet = 0;
-
-    for (const v of todayMap.values()) {
-      todayHits += v.hits || 0;
-      if (v.device === "mobile") mobile++;
-      else if (v.device === "tablet") tablet++;
-      else desktop++;
-    }
-
-    const weekIps = new Set();
-    const monthIps = new Set();
-    let monthHits = 0;
-    let allTimeHits = 0;
-    const sevenDaysMs = 7 * DAY_MS;
-    const thirtyDaysMs = 30 * DAY_MS;
-
-    for (const [dateKey, dayMap] of memoryVisitsByDate.entries()) {
-      const ageMs = now.getTime() - new Date(`${dateKey}T00:00:00Z`).getTime();
-      for (const [ipHash, v] of dayMap.entries()) {
-        allTimeHits += v.hits || 0;
-        if (ageMs <= thirtyDaysMs) {
-          monthIps.add(ipHash);
-          monthHits += v.hits || 0;
-        }
-        if (ageMs <= sevenDaysMs) {
-          weekIps.add(ipHash);
-        }
-      }
-    }
-
-    return {
-      today: {
-        uniqueVisitors: todayMap.size,
-        totalHits: todayHits,
-        mobile,
-        desktop,
-        tablet,
-      },
-      thisWeek: { uniqueVisitors: weekIps.size },
-      thisMonth: { uniqueVisitors: monthIps.size, totalHits: monthHits },
-      allTimeHits,
-    };
-  }
-
+  const todayStr = getTashkentDateStr();
   const sevenDaysAgo = new Date(Date.now() - 7 * DAY_MS);
   const thirtyDaysAgo = new Date(Date.now() - 30 * DAY_MS);
 
@@ -762,45 +677,6 @@ export async function getUserStats() {
   const startOfWeek = new Date(Date.now() - 7 * DAY_MS);
   const startOfMonth = new Date(Date.now() - 30 * DAY_MS);
 
-  if (!isDbConnected()) {
-    const allUsers = listMemoryUsers();
-    const places = createStudyPlaceCounters();
-    let totalXp = 0;
-    let todayUsers = 0;
-    let weekUsers = 0;
-    let monthUsers = 0;
-
-    for (const u of allUsers) {
-      totalXp += u.xp || 0;
-      if (u.studyPlace && places[u.studyPlace] !== undefined) {
-        places[u.studyPlace]++;
-      }
-      const createdAt = u.createdAt ? new Date(u.createdAt) : null;
-      if (createdAt && !Number.isNaN(createdAt.getTime())) {
-        if (createdAt >= startOfToday) todayUsers++;
-        if (createdAt >= startOfWeek) weekUsers++;
-        if (createdAt >= startOfMonth) monthUsers++;
-      }
-    }
-    const topUsers = [...allUsers]
-      .sort((a, b) => (b.xp || 0) - (a.xp || 0))
-      .slice(0, TOP_LIST_SIZE);
-    const recentUsers = [...allUsers]
-      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-      .slice(0, TOP_LIST_SIZE);
-    return {
-      totalUsers: allUsers.length,
-      todayUsers,
-      weekUsers,
-      monthUsers,
-      studyPlaces: places,
-      totalXp,
-      avgXp: allUsers.length ? Math.round(totalXp / allUsers.length) : 0,
-      topUsers,
-      recentUsers,
-    };
-  }
-
   const [
     totalUsers,
     todayUsers,
@@ -880,29 +756,18 @@ export async function getGameActivityStats() {
   const weekAgo = new Date(now - ACTIVITY_DAYS * DAY_MS);
   const todayKey = tashkentDayKey(now);
 
-  let sessions;
-  let earlierHosts;
-  if (isDbConnected()) {
-    sessions = await GameSession.find(
-      { createdAt: { $gte: weekAgo } },
-      "host createdAt currentQuestion players._id",
-    ).lean();
-    const weekHosts = [...new Set(sessions.map((s) => String(s.host)))];
-    earlierHosts = new Set(
-      (
-        await GameSession.distinct("host", {
-          createdAt: { $lt: weekAgo },
-          host: { $in: weekHosts },
-        })
-      ).map(String),
-    );
-  } else {
-    const all = listMemorySessions();
-    sessions = all.filter((s) => new Date(s.createdAt) >= weekAgo);
-    earlierHosts = new Set(
-      all.filter((s) => new Date(s.createdAt) < weekAgo).map((s) => String(s.host)),
-    );
-  }
+  const sessions = await GameSession.find(
+    { createdAt: { $gte: weekAgo } },
+    "host createdAt currentQuestion players._id",
+  ).lean();
+  const earlierHosts = new Set(
+    (
+      await GameSession.distinct("host", {
+        createdAt: { $lt: weekAgo },
+        host: { $in: [...new Set(sessions.map((s) => String(s.host)))] },
+      })
+    ).map(String),
+  );
 
   const played = sessions.filter((s) => (s.currentQuestion ?? -1) >= 0);
   const countPlayers = (list) =>
@@ -930,32 +795,6 @@ export async function getGameActivityStats() {
 }
 
 export async function getQuizStats() {
-  if (!isDbConnected()) {
-    const allQuizzes = listMemoryQuizzes();
-    const allSessions = listMemorySessions();
-    const totalPlays = allQuizzes.reduce((acc, q) => acc + (q.playCount || 0), 0);
-    const activeSessions = allSessions.filter((s) =>
-      ACTIVE_SESSION_STATUSES.includes(s.status),
-    ).length;
-    return {
-      totalQuizzes: allQuizzes.length,
-      publicQuizzes: allQuizzes.filter((q) => q.isPublic).length,
-      privateQuizzes: allQuizzes.filter((q) => !q.isPublic).length,
-      totalPlays,
-      avgQuestions: allQuizzes.length
-        ? Math.round(
-            allQuizzes.reduce((acc, q) => acc + (q.questions?.length || 0), 0) /
-              allQuizzes.length,
-          )
-        : 0,
-      totalSessions: allSessions.length,
-      activeSessions,
-      topQuizzes: [...allQuizzes]
-        .sort((a, b) => (b.playCount || 0) - (a.playCount || 0))
-        .slice(0, TOP_LIST_SIZE),
-    };
-  }
-
   const [
     totalQuizzes,
     publicQuizzes,
@@ -1010,9 +849,6 @@ export async function getQuizStats() {
 
 // OTP / Login statistikasi
 export async function getOtpStats() {
-  if (!isDbConnected()) {
-    return getMemoryOtpStats();
-  }
   const now = new Date();
   const startOfToday = getTashkentStartOfToday();
   const startOfMonth = new Date(Date.now() - 30 * DAY_MS);

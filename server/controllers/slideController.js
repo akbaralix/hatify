@@ -2,14 +2,6 @@ import SlideDeck, {
   VALID_SLIDE_LAYOUTS,
   VALID_SLIDE_THEMES,
 } from "../db/Slide/SlideDeck.js";
-import { isDbConnected } from "../db/db.js";
-import {
-  createMemorySlideDeck,
-  deleteMemorySlideDeckByIdAndOwner,
-  findMemorySlideDeckByIdAndOwner,
-  findMemorySlideDecksByOwner,
-  updateMemorySlideDeckByIdAndOwner,
-} from "../db/memoryStore.js";
 import { isValidObjectId } from "../utils/validators.js";
 
 const DECK_NOT_FOUND = "Taqdimot topilmadi";
@@ -142,11 +134,6 @@ function toDeckSummary(doc) {
 
 export async function getMySlideDecks(req, res) {
   try {
-    if (!isDbConnected()) {
-      const decks = findMemorySlideDecksByOwner(req.user._id, MAX_LISTED_DECKS);
-      return res.json({ decks: decks.map(toDeckSummary) });
-    }
-
     const docs = await SlideDeck.find({ owner: req.user._id })
       .sort({ updatedAt: -1 })
       .limit(MAX_LISTED_DECKS)
@@ -163,17 +150,14 @@ export async function getMySlideDecks(req, res) {
 
 export async function getSlideDeckById(req, res) {
   try {
-    const dbOnline = isDbConnected();
-    if (dbOnline && !isValidObjectId(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ error: DECK_NOT_FOUND });
     }
 
-    const deck = dbOnline
-      ? await SlideDeck.findOne({
-          _id: req.params.id,
-          owner: req.user._id,
-        }).lean()
-      : findMemorySlideDeckByIdAndOwner(req.params.id, req.user._id);
+    const deck = await SlideDeck.findOne({
+      _id: req.params.id,
+      owner: req.user._id,
+    }).lean();
 
     if (!deck) {
       return res.status(404).json({ error: DECK_NOT_FOUND });
@@ -193,15 +177,7 @@ export async function createSlideDeck(req, res) {
       return res.status(400).json({ error });
     }
 
-    const deck = isDbConnected()
-      ? await SlideDeck.create({
-          owner: req.user._id,
-          ...data,
-        })
-      : createMemorySlideDeck({
-          owner: req.user._id,
-          ...data,
-        });
+    const deck = await SlideDeck.create({ owner: req.user._id, ...data });
 
     return res.status(201).json({
       success: true,
@@ -216,8 +192,7 @@ export async function createSlideDeck(req, res) {
 
 export async function updateSlideDeck(req, res) {
   try {
-    const dbOnline = isDbConnected();
-    if (dbOnline && !isValidObjectId(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ error: DECK_NOT_FOUND });
     }
 
@@ -226,13 +201,11 @@ export async function updateSlideDeck(req, res) {
       return res.status(400).json({ error });
     }
 
-    const deck = dbOnline
-      ? await SlideDeck.findOneAndUpdate(
-          { _id: req.params.id, owner: req.user._id },
-          data,
-          { returnDocument: "after", runValidators: true },
-        )
-      : updateMemorySlideDeckByIdAndOwner(req.params.id, req.user._id, data);
+    const deck = await SlideDeck.findOneAndUpdate(
+      { _id: req.params.id, owner: req.user._id },
+      data,
+      { returnDocument: "after", runValidators: true },
+    );
 
     if (!deck) {
       return res.status(404).json({ error: DECK_NOT_FOUND });
@@ -251,17 +224,14 @@ export async function updateSlideDeck(req, res) {
 
 export async function deleteSlideDeck(req, res) {
   try {
-    const dbOnline = isDbConnected();
-    if (dbOnline && !isValidObjectId(req.params.id)) {
+    if (!isValidObjectId(req.params.id)) {
       return res.status(404).json({ error: DECK_NOT_FOUND });
     }
 
-    const deleted = dbOnline
-      ? await SlideDeck.findOneAndDelete({
-          _id: req.params.id,
-          owner: req.user._id,
-        })
-      : deleteMemorySlideDeckByIdAndOwner(req.params.id, req.user._id);
+    const deleted = await SlideDeck.findOneAndDelete({
+      _id: req.params.id,
+      owner: req.user._id,
+    });
 
     if (!deleted) {
       return res.status(404).json({ error: DECK_NOT_FOUND });

@@ -1,6 +1,4 @@
 import { Router } from "express";
-import { isDbConnected } from "../db/db.js";
-import { saveMemoryUser } from "../db/memoryStore.js";
 import { authMiddleware, optionalAuthMiddleware } from "../middleware/authMiddleware.js";
 import { createRateLimiter, userOrIpKey } from "../middleware/rateLimit.js";
 import { listNotifications } from "../services/notificationService.js";
@@ -58,11 +56,7 @@ router.post("/seen", authMiddleware, seenLimiter, async (req, res) => {
 
     if (nextMs !== currentMs) {
       user.notificationsSeenAt = new Date(nextMs);
-      if (isDbConnected() && typeof user.save === "function") {
-        await user.save();
-      } else {
-        saveMemoryUser(user);
-      }
+      await user.save();
     }
 
     return res.json({ success: true, seenAt: toIsoOrNull(user.notificationsSeenAt) });

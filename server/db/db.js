@@ -151,31 +151,45 @@ export async function migrateLegacyTelegramUsernames() {
 
 export const isDbConnected = () => mongoose.connection.readyState === 1;
 
-// Baza hech bo'lmasa bir marta ulanganmi (in-memory rejimdan farqlash uchun)
-let dbEverConnected = false;
+/** Aloqa uzilgach shuncha vaqt ichida kelgan so'rovlar qayta ulanishni kutadi. */
+const RECONNECT_GRACE_MS = 4000;
+let wasConnected = false;
+let connectionLostAt = 0;
+let reconnectWait = null;
+
 mongoose.connection.on("connected", () => {
-  dbEverConnected = true;
+  wasConnected = true;
+});
+mongoose.connection.on("disconnected", () => {
+  // Muvaffaqiyatsiz qayta urinishlar ham shu hodisani beradi — faqat haqiqiy uzilish hisoblanadi
+  if (wasConnected) connectionLostAt = Date.now();
+  wasConnected = false;
 });
 
-export const hasDbEverConnected = () => dbEverConnected;
+/** Barcha kutayotganlar uchun bitta va'da: muddat hammasida bir xil (uzilish vaqtidan hisoblanadi). */
+function waitForReconnect(timeoutMs) {
+  reconnectWait ??= new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      mongoose.connection.off("connected", done);
+      reconnectWait = null;
+      resolve();
+    };
+    const timer = setTimeout(done, timeoutMs);
+    mongoose.connection.once("connected", done);
+  });
+  return reconnectWait;
+}
 
 /**
- * Baza vaqtincha uzilgan bo'lsa qayta ulanishini qisqa muddat kutadi.
- * Ulangan bo'lsa true, muddat tugasa false qaytaradi.
+ * Bazaga murojaat qilsa bo'ladimi. Aloqa endigina uzilgan bo'lsa (Atlas'da asosiy tugun
+ * almashishi bir necha soniya oladi) qayta ulanishini qisqa kutadi; uzoq uzilishda darhol false.
  */
-export function waitForDbConnection(timeoutMs = 4000) {
-  if (isDbConnected()) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    const onConnected = () => {
-      clearTimeout(timer);
-      resolve(true);
-    };
-    const timer = setTimeout(() => {
-      mongoose.connection.off("connected", onConnected);
-      resolve(isDbConnected());
-    }, timeoutMs);
-    mongoose.connection.once("connected", onConnected);
-  });
+export async function ensureDbConnected() {
+  if (isDbConnected()) return true;
+  const waitMs = connectionLostAt + RECONNECT_GRACE_MS - Date.now();
+  if (waitMs > 0) await waitForReconnect(waitMs);
+  return isDbConnected();
 }
 
 export const connectDB = async () => {
@@ -183,7 +197,7 @@ export const connectDB = async () => {
 
   if (!env.dbUrl) {
     console.warn(
-      "⚠️ DB_URL belgilanmagan — ma'lumotlar bazasisiz in-memory zaxira rejimida ishlayapti",
+      "⚠️ DB_URL belgilanmagan — baza kerak bo'lgan so'rovlarga 503 qaytadi",
     );
     return;
   }
@@ -211,7 +225,7 @@ async function tryConnect() {
     return true;
   } catch (err) {
     console.warn(
-      "MongoDB ulanmadi — in-memory zaxira rejimi ishlatilmoqda:",
+      "MongoDB ulanmadi — ulanguncha so'rovlarga 503 qaytadi, qayta urinilmoqda:",
       err.message,
     );
     return false;
@@ -220,8 +234,7 @@ async function tryConnect() {
 
 /**
  * Ishga tushishda baza ulanmasa (masalan, deploy paytida Atlas'dagi qisqa uzilish) fonda qayta
- * urinadi. Avval bir marta urinib, keyingi deploygacha bazasiz ishlab qolardi — yangi
- * foydalanuvchi va natijalar faqat xotirada saqlanib, qayta ishga tushganda yo'qolardi.
+ * urinadi. Server shu orada ham ishga tushadi: hosting port ochilishini kutadi.
  */
 function scheduleReconnect(delayMs) {
   const timer = setTimeout(async () => {

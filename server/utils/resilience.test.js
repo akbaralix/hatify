@@ -101,3 +101,16 @@ test("rateLimiter: IP bo'yicha alohida hisoblaydi va 429 qaytaradi", () => {
   limiter(reqB, mockRes(), next);
   assert.equal(nextCalls, 3);
 });
+
+test("rateLimiter: skip qaytargan so'rovlar hisoblanmaydi", () => {
+  const limiter = createRateLimiter({ windowMs: 60000, max: 1, skip: (req) => req.path === "/check" });
+  const send = (path) => {
+    const res = mockRes();
+    let passed = false;
+    limiter({ headers: {}, ip: "198.51.100.2", path }, res, () => (passed = true));
+    return passed;
+  };
+  assert.ok(send("/check") && send("/check") && send("/boshqa"), "o'tkazib yuborilgan yo'l umumiy hisobga kirmaydi");
+  assert.equal(send("/boshqa"), false);
+  assert.equal(send("/check"), true);
+});

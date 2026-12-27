@@ -1,6 +1,4 @@
 import User, { hasActivePro } from "../db/User/User.js";
-import { isDbConnected } from "../db/db.js";
-import { listMemoryUsers } from "../db/memoryStore.js";
 import { calculateUserRank } from "./authController.js";
 import { clampInt } from "../utils/validators.js";
 import { getFullName } from "../utils/userFormat.js";
@@ -17,14 +15,6 @@ const topListCache = createMicroCache({ ttlMs: 15 * 1000, maxEntries: 20 });
 
 const LEADERBOARD_FIELDS =
   "firstName lastName username profilePic isPro proUntil xp solvedQuizzes studyPlace course createdAt";
-
-function compareUsers(a, b) {
-  if ((b.xp || 0) !== (a.xp || 0)) return (b.xp || 0) - (a.xp || 0);
-  if ((b.solvedQuizzes || 0) !== (a.solvedQuizzes || 0)) {
-    return (b.solvedQuizzes || 0) - (a.solvedQuizzes || 0);
-  }
-  return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
-}
 
 function toRatingEntry(u, rank) {
   const name = getFullName(u) || "Foydalanuvchi";
@@ -52,25 +42,16 @@ function toRatingEntry(u, rank) {
 export const getLeaderboard = async (req, res) => {
   try {
     const limit = clampInt(req.query?.limit, 1, MAX_LIMIT, DEFAULT_LIMIT);
-    let users = [];
-    let totalUsers = 0;
-
-    if (isDbConnected()) {
-      ({ users, totalUsers } = await topListCache.get(`top:${limit}`, async () => {
-        const [list, count] = await Promise.all([
-          User.find({}, LEADERBOARD_FIELDS)
-            .sort({ xp: -1, solvedQuizzes: -1, createdAt: 1 })
-            .limit(limit)
-            .lean(),
-          User.estimatedDocumentCount(),
-        ]);
-        return { users: list, totalUsers: count };
-      }));
-    } else {
-      const all = listMemoryUsers().sort(compareUsers);
-      totalUsers = all.length;
-      users = all.slice(0, limit);
-    }
+    const { users, totalUsers } = await topListCache.get(`top:${limit}`, async () => {
+      const [list, count] = await Promise.all([
+        User.find({}, LEADERBOARD_FIELDS)
+          .sort({ xp: -1, solvedQuizzes: -1, createdAt: 1 })
+          .limit(limit)
+          .lean(),
+        User.estimatedDocumentCount(),
+      ]);
+      return { users: list, totalUsers: count };
+    });
 
     const ratings = users.map((u, index) => toRatingEntry(u, index + 1));
 

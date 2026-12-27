@@ -70,6 +70,8 @@ const STALE_SESSION_ERROR_CODES = new Set([
   "GAME_ENDED",
   "ROOM_LOCKED",
 ]);
+/** Boshlovchi o'yinchini lobbidan chiqargan: eski joyi yaroqsiz, ismini yozib qaytadan kiradi. */
+const REMOVED_ERROR_CODE = "REMOVED_BY_HOST";
 /** Savol yopilgan: javobni qayta yuborib bo'lmaydi, tanlov ekranga qaytarilmaydi. */
 const QUESTION_CLOSED_ERROR_CODE = "QUESTION_CLOSED";
 /** Socket qayta ulanib, hali o'yinga qayta qo'shilmagan: javob qo'shilgach qayta yuboriladi. */
@@ -690,22 +692,42 @@ export default function LivePlayer() {
         }
       });
 
-      // Shu o'yinchi boshqa qurilma/tabdan kirdi — bu sahifa endi o'yinni boshqarmaydi
-      newSocket.on("player:moved", (data) => {
+      /** Bu sahifa endi o'yinchini boshqarmaydi: ulanish yopiladi, kirish ekraniga qaytiladi. */
+      const returnToJoin = (step) => {
         clearUnconfirmedAnswer();
         clearQuestionTimer();
         stopCountdown();
-        // Saqlangan ma'lumot o'chirilmaydi: shu brauzerning boshqa tabi uni hozirgina yozgan bo'lishi mumkin
         sessionInfoRef.current.sessionId = "";
         sessionInfoRef.current.playerId = null;
         sessionInfoRef.current.playerToken = null;
         newSocket.disconnect();
         if (socketRef.current === newSocket) socketRef.current = null;
         setSocket(null);
-        toast.info(data?.msg || "Siz bu o'yinga boshqa qurilmadan kirdingiz.");
         setPlayerState("join");
-        setJoinStep("pin");
+        setJoinStep(step);
+      };
+
+      // Shu o'yinchi boshqa qurilma/tabdan kirdi. Saqlangan ma'lumot o'chirilmaydi: shu brauzerning
+      // boshqa tabi uni hozirgina yozgan bo'lishi mumkin
+      newSocket.on("player:moved", (data) => {
+        returnToJoin("pin");
+        toast.info(data?.msg || "Siz bu o'yinga boshqa qurilmadan kirdingiz.");
       });
+
+      // Boshlovchi lobbidan chiqardi. Ism bo'shatiladi: qaytmoqchi bo'lsa, yangidan yozadi
+      const handleRemovedByHost = (data) => {
+        clearSavedLivePlayer();
+        returnToJoin("name");
+        setPlayerId(null);
+        setName("");
+        setResumeOffer(null);
+        setIsStudioOpen(false);
+        setIsEditingName(false);
+        setIsJoining(false);
+        setIsRestoring(false);
+        setErrorMsg(data?.msg || "Boshlovchi sizni o'yindan chiqardi.");
+      };
+      newSocket.on("player:removed", handleRemovedByHost);
 
       newSocket.on("session:hide-texts-toggled", (data) => {
         setHideTexts(Boolean(data?.hideTextOnPlayers));
@@ -716,6 +738,10 @@ export default function LivePlayer() {
       });
 
       newSocket.on("player:join:error", (data) => {
+        if (data?.code === REMOVED_ERROR_CODE) {
+          handleRemovedByHost(data);
+          return;
+        }
         const msg = data?.msg || "O'yinga qo'shilishda xatolik";
         setErrorMsg(msg);
         toast.error(msg);

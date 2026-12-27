@@ -1,11 +1,6 @@
 import crypto from "node:crypto";
 import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
-import {
-  findMemoryUsernameConflict,
-  listMemoryUsers,
-  saveMemoryUser,
-} from "../db/memoryStore.js";
 
 const USERNAME_REGEX = /^[a-z0-9_]{3,30}$/;
 
@@ -58,9 +53,6 @@ function slugifyUsername(raw = "") {
  * `excludeId` — foydalanuvchining o'zini hisobga olmaslik uchun.
  */
 export async function findUsernameConflict(name, excludeId) {
-  if (!isDbConnected()) {
-    return findMemoryUsernameConflict(name, excludeId);
-  }
   const query = { username: name };
   if (excludeId) query._id = { $ne: excludeId };
   return User.findOne(query).select("_id").lean();
@@ -131,49 +123,36 @@ export async function ensureUsername(user, { telegramUsername } = {}) {
     });
     user.username = username;
 
-    if (typeof user.save === "function") {
-      try {
-        await user.save();
-        return user;
-      } catch (err) {
-        // Parallel so'rov xuddi shu username ni olib qo'ygan bo'lsa — qayta urinamiz
-        if (err?.code === 11000 && attempt < 2) {
-          user.username = undefined;
-          continue;
-        }
-        throw err;
+    try {
+      await user.save();
+      return user;
+    } catch (err) {
+      // Parallel so'rov xuddi shu username ni olib qo'ygan bo'lsa — qayta urinamiz
+      if (err?.code === 11000 && attempt < 2) {
+        user.username = undefined;
+        continue;
       }
+      throw err;
     }
-
-    saveMemoryUser(user);
-    return user;
   }
   return user;
 }
 
 /** Eski foydalanuvchilar uchun bir martalik to'ldirish (idempotent). */
 export async function backfillMissingUsernames() {
+  if (!isDbConnected()) return 0;
   let fixed = 0;
   try {
-    if (isDbConnected()) {
-      const cursor = User.find({
-        $or: [
-          { username: { $exists: false } },
-          { username: null },
-          { username: "" },
-        ],
-      }).cursor();
-      for await (const user of cursor) {
-        await ensureUsername(user);
-        fixed++;
-      }
-    } else {
-      for (const user of listMemoryUsers()) {
-        if (!user.username) {
-          await ensureUsername(user);
-          fixed++;
-        }
-      }
+    const cursor = User.find({
+      $or: [
+        { username: { $exists: false } },
+        { username: null },
+        { username: "" },
+      ],
+    }).cursor();
+    for await (const user of cursor) {
+      await ensureUsername(user);
+      fixed++;
     }
     if (fixed > 0) {
       console.log(`✅ ${fixed} ta foydalanuvchiga username biriktirildi`);

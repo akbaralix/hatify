@@ -1,13 +1,7 @@
-import "dotenv/config";
 import { Telegraf, Markup } from "telegraf";
 import OTP from "../db/OTP/otp.js";
 import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
-import {
-  findMemoryOtpById,
-  findMemoryOtpByToken,
-  findMemoryUserByTelegramId,
-} from "../db/memoryStore.js";
 import {
   handleRegisterAdmin,
   isUserAdmin,
@@ -17,10 +11,10 @@ import {
 } from "./admin.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
 import { env } from "../config/env.js";
+import { MINUTE_MS } from "../config/constants.js";
 import { registerSupport, sendSupportHelp, SUPPORT_START_PARAM } from "./support.js";
 
 let bot = null;
-let launchRetryTimer = null;
 
 function getAdminChatId() {
   return env.telegram.primaryAdminId;
@@ -43,14 +37,10 @@ function extractStartParam(ctx) {
   return parts.length > 1 ? parts.slice(1).join(" ").trim() : null;
 }
 
-function findUserByTelegramId(telegramId, dbOnline) {
-  return dbOnline
-    ? User.findOne({ telegramId })
-    : findMemoryUserByTelegramId(telegramId);
-}
-
 const LOGIN_LINK_USED_TEXT =
   "⚠️ <b>Bu login havolasi allaqachon ishlatilgan.</b> Saytdan qaytadan kiring.";
+const DB_OFFLINE_TEXT =
+  "⏳ Server bilan aloqa vaqtincha uzilgan. Birozdan so‘ng shu tugmani yoki buyruqni qayta bosing.";
 const LOGIN_CALLBACK_RE = /^login_(ok|no):([a-f0-9]{24})$/;
 
 function formatTashkentTime(value) {
@@ -77,59 +67,30 @@ function buildLoginConfirmText(session) {
   );
 }
 
-/** Login sessiyasini id bo'yicha topadi (avval bazadan, bo'lmasa xotiradan). */
-async function findLoginSessionById(sessionId) {
-  if (isDbConnected()) {
-    const session = await OTP.findById(sessionId);
-    if (session) return { session, isDbSession: true };
-  }
-  const memSession = findMemoryOtpById(sessionId);
-  return memSession ? { session: memSession, isDbSession: false } : null;
-}
-
 /** "Ha, bu men": faqat havolani ochgan hisob, muddati o'tmagan va hali tasdiqlanmagan sessiyani tasdiqlaydi. */
 async function confirmLoginSession(sessionId, telegramId) {
-  const found = await findLoginSessionById(sessionId);
-  if (!found) return false;
   const now = new Date();
-  if (found.isDbSession) {
-    const updated = await OTP.findOneAndUpdate(
-      {
-        _id: found.session._id,
-        pendingTelegramId: telegramId,
-        verified: { $ne: true },
-        expiresAt: { $gt: now },
-      },
-      { $set: { telegramId, verified: true, verifiedAt: now } },
-      { returnDocument: "after" }
-    );
-    return Boolean(updated);
-  }
-  const s = found.session;
-  if (s.pendingTelegramId !== telegramId || s.verified || new Date(s.expiresAt) <= now) {
-    return false;
-  }
-  Object.assign(s, { telegramId, verified: true, verifiedAt: now });
-  return true;
+  const updated = await OTP.findOneAndUpdate(
+    {
+      _id: sessionId,
+      pendingTelegramId: telegramId,
+      verified: { $ne: true },
+      expiresAt: { $gt: now },
+    },
+    { $set: { telegramId, verified: true, verifiedAt: now } },
+    { returnDocument: "after" }
+  );
+  return Boolean(updated);
 }
 
 /** "Yo'q, men emas": sessiya darhol yaroqsiz qilinadi — brauzer endi uni tasdiqlay olmaydi. */
 async function rejectLoginSession(sessionId, telegramId) {
-  const found = await findLoginSessionById(sessionId);
-  if (!found) return;
   // Biroz o'tmishga qo'yiladi: shu millisekundda tekshirilsa ham muddati o'tgan hisoblansin
-  const now = new Date(Date.now() - 1000);
-  if (found.isDbSession) {
-    await OTP.updateOne(
-      { _id: found.session._id, pendingTelegramId: telegramId, verified: { $ne: true } },
-      { $set: { expiresAt: now } }
-    );
-    return;
-  }
-  const s = found.session;
-  if (s.pendingTelegramId === telegramId && !s.verified) {
-    s.expiresAt = now;
-  }
+  const expiresAt = new Date(Date.now() - 1000);
+  await OTP.updateOne(
+    { _id: sessionId, pendingTelegramId: telegramId, verified: { $ne: true } },
+    { $set: { expiresAt } }
+  );
 }
 
 /** Mini ilovani ochuvchi tugma (Telegram faqat https manzilni qabul qiladi). */
@@ -147,7 +108,38 @@ async function safeEditLoginMessage(ctx, text, extra = {}) {
   }
 }
 
-const MAX_LAUNCH_RETRIES = 12;
+const LAUNCH_RETRY_STEP_MS = 2000;
+const LAUNCH_RETRY_MAX_MS = 30 * 1000;
+/** Shu token bilan boshqa server ishlayotgan bo'lsa (409), lokal nusxa shuncha urinishdan keyin unga yo'l beradi. */
+const MAX_LOCAL_CONFLICTS = 12;
+
+/**
+ * Botni ishga tushiradi va to'xtab qolsa qayta ishga tushiradi: Telegram'ga ulanib bo'lmagan yoki
+ * deploy paytida eski server hali polling qilayotgan (409) holat kirishni butunlay to'xtatib qo'ymasin.
+ */
+async function keepBotRunning(attempt = 0) {
+  const startedAt = Date.now();
+  try {
+    await bot.telegram
+      .deleteWebhook({ drop_pending_updates: false })
+      .catch(() => {});
+    await bot.launch({ dropPendingUpdates: false });
+  } catch (err) {
+    const code = err?.response?.error_code;
+    console.warn(
+      `⚠️ Telegram bot polling xatosi (urinish ${attempt + 1}):`,
+      err?.message || err
+    );
+    // Token noto'g'ri yoki bekor qilingan — qayta urinish foydasiz
+    if (code === 401 || code === 404) return;
+    if (code === 409 && !env.isProduction && attempt >= MAX_LOCAL_CONFLICTS) return;
+
+    const wasStable = Date.now() - startedAt > MINUTE_MS;
+    const nextAttempt = wasStable ? 0 : attempt + 1;
+    const delayMs = Math.min(LAUNCH_RETRY_STEP_MS * (nextAttempt || 1), LAUNCH_RETRY_MAX_MS);
+    setTimeout(() => keepBotRunning(nextAttempt), delayMs).unref?.();
+  }
+}
 
 export default function startBot() {
   const token = env.telegram.botToken;
@@ -163,6 +155,10 @@ export default function startBot() {
 
   try {
     bot = new Telegraf(token);
+
+    // Bitta xabardagi xato (masalan, foydalanuvchi botni bloklagan) faqat shu xabarga ta'sir qiladi.
+    // Telegraf'ning standart ishlovchisi xatoni qayta otadi va bot hamma uchun to'xtab qolardi.
+    bot.catch((err) => console.error("Bot xatosi:", err?.stack || err));
 
     // Yordam va "Admin bilan chat" (admin javoblari admin panelidan oldin tutilishi kerak)
     registerSupport(bot);
@@ -190,8 +186,6 @@ export default function startBot() {
       }
 
       try {
-        const dbOnline = isDbConnected();
-
         // Tokensiz /start bosilgan holat
         if (!tokenParam) {
           // Agar foydalanuvchi Admin bo'lsa, pastki admin tugmalari va Inline Panelni ko'rsatish
@@ -212,7 +206,7 @@ export default function startBot() {
             return;
           }
 
-          const existingUser = await findUserByTelegramId(telegramId, dbOnline);
+          const existingUser = await User.findOne({ telegramId });
           const startExtra = { parse_mode: "HTML", ...getWebAppKeyboard() };
           if (existingUser) {
             await ctx.reply(
@@ -233,20 +227,7 @@ export default function startBot() {
         }
 
         // Token mavjud bo'lgan holat (saytdan kirish so'rovi)
-        let session = null;
-        let isDbSession = false;
-
-        if (dbOnline) {
-          session = await OTP.findOne({ token: tokenParam });
-          if (session) {
-            isDbSession = true;
-          }
-        }
-
-        if (!session) {
-          session = findMemoryOtpByToken(tokenParam);
-        }
-
+        const session = await OTP.findOne({ token: tokenParam });
         if (!session) {
           await ctx.reply(
             "❌ <b>Xatolik:</b> Login havolasi noto‘g‘ri yoki allaqachon eskirgan. Iltimos, saytdan qaytadan login qiling.",
@@ -270,34 +251,23 @@ export default function startBot() {
 
         // Havola shu Telegram hisobga biriktiriladi: uni boshqa hisob ochib tasdiqlay olmaydi.
         // Kirish faqat quyidagi "Ha, bu men" tugmasi bosilgandagina tasdiqlanadi.
-        const pendingUpdate = {
-          pendingTelegramId: telegramId,
-          telegramUsername: username,
-          telegramFirstName: firstName,
-          telegramLastName: lastName,
-        };
-
-        let reserved = false;
-        if (isDbSession) {
-          reserved = Boolean(
-            await OTP.findOneAndUpdate(
-              {
-                _id: session._id,
-                verified: { $ne: true },
-                expiresAt: { $gt: new Date() },
-                pendingTelegramId: { $in: [null, telegramId] },
-              },
-              { $set: pendingUpdate },
-              { returnDocument: "after" }
-            )
-          );
-        } else if (
-          !session.verified &&
-          (!session.pendingTelegramId || session.pendingTelegramId === telegramId)
-        ) {
-          Object.assign(session, pendingUpdate);
-          reserved = true;
-        }
+        const reserved = await OTP.findOneAndUpdate(
+          {
+            _id: session._id,
+            verified: { $ne: true },
+            expiresAt: { $gt: new Date() },
+            pendingTelegramId: { $in: [null, telegramId] },
+          },
+          {
+            $set: {
+              pendingTelegramId: telegramId,
+              telegramUsername: username,
+              telegramFirstName: firstName,
+              telegramLastName: lastName,
+            },
+          },
+          { returnDocument: "after" }
+        );
 
         if (!reserved) {
           await ctx.reply(
@@ -320,7 +290,9 @@ export default function startBot() {
       } catch (err) {
         console.error("Bot start xatosi:", err);
         await ctx.reply(
-          "❌ Xatolik yuz berdi. Iltimos, sayt orqali qaytadan urinib ko‘ring."
+          isDbConnected()
+            ? "❌ Xatolik yuz berdi. Iltimos, sayt orqali qaytadan urinib ko‘ring."
+            : DB_OFFLINE_TEXT
         );
       }
     });
@@ -357,7 +329,7 @@ export default function startBot() {
 
         const firstName = ctx.from?.first_name || "";
         const username = ctx.from?.username || "";
-        const existingUser = await findUserByTelegramId(telegramId, isDbConnected());
+        const existingUser = await User.findOne({ telegramId });
 
         let replyText = `✅ <b>Kirish tasdiqlandi!</b>\n\n`;
         replyText += existingUser
@@ -383,9 +355,12 @@ export default function startBot() {
       } catch (err) {
         console.error("Login tasdiqlash xatosi:", err);
         await ctx
-          .answerCbQuery("Xatolik yuz berdi. Saytdan qaytadan urinib ko‘ring.", {
-            show_alert: true,
-          })
+          .answerCbQuery(
+            isDbConnected()
+              ? "Xatolik yuz berdi. Saytdan qaytadan urinib ko‘ring."
+              : DB_OFFLINE_TEXT,
+            { show_alert: true }
+          )
           .catch(() => {});
       }
     });
@@ -398,33 +373,7 @@ export default function startBot() {
       ])
       .catch(() => {});
 
-    const launchBotWithRetry = async (attempt = 0) => {
-      if (!bot) return;
-      try {
-        await bot.telegram
-          .deleteWebhook({ drop_pending_updates: false })
-          .catch(() => {});
-        await bot.launch({ dropPendingUpdates: false });
-      } catch (err) {
-        const msg = err?.message || "";
-        const isConflict =
-          err?.response?.error_code === 409 || msg.includes("409");
-        console.warn(
-          `⚠️ Telegram bot polling xatosi (urinish ${attempt + 1}):`,
-          msg
-        );
-        if (isConflict && attempt < MAX_LAUNCH_RETRIES) {
-          const delayMs = Math.min(2000 + attempt * 2000, 10000);
-          clearTimeout(launchRetryTimer);
-          launchRetryTimer = setTimeout(() => {
-            launchBotWithRetry(attempt + 1);
-          }, delayMs);
-          launchRetryTimer.unref?.();
-        }
-      }
-    };
-
-    launchBotWithRetry(0);
+    keepBotRunning();
 
     console.log("🤖 Telegram bot muvaffaqiyatli ishga tushirildi...");
     return bot;

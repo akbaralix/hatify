@@ -157,7 +157,6 @@ async function loadFromDb(sessionId) {
   doc.quizId = doc.quiz;
   doc.quiz = quiz;
   doc.players = Array.isArray(doc.players) ? doc.players : [];
-  doc._isLiveDb = true;
   return doc;
 }
 

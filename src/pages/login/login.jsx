@@ -33,14 +33,13 @@ import {
   DEFAULT_USER_AVATAR as defaultUserPic,
 } from "../../utils/defaultAvatars.js";
 import AvatarPicker from "./AvatarPicker.jsx";
+import { getPollDelay } from "./pollDelay.js";
 
 // Ro'yxatdan o'tishda boshlang'ich rasm — neytral siluet; karuselda birinchi turadi
 const AVATAR_CHOICES = [defaultUserPic, ...DEFAULT_AVATAR_IMAGES];
 
 
 const POLL_FIRST_DELAY_MS = 1500;
-const POLL_INTERVAL_MS = 1800;
-const POLL_RETRY_DELAY_MS = 2500;
 /** Botga o'tish havolasi bosilgach, foydalanuvchi qaytishini kutmasdan tekshirish. */
 const POLL_AFTER_BOT_OPEN_MS = 1200;
 const REDIRECT_DELAY_MS = 600;
@@ -283,8 +282,9 @@ function Login() {
     stopPolling();
     activeTokenRef.current = currentToken;
     setIsWaitingTg(true);
+    const startedAt = Date.now();
 
-    const scheduleNext = (delayMs = POLL_INTERVAL_MS) => {
+    const scheduleNext = (delayMs) => {
       if (activeTokenRef.current !== currentToken) return;
       if (pollingRef.current) {
         clearTimeout(pollingRef.current);
@@ -305,7 +305,7 @@ function Login() {
       }
 
       inFlightRef.current = true;
-      let nextDelay = POLL_INTERVAL_MS;
+      let errorStatus = 0;
       let shouldContinue = true;
 
       try {
@@ -374,11 +374,17 @@ function Login() {
           );
           return;
         }
-        nextDelay = POLL_RETRY_DELAY_MS;
+        errorStatus = error?.status;
       } finally {
         inFlightRef.current = false;
         if (shouldContinue && activeTokenRef.current === currentToken) {
-          scheduleNext(nextDelay);
+          scheduleNext(
+            getPollDelay({
+              waitedMs: Date.now() - startedAt,
+              hidden: document.hidden,
+              status: errorStatus,
+            }),
+          );
         }
       }
     };

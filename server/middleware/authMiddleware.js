@@ -1,47 +1,27 @@
 import User from "../db/User/User.js";
 import { isDbConnected } from "../db/db.js";
-import { findMemoryUserById, saveMemoryUser } from "../db/memoryStore.js";
 import { verifyAuthToken } from "../utils/jwtUser.js";
 import { TtlMap } from "../utils/ttlMap.js";
 import { isValidObjectId } from "../utils/validators.js";
 import { extractRequestTokenWithSource } from "../utils/tokenExtractor.js";
+import { sendDbOffline } from "./errorHandler.js";
 
-/**
- * Token payloadidan foydalanuvchini topadi (userId, bo'lmasa telegramId bo'yicha).
- * HTTP va socket bir xil foydalanuvchini aniqlashi uchun umumiy.
- */
+/** Token payloadidan foydalanuvchini topadi (userId, bo'lmasa telegramId bo'yicha). */
 async function resolveUserFromToken(decoded) {
-  if (!decoded?.userId && !decoded?.telegramId) return null;
-
-  if (isDbConnected()) {
-    let user = null;
-    if (decoded.userId) {
-      try {
-        user = await User.findById(decoded.userId);
-      } catch (err) {
-        if (err?.name !== "CastError") {
-          throw err;
-        }
+  let user = null;
+  if (decoded?.userId) {
+    try {
+      user = await User.findById(decoded.userId);
+    } catch (err) {
+      if (err?.name !== "CastError") {
+        throw err;
       }
     }
-    if (!user && decoded.telegramId) {
-      user = await User.findOne({ telegramId: String(decoded.telegramId) });
-    }
-    return user;
   }
-
-  let memUser = decoded.userId ? findMemoryUserById(decoded.userId) : null;
-  if (!memUser && decoded.userId) {
-    memUser = saveMemoryUser({
-      _id: String(decoded.userId),
-      telegramId: String(decoded.telegramId || ""),
-      firstName: "Foydalanuvchi",
-      lastName: "",
-      studyPlace: "maktab",
-      course: "10-sinf",
-    });
+  if (!user && decoded?.telegramId) {
+    user = await User.findOne({ telegramId: String(decoded.telegramId) });
   }
-  return memUser;
+  return user;
 }
 
 export const authMiddleware = async (req, res, next) => {
@@ -84,10 +64,7 @@ export const authMiddleware = async (req, res, next) => {
     next();
   } catch (err) {
     console.error("authMiddleware DB xatosi:", err?.message || err);
-    return res.status(503).json({
-      success: false,
-      message: "Ma'lumotlar bazasi bilan vaqtinchalik aloqa uzildi.",
-    });
+    return sendDbOffline(res);
   }
 };
 
@@ -115,10 +92,6 @@ export const optionalAuthMiddleware = async (req, res, next) => {
  * o'qiladi (minglab ulanishda har biri uchun hujjat yaratish CPU ni band qilardi).
  */
 async function resolveUserIdLean(decoded) {
-  if (!isDbConnected()) {
-    const user = await resolveUserFromToken(decoded);
-    return user?._id ? String(user._id) : null;
-  }
   let found = null;
   if (decoded?.userId && isValidObjectId(String(decoded.userId))) {
     found = await User.findById(decoded.userId).select("_id isBanned").lean();
@@ -148,6 +121,10 @@ export async function resolveUserIdFromToken(token) {
   const cached = socketUserCache.get(key);
   if (cached !== undefined) return cached;
 
+  // Baza javob bermasa ham jonli o'yin uzilmasin: imzolangan userId ga ishoniladi (keshlanmaydi)
+  const signedUserId = decoded.userId ? String(decoded.userId) : null;
+  if (!isDbConnected()) return signedUserId;
+
   try {
     // Avval token userId si tekshirilmasdan qabul qilinardi — o'chirilgan foydalanuvchi
     // ham socket orqali o'ynay olardi
@@ -155,7 +132,6 @@ export async function resolveUserIdFromToken(token) {
     socketUserCache.set(key, userId);
     return userId;
   } catch {
-    // Baza vaqtincha javob bermasa ulanish uzilmasin: imzolangan userId ga ishoniladi (keshlanmaydi)
-    return decoded.userId ? String(decoded.userId) : null;
+    return signedUserId;
   }
 }

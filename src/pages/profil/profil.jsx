@@ -6,6 +6,7 @@ import {
   TbBookmark,
   TbCameraPlus,
   TbCheck,
+  TbCloudOff,
   TbDeviceGamepad2,
   TbFlame,
   TbListCheck,
@@ -30,6 +31,7 @@ import PageLoader from "../../components/PageLoader/PageLoader.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog/ConfirmDialog.jsx";
 import EmptyState from "../../components/EmptyState/EmptyState.jsx";
 import QuizCard, { QuizGrid, QuizGridSkeleton, QuizMeta, StartQuizButton } from "../../components/QuizCard/QuizCard.jsx";
+import { Banner } from "../../components/ResumeBanner/ResumeBanner.jsx";
 import SectionHeader from "../../components/SectionHeader/SectionHeader.jsx";
 import SegmentedControl from "../../components/SegmentedControl/SegmentedControl.jsx";
 import QuizMenu from "./QuizMenu.jsx";
@@ -42,7 +44,6 @@ import {
   checkUsernameAvailability,
 } from "../../api/userApi.js";
 import { logout } from "../../api/authApi.js";
-import { getRatings } from "../../api/ratingApi.js";
 import {
   getMyQuizGames,
   createGameSession,
@@ -100,6 +101,24 @@ const PROFILE_TABS = [
   { value: "saved", label: "Saqlanganlar", icon: <TbBookmark aria-hidden="true" /> },
 ];
 
+/**
+ * Ma'lumot kelmadi: xato bo'ldi, internet yo'q yoki shu sahifadagi xatodan keyin qayta urinilmoqda
+ * (natija ma'lum bo'lguncha xabar o'rnida turadi, ekran sakramaydi).
+ */
+const isUnavailable = (query) =>
+  query.isError || query.isPaused || (query.isPending && query.isFetchedAfterMount);
+
+/** Hali noma'lum qiymat 0 emas, "—" bo'lib ko'rinadi. */
+const formatStat = (value, format) => (Number.isFinite(value) ? format(value) : "—");
+
+function RetryButton({ query, onRetry }) {
+  return (
+    <button type="button" className="ui-btn ui-btn--primary" onClick={onRetry} disabled={query.isFetching}>
+      {query.isFetching ? "Yuklanmoqda..." : "Qayta urinish"}
+    </button>
+  );
+}
+
 /** Saqlangan Baraban o'yinlari ro'yxati (eski versiyalarda faqat faol o'yin saqlangan). */
 function loadSavedBarabanGames() {
   try {
@@ -141,10 +160,8 @@ function Profil() {
     return rawUsername ? rawUsername.replace(/^@/, "").trim() : "";
   }, [rawUsername]);
 
-  // Joriy login qilgan foydalanuvchi
-  const currentLoggedUser = useMemo(() => {
-    return getStoredAuthUser({}) || {};
-  }, []);
+  // Joriy login qilgan foydalanuvchi (serverdan oxirgi marta kelgan, shu qurilmada saqlangan nusxa)
+  const currentLoggedUser = useMemo(() => getStoredAuthUser(), []);
 
   // Profil egasi menmanmi yoki boshqa foydalanuvchimi?
   const isMe = useMemo(() => {
@@ -185,7 +202,7 @@ function Profil() {
   const photoContainerRef = useRef(null);
 
   // 1. TanStack Query: O'zining profilini olish (agar isMe bo'lsa)
-  const { data: myProfileResponse } = useQuery({
+  const myProfileQuery = useQuery({
     queryKey: ["userProfile"],
     queryFn: getUserProfile,
     enabled: isMe,
@@ -193,12 +210,7 @@ function Profil() {
   });
 
   // 2. TanStack Query: Boshqa foydalanuvchi profilini olish (agar !isMe bo'lsa)
-  const {
-    data: otherProfileResponse,
-    isLoading: isOtherProfileLoading,
-    error: otherProfileError,
-    refetch: refetchOtherProfile,
-  } = useQuery({
+  const otherProfileQuery = useQuery({
     queryKey: ["otherUserProfile", cleanUsername],
     queryFn: () => getUserProfileById(cleanUsername),
     enabled: !isMe && Boolean(cleanUsername),
@@ -206,46 +218,42 @@ function Profil() {
     // Foydalanuvchi topilmasa (404) qayta urinish befoyda
     retry: (failureCount, err) => err?.status !== 404 && failureCount < 2,
   });
+  const profileQuery = isMe ? myProfileQuery : otherProfileQuery;
 
-  // Faol foydalanuvchi ob'ekti
-  const u = isMe ? myProfileResponse?.user : otherProfileResponse?.user;
-
-  // Server profil bilan birga aniq `rank` qaytaradi; reyting ro'yxati faqat zaxira sifatida
-  // (rank kelmagan holatda) so'raladi — ortiqcha og'ir so'rovning oldini oladi
-  const { data: ratingsResponse } = useQuery({
-    queryKey: ["ratings"],
-    queryFn: () => getRatings(),
-    enabled: Boolean(u) && !(typeof u?.rank === "number" && u.rank > 0),
-    staleTime: 1000 * 60 * 2,
-  });
+  // Faol foydalanuvchi ob'ekti. Server javob berguncha o'z profili saqlangan nusxadan ko'rinadi
+  const u = profileQuery.data?.user || (isMe ? currentLoggedUser : null);
 
   const canLoadMyGames =
-    isMe && Boolean(getAuthToken() || myProfileResponse?.user?._id);
+    isMe && Boolean(getAuthToken() || myProfileQuery.data?.user?._id);
 
   // TanStack Query orqali foydalanuvchining viktorinalari (faqat o'ziniki bo'lsa)
-  const { data: myQuizzesResponse, refetch: refetchQuizzes } = useQuery({
+  const myQuizzesQuery = useQuery({
     queryKey: ["myQuizGames"],
     queryFn: getMyQuizGames,
     enabled: canLoadMyGames,
     staleTime: 1000 * 60 * 2,
   });
 
-  const myQuizzes = isMe ? myQuizzesResponse?.games || [] : [];
+  const myQuizzes = isMe ? myQuizzesQuery.data?.games || [] : [];
+
+  const reloadMyProfile = () => {
+    myProfileQuery.refetch();
+    myQuizzesQuery.refetch();
+  };
 
   // Boshlab, lekin yakunlamay chiqib ketilgan o'yin — o'sha viktorinada "Davom etish" chiqadi
   const activeSession = useActiveHostSession(canLoadMyGames);
 
   // Boshqa foydalanuvchining faqat OMMAVIY viktorinalari (shaxsiylari server tomonidan chiqarilmaydi)
   const otherUserId = !isMe && u?._id ? String(u._id) : "";
-  const { data: otherQuizzesResponse, isLoading: isOtherQuizzesLoading } =
-    useQuery({
-      queryKey: ["userPublicQuizzes", otherUserId],
-      queryFn: () => getPublicQuizGames({ host: otherUserId }),
-      enabled: Boolean(otherUserId),
-      staleTime: 1000 * 60 * 2,
-    });
+  const otherQuizzesQuery = useQuery({
+    queryKey: ["userPublicQuizzes", otherUserId],
+    queryFn: () => getPublicQuizGames({ host: otherUserId }),
+    enabled: Boolean(otherUserId),
+    staleTime: 1000 * 60 * 2,
+  });
   // Ikkinchi himoya: faqat shu profil egasining ommaviy viktorinalari qoladi
-  const otherPublicQuizzes = (otherQuizzesResponse?.games || []).filter((q) => {
+  const otherPublicQuizzes = (otherQuizzesQuery.data?.games || []).filter((q) => {
     if (q.isPublic === false) return false;
     const ownerId = q.author?._id ?? q.host?._id ?? q.host;
     return ownerId != null && String(ownerId) === otherUserId;
@@ -331,7 +339,7 @@ function Profil() {
     } else if (type === "quiz") {
       try {
         await deleteQuizGame(id);
-        refetchQuizzes();
+        myQuizzesQuery.refetch();
         queryClient.invalidateQueries({ queryKey: ["publicQuizzes"] });
         toast.success("Viktorina muvaffaqiyatli o'chirildi!");
       } catch (err) {
@@ -376,83 +384,25 @@ function Profil() {
     }
   }, [isPhotoModalOpen, editProfilePic]);
 
-  // Foydalanuvchi to'liq ismi (Faqat shu ochilgan foydalanuvchiniki!)
-  // Ism o'rniga hech qachon username ko'rsatilmaydi — username alohida (@handle) chiqadi
-  const fullName = useMemo(() => {
-    if (u && (u.firstName || u.lastName)) {
-      return `${u.firstName || ""} ${u.lastName || ""}`.trim();
-    }
-    if (isMe) {
-      const stored = getStoredAuthUser(null);
-      const storedName =
-        `${stored?.firstName || ""} ${stored?.lastName || ""}`.trim();
-      if (storedName) return storedName;
-    }
-    return "Foydalanuvchi";
-  }, [u, isMe]);
-
-  // Reytingdagi aniq o'rni
-  const computedRank = useMemo(() => {
-    if (u?.rank && typeof u.rank === "number" && u.rank > 0) {
-      return u.rank;
-    }
-
-    const list = ratingsResponse?.ratings;
-    const targetUserId =
-      u?._id?.toString() || (isMe ? currentLoggedUser?._id : null);
-    const targetUsername = u?.username || cleanUsername;
-
-    if (Array.isArray(list) && list.length > 0) {
-      const idx = list.findIndex(
-        (r) =>
-          (targetUserId &&
-            (String(r.id) === String(targetUserId) ||
-              String(r._id) === String(targetUserId))) ||
-          (targetUsername && r.username === targetUsername),
-      );
-
-      if (idx !== -1) return idx + 1;
-
-      const myXp = u?.xp || 0;
-      const higherCount = list.filter((r) => (r.xp || 0) > myXp).length;
-      return higherCount + 1;
-    }
-
-    return 1;
-  }, [ratingsResponse, u, isMe, currentLoggedUser, cleanUsername]);
-
-  // Ta'lim muassasasi: Maktab yoki Institut
-  // Foydalanuvchining ta'lim turi
-  const studyPlaceType = (u?.studyPlace || "institut").toLowerCase();
-
-  const isSchool = studyPlaceType === "maktab";
-  const isTeacher = studyPlaceType === "ustoz";
-
-  const studyLabel = Object.hasOwn(STUDY_LABELS, studyPlaceType)
-    ? STUDY_LABELS[studyPlaceType]
-    : STUDY_LABELS.institut;
-
-  const studyCourseText = !isTeacher && u?.course ? `(${u.course})` : "";
+  const studyLabel = STUDY_LABELS[u?.studyPlace];
+  const studyCourse = u?.studyPlace !== "ustoz" && u?.course ? ` (${u.course})` : "";
 
   const profileData = {
-    name: fullName,
+    // Ism o'rniga hech qachon username ko'rsatilmaydi — username alohida (@handle) chiqadi
+    name: `${u?.firstName || ""} ${u?.lastName || ""}`.trim() || "Foydalanuvchi",
     isPro: Boolean(u?.isPro),
     // Faqat serverdan kelgan haqiqiy username (URL dagi matn ishlatilmaydi)
-    username: u?.username || (isMe ? currentLoggedUser?.username || "" : ""),
+    username: u?.username || "",
     profilePic: formatAvatarUrl(u?.profilePic),
     bio: u?.bio,
-    studyPlace: studyPlaceType,
-    studyLabel: `${studyLabel} ${studyCourseText}`.trim(),
-    course: isTeacher ? "" : u?.course || (isSchool ? "Maktab" : "1-kurs"),
-    // Daraja serverda hisoblanadi (reytinglar sahifasi bilan bir xil jadval)
+    study: studyLabel ? studyLabel + studyCourse : "",
+    // Daraja va o'rin serverda hisoblanadi (reytinglar sahifasi bilan bir xil jadval)
     level: u?.level || "",
-    rank: computedRank,
-    xp: u?.xp || 0,
   };
 
   const createdGamesCount = isMe
-    ? myQuizzes.length + barabanGames.length
-    : u?.createdGamesCount || 0;
+    ? myQuizzesQuery.data && myQuizzes.length + barabanGames.length
+    : u?.createdGamesCount;
 
   // Profilni tahrirlash mutatsiyasi
   const updateProfileMutation = useMutation({
@@ -606,18 +556,34 @@ function Profil() {
   };
 
   const profileStats = [
-    { title: "Yaratilgan o'yinlar", value: `${createdGamesCount} ta`, Icon: TbDeviceGamepad2, tile: "violet" },
-    { title: "To'plangan XP", value: `${profileData.xp.toLocaleString("uz-UZ")} XP`, Icon: TbFlame, tile: "orange" },
-    { title: "Reytingdagi o'rni", value: `${profileData.rank}-o'rin`, Icon: TbTrophy, tile: "green" },
+    {
+      title: "Yaratilgan o'yinlar",
+      value: formatStat(createdGamesCount, (n) => `${n} ta`),
+      Icon: TbDeviceGamepad2,
+      tile: "violet",
+    },
+    {
+      title: "To'plangan XP",
+      value: formatStat(u?.xp, (n) => `${n.toLocaleString("uz-UZ")} XP`),
+      Icon: TbFlame,
+      tile: "orange",
+    },
+    {
+      title: "Reytingdagi o'rni",
+      value: formatStat(u?.rank, (n) => `${n}-o'rin`),
+      Icon: TbTrophy,
+      tile: "green",
+    },
   ];
 
-  // Boshqa foydalanuvchi profili: yuklanmaguncha yoki topilmasa soxta ma'lumot ko'rsatmaymiz
-  if (!isMe && !u) {
-    if (isOtherProfileLoading) {
+  // Profil yuklanmaguncha yoki topilmasa soxta ma'lumot ko'rsatmaymiz
+  if (!u) {
+    const unavailable = isUnavailable(profileQuery);
+    if (profileQuery.isPending && !unavailable) {
       return <PageLoader variant="profile" instant />;
     }
 
-    const notFound = !otherProfileError || otherProfileError.status === 404;
+    const notFound = !unavailable || profileQuery.error?.status === 404;
     return (
       <div className="ui-page">
         <EmptyState
@@ -631,9 +597,10 @@ function Profil() {
           action={
             <>
               {!notFound && (
-                <button type="button" className="ui-btn ui-btn--primary" onClick={() => refetchOtherProfile()}>
-                  Qayta urinish
-                </button>
+                <RetryButton
+                  query={profileQuery}
+                  onRetry={isMe ? reloadMyProfile : () => otherProfileQuery.refetch()}
+                />
               )}
               <button
                 type="button"
@@ -659,8 +626,23 @@ function Profil() {
       .catch(() => toast.error("Havolani nusxalab bo'lmadi"));
   };
 
+  const renderMissingQuizzes = (query, onRetry) =>
+    isUnavailable(query) ? (
+      <EmptyState
+        tone="danger"
+        sticker="thinking"
+        title="Viktorinalarni yuklab bo'lmadi"
+        description="Server bilan aloqa uzildi. Internetni tekshirib, qayta urinib ko'ring."
+        action={<RetryButton query={query} onRetry={onRetry} />}
+      />
+    ) : (
+      <QuizGridSkeleton count={3} />
+    );
+
   const renderOtherQuizzes = () => {
-    if (isOtherQuizzesLoading) return <QuizGridSkeleton count={3} />;
+    if (!otherQuizzesQuery.data) {
+      return renderMissingQuizzes(otherQuizzesQuery, () => otherQuizzesQuery.refetch());
+    }
     if (otherPublicQuizzes.length === 0) {
       return (
         <EmptyState
@@ -731,6 +713,26 @@ function Profil() {
     );
   };
 
+  const renderMyQuizzes = () => {
+    if (!myQuizzesQuery.data) return renderMissingQuizzes(myQuizzesQuery, reloadMyProfile);
+    if (myQuizzes.length === 0) {
+      return (
+        <EmptyState
+          sticker="stepCreate"
+          title="Birinchi viktorinangizni tuzing"
+          description="Savollarni o'zingiz yozing yoki AI'dan so'rang, keyin sinfingiz bilan jonli o'ynang."
+          action={
+            <button type="button" className="ui-btn ui-btn--primary" onClick={() => navigate("/quiz/builder")}>
+              <TbPlus aria-hidden="true" />
+              Viktorina yaratish
+            </button>
+          }
+        />
+      );
+    }
+    return <QuizGrid>{myQuizzes.map(renderMyQuiz)}</QuizGrid>;
+  };
+
   const renderBaraban = (game) => {
     const title = game.title || DEFAULT_BARABAN_TITLE;
     return (
@@ -768,6 +770,16 @@ function Profil() {
 
   return (
     <div className="ui-page profile-page">
+      {isMe && isUnavailable(myProfileQuery) && (
+        <Banner
+          role="status"
+          icon={<TbCloudOff />}
+          action={<RetryButton query={myProfileQuery} onRetry={reloadMyProfile} />}
+        >
+          Ma'lumotlarni yangilab bo'lmadi, oxirgi saqlangan holat ko'rsatilmoqda.
+        </Banner>
+      )}
+
       <section className="profile-card">
         <div
           className="profile-avatar"
@@ -796,9 +808,11 @@ function Profil() {
                 <TbAward aria-hidden="true" /> {profileData.level}
               </span>
             )}
-            <span className="profile-chip">
-              <TbSchool aria-hidden="true" /> {profileData.studyLabel}
-            </span>
+            {profileData.study && (
+              <span className="profile-chip">
+                <TbSchool aria-hidden="true" /> {profileData.study}
+              </span>
+            )}
           </div>
           {profileData.bio && <p className="profile-bio">{profileData.bio}</p>}
         </div>
@@ -869,21 +883,7 @@ function Profil() {
                 )
               }
             />
-            {myQuizzes.length > 0 ? (
-              <QuizGrid>{myQuizzes.map(renderMyQuiz)}</QuizGrid>
-            ) : (
-              <EmptyState
-                sticker="stepCreate"
-                title="Birinchi viktorinangizni tuzing"
-                description="Savollarni o'zingiz yozing yoki AI'dan so'rang, keyin sinfingiz bilan jonli o'ynang."
-                action={
-                  <button type="button" className="ui-btn ui-btn--primary" onClick={() => navigate("/quiz/builder")}>
-                    <TbPlus aria-hidden="true" />
-                    Viktorina yaratish
-                  </button>
-                }
-              />
-            )}
+            {renderMyQuizzes()}
           </section>
 
           <section className="profile-section">
