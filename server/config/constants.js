@@ -10,6 +10,15 @@ export const AUTH_COOKIE_NAME = "hatify_token";
 /** Foydalanuvchi ta'lim maskani turlari (User sxemasi, ro'yxatdan o'tish va statistika). */
 export const STUDY_PLACES = Object.freeze(["institut", "maktab", "ustoz"]);
 
+const numbered = (count, unit) => Object.freeze(Array.from({ length: count }, (_, i) => `${i + 1}-${unit}`));
+
+/** Har bir maskan uchun sinf yoki kurslar (src/utils/studyOptions.js bilan bir xil). Ustozda bo'lmaydi. */
+export const STUDY_COURSES = Object.freeze({
+  maktab: numbered(11, "sinf"),
+  institut: numbered(6, "kurs"),
+  ustoz: Object.freeze([]),
+});
+
 /** Hali yakunlanmagan jonli o'yin sessiyasi holatlari. */
 export const ACTIVE_SESSION_STATUSES = Object.freeze([
   "waiting",

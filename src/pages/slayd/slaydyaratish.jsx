@@ -1931,7 +1931,7 @@ function SlaydYaratish() {
             title="Taqdimotlaringizni saqlash uchun tizimga kiring"
             description="Hisobingizga kirsangiz, yaratgan slaydlaringiz avtomatik saqlanadi va shu yerda ko'rinadi."
             action={
-              <button type="button" className="ui-btn ui-btn--primary" onClick={() => navigate("/login")}>
+              <button type="button" className="ui-btn ui-btn--primary" onClick={() => navigate("/login", { state: { from: "/slayd" } })}>
                 Kirish
               </button>
             }

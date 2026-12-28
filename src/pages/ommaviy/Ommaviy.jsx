@@ -91,7 +91,7 @@ function Ommaviy() {
   const handleStartLiveQuiz = async (quizId) => {
     if (!getAuthToken()) {
       toast.info("Jonli o'yinni boshlash uchun tizimga kiring");
-      navigate("/login");
+      navigate("/login", { state: { from: "/ommaviy" } });
       return;
     }
 

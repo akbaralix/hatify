@@ -67,6 +67,7 @@ import {
   DEFAULT_AVATAR_IMAGES,
   DEFAULT_USER_AVATAR as userPic,
 } from "../../utils/defaultAvatars.js";
+import { STUDY_ROLES, findStudyRole } from "../../utils/studyOptions.js";
 import { findCenteredChildIndex } from "../../utils/carousel.js";
 import { useActiveHostSession } from "../quiz/activeHostSession.js";
 import {
@@ -90,11 +91,6 @@ const formatAvatarUrl = (pic) => {
   return userPic;
 };
 
-const STUDY_LABELS = {
-  ustoz: "Ustoz",
-  maktab: "Maktab o'quvchisi",
-  institut: "Institut talabasi",
-};
 const USERNAME_DEBOUNCE_MS = 400;
 // Eski hisoblarda standart "user" username bo'lgan — u haqiqiy username hisoblanmaydi
 const PLACEHOLDER_USERNAME = "user";
@@ -200,6 +196,9 @@ function Profil() {
     message: "",
   });
   const [editBio, setEditBio] = useState("");
+  const [editStudyPlace, setEditStudyPlace] = useState("");
+  const [editCourse, setEditCourse] = useState("");
+  const editRole = findStudyRole(editStudyPlace);
   const [editProfilePic, setEditProfilePic] = useState("");
 
   // Profil rasmini tanlash modali
@@ -392,7 +391,7 @@ function Profil() {
     }
   }, [isPhotoModalOpen, editProfilePic]);
 
-  const studyLabel = STUDY_LABELS[u?.studyPlace];
+  const studyLabel = findStudyRole(u?.studyPlace)?.profileLabel;
   const studyCourse = u?.studyPlace !== "ustoz" && u?.course ? ` (${u.course})` : "";
 
   const profileData = {
@@ -518,6 +517,9 @@ function Profil() {
     setEditUsername(cleanCurrent === PLACEHOLDER_USERNAME ? "" : cleanCurrent);
     setUsernameStatus({ loading: false, available: null, message: "" });
     setEditBio(profileData.bio || "");
+    setEditStudyPlace(u?.studyPlace || "");
+    // Ro'yxatda yo'q eski qiymat bo'sh ko'rinadi
+    setEditCourse(findStudyRole(u?.studyPlace)?.courses.includes(u?.course) ? u.course : "");
     setEditProfilePic(
       profileData.profilePic || DEFAULT_AVATAR_IMAGES[0] || userPic,
     );
@@ -543,11 +545,18 @@ function Profil() {
       }
     }
 
+    if (editRole?.courses.length && !editCourse) {
+      toast.warning(`${editRole.courseLabel}ingizni tanlang!`);
+      return;
+    }
+
     updateProfileMutation.mutate({
       firstName: editName.trim(),
       lastName: editLastName.trim(),
       username: trimmedUsername,
       bio: editBio.trim(),
+      studyPlace: editStudyPlace,
+      course: editCourse,
       profilePic: editProfilePic,
     });
   };
@@ -1081,6 +1090,40 @@ function Profil() {
                     {usernameStatus.available === false && <TbX />}
                     <span>{usernameStatus.message}</span>
                   </div>
+                )}
+              </div>
+
+              <div className="form-field">
+                <label htmlFor="edit-role">Siz kimsiz?</label>
+                <select
+                  id="edit-role"
+                  value={editStudyPlace}
+                  onChange={(e) => {
+                    setEditStudyPlace(e.target.value);
+                    setEditCourse("");
+                  }}
+                >
+                  {STUDY_ROLES.map((role) => (
+                    <option key={role.value} value={role.value}>
+                      {role.label}
+                    </option>
+                  ))}
+                </select>
+
+                {editRole?.courses.length > 0 && (
+                  <>
+                    <label htmlFor="edit-course">{editRole.courseLabel}</label>
+                    <select id="edit-course" value={editCourse} onChange={(e) => setEditCourse(e.target.value)}>
+                      <option value="" disabled>
+                        Tanlang...
+                      </option>
+                      {editRole.courses.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                  </>
                 )}
               </div>
 

@@ -270,7 +270,7 @@ function Reytinglar() {
               reytingda ko'tariling.
             </span>
           </div>
-          <Link to="/login" className="ui-btn ui-btn--primary">
+          <Link to="/login" state={{ from: "/reytinglar" }} className="ui-btn ui-btn--primary">
             Bepul qo'shilish
           </Link>
         </aside>

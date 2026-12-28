@@ -42,7 +42,6 @@ export async function loginWithTelegramWebApp(initData) {
 export async function registerTelegramUser({
   token,
   secret,
-  telegramId,
   firstName,
   profilePic,
   lastName,
@@ -54,7 +53,6 @@ export async function registerTelegramUser({
     body: JSON.stringify({
       token,
       secret,
-      telegramId,
       profilePic,
       firstName,
       lastName,

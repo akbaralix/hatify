@@ -17,10 +17,7 @@ import {
   supportsVersion,
   whenTelegramWebApp,
 } from "../telegram/telegramWebApp.js";
-import {
-  clearPendingTelegramRegistration,
-  savePendingTelegramRegistration,
-} from "../telegram/pendingRegistration.js";
+import { clearPendingLogin, startRegistration } from "../auth/pendingLogin.js";
 
 // SDK yuklanmasa yoki server javob bermasa, yuklanish ekrani shundan uzoq turmaydi
 const AUTH_PENDING_TIMEOUT_MS = 8000;
@@ -110,7 +107,7 @@ export function useTelegramWebApp() {
       .then((res) => {
         if (cancelled || !res?.success) return;
         if (!res.isNewUser && res.token) {
-          clearPendingTelegramRegistration();
+          clearPendingLogin();
           setAuthSession(res.token, res.user);
           // Boshqa akkauntdan o'tilgan bo'lishi mumkin — eski ma'lumotlar qayta yuklansin
           queryClient.invalidateQueries();
@@ -121,16 +118,15 @@ export function useTelegramWebApp() {
           // Bosh sahifa yoki login'da bo'lsa — darhol shu bosqichlarga o'tkaziladi.
           // /live kabi sahifalardan (PIN bilan o'yin) majburan olib ketilmaydi: ma'lumot
           // saqlanadi va "Kirish" bosilganda login shu bosqichdan boshlanadi.
-          const telegramRegistration = {
-            token: res.token,
-            secret: res.secret,
-            telegramData: res.telegramData,
-          };
-          savePendingTelegramRegistration(telegramRegistration);
+          const telegramRegistration = startRegistration("telegram", {
+            ...res,
+            person: res.telegramData,
+          });
           if (REGISTER_REDIRECT_PATHS.has(window.location.pathname)) {
             navigate("/login", {
               replace: window.location.pathname === "/login",
-              state: { telegramRegistration },
+              // Qaysi sahifadan kelgani (from) saqlanadi: kirgach o'sha yerga qaytadi
+              state: { ...window.history.state?.usr, telegramRegistration },
             });
           }
         }

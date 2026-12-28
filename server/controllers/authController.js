@@ -19,12 +19,13 @@ import {
 } from "../utils/username.js";
 import { calculateLevel } from "../utils/levels.js";
 import { getRankFromSnapshot } from "../services/rankService.js";
-import { AUTH_COOKIE_NAME, DAY_MS, MINUTE_MS, STUDY_PLACES } from "../config/constants.js";
+import { AUTH_COOKIE_NAME, DAY_MS, MINUTE_MS, STUDY_COURSES, STUDY_PLACES } from "../config/constants.js";
 
 const JWT_TTL = "30d";
 const AUTH_COOKIE_MAX_AGE_MS = 30 * DAY_MS;
 const LOGIN_SESSION_TTL_MS = 10 * MINUTE_MS;
-const ALREADY_REGISTERED_MSG = "Bu Telegram hisob allaqachon ro'yxatdan o'tgan.";
+// Hisob tasdiqlangach, ro'yxatdan o'tish bosqichlarini shoshilmasdan to'ldirish uchun
+const REGISTRATION_TTL_MS = 30 * MINUTE_MS;
 const LOGIN_LINK_USED_RESPONSE = Object.freeze({
   success: false,
   verified: false,
@@ -133,10 +134,6 @@ function sendBanned(res) {
     code: "ACCOUNT_BANNED",
     message: "Hisobingiz administrator tomonidan bloklangan.",
   });
-}
-
-function sendAlreadyRegistered(res) {
-  return res.status(409).json({ success: false, message: ALREADY_REGISTERED_MSG });
 }
 
 /** Login muvaffaqiyatli yakunlanganda: username, JWT, rank va cookie ni tayyorlaydi. */
@@ -262,7 +259,13 @@ export const checkTelegramSession = async (req, res) => {
       });
     }
 
-    // Yangi foydalanuvchi -> Steplardan o'tishi kerak
+    // Yangi foydalanuvchi -> Steplardan o'tishi kerak. Muddat tasdiqlangan paytdan hisoblanadi:
+    // qayta-qayta tekshirish uni cheksiz uzaytirmaydi
+    const verifiedAt = new Date(session.verifiedAt || Date.now()).getTime();
+    await OTP.updateOne(
+      { _id: session._id },
+      { $set: { expiresAt: new Date(verifiedAt + REGISTRATION_TTL_MS) } },
+    );
     return res.json({
       success: true,
       verified: true,
@@ -314,7 +317,7 @@ export const loginWithTelegramWebApp = async (req, res) => {
       token: rawToken,
       secretHash: hashLoginSecret(loginSecret),
       requestDevice: "Telegram Mini App",
-      expiresAt: new Date(now.getTime() + LOGIN_SESSION_TTL_MS),
+      expiresAt: new Date(now.getTime() + REGISTRATION_TTL_MS),
       telegramId,
       pendingTelegramId: telegramId,
       telegramUsername: typeof tgUser.username === "string" ? tgUser.username : "",
@@ -346,6 +349,8 @@ export const loginWithTelegramWebApp = async (req, res) => {
   }
 };
 
+const COURSE_REQUIRED_MSG = "Sinf yoki kursingizni tanlang.";
+
 /**
  * Ro'yxatdan o'tish formasi — Telegram va Google uchun bir xil.
  * Xato bo'lsa { error }, aks holda tozalangan { profile } qaytaradi.
@@ -355,16 +360,18 @@ function parseRegistrationProfile(body) {
   if (
     typeof firstName !== "string" ||
     typeof studyPlace !== "string" ||
-    typeof course !== "string" ||
     !firstName.trim() ||
-    !studyPlace.trim() ||
-    !course.trim()
+    !studyPlace.trim()
   ) {
     return { error: "Barcha maydonlarni to'ldirish shart!" };
   }
 
   if (!STUDY_PLACES.includes(studyPlace)) {
     return { error: "Noto'g'ri ta'lim maskani tanlandi." };
+  }
+  // Ustozdan sinf yoki kurs so'ralmaydi
+  if (studyPlace !== "ustoz" && !STUDY_COURSES[studyPlace].includes(course)) {
+    return { error: COURSE_REQUIRED_MSG };
   }
 
   return {
@@ -374,136 +381,97 @@ function parseRegistrationProfile(body) {
       lastName: typeof lastName === "string" ? lastName.trim().slice(0, 50) : "",
       profilePic: typeof profilePic === "string" ? sanitizeMediaUrl(profilePic, "") : "",
       studyPlace,
-      course: course.trim().slice(0, 40),
+      course: studyPlace === "ustoz" ? "" : course,
     },
   };
 }
 
+/** Shu Telegram yoki Google hisobidagi foydalanuvchi; bo'lmasa yaratiladi. */
+async function findOrCreateUser(identity, account, profile) {
+  const existing = await User.findOne(identity);
+  if (existing) return { user: existing, created: false };
+  try {
+    return { user: await new User({ ...identity, ...account, ...profile }).save(), created: true };
+  } catch (err) {
+    // Parallel so'rov ulgurib yaratgan (noyob indeks) — o'sha hisobga kiriladi
+    const winner = err?.code === 11000 ? await User.findOne(identity) : null;
+    if (!winner) throw err;
+    return { user: winner, created: false };
+  }
+}
+
 /**
- * Tasdiqlangan, ishlatilmagan va muddati o'tmagan login sessiyasini atomik band qiladi.
- * ownerFilter — sessiya qaysi kirish usuliga tegishli ekanini tekshiradigan shart.
+ * Bosqichlar to'ldirilgach ro'yxatdan o'tkazadi va tizimga kiritadi.
+ * Kimligi faqat tasdiqlangan sessiyadan olinadi, mijoz yuborgan ID ga ishonilmaydi.
+ * Takrorlash xavfsiz: server xatosi yoki yetib kelmagan javobdan keyin shu sessiya bilan qayta
+ * yuborilsa, ikkinchi hisob ochilmaydi — mavjudiga kiriladi.
+ * @param {"telegramId"|"googleId"} idField
+ * @param {(session: object) => object} accountOf  hisobga qo'shiladigan maydonlar
+ * @param {(session: object) => object} [usernameHintOf]
  */
-function claimVerifiedSession({ token, secret, ownerFilter }) {
-  return OTP.findOneAndUpdate(
-    {
-      token: token.trim(),
+async function completeRegistration(req, res, { idField, accountOf, usernameHintOf }) {
+  res.set("Cache-Control", "no-store");
+  const { error, profile } = parseRegistrationProfile(req.body);
+  if (error) return res.status(400).json({ success: false, message: error });
+
+  const { token, secret } = req.body;
+  const isUsable = [token, secret].every((v) => typeof v === "string" && v && v.length <= 128);
+  const session =
+    isUsable &&
+    (await OTP.findOne({
+      token,
       secretHash: hashLoginSecret(secret),
       verified: true,
-      isClaimed: { $ne: true },
       expiresAt: { $gt: new Date() },
-      ...ownerFilter,
-    },
-    { $set: { isClaimed: true } },
-    { returnDocument: "after" },
-  );
-}
-
-/**
- * Yangi foydalanuvchini yaratadi. identity — { telegramId, ... } yoki { googleId, ... }.
- * Shu hisob allaqachon ro'yxatdan o'tgan bo'lsa null qaytaradi.
- */
-async function createRegisteredUser(identity, profile) {
-  const existing = await User.findOne(
-    identity.googleId
-      ? { googleId: identity.googleId }
-      : { telegramId: identity.telegramId },
-  );
-  if (existing) return null;
-
-  const user = new User({ ...identity, ...profile });
-  try {
-    await user.save();
-  } catch (saveErr) {
-    if (saveErr?.code === 11000) return null;
-    throw saveErr;
+      [idField]: { $type: "string", $ne: "" },
+    }));
+  if (!session) {
+    return res.status(410).json({
+      success: false,
+      code: "REGISTRATION_EXPIRED",
+      message: "Ro'yxatdan o'tish vaqti tugadi. Qaytadan kiring.",
+    });
   }
-  return user;
+
+  const identity = { [idField]: String(session[idField]) };
+  const { user, created } = await findOrCreateUser(identity, accountOf(session), profile);
+  if (user.isBanned === true) return sendBanned(res);
+  const login = await issueLoginForUser(req, res, user, usernameHintOf?.(session));
+  await OTP.updateOne({ _id: session._id }, { $set: { isClaimed: true } });
+  return res.status(created ? 201 : 200).json({
+    success: true,
+    message: "Muvaffaqiyatli ro'yxatdan o'tdingiz!",
+    ...login,
+  });
 }
 
-// 3. Yangi foydalanuvchi ma'lumotlarini to'ldirib ro'yxatdan o'tishi
+function sendRegistrationFailed(res, error) {
+  console.error("Ro'yxatdan o'tkazish xatosi:", error);
+  return res.status(500).json({
+    success: false,
+    message: "Ro'yxatdan o'tkazishda xatolik. Qayta urinib ko'ring.",
+  });
+}
+
+// 3. Telegram bilan kelgan yangi foydalanuvchi bosqichlarni to'ldirib ro'yxatdan o'tadi
 export const registerTelegramUser = async (req, res) => {
   try {
-    const { token, secret, telegramId } = req.body || {};
-
-    if (
-      (typeof telegramId !== "string" && typeof telegramId !== "number") ||
-      !String(telegramId).trim()
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Barcha maydonlarni to'ldirish shart!",
-      });
-    }
-
-    const { error, profile } = parseRegistrationProfile(req.body);
-    if (error) {
-      return res.status(400).json({ success: false, message: error });
-    }
-
-    const cleanTelegramId = String(telegramId).trim();
-
-    // Sessiya tokeni majburiy: faqat botda tasdiqlangan, ishlatilmagan va muddati o'tmagan sessiya qabul qilinadi
-    if (typeof token !== "string" || !token.trim()) {
-      return res.status(400).json({
-        success: false,
-        message: "Tasdiqlangan Telegram sessiya tokeni talab qilinadi.",
-      });
-    }
-
-    if (typeof secret !== "string" || !secret || secret.length > 128) {
-      return res.status(400).json({
-        success: false,
-        message: "Tasdiqlangan va faol Telegram sessiyasi topilmadi.",
-      });
-    }
-
-    const session = await claimVerifiedSession({
-      token,
-      secret,
-      ownerFilter: { telegramId: cleanTelegramId },
-    });
-
-    if (!session) {
-      return res.status(400).json({
-        success: false,
-        message: "Tasdiqlangan va faol Telegram sessiyasi topilmadi.",
-      });
-    }
-
-    const cleanTelegramUsername =
-      typeof session.telegramUsername === "string"
-        ? session.telegramUsername.replace(/^@/, "").trim().slice(0, 64)
-        : "";
-
-    const user = await createRegisteredUser({ telegramId: cleanTelegramId }, profile);
-    if (!user) {
-      return sendAlreadyRegistered(res);
-    }
-
-    // Telegram @nomi bo'sh bo'lmasa, sayt username'i shundan yasaladi (band bo'lsa ismdan)
-    const login = await issueLoginForUser(req, res, user, {
-      telegramUsername: cleanTelegramUsername,
-    });
-    return res.status(201).json({
-      success: true,
-      message: "Muvaffaqiyatli ro'yxatdan o'tdingiz!",
-      ...login,
+    return await completeRegistration(req, res, {
+      idField: "telegramId",
+      accountOf: () => ({}),
+      // Telegram @nomi bo'sh bo'lmasa, sayt username'i shundan yasaladi (band bo'lsa ismdan)
+      usernameHintOf: (session) => ({
+        telegramUsername: String(session.telegramUsername || "").replace(/^@/, "").trim().slice(0, 64),
+      }),
     });
   } catch (error) {
-    console.error("Register telegram user xatosi:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Foydalanuvchini ro'yxatdan o'tkazishda xatolik.",
-    });
+    return sendRegistrationFailed(res, error);
   }
 };
 
 // ===================== GOOGLE =====================
 
 const GOOGLE_NOT_CONFIGURED_MSG = "Google orqali kirish hozircha sozlanmagan.";
-const GOOGLE_ALREADY_REGISTERED_MSG = "Bu Google hisob allaqachon ro'yxatdan o'tgan.";
-const GOOGLE_SESSION_MISSING_MSG =
-  "Google sessiyasi topilmadi yoki muddati tugagan. Qaytadan Google orqali kiring.";
 
 // Frontend Google oynasini shu Client ID bilan ochadi
 export const getGoogleAuthConfig = (req, res) => {
@@ -545,7 +513,7 @@ export const loginWithGoogle = async (req, res) => {
       token: rawToken,
       secretHash: hashLoginSecret(loginSecret),
       requestDevice: "Google",
-      expiresAt: new Date(now.getTime() + LOGIN_SESSION_TTL_MS),
+      expiresAt: new Date(now.getTime() + REGISTRATION_TTL_MS),
       googleId: google.googleId,
       googleEmail: google.email,
       verified: true,
@@ -575,52 +543,12 @@ export const loginWithGoogle = async (req, res) => {
 // 4.1 Google bilan kelgan yangi foydalanuvchi bosqichlarni to'ldirib ro'yxatdan o'tadi
 export const registerGoogleUser = async (req, res) => {
   try {
-    const { token, secret } = req.body || {};
-
-    const { error, profile } = parseRegistrationProfile(req.body);
-    if (error) {
-      return res.status(400).json({ success: false, message: error });
-    }
-
-    if (
-      typeof token !== "string" ||
-      !token.trim() ||
-      typeof secret !== "string" ||
-      !secret ||
-      secret.length > 128
-    ) {
-      return res.status(400).json({ success: false, message: GOOGLE_SESSION_MISSING_MSG });
-    }
-
-    const session = await claimVerifiedSession({
-      token,
-      secret,
-      ownerFilter: { googleId: { $type: "string", $ne: "" } },
-    });
-    if (!session) {
-      return res.status(400).json({ success: false, message: GOOGLE_SESSION_MISSING_MSG });
-    }
-
-    const identity = { googleId: String(session.googleId) };
-    if (session.googleEmail) identity.email = session.googleEmail;
-
-    const user = await createRegisteredUser(identity, profile);
-    if (!user) {
-      return res.status(409).json({ success: false, message: GOOGLE_ALREADY_REGISTERED_MSG });
-    }
-
-    const login = await issueLoginForUser(req, res, user);
-    return res.status(201).json({
-      success: true,
-      message: "Muvaffaqiyatli ro'yxatdan o'tdingiz!",
-      ...login,
+    return await completeRegistration(req, res, {
+      idField: "googleId",
+      accountOf: (session) => (session.googleEmail ? { email: session.googleEmail } : {}),
     });
   } catch (error) {
-    console.error("Register google user xatosi:", error);
-    return res.status(500).json({
-      success: false,
-      message: "Foydalanuvchini ro'yxatdan o'tkazishda xatolik.",
-    });
+    return sendRegistrationFailed(res, error);
   }
 };
 
@@ -758,11 +686,16 @@ export const updateProfile = async (req, res) => {
     }
 
     if (typeof bio === "string") user.bio = bio.trim().slice(0, 300);
-    if (typeof studyPlace === "string" && STUDY_PLACES.includes(studyPlace)) {
+    if (STUDY_PLACES.includes(studyPlace)) {
+      const isTeacher = studyPlace === "ustoz";
+      const isCourseValid = STUDY_COURSES[studyPlace].includes(course);
+      // Maskan o'zgarsa, eski sinf yangi maskanga to'g'ri kelmaydi — yangisi majburiy
+      if (!isTeacher && !isCourseValid && studyPlace !== user.studyPlace) {
+        return res.status(400).json({ success: false, message: COURSE_REQUIRED_MSG });
+      }
       user.studyPlace = studyPlace;
-    }
-    if (typeof course === "string" && course.trim()) {
-      user.course = course.trim().slice(0, 40);
+      if (isTeacher) user.course = "";
+      else if (isCourseValid) user.course = course;
     }
 
     await user.save();

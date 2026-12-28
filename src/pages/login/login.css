@@ -201,14 +201,13 @@
 }
 
 /* --- Multi-step Registration Form --- */
-.user-login-info {
+.register-steps {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
-.user-login-info h2,
-.user-study h2 {
+.register-steps h2 {
   font-size: var(--font-xl);
   font-weight: 600;
   color: var(--text-primary);
@@ -593,13 +592,9 @@
 }
 
 /* --- Study Education Level Choices --- */
-.user-study {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 .study-option {
+  width: 100%;
+  text-align: left;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -620,40 +615,28 @@
   background: var(--primary-light);
 }
 
-.study-info h4 {
-  margin: 0;
+.study-info strong,
+.study-info span {
+  display: block;
+}
+
+.study-info strong {
   font-size: var(--font-md);
   font-weight: 600;
   color: var(--text-primary);
 }
 
-.study-info p {
+.study-info span {
   margin: 2px 0 0;
   font-size: var(--font-xs);
   color: var(--text-muted);
 }
 
 /* --- Study Course / Grade Grid --- */
-.study-curses {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 .study-curses-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
-}
-
-.study-curses-grid h3 {
-  grid-column: 1 / -1;
-  margin: 0 0 10px;
-  font-size: var(--font-xl);
-  font-weight: 600;
-  text-align: center;
-  color: var(--text-primary);
 }
 
 .study-curses-grid button {
@@ -702,6 +685,10 @@
     color var(--transition-fast),
     background-color var(--transition-fast);
   margin-top: 14px;
+}
+
+.register-steps .back-login-btn {
+  margin-top: 0;
 }
 
 .back-login-btn:hover {
