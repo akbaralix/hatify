@@ -1,0 +1,223 @@
+.report-page {
+  max-width: 860px;
+}
+
+.report-list,
+.report-items,
+.report-options {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-list,
+.report-items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.report-list__skeleton {
+  height: 76px;
+  border-radius: var(--radius-lg);
+}
+
+/* --- Tarix ro'yxati --- */
+.report-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: background-color var(--transition-fast);
+}
+
+.report-row:hover {
+  background: var(--bg-hover);
+}
+
+.report-row__title {
+  font-size: var(--font-md);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.report-row__meta {
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+}
+
+.report-row__meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.report-row__arrow {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  font-size: 20px;
+  color: var(--text-muted);
+}
+
+.report-more {
+  align-self: center;
+}
+
+/* --- Hisobot --- */
+.report-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.report-summary dt {
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+}
+
+.report-summary dd {
+  margin: 0;
+  font-size: var(--font-3xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.report-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.report-question,
+.report-player {
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+.report-question__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.report-question h3,
+.report-player h3 {
+  font-size: var(--font-md);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.report-question__head strong,
+.report-player__result strong {
+  font-size: var(--font-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.report-question__head strong.is-low {
+  color: var(--color-danger);
+}
+
+.report-options {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: var(--font-base);
+  color: var(--text-secondary);
+}
+
+.report-options li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-options li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-options .is-correct {
+  font-weight: 500;
+  color: var(--color-success);
+}
+
+.report-options svg {
+  margin-right: var(--space-1);
+  vertical-align: -0.15em;
+}
+
+.report-player {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.report-player__rank {
+  min-width: 1.5em;
+  font-size: var(--font-md);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.report-player__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.report-player__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.report-player__result {
+  display: grid;
+  justify-items: end;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
+}
+
+.report-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+}
+
+.report-mark--ok {
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
+  color: var(--color-success);
+}
+
+.report-mark--bad {
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-danger);
+}
+
+.report-mark--none {
+  background: var(--bg-muted);
+  color: var(--text-muted);
+}

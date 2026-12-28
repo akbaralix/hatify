@@ -11,17 +11,21 @@ import "./pro.css";
 const formatDate = (value) =>
   new Date(value).toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" });
 
-const planFeatures = (limits) => [
+const planFeatures = (limits, slidesPeriod) => [
   "Jonli viktorina va baraban cheksiz",
+  "O‘yinlar tarixi va hisoboti",
   `AI Tutor: oyiga ${limits.tutor} ta dars`,
   `AI bilan savol tuzish: kuniga ${limits.aiQuiz} marta`,
-  `Taqdimotda ${limits.maxSlides} tagacha slayd`,
+  `AI taqdimot: ${slidesPeriod} ${limits.slides} ta, ${limits.maxSlides} slaydgacha`,
 ];
 
 const USAGE_LABELS = {
-  tutor: "AI Tutor darslari, bu oy",
-  aiQuiz: "AI bilan savol tuzish, bugun",
+  tutor: "AI Tutor darslari",
+  aiQuiz: "AI bilan savol tuzish",
+  slides: "AI taqdimotlar",
 };
+
+const PERIOD_LABELS = { day: "bugun", month: "bu oy", total: "jami" };
 
 function PlanCard({ name, price, period, features, highlighted, children }) {
   return (
@@ -47,8 +51,9 @@ function Usage({ usage }) {
     <section className="pro-usage" aria-labelledby="pro-usage-title">
       <SectionHeader id="pro-usage-title" title="Limitingiz" />
       <ul className="pro-usage__list">
-        {Object.entries(USAGE_LABELS).map(([kind, label]) => {
-          const { used, limit } = usage[kind];
+        {Object.entries(USAGE_LABELS).map(([kind, name]) => {
+          const { used, limit, period } = usage[kind];
+          const label = `${name}, ${PERIOD_LABELS[period]}`;
           return (
             <li key={kind}>
               <span>{label}</span>
@@ -77,13 +82,13 @@ function ProContent({ data }) {
       )}
 
       <div className="pro-plans">
-        <PlanCard name="Bepul" price="0" period="so‘m" features={planFeatures(limits.free)} />
+        <PlanCard name="Bepul" price="0" period="so‘m" features={planFeatures(limits.free, "jami")} />
         <PlanCard
           highlighted
           name="Pro"
           price={formatSum(price)}
           period="so‘m / oy"
-          features={[...planFeatures(limits.pro), "Ismingiz yonida Pro belgisi"]}
+          features={[...planFeatures(limits.pro, "oyiga"), "O‘yin natijalari Excel faylda", "Ismingiz yonida Pro belgisi"]}
         >
           {!lifetime && buyUrl && (
             <>
@@ -117,7 +122,7 @@ export default function Pro() {
 
   return (
     <div className="ui-page pro-page">
-      <PageHeader title="Hatify Pro" subtitle="AI Tutor va AI savollar uchun kattaroq limit" />
+      <PageHeader title="Hatify Pro" subtitle="AI Tutor, AI savollar va taqdimotlar uchun kattaroq limit" />
       {query.data ? (
         <ProContent data={query.data} />
       ) : query.isError ? (

@@ -27,6 +27,7 @@ const USER_SCOPED_QUERY_KEYS = [
   "otherUserProfile",
   "ratings", // javobda joriy foydalanuvchining o'rni (me) bor
   "proStatus",
+  "gameReports",
   "siteNotifications", // o'qilgan holati foydalanuvchiga bog'liq
   ACTIVE_HOST_SESSION_KEY, // boshqa foydalanuvchiga "Davom etish" ko'rinmasin
 ];

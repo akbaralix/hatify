@@ -17,7 +17,7 @@ export function getLoaderVariant(pathname = "", token = null) {
   if (pathname.startsWith("/slayd")) return "slides";
   if (pathname.startsWith("/oyinlar")) return "games";
   if (pathname.startsWith("/reytinglar")) return "ranking";
-  if (pathname.startsWith("/ommaviy") || pathname === "/pro") return "catalog";
+  if (pathname.startsWith("/ommaviy") || pathname === "/pro" || pathname.startsWith("/natijalar/")) return "catalog";
   if (pathname === "/") return token ? "home" : "landing";
   if (["/imkoniyatlar", "/oqituvchilar", "/oquvchilar", "/nega-hatify"].includes(pathname)) {
     return "landing";

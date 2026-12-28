@@ -8,8 +8,8 @@ const usageCounterSchema = new mongoose.Schema(
   {
     _id: { type: String },
     count: { type: Number, default: 0 },
-    // Davr tugagach yozuv keraksiz — MongoDB o'zi o'chiradi
-    expiresAt: { type: Date, required: true },
+    // Davr tugagach yozuv keraksiz — MongoDB o'zi o'chiradi. Umumiy (muddatsiz) limitda maydon yo'q
+    expiresAt: { type: Date },
   },
   { versionKey: false },
 );

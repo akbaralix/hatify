@@ -15,6 +15,7 @@ export const RESERVED_USERNAMES = new Set([
   "slayd",
   "ommaviy",
   "pro",
+  "natijalar",
   "me",
   "admin",
   "api",

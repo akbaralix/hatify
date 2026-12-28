@@ -436,6 +436,8 @@ export async function generateAiQuiz(req, res) {
 // ===================== AI SLIDES GENERATOR =====================
 
 export async function generateAiSlides(req, res) {
+  // Taqdimot chiqmasa foydalanuvchining limiti sarflanmaydi
+  let releaseQuota = null;
   try {
     const ai = createGeminiClient();
     if (!ai) {
@@ -458,6 +460,8 @@ export async function generateAiSlides(req, res) {
           "15 va 20 ta slaydli taqdimotlar faqat Pro obuna foydalanuvchilari uchun mavjud.",
       });
     }
+
+    releaseQuota = await takeQuota(req.user, "slides");
 
     const response = await generateContentWithRetry(ai, {
       model: PRIMARY_MODEL,
@@ -485,13 +489,19 @@ export async function generateAiSlides(req, res) {
     // Tartib server tomonida kafolatlanadi: muqova (aniq mavzu) → reja → asosiy qism → xulosa
     const slides = arrangeSlideDeck(parsed, cleanTopic, safeCount);
 
+    releaseQuota = null;
     return res.json({ success: true, slides });
   } catch (err) {
+    if (err instanceof PlanLimitError) {
+      return res.status(err.status).json({ code: err.code, error: err.message });
+    }
     console.error("generateAiSlides error:", err);
     const { status, error } = formatGeminiError(
       err,
       "Slayd yaratishda xatolik yuz berdi. Qaytadan urinib ko'ring.",
     );
     return res.status(status).json({ error });
+  } finally {
+    await releaseQuota?.();
   }
 }

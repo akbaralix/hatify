@@ -53,7 +53,8 @@ export async function sendProOffer(ctx, param = "") {
     `💎 <b>Hatify Pro</b> — ${formatSum(PRO_PRICE_UZS)} so'm / ${PRO_PERIOD_DAYS} kun\n\n` +
       `• AI Tutor: oyiga ${pro.tutor} tagacha dars\n` +
       `• AI bilan savol tuzish: kuniga ${pro.aiQuiz} martagacha\n` +
-      `• ${pro.maxSlides} tagacha slaydli taqdimotlar\n` +
+      `• AI taqdimotlar: oyiga ${pro.slides} tagacha, har biri ${pro.maxSlides} slaydgacha\n` +
+      `• O'yin natijalarini Excel'da yuklash\n` +
       `• Ismingiz yonida Pro belgisi\n\n` +
       `👤 Hisob: <b>${escapeHtml(fullName(user))}</b>` +
       (user.username ? ` (@${escapeHtml(user.username)})` : "") +

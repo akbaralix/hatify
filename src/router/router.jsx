@@ -30,6 +30,7 @@ const BarabanPlay = lazy(() =>
 const AiTutorHub = lazy(() => import("../pages/oyinlar/aiTutor/AiTutorHub.jsx"));
 const AiTutorSession = lazy(() => import("../pages/oyinlar/aiTutor/AiTutorSession.jsx"));
 const SlaydYaratish = lazy(() => import("../pages/slayd/slaydyaratish.jsx"));
+const GameReport = lazy(() => import("../pages/natijalar/GameReport.jsx"));
 const Pro = lazy(() => import("../pages/pro/Pro.jsx"));
 const Ommaviy = lazy(() => import("../pages/ommaviy/Ommaviy.jsx"));
 
@@ -50,6 +51,7 @@ const PROTECTED_ROUTES = [
   ["/oyinlar/ai-tutor/:sessionId", AiTutorSession],
   ["/slayd", SlaydYaratish],
   ["/pro", Pro],
+  ["/natijalar/:id", GameReport],
   ["/oyinlar/baraban/create", BarabanCreate],
   ["/oyinlar/baraban/play", BarabanPlay],
   ["/oyinlar/baraban/play/:id", BarabanPlay],

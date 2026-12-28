@@ -8,16 +8,23 @@ const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000;
 
 const QUOTAS = Object.freeze({
   aiQuiz: {
-    period: "day",
+    period: { free: "day", pro: "day" },
     free: (limit) =>
       `Bugungi bepul AI limiti tugadi (kuniga ${limit} ta). Pro obuna bilan kuniga ${PLAN_LIMITS.pro.aiQuiz} tagacha tuzasiz.`,
     pro: (limit) => `Bugungi AI limiti tugadi (kuniga ${limit} ta). Ertaga davom ettirishingiz mumkin.`,
   },
   tutor: {
-    period: "month",
+    period: { free: "month", pro: "month" },
     free: (limit) =>
       `Bu oydagi bepul AI Tutor darslari tugadi (oyiga ${limit} ta). Pro obuna bilan oyiga ${PLAN_LIMITS.pro.tutor} tagacha dars o'tasiz.`,
     pro: (limit) => `Bu oydagi AI Tutor darslari tugadi (oyiga ${limit} ta). Keyingi oy boshida limit yangilanadi.`,
+  },
+  slides: {
+    // Bepul tarifda butun hisob uchun jami, Pro'da har oy yangilanadi
+    period: { free: "total", pro: "month" },
+    free: (limit) =>
+      `Bepul taqdimotlar tugadi (hisob uchun jami ${limit} ta). Pro obuna bilan oyiga ${PLAN_LIMITS.pro.slides} tagacha yaratasiz.`,
+    pro: (limit) => `Bu oydagi taqdimotlar limiti tugadi (oyiga ${limit} ta). Keyingi oy boshida limit yangilanadi.`,
   },
 });
 
@@ -31,8 +38,9 @@ export class PlanLimitError extends Error {
   }
 }
 
-/** Joriy davr kaliti va u qachon tugashi: kun — "2026-12-28", oy — "2026-12". */
+/** Joriy davr kaliti va u qachon tugashi: kun — "2026-12-28", oy — "2026-12", total — muddatsiz. */
 export function currentPeriod(period, now = Date.now()) {
+  if (period === "total") return { key: "total", endsAt: null };
   const local = new Date(now + TASHKENT_OFFSET_MS);
   const [y, m, d] = [local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()];
   const iso = local.toISOString();
@@ -44,7 +52,7 @@ export function currentPeriod(period, now = Date.now()) {
 const planOf = (user) => (hasActivePro(user) ? "pro" : "free");
 
 function counterFor(user, kind) {
-  const { key, endsAt } = currentPeriod(QUOTAS[kind].period);
+  const { key, endsAt } = currentPeriod(QUOTAS[kind].period[planOf(user)]);
   return { id: `${user._id}:${kind}:${key}`, endsAt };
 }
 
@@ -68,7 +76,10 @@ export async function takeQuota(user, kind) {
       await UsageCounter.updateOne(
         { _id: id, count: { $lt: limit } },
         // Zaxira kun: soat farqi tufayli joriy davr yozuvi erta o'chib ketmasin
-        { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(endsAt.getTime() + DAY_MS) } },
+        {
+          $inc: { count: 1 },
+          ...(endsAt && { $setOnInsert: { expiresAt: new Date(endsAt.getTime() + DAY_MS) } }),
+        },
         { upsert: true },
       );
       break;
@@ -95,7 +106,7 @@ export async function assertQuotaLeft(user, kind) {
   if ((doc?.count || 0) >= PLAN_LIMITS[planOf(user)][kind]) throw limitError(user, kind);
 }
 
-/** Foydalanuvchining joriy davrdagi sarfi: { aiQuiz: { used, limit, period }, tutor: {...} } */
+/** Foydalanuvchining joriy davrdagi sarfi: { aiQuiz: { used, limit, period }, tutor, slides } */
 export async function getUsage(user) {
   const kinds = Object.keys(QUOTAS);
   const ids = kinds.map((kind) => counterFor(user, kind).id);
@@ -108,7 +119,7 @@ export async function getUsage(user) {
       {
         used: Math.min(counts.get(ids[i]) || 0, limits[kind]),
         limit: limits[kind],
-        period: QUOTAS[kind].period,
+        period: QUOTAS[kind].period[planOf(user)],
       },
     ]),
   );

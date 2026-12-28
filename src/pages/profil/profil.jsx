@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   TbArrowLeft,
   TbAward,
   TbBookmark,
   TbCameraPlus,
+  TbChartBar,
   TbCheck,
   TbCloudOff,
   TbDiamond,
@@ -35,6 +36,7 @@ import QuizCard, { QuizGrid, QuizGridSkeleton, QuizMeta, StartQuizButton } from 
 import { Banner } from "../../components/ResumeBanner/ResumeBanner.jsx";
 import SectionHeader from "../../components/SectionHeader/SectionHeader.jsx";
 import SegmentedControl from "../../components/SegmentedControl/SegmentedControl.jsx";
+import GameHistory from "../natijalar/GameHistory.jsx";
 import QuizMenu from "./QuizMenu.jsx";
 import "./profil.css";
 
@@ -99,6 +101,7 @@ const PLACEHOLDER_USERNAME = "user";
 
 const PROFILE_TABS = [
   { value: "quizzes", label: "O'yinlar", icon: <TbDeviceGamepad2 aria-hidden="true" /> },
+  { value: "results", label: "Natijalar", icon: <TbChartBar aria-hidden="true" /> },
   { value: "saved", label: "Saqlanganlar", icon: <TbBookmark aria-hidden="true" /> },
 ];
 
@@ -182,7 +185,11 @@ function Profil() {
     return false;
   }, [cleanUsername, currentLoggedUser]);
 
-  const [activeTab, setActiveTab] = useState("quizzes"); // 'quizzes' | 'saved'
+  // Bo'lim manzilda (?tab=results): hisobotdan "Ortga" qaytganda o'sha ro'yxat ochiladi
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const activeTab = PROFILE_TABS.some((t) => t.value === tabParam) ? tabParam : "quizzes";
+  const setActiveTab = (tab) => setSearchParams(tab === "quizzes" ? {} : { tab }, { replace: true });
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editName, setEditName] = useState("");
   const [editLastName, setEditLastName] = useState("");
@@ -932,6 +939,8 @@ function Profil() {
           </section>
         </>
       )}
+
+      {isMe && activeTab === "results" && <GameHistory />}
 
       {isMe && activeTab === "saved" && (
         <EmptyState

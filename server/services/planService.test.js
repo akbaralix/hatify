@@ -54,6 +54,20 @@ test("Pro limiti kattaroq; u ham tugasa Pro taklif qilinmaydi; muddati o'tgan Pr
   assert.equal((await getUsage(expired)).tutor.used, PLAN_LIMITS.free.tutor);
 });
 
+test("taqdimotlar: bepul — hisob uchun jami va muddatsiz, Pro — oyiga, hisoblari alohida", async (t) => {
+  const rows = fakeStore(t);
+  for (let i = 0; i < 10; i += 1) await takeQuota(free, "slides");
+  await assert.rejects(takeQuota(free, "slides"), { code: "PRO_REQUIRED" });
+  const row = rows.get(`${free._id}:slides:total`);
+  assert.equal(row.count, 10);
+  assert.equal(row.expiresAt, undefined, "jami hisob o'chib ketmaydi");
+  const upgraded = { ...free, isPro: true, proUntil: null };
+  assert.deepEqual((await getUsage(upgraded)).slides, { used: 0, limit: 50, period: "month" });
+  for (let i = 0; i < 50; i += 1) await takeQuota(upgraded, "slides");
+  await assert.rejects(takeQuota(upgraded, "slides"), { code: "LIMIT_REACHED" });
+  await assert.rejects(takeQuota(free, "slides"), { code: "PRO_REQUIRED" }); // Pro tugasa ham jami saqlanadi
+});
+
 test("davr Toshkent yarim tunida almashadi", () => {
   const at = (iso) => Date.parse(iso);
   assert.equal(currentPeriod("day", at("2026-12-28T18:59:59Z")).key, "2026-12-28");

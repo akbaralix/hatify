@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   ArrowRight,
+  ChartColumn,
   Check,
   Copy,
   Eye,
@@ -2136,6 +2137,15 @@ function LiveHostScreen() {
             >
               <Play size={17} strokeWidth={2.4} /> Yangi o'yin boshlash
             </button>
+            {isCreator && (
+              <button
+                type="button"
+                className="finish-btn is-secondary"
+                onClick={() => navigate(`/natijalar/${sessionId}`)}
+              >
+                <ChartColumn size={17} strokeWidth={2.2} /> Hisobot
+              </button>
+            )}
             <button
               type="button"
               className="finish-btn is-secondary"
