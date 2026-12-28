@@ -27,6 +27,8 @@ import {
 
 import { OPTION_COLORS, TRUE_FALSE_COLORS } from "./optionColors.jsx";
 import { toast } from "../../components/Toast/toast.js";
+import ProDialog from "../../components/ProDialog/ProDialog.jsx";
+import { isProRequired } from "../../api/proApi.js";
 import ModalOverlay from "../../components/ModalOverlay";
 import {
   createQuizGame,
@@ -125,6 +127,7 @@ export default function QuizBuilder() {
   const [aiQuizOpen, setAiQuizOpen] = useState(openSlidesOnStart);
   const [aiMode, setAiMode] = useState(openSlidesOnStart ? "slides" : "quick"); // 'quick' | 'slides' | 'manual'
   const [aiTopic, setAiTopic] = useState("");
+  const [proMessage, setProMessage] = useState("");
   const [aiCount, setAiCount] = useState(
     initialModeParam === "true_false" ? 6 : 8,
   );
@@ -352,6 +355,10 @@ export default function QuizBuilder() {
       );
       warnIfBelowMinimum(validated.length);
     } catch (err) {
+      if (isProRequired(err)) {
+        setProMessage(err.message);
+        return;
+      }
       console.error("AI quiz generation error:", err);
       toast.error(`Xatolik: ${err.message || "Savollarni yaratib bo'lmadi"}`);
     } finally {
@@ -451,6 +458,10 @@ export default function QuizBuilder() {
         toast.info("Material juda katta edi — savollar uning boshlang'ich qismidan tuzildi.");
       }
     } catch (err) {
+      if (isProRequired(err)) {
+        setProMessage(err.message);
+        return;
+      }
       console.error("AI source quiz error:", err);
       toast.error(
         isSourceError(err)
@@ -1438,6 +1449,7 @@ export default function QuizBuilder() {
           </div>
         </div>
       </ModalOverlay>
+      <ProDialog message={proMessage} onClose={() => setProMessage("")} />
     </div>
   );
 }

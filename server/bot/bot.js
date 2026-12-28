@@ -12,6 +12,7 @@ import {
 import { escapeHtml } from "../utils/escapeHtml.js";
 import { env } from "../config/env.js";
 import { MINUTE_MS } from "../config/constants.js";
+import { isProStartParam, registerPro, sendProOffer } from "./pro.js";
 import { registerSupport, sendSupportHelp, SUPPORT_START_PARAM } from "./support.js";
 
 let bot = null;
@@ -163,6 +164,9 @@ export default function startBot() {
     // Yordam va "Admin bilan chat" (admin javoblari admin panelidan oldin tutilishi kerak)
     registerSupport(bot);
 
+    // Pro obuna: taklif va sotib olish so'rovi
+    registerPro(bot);
+
     // Admin boshqaruv panelini ulash
     handleRegisterAdmin(bot);
 
@@ -186,6 +190,12 @@ export default function startBot() {
       }
 
       try {
+        // t.me/Hatifybot?start=pro_<hisob> — Pro obuna taklifi
+        if (isProStartParam(tokenParam)) {
+          await sendProOffer(ctx, tokenParam);
+          return;
+        }
+
         // Tokensiz /start bosilgan holat
         if (!tokenParam) {
           // Agar foydalanuvchi Admin bo'lsa, pastki admin tugmalari va Inline Panelni ko'rsatish
@@ -365,10 +375,11 @@ export default function startBot() {
       }
     });
 
-    // Bot menyu komandalarini faqat /start bilan cheklash (admin buyruqlari menyudan olib tashlandi)
+    // Bot menyusida faqat foydalanuvchi komandalari (admin buyruqlari menyudan olib tashlandi)
     bot.telegram
       .setMyCommands([
         { command: "start", description: "🚀 Botni ishga tushirish" },
+        { command: "pro", description: "💎 Pro obuna" },
         { command: "yordam", description: "🆘 Yordam va admin bilan bog'lanish" },
       ])
       .catch(() => {});

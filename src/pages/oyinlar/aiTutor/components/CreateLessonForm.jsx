@@ -1,3 +1,5 @@
+import ProDialog from "../../../../components/ProDialog/ProDialog.jsx";
+import { isProRequired } from "../../../../api/proApi.js";
 import SegmentedControl from "../../../../components/SegmentedControl/SegmentedControl.jsx";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -114,6 +116,7 @@ export default function CreateLessonForm({ session = null, materials = [], onSta
   const [dragOver, setDragOver] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
+  const [proMessage, setProMessage] = useState("");
   const sessionIdRef = useRef(session?._id || "");
   const sessionPromise = useRef(null);
   const queue = useRef(Promise.resolve());
@@ -255,7 +258,8 @@ export default function CreateLessonForm({ session = null, materials = [], onSta
       queryClient.invalidateQueries({ queryKey: ["aiTutor"] });
       onStarted?.(sessionIdRef.current);
     } catch (err) {
-      setFormError(err?.message || "Tahlilni boshlab bo‘lmadi. Qayta urinib ko‘ring.");
+      if (isProRequired(err)) setProMessage(err.message);
+      else setFormError(err?.message || "Tahlilni boshlab bo‘lmadi. Qayta urinib ko‘ring.");
       setSubmitting(false);
     }
   };
@@ -382,6 +386,7 @@ export default function CreateLessonForm({ session = null, materials = [], onSta
           </div>
         </div>
       </div>
+      <ProDialog message={proMessage} onClose={() => setProMessage("")} />
     </form>
   );
 }

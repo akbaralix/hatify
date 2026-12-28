@@ -26,6 +26,7 @@ const USER_SCOPED_QUERY_KEYS = [
   "myQuizGames",
   "otherUserProfile",
   "ratings", // javobda joriy foydalanuvchining o'rni (me) bor
+  "proStatus",
   "siteNotifications", // o'qilgan holati foydalanuvchiga bog'liq
   ACTIVE_HOST_SESSION_KEY, // boshqa foydalanuvchiga "Davom etish" ko'rinmasin
 ];

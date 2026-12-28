@@ -17,7 +17,9 @@ import { isValidObjectId } from "../utils/validators.js";
 import { TtlMap } from "../utils/ttlMap.js";
 import { getFullName, getUserHandle } from "../utils/userFormat.js";
 import { env } from "../config/env.js";
-import { DAY_MS, MINUTE_MS } from "../config/constants.js";
+import { MINUTE_MS } from "../config/constants.js";
+import { extendedProUntil } from "../services/planService.js";
+import { handleProGrant } from "./pro.js";
 import {
   NOTIFICATION_TEXT_MAX,
   NOTIFICATION_TITLE_MAX,
@@ -601,11 +603,14 @@ async function updateTargetUserPro(targetId, mode) {
       ? Math.min(Math.max(Number(mode), 1), MAX_PRO_DAYS)
       : null;
 
-  const nextIsPro = !isRevoke;
-  const nextProUntil =
-    nextIsPro && days ? new Date(Date.now() + days * DAY_MS) : null;
-
   if (!isValidObjectId(targetId)) return null;
+  const nextIsPro = !isRevoke;
+  let nextProUntil = null;
+  if (days) {
+    const current = await User.findById(targetId).lean();
+    if (!current) return null;
+    nextProUntil = extendedProUntil(current, days);
+  }
   return await User.findOneAndUpdate(
     { _id: targetId },
     { $set: { isPro: nextIsPro, proUntil: nextProUntil } },
@@ -759,6 +764,8 @@ export function handleRegisterAdmin(bot) {
         clearAdminInteraction(userId);
         await ctx.answerCbQuery("Yopildi");
         await safeEditMessage(ctx, "❌ PRO obuna boshqaruvi yopildi.", null);
+      } else if (data.startsWith("admin:pro_grant:")) {
+        await handleProGrant(ctx, data);
       } else if (data.startsWith("admin:pro_set:")) {
         await handleProSetCallback(ctx, data);
       } else if (data.startsWith("admin:notif_")) {

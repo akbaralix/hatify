@@ -7,6 +7,7 @@ import {
   TbCameraPlus,
   TbCheck,
   TbCloudOff,
+  TbDiamond,
   TbDeviceGamepad2,
   TbFlame,
   TbListCheck,
@@ -820,6 +821,10 @@ function Profil() {
         <div className="profile-actions">
           {isMe ? (
             <>
+              <button type="button" className="ui-btn ui-btn--soft" onClick={() => navigate("/pro")}>
+                <TbDiamond aria-hidden="true" />
+                {profileData.isPro ? "Pro obunam" : "Pro olish"}
+              </button>
               <button type="button" className="ui-btn ui-btn--ghost" onClick={handleOpenEdit}>
                 <TbPencil aria-hidden="true" />
                 Tahrirlash

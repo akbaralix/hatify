@@ -24,7 +24,6 @@ import {
   IoPlayOutline,
   IoCheckmarkOutline,
   IoLockClosedOutline,
-  IoDiamondOutline,
 } from "react-icons/io5";
 import { generateAiSlides } from "../../api/quizApi.js";
 import { shouldSuppressApiConsoleError } from "../../api/apiError.js";
@@ -66,6 +65,8 @@ import {
 } from "./slideData.js";
 import { exportSlidesToPptx } from "./slidePptxExport.js";
 import { formatOrdinal } from "../../utils/format.js";
+import { isProRequired } from "../../api/proApi.js";
+import ProDialog from "../../components/ProDialog/ProDialog.jsx";
 import EmptyState from "../../components/EmptyState/EmptyState.jsx";
 import SearchField from "../../components/SearchField/SearchField.jsx";
 import SectionHeader from "../../components/SectionHeader/SectionHeader.jsx";
@@ -135,6 +136,9 @@ function AutoTextarea({
 const NEW_BULLET_TEXT = "Yangi tahliliy fikr yoki ko'rsatkich...";
 const NEW_COLUMN_POINT_TEXT = "Yangi taqqoslash bandi...";
 const DEFAULT_THEME_ID = THEMES[0].id;
+const PRO_SLIDES_MESSAGE =
+  "15 va 20 slaydli taqdimotlar Pro obunada ochiladi. Bepul tarifda 12 tagacha slayd yaratasiz.";
+
 /** Bepul rejimdagi eng katta taqdimot hajmi; undan kattasi — Pro. */
 const FREE_MAX_SLIDES = 12;
 const DEFAULT_SLIDE_COUNT = 8;
@@ -173,7 +177,7 @@ function SlaydYaratish() {
   const [userIsPro, setUserIsPro] = useState(() =>
     Boolean(getStoredAuthUser()?.isPro),
   );
-  const [showProModal, setShowProModal] = useState(false);
+  const [proMessage, setProMessage] = useState("");
   const [savedDecks, setSavedDecks] = useState([]);
   const [decksLoading, setDecksLoading] = useState(false);
   const [decksError, setDecksError] = useState("");
@@ -253,15 +257,6 @@ function SlaydYaratish() {
       cancelled = true;
     };
   }, [hasAuth]);
-
-  useEffect(() => {
-    if (!showProModal) return;
-    const onKey = (e) => {
-      if (e.key === "Escape") setShowProModal(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [showProModal]);
 
   const loadSavedDecks = useCallback(async () => {
     if (!getAuthToken()) {
@@ -636,7 +631,7 @@ function SlaydYaratish() {
       return;
     }
     if (selectedCount > FREE_MAX_SLIDES && !userIsPro) {
-      setShowProModal(true);
+      setProMessage(PRO_SLIDES_MESSAGE);
       return;
     }
     setLoading(true);
@@ -672,10 +667,11 @@ function SlaydYaratish() {
         throw new Error("Bo'sh slaydlar ro'yxati");
       }
     } catch (error) {
-      console.error("Xatolik:", error);
-      if (error?.code === "PRO_REQUIRED" || error?.status === 403) {
-        setShowProModal(true);
+      if (isProRequired(error)) {
+        setProMessage(error.message);
+        return;
       }
+      console.error("Xatolik:", error);
       toast.error(
         error?.message ||
           "Slayd yaratishda xatolik yuz berdi. Qaytadan urinib ko'ring.",
@@ -1799,7 +1795,7 @@ function SlaydYaratish() {
                       onClick={() => {
                         if (isLocked) {
                           setShowSlideList(false);
-                          setShowProModal(true);
+                          setProMessage(PRO_SLIDES_MESSAGE);
                           return;
                         }
                         setSelectedCount(item.num);
@@ -2129,65 +2125,7 @@ function SlaydYaratish() {
         )}
       </section>
 
-      {showProModal && (
-        <div
-          className="pro-modal-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="pro-modal-title"
-          onClick={() => setShowProModal(false)}
-        >
-          <div className="pro-modal-card" onClick={(e) => e.stopPropagation()}>
-            <button
-              type="button"
-              className="pro-modal-close"
-              onClick={() => setShowProModal(false)}
-              aria-label="Yopish"
-            >
-              <IoClose />
-            </button>
-
-            <div className="pro-modal-emblem" aria-hidden="true">
-              <IoDiamondOutline />
-            </div>
-
-            <span className="pro-modal-kicker">Pro obuna</span>
-            <h3 id="pro-modal-title">
-              15 va 20 slaydli kengaytirilgan taqdimotlar
-            </h3>
-            <p className="pro-modal-desc">
-              Bepul rejimda 5, 8, 10 va 12 slaydli taqdimotlar to'liq mavjud. 15
-              va 20 slaydli chuqur tahliliy taqdimotlarni yaratish uchun Pro
-              obunani faollashtiring.
-            </p>
-
-            <ul className="pro-modal-perks">
-              <li>15 va 20 slaydli katta hajmli taqdimotlar</li>
-              <li>Telegram admin orqali tezkor faollashtirish (@hatifybot)</li>
-            </ul>
-
-            <div className="pro-modal-actions">
-              <button
-                type="button"
-                className="pro-modal-primary"
-                onClick={() => {
-                  setSelectedCount(FREE_MAX_SLIDES);
-                  setShowProModal(false);
-                }}
-              >
-                12 slayd bilan davom etish
-              </button>
-              <button
-                type="button"
-                className="pro-modal-secondary"
-                onClick={() => setShowProModal(false)}
-              >
-                Yopish
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ProDialog message={proMessage} onClose={() => setProMessage("")} />
     </div>
   );
 }

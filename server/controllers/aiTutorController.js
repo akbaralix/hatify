@@ -20,6 +20,7 @@ import { enqueueAnalysis, isAnalysisActive, queuePosition } from "../services/ai
 import { EXAM_QUESTION_TARGET, buildLiveConfig, planLecture } from "../services/aiTutor/livePrompt.js";
 import { EvaluationError, buildReport, evaluateAnswer } from "../services/aiTutor/evaluation.js";
 import { gradeOfReport } from "../services/aiTutor/grading.js";
+import { PlanLimitError, assertQuotaLeft, takeQuota } from "../services/planService.js";
 import { classExamPlan, cleanStudentName, isClassSession } from "../services/aiTutor/classroom.js";
 
 /**
@@ -57,6 +58,7 @@ export function handle(fn) {
       const status = Number(err?.status);
       const known =
         err instanceof HttpError ||
+        err instanceof PlanLimitError ||
         err instanceof IntakeError ||
         err instanceof AnalysisError ||
         err instanceof EvaluationError;
@@ -421,6 +423,8 @@ export const analyzeSession = handle(async (req, res) => {
   const session = await requireSession(req);
   assertStatus(session, ["draft", "failed"], "Bu dars allaqachon tahlil qilingan yoki tahlil qilinmoqda.");
   if (!createGeminiClient()) throw new HttpError(503, GEMINI_NOT_CONFIGURED_ERROR, "AI_UNAVAILABLE");
+  // Bu oy dars o'tib bo'lmasa, material behuda tahlil qilinmasin
+  await assertQuotaLeft(req.user, "tutor");
   const fields = req.body && Object.keys(req.body).length ? parseLessonFields(req.body, { partial: true }) : {};
 
   const updated = await enqueueAnalysis(ownerId, session._id, async () => {
@@ -486,7 +490,20 @@ export const createLiveToken = handle(async (req, res) => {
       "DAILY_LIMIT",
     );
   }
+  // Oylik limitga faqat darsning boshlanishi kiradi: davom ettirish va qayta ulanish bepul
+  const releaseQuota = session.startedAt ? null : await takeQuota(req.user, "tutor");
+  let started = false;
+  try {
+    const live = await issueLiveToken({ ai, ownerId, session, resumeHandle });
+    started = true;
+    res.json(live);
+  } finally {
+    if (!started) await releaseQuota?.();
+  }
+});
 
+/** Brauzer uchun bir martalik Live token yaratadi va darsni "boshlangan" deb belgilaydi. */
+async function issueLiveToken({ ai, ownerId, session, resumeHandle }) {
   const [materials, messages] = await Promise.all([
     store.listMaterials(ownerId, session._id, { withContent: true }),
     store.listMessages(ownerId, session._id, { limit: 40 }),
@@ -531,7 +548,7 @@ export const createLiveToken = handle(async (req, res) => {
     { expectStatus: ["ready", "in_progress"], inc: { liveTokensIssued: 1 } },
   );
 
-  res.json({
+  return {
     success: true,
     token: token.name,
     model: env.geminiLiveModel,
@@ -539,8 +556,8 @@ export const createLiveToken = handle(async (req, res) => {
     expiresAt: expiresAt.toISOString(),
     newSessionExpiresAt: newSessionExpiresAt.toISOString(),
     resumed: Boolean(resumeHandle),
-  });
-});
+  };
+}
 
 function cleanText(value, max) {
   return String(value ?? "")

@@ -7,7 +7,9 @@ import {
   stripJsonCodeFence,
 } from "../utils/geminiHelpers.js";
 import { env } from "../config/env.js";
+import { PLAN_LIMITS } from "../config/plans.js";
 import { hasActivePro } from "../db/User/User.js";
+import { PlanLimitError, takeQuota } from "../services/planService.js";
 import { clampInt } from "../utils/validators.js";
 import { arrangeSlideDeck } from "../utils/slideDeck.js";
 import { clampTimeLimitSec } from "../utils/quizRules.js";
@@ -16,7 +18,6 @@ import { QUIZ_GAME_MODES } from "../config/constants.js";
 const PRIMARY_MODEL = env.geminiModel;
 const AI_QUESTION_POINTS = 100;
 const MAX_AI_QUESTIONS = 25;
-const FREE_MAX_SLIDES = 12;
 
 // Slayd / hujjatdan viktorina: matn yoki PDF (Gemini PDF'ni o'zi o'qiydi — rasm va jadvallar bilan)
 export const MAX_SOURCE_TEXT_CHARS = 60000;
@@ -317,6 +318,8 @@ function normalizeAiQuestion(item, format, timeLimit) {
 // ===================== AI QUIZ GENERATOR =====================
 
 export async function generateAiQuiz(req, res) {
+  // Savol chiqmasa foydalanuvchining kunlik limiti sarflanmaydi
+  let releaseQuota = null;
   try {
     const ai = createGeminiClient();
     if (!ai) {
@@ -379,6 +382,8 @@ export async function generateAiQuiz(req, res) {
       });
     }
 
+    releaseQuota = await takeQuota(req.user, "aiQuiz");
+
     const response = await generateContentWithRetry(ai, {
       model: PRIMARY_MODEL,
       contents,
@@ -411,14 +416,20 @@ export async function generateAiQuiz(req, res) {
       });
     }
 
+    releaseQuota = null;
     res.json({ success: true, questions: normalized });
   } catch (err) {
+    if (err instanceof PlanLimitError) {
+      return res.status(err.status).json({ code: err.code, error: err.message });
+    }
     console.error("generateAiQuiz error:", err);
     const { status, error } = formatGeminiError(
       err,
       "AI orqali savollarni yaratishda xatolik yuz berdi",
     );
     res.status(status).json({ error });
+  } finally {
+    await releaseQuota?.();
   }
 }
 
@@ -440,7 +451,7 @@ export async function generateAiSlides(req, res) {
     }
 
     const safeCount = clampInt(count, 5, 20, 8);
-    if (safeCount > FREE_MAX_SLIDES && !hasActivePro(req.user)) {
+    if (safeCount > PLAN_LIMITS.free.maxSlides && !hasActivePro(req.user)) {
       return res.status(403).json({
         code: "PRO_REQUIRED",
         error:

@@ -1,5 +1,6 @@
 import { VscLayoutSidebarLeftOff, VscLayoutSidebarLeft } from "react-icons/vsc";
 import { NavLink } from "react-router-dom";
+import { TbDiamond } from "react-icons/tb";
 import { GoHome, GoTrophy, GoPerson } from "react-icons/go";
 import { IoGameControllerOutline, IoGlobeOutline } from "react-icons/io5";
 import { DEFAULT_USER_AVATAR as defaultAvatar } from "../../utils/defaultAvatars.js";
@@ -80,6 +81,17 @@ function Navbar({ isCollapsed, onToggle }) {
               {!isCollapsed && <span className="navbar-text">{name}</span>}
             </NavLink>
           ))}
+          <NavLink
+            to="/pro"
+            className="navbar-link"
+            title={isCollapsed ? "Pro" : undefined}
+            aria-label={isCollapsed ? "Pro" : undefined}
+          >
+            <span className="navbar-icon" aria-hidden="true">
+              <TbDiamond />
+            </span>
+            {!isCollapsed && <span className="navbar-text">Pro</span>}
+          </NavLink>
         </nav>
 
         <div className="navbar-theme">

@@ -134,6 +134,13 @@ export function parseEnvConfig(rawEnv = process.env) {
     // Bir vaqtda bajariladigan hujjat tahlillari (qolganlari navbatda kutadi)
     maxConcurrentAnalyses: positiveInt(rawEnv.AI_TUTOR_MAX_ANALYSES, 3),
   });
+  const plans = Object.freeze({
+    // Oyiga nechta AI Tutor darsi: har bir dars pullik ovozli AI, narx va xarajatga qarab o'zgartiriladi
+    freeTutorLessons: positiveInt(rawEnv.FREE_TUTOR_LESSONS, 2),
+    proTutorLessons: positiveInt(rawEnv.PRO_TUTOR_LESSONS, 5),
+    // Botda ko'rsatiladigan to'lov kartasi (bo'sh bo'lsa ma'lumotni admin o'zi yozadi)
+    paymentDetails: cleanString(rawEnv.PRO_PAYMENT_DETAILS),
+  });
   // Ixtiyoriy: bo'sh bo'lsa "Google orqali kirish" o'chiq turadi
   const googleClientId = cleanString(rawEnv.GOOGLE_CLIENT_ID);
   const botToken = cleanString(rawEnv.TELEGRAM_BOT_TOKEN);
@@ -175,6 +182,7 @@ export function parseEnvConfig(rawEnv = process.env) {
     geminiLiveModel,
     geminiLiveVoice,
     aiTutor,
+    plans,
     google: Object.freeze({
       clientId: googleClientId,
     }),

@@ -53,6 +53,11 @@ const INSTAGRAM_URL = "https://instagram.com/hatify.uz";
 // Sarlavhadagi yashirin belgi: server qayta ishga tushsa ham javob qaysi foydalanuvchiga ketishini aniqlash uchun
 const USER_TAG_RE = /#uid(\d+)/;
 
+/** Foydalanuvchining keyingi xabarlari (masalan, to'lov cheki) adminlarga yetkaziladi. */
+export function openSupportChat(userId) {
+  supportMode.set(String(userId), true);
+}
+
 function adminChatIds() {
   return env.telegram.adminIds || [];
 }

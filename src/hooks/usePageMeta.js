@@ -50,6 +50,11 @@ const PAGES = {
     description:
       "PDF yoki PowerPoint dars materialini yuklang va darsda yoqing: AI ustoz mavzuni sinfga ovozda tushuntiradi, savol-javob o‘tkazib, talabalarni baholaydi.",
   },
+  "/pro": {
+    title: "Hatify Pro – tariflar | Hatify",
+    description:
+      "Hatify Pro: AI Tutor darslari va AI savollar uchun kattaroq limit, 20 tagacha slaydli taqdimotlar. Narxi oyiga 15 000 so‘m.",
+  },
   "/live": {
     title: "O‘yinga qo‘shilish – PIN kodni kiriting | Hatify",
     description:

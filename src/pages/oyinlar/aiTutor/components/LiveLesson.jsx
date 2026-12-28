@@ -23,6 +23,8 @@ import {
   TbVolumeOff,
   TbX,
 } from "react-icons/tb";
+import { Link } from "react-router-dom";
+import { isProRequired } from "../../../../api/proApi.js";
 import TutorAvatar from "../avatar/TutorAvatar.jsx";
 import VisualCard from "./VisualCard.jsx";
 import EvaluationCard from "./EvaluationCard.jsx";
@@ -388,6 +390,11 @@ export default function LiveLesson({ controller, session, materials, onExit }) {
                   <button type="button" className="ui-btn ui-btn--primary" onClick={() => controller.reconnect()}>
                     <TbRefresh aria-hidden="true" /> {s.error?.retry === "complete" ? "Natijani olish" : "Qayta ulanish"}
                   </button>
+                )}
+                {isProRequired(s.error) && (
+                  <Link to="/pro" className="ui-btn ui-btn--primary">
+                    Pro haqida
+                  </Link>
                 )}
                 <button type="button" className="ui-btn ui-btn--ghost" onClick={onExit}>
                   Chiqish

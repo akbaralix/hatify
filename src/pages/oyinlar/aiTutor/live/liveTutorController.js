@@ -57,6 +57,8 @@ const REPLY_STALL_MS = 15000;
 // Ma'ruzada ustoz odatda 1-5 s ichida davom etadi — jimlik uzoq cho'zilmasin
 const LECTURE_STALL_MS = 12000;
 const MAX_STALL_STRIKES = 4;
+// Limit tugagan: qayta ulanish yordam bermaydi
+const LIMIT_CODES = new Set(["DAILY_LIMIT", "PRO_REQUIRED", "LIMIT_REACHED"]);
 // Ma'ruzada ustoz bo'sh navbat qaytarsa — keyingi "davom eting" kechiktiriladi (tez takrorlanmasin)
 const EMPTY_TURN_BACKOFF_MS = 3000;
 // Ma'ruzani imtihon vositasi tugatdi, o'quvchi esa shu vaqt ichida gapirmagan — avval uning savollari so'raladi
@@ -609,7 +611,7 @@ export class LiveTutorController {
     liveDebug("fatal", { code: err.code, message: err.message });
     this.set({
       status: "error",
-      error: { code: err.code || "LIVE_ERROR", message: err.message, retry: err.code === "DAILY_LIMIT" ? "" : "reconnect" },
+      error: { code: err.code || "LIVE_ERROR", message: err.message, retry: LIMIT_CODES.has(err.code) ? "" : "reconnect" },
     });
   }
 
