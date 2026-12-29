@@ -27,13 +27,23 @@ const USAGE_LABELS = {
 
 const PERIOD_LABELS = { day: "bugun", month: "bu oy", total: "jami" };
 
-function PlanCard({ name, price, period, features, highlighted, children }) {
+function PlanCard({ name, price, fullPrice, period, features, highlighted, children }) {
+  const discount = fullPrice > price ? Math.floor((1 - price / fullPrice) * 100) : 0;
   return (
     <section className={`pro-plan ${highlighted ? "pro-plan--highlighted" : ""}`.trim()} aria-label={name}>
       <h2 className="pro-plan__name">{name}</h2>
-      <p className="pro-plan__price">
-        {price} <span>{period}</span>
-      </p>
+      <div>
+        {discount > 0 && (
+          <p className="pro-plan__discount">
+            <span className="sr-only">Asosiy narxi</span>
+            <s>{formatSum(fullPrice)} so‘m</s>
+            <strong>{discount}% chegirma</strong>
+          </p>
+        )}
+        <p className="pro-plan__price">
+          {formatSum(price)} <span>{period}</span>
+        </p>
+      </div>
       <ul className="pro-plan__features">
         {features.map((text) => (
           <li key={text}>
@@ -70,7 +80,7 @@ function Usage({ usage }) {
 }
 
 function ProContent({ data }) {
-  const { price, periodDays, limits, isPro, proUntil, usage, buyUrl } = data;
+  const { price, fullPrice, periodDays, limits, isPro, proUntil, usage, buyUrl } = data;
   const lifetime = isPro && !proUntil;
   return (
     <>
@@ -82,11 +92,12 @@ function ProContent({ data }) {
       )}
 
       <div className="pro-plans">
-        <PlanCard name="Bepul" price="0" period="so‘m" features={planFeatures(limits.free, "jami")} />
+        <PlanCard name="Bepul" price={0} period="so‘m" features={planFeatures(limits.free, "jami")} />
         <PlanCard
           highlighted
           name="Pro"
-          price={formatSum(price)}
+          price={price}
+          fullPrice={fullPrice}
           period="so‘m / oy"
           features={[...planFeatures(limits.pro, "oyiga"), "O‘yin natijalari Excel faylda", "Ismingiz yonida Pro belgisi"]}
         >

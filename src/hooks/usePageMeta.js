@@ -53,7 +53,7 @@ const PAGES = {
   "/pro": {
     title: "Hatify Pro – tariflar | Hatify",
     description:
-      "Hatify Pro: AI Tutor darslari va AI savollar uchun kattaroq limit, 20 tagacha slaydli taqdimotlar. Narxi oyiga 15 000 so‘m.",
+      "Hatify Pro: AI Tutor darslari va AI savollar uchun kattaroq limit, 20 tagacha slaydli taqdimotlar. Chegirmada oyiga 15 000 so‘m (asosiy narxi 25 000 so‘m).",
   },
   "/live": {
     title: "O‘yinga qo‘shilish – PIN kodni kiriting | Hatify",

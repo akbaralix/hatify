@@ -1,7 +1,8 @@
 import { env } from "./env.js";
 
 /** Pro obuna: narxi va muddati. Sayt ham, bot ham shu yerdan oladi. */
-export const PRO_PRICE_UZS = 15000;
+export const PRO_PRICE_UZS = 15000; // hozirgi, chegirmadagi narx
+export const PRO_FULL_PRICE_UZS = 25000; // asosiy narx (ustidan chizib ko'rsatiladi)
 export const PRO_PERIOD_DAYS = 30;
 
 /**

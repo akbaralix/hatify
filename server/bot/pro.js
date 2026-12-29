@@ -2,7 +2,7 @@ import { Markup } from "telegraf";
 import { isValidObjectId } from "mongoose";
 import { env } from "../config/env.js";
 import { MINUTE_MS } from "../config/constants.js";
-import { PLAN_LIMITS, PRO_PERIOD_DAYS, PRO_PRICE_UZS, formatSum } from "../config/plans.js";
+import { PLAN_LIMITS, PRO_FULL_PRICE_UZS, PRO_PERIOD_DAYS, PRO_PRICE_UZS, formatSum } from "../config/plans.js";
 import User, { hasActivePro } from "../db/User/User.js";
 import { grantProDays } from "../services/planService.js";
 import { escapeHtml } from "../utils/escapeHtml.js";
@@ -50,7 +50,7 @@ export async function sendProOffer(ctx, param = "") {
   const { pro } = PLAN_LIMITS;
   const active = hasActivePro(user);
   await ctx.reply(
-    `💎 <b>Hatify Pro</b> — ${formatSum(PRO_PRICE_UZS)} so'm / ${PRO_PERIOD_DAYS} kun\n\n` +
+    `💎 <b>Hatify Pro</b> — <s>${formatSum(PRO_FULL_PRICE_UZS)}</s> <b>${formatSum(PRO_PRICE_UZS)} so'm</b> / ${PRO_PERIOD_DAYS} kun\n\n` +
       `• AI Tutor: oyiga ${pro.tutor} tagacha dars\n` +
       `• AI bilan savol tuzish: kuniga ${pro.aiQuiz} martagacha\n` +
       `• AI taqdimotlar: oyiga ${pro.slides} tagacha, har biri ${pro.maxSlides} slaydgacha\n` +

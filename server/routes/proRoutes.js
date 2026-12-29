@@ -2,7 +2,7 @@ import express from "express";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import { hasActivePro } from "../db/User/User.js";
 import { getUsage } from "../services/planService.js";
-import { PLAN_LIMITS, PRO_PERIOD_DAYS, PRO_PRICE_UZS } from "../config/plans.js";
+import { PLAN_LIMITS, PRO_FULL_PRICE_UZS, PRO_PERIOD_DAYS, PRO_PRICE_UZS } from "../config/plans.js";
 import { env } from "../config/env.js";
 
 const router = express.Router();
@@ -15,6 +15,7 @@ router.get("/", authMiddleware, async (req, res) => {
   res.json({
     success: true,
     price: PRO_PRICE_UZS,
+    fullPrice: PRO_FULL_PRICE_UZS,
     periodDays: PRO_PERIOD_DAYS,
     limits: PLAN_LIMITS,
     isPro,

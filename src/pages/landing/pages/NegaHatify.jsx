@@ -107,7 +107,7 @@ const FAQ = [
   },
   {
     q: "Pro tarif nima beradi?",
-    a: "Asosiy imkoniyatlar hamma uchun bepul. Pro tarif (oyiga 15 000 so'm) AI Tutor darslari va AI savollar limitini oshiradi, 15–20 slaydli taqdimotlarni ochadi va profilda maxsus belgi beradi.",
+    a: "Asosiy imkoniyatlar hamma uchun bepul. Pro tarif (chegirmada oyiga 25 000 emas, 15 000 so'm) AI Tutor darslari va AI savollar limitini oshiradi, 15–20 slaydli taqdimotlarni ochadi va profilda maxsus belgi beradi.",
   },
   {
     q: "Kimlar foydalanishi mumkin?",

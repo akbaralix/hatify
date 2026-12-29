@@ -52,7 +52,7 @@ test("so'rov → chek → admin tasdig'i → Pro 30 kunga, ikkinchi bosish qo'sh
 
   await message(555, { text: "/start x", entities: [{ type: "bot_command", offset: 0, length: 6 }] });
   const offer = sentTo(555).at(-1).payload;
-  assert.match(offer.text, /15 000 so'm/);
+  assert.match(offer.text, /<s>25 000<\/s> <b>15 000 so'm<\/b>/);
   const buy = offer.reply_markup.inline_keyboard[0][0].callback_data;
 
   await press(555, buy);
