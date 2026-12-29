@@ -10,7 +10,12 @@ import { useActiveHostSession } from "../quiz/activeHostSession.js";
 import EmptyState from "../../components/EmptyState/EmptyState.jsx";
 import PageHeader from "../../components/PageHeader/PageHeader.jsx";
 import ProBadge from "../../components/ProBadge/ProBadge.jsx";
-import QuizCard, { QuizGrid, QuizGridSkeleton, QuizMeta, StartQuizButton } from "../../components/QuizCard/QuizCard.jsx";
+import QuizCard, {
+  QuizGrid,
+  QuizGridSkeleton,
+  QuizMeta,
+  StartQuizButton,
+} from "../../components/QuizCard/QuizCard.jsx";
 import ResumeBanner from "../../components/ResumeBanner/ResumeBanner.jsx";
 import SearchField from "../../components/SearchField/SearchField.jsx";
 import SegmentedControl from "../../components/SegmentedControl/SegmentedControl.jsx";
@@ -39,9 +44,17 @@ function QuizAuthor({ author }) {
   const username = (author?.username || "").replace(/^@/, "");
   const avatar = formatSafeAvatar(author?.profilePic);
   return (
-    <QuizMeta icon={avatar ? <img src={avatar} alt="" className="quiz-card__avatar" /> : <TbUser aria-hidden="true" />}>
+    <QuizMeta
+      icon={
+        avatar ? (
+          <img src={avatar} alt="" className="quiz-card__avatar" />
+        ) : (
+          <TbUser aria-hidden="true" />
+        )
+      }
+    >
       {username && username !== "user" ? (
-        <Link to={`/@${username}`} title={`@${username} profilini ochish`}>
+        <Link to={`/${username}`} title={`@${username} profilini ochish`}>
           {name}
         </Link>
       ) : (
@@ -110,7 +123,8 @@ function Ommaviy() {
     }
   };
 
-  const handleCreateQuiz = () => navigate(getAuthToken() ? "/quiz/builder" : "/login");
+  const handleCreateQuiz = () =>
+    navigate(getAuthToken() ? "/quiz/builder" : "/login");
 
   const renderQuizzes = () => {
     if (isLoading) return <QuizGridSkeleton />;
@@ -122,7 +136,11 @@ function Ommaviy() {
           title="Viktorinalarni yuklab bo'lmadi"
           description="Server bilan aloqa uzildi. Internetni tekshirib, qayta urinib ko'ring."
           action={
-            <button type="button" className="ui-btn ui-btn--primary" onClick={() => refetch()}>
+            <button
+              type="button"
+              className="ui-btn ui-btn--primary"
+              onClick={() => refetch()}
+            >
               <TbRefresh aria-hidden="true" />
               Qayta urinish
             </button>
@@ -137,7 +155,11 @@ function Ommaviy() {
           title="Bunday viktorina topilmadi"
           description="Boshqa so'z yozib ko'ring yoki filtrni tozalang."
           action={
-            <button type="button" className="ui-btn ui-btn--ghost" onClick={resetFilters}>
+            <button
+              type="button"
+              className="ui-btn ui-btn--ghost"
+              onClick={resetFilters}
+            >
               Filtrni tozalash
             </button>
           }
@@ -148,7 +170,11 @@ function Ommaviy() {
           title="Hozircha ommaviy viktorinalar yo'q"
           description="Viktorina tuzing va profilingizdagi menyudan uni ommaviy qiling."
           action={
-            <button type="button" className="ui-btn ui-btn--primary" onClick={handleCreateQuiz}>
+            <button
+              type="button"
+              className="ui-btn ui-btn--primary"
+              onClick={handleCreateQuiz}
+            >
               <TbPlus aria-hidden="true" />
               Viktorina yaratish
             </button>
@@ -169,7 +195,10 @@ function Ommaviy() {
             questionCount={quiz.questionCount}
             meta={<QuizAuthor author={quiz.author} />}
           >
-            <StartQuizButton isStarting={startingQuizId === quiz._id} onStart={() => handleStartLiveQuiz(quiz._id)} />
+            <StartQuizButton
+              isStarting={startingQuizId === quiz._id}
+              onStart={() => handleStartLiveQuiz(quiz._id)}
+            />
           </QuizCard>
         ))}
       </QuizGrid>
@@ -188,7 +217,11 @@ function Ommaviy() {
         title="Ommaviy viktorinalar"
         subtitle="Tayyor viktorinani tanlang va bir bosishda jonli o'yin boshlang"
         actions={
-          <button type="button" className="ui-btn ui-btn--primary" onClick={handleCreateQuiz}>
+          <button
+            type="button"
+            className="ui-btn ui-btn--primary"
+            onClick={handleCreateQuiz}
+          >
             <TbPlus aria-hidden="true" />
             Viktorina yaratish
           </button>
@@ -202,7 +235,12 @@ function Ommaviy() {
           placeholder="Viktorina nomini qidiring..."
           label="Viktorina qidirish"
         />
-        <SegmentedControl options={MODE_OPTIONS} value={selectedMode} onChange={setSelectedMode} label="O'yin formati" />
+        <SegmentedControl
+          options={MODE_OPTIONS}
+          value={selectedMode}
+          onChange={setSelectedMode}
+          label="O'yin formati"
+        />
       </div>
 
       {renderQuizzes()}

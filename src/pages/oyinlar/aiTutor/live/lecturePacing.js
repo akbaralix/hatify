@@ -24,6 +24,20 @@ export const STUDENT_REQUEST_WINDOW_MS = 2 * 60 * 1000;
 // Bo'limlar o'tilmagan bo'lsa, ma'ruzani tugatish shuncha marta qaytariladi (keyin qabul qilinadi)
 const MAX_SECTION_REJECTIONS = 2;
 
+// Ma'ruza qismlari bir xil ohangda boshlanmasin: uzoq darsda model tizim ko'rsatmasidagi hissiyotni "unutadi"
+const PART_TONES = Object.freeze([
+  "calm and clear, slow on the key words",
+  "curious and excited, as if sharing a discovery",
+  "warm and smiling, like telling a story to friends",
+  "mysterious and full of suspense, then joyful at the answer",
+  "honest amazement at how this works",
+]);
+
+/** Ma'ruzaning n-qismi (0 dan) qaysi ohangda boshlanishi. */
+export function partTone(part) {
+  return PART_TONES[part % PART_TONES.length];
+}
+
 function positive(value, fallback) {
   const n = Number(value);
   return Number.isFinite(n) && n > 0 ? n : fallback;
@@ -53,13 +67,14 @@ export function formatClock(seconds) {
  * @param {boolean} [a.wrapUpSent]
  * @param {boolean} [a.tutorAsked]  ustozning oxirgi gapi savol bilan tugagan
  * @param {string} [a.notOver]  ilova ma'ruzani tugatishni rad etdi — ustozga nima qilish kerakligi
+ * @param {string} [a.tone]  shu qism boshlanadigan ohang (partTone)
  * @returns {{ type: "continue"|"wrap_up"|"qa", text: string }}
  */
-export function lectureStep({ seconds, plan, wrapUpSent = false, tutorAsked = false, notOver = "" }) {
+export function lectureStep({ seconds, plan, wrapUpSent = false, tutorAsked = false, notOver = "", tone = "" }) {
   if (seconds >= plan.maxSeconds - 20) return { type: "qa", text: "QA" };
   if (!wrapUpSent && seconds >= plan.maxSeconds - WRAP_UP_LEAD_SECONDS) return { type: "wrap_up", text: "WRAP_UP" };
   const early = seconds < plan.minSeconds;
-  const timing = `lecture ${formatClock(seconds)}; target ~${formatClock(plan.targetSeconds)}${early ? `, minimum ${formatClock(plan.minSeconds)}` : ""}`;
+  const timing = `lecture ${formatClock(seconds)}; target ~${formatClock(plan.targetSeconds)}${early ? `, minimum ${formatClock(plan.minSeconds)}` : ""}${tone ? `; tone: ${tone}` : ""}`;
   let note = "";
   if (notOver) {
     note = ` — this is the app, not the student's answer: the lecture is not over yet. ${notOver}`;

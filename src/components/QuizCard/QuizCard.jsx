@@ -9,13 +9,22 @@ export function QuizMeta({ icon, tone, children }) {
   return (
     <span className={`quiz-card__meta-item ${tone ? `is-${tone}` : ""}`.trim()}>
       {icon}
-      <span>{children}</span>
+      <span
+        style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
+      >
+        {children}
+      </span>
     </span>
   );
 }
 
 /** Boshlash tugmasi. `isResume` — yakunlanmagan o'yin bor, yangisi ochilmaydi, unga qaytiladi. */
-export function StartQuizButton({ isStarting = false, isResume = false, label = "Boshlash", onStart }) {
+export function StartQuizButton({
+  isStarting = false,
+  isResume = false,
+  label = "Boshlash",
+  onStart,
+}) {
   return (
     <button
       type="button"
@@ -23,7 +32,11 @@ export function StartQuizButton({ isStarting = false, isResume = false, label = 
       onClick={onStart}
       disabled={isStarting}
     >
-      {isStarting ? <span className="ui-spinner" aria-hidden="true" /> : <TbPlayerPlay aria-hidden="true" />}
+      {isStarting ? (
+        <span className="ui-spinner" aria-hidden="true" />
+      ) : (
+        <TbPlayerPlay aria-hidden="true" />
+      )}
       {isStarting ? "Ochilmoqda..." : isResume ? "Davom etish" : label}
     </button>
   );
@@ -34,16 +47,34 @@ export function StartQuizButton({ isStarting = false, isResume = false, label = 
  * `stat` — yuqori o'ngdagi ko'rsatkich (berilmasa necha marta o'ynalgani),
  * `menu` — "uch nuqta" menyusi, `meta` — qo'shimcha QuizMeta'lar, `children` — tugmalar.
  */
-export default function QuizCard({ gameMode, title, description, playCount, stat, menu, date, questionCount, meta, children }) {
+export default function QuizCard({
+  gameMode,
+  title,
+  description,
+  playCount,
+  stat,
+  menu,
+  date,
+  questionCount,
+  meta,
+  children,
+}) {
   const { tone, Icon, label } = getGameModeMeta(gameMode);
   return (
     <article className="quiz-card">
       <div className="quiz-card__top">
-        <span className={`ui-tile ui-tile--sm ui-tile--${tone}`} aria-hidden="true">
+        <span
+          className={`ui-tile ui-tile--sm ui-tile--${tone}`}
+          aria-hidden="true"
+        >
           <Icon />
         </span>
         <span className="quiz-card__mode">{label}</span>
-        {stat || <QuizMeta icon={<TbEye aria-hidden="true" />}>{playCount || 0} marta</QuizMeta>}
+        {stat || (
+          <QuizMeta icon={<TbEye aria-hidden="true" />}>
+            {playCount || 0} marta
+          </QuizMeta>
+        )}
         {menu}
       </div>
 
@@ -53,9 +84,15 @@ export default function QuizCard({ gameMode, title, description, playCount, stat
       </div>
 
       <div className="quiz-card__meta">
-        {date && <QuizMeta icon={<TbCalendar aria-hidden="true" />}>{formatDate(date)}</QuizMeta>}
+        {date && (
+          <QuizMeta icon={<TbCalendar aria-hidden="true" />}>
+            {formatDate(date)}
+          </QuizMeta>
+        )}
         {Number(questionCount) > 0 && (
-          <QuizMeta icon={<TbListNumbers aria-hidden="true" />}>{questionCount} ta savol</QuizMeta>
+          <QuizMeta icon={<TbListNumbers aria-hidden="true" />}>
+            {questionCount} ta savol
+          </QuizMeta>
         )}
         {meta}
       </div>

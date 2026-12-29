@@ -25,6 +25,7 @@ import {
   lectureRejection,
   lectureStep,
   normalizeLecturePlan,
+  partTone,
   tutorMovedToQa,
 } from "./live/lecturePacing.js";
 
@@ -240,6 +241,16 @@ test("lectureStep: ustoz savol bilan to'xtagan bo'lsa — bu o'quvchi javobi ema
   const late = lectureStep({ seconds: 420, plan: PLAN, tutorAsked: true }).text;
   assert.ok(late.includes("call end_lecture now") && late.includes("otherwise keep teaching"));
   assert.equal(lectureStep({ seconds: 900 - WRAP_UP_LEAD_SECONDS, plan: PLAN, tutorAsked: true }).text, "WRAP_UP");
+});
+
+test("partTone: ketma-ket qismlar ohangi har xil, matnga chiqib ketsa ham o'chiriladi", () => {
+  for (let part = 0; part < 12; part += 1) {
+    assert.notEqual(partTone(part), partTone(part + 1));
+    const { text } = lectureStep({ seconds: 250, plan: PLAN, tone: partTone(part) });
+    assert.equal(text, `CONTINUE (lecture 4:10; target ~9:00, minimum 6:00; tone: ${partTone(part)})`);
+    assert.equal(cleanTranscript(`[HATIFY] ${text}Davom etamiz`).trim(), "Davom etamiz");
+  }
+  assert.equal(lectureStep({ seconds: 880, plan: PLAN, tone: partTone(0) }).text, "QA");
 });
 
 test("lectureStep: ilova tugatishni rad etgan bo'lsa — sababi ustozga aytiladi", () => {

@@ -21,6 +21,7 @@ import {
   lectureRejection,
   lectureStep,
   normalizeLecturePlan,
+  partTone,
   tutorMovedToQa,
 } from "./lecturePacing.js";
 
@@ -163,6 +164,7 @@ export class LiveTutorController {
     this.savedLectureSeconds = this.lectureBase;
     this.replaying = false;
     this.wrapUpSent = false;
+    this.lecturePart = 0;
     this.tutorMovedOn = false; // ustozning oxirgi navbati savol-javobga o'tib ketgan (end_lecture'siz)
     this.continueTimer = 0;
     this.continuePending = false;
@@ -792,7 +794,8 @@ export class LiveTutorController {
     this.tutorMovedOn = false;
     const tutorAsked = movedOn || Boolean(lastTutor && /\?\s*$/.test(lastTutor.text));
     const seconds = this.getLectureSeconds();
-    let step = lectureStep({ seconds, plan: this.lecturePlan, wrapUpSent: this.wrapUpSent, tutorAsked });
+    const pacing = { seconds, plan: this.lecturePlan, wrapUpSent: this.wrapUpSent, tutorAsked, tone: partTone(this.lecturePart) };
+    let step = lectureStep(pacing);
     // O'quvchi yaqinda gapirgan bo'lsa, "yana savolingiz bormi?" — uning savoliga javobning davomi, ma'ruza oxiri emas
     if (step.type === "continue" && movedOn && seconds >= this.lecturePlan.minSeconds && !this.studentSpokeRecently()) {
       // Ustoz ma'ruzani o'zi yakunlab, o'quvchini savolga chorladi (end_lecture'siz). Eng kam vaqt o'tgan —
@@ -803,7 +806,7 @@ export class LiveTutorController {
         this.armQuietNudge();
         return;
       }
-      step = lectureStep({ seconds, plan: this.lecturePlan, wrapUpSent: this.wrapUpSent, tutorAsked, notOver: ended.instruction });
+      step = lectureStep({ ...pacing, notOver: ended.instruction });
     }
     if (step.type === "qa") {
       this.enterQa();
@@ -811,6 +814,7 @@ export class LiveTutorController {
       return;
     }
     if (step.type === "wrap_up") this.wrapUpSent = true;
+    else this.lecturePart += 1;
     this.sendControl(step.text);
   }
 
