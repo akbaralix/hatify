@@ -346,18 +346,6 @@ function getAnswerProgress(players = [], questionIndex) {
   };
 }
 
-/** O'yinchining joriy o'rni: undan ko'p ball to'plaganlar soni + 1 (saralamasdan, O(n)). */
-function getPlayerRank(players = [], playerId) {
-  const me = findPlayer(players, playerId);
-  if (!me) return 0;
-  const myScore = me.score || 0;
-  let higher = 0;
-  for (const p of players) {
-    if ((p.score || 0) > myScore) higher += 1;
-  }
-  return higher + 1;
-}
-
 /**
  * Socket haqiqatan ham shu sessiyaga o'yinchi sifatida qo'shilganini tekshiradi.
  * playerId mijozdan emas, faqat server tomonidan socketga biriktirilganidan olinadi —
@@ -492,7 +480,7 @@ function attachRankChanges(leaderboard, players, questionIndex) {
 }
 
 /**
- * Bir xil ball to'plaganlar bir xil o'rinni oladi (1, 1, 3 ...) — getPlayerRank bilan mos.
+ * Bir xil ball to'plaganlar bir xil o'rinni oladi (1, 1, 3 ...).
  * players ball bo'yicha kamayish tartibida saralangan bo'lishi kerak.
  */
 function competitionRanks(sortedPlayers) {
@@ -1077,14 +1065,14 @@ export function initSocketIO(io) {
               responseData.questionEndsAt = live.questionEndsAt;
               responseData.hasAnswered = !!myAnswer;
               responseData.chosenIndex = myAnswer ? myAnswer.chosenIndex : null;
-              responseData.myAnswer = myAnswer
-                ? {
-                    questionIndex: session.currentQuestion,
-                    isCorrect: myAnswer.isCorrect,
-                    pointsEarned: myAnswer.pointsEarned,
-                    score: player.score || 0,
-                  }
-                : null;
+              // Savol ochiq: shu savol natijasi hech qaysi maydondan bilinmasin (sendAnswerResults)
+              responseData.myAnswer = null;
+              if (myAnswer) {
+                responseData.score -= myAnswer.pointsEarned || 0;
+                responseData.myAnswerHistory = player.answers.filter(
+                  (a) => a.questionIndex !== session.currentQuestion,
+                );
+              }
             } else if (isAnswerRevealed(session)) {
               const { currentQ, allLeaderboard, currentQuestion } =
                 getRevealedQuestionState(session);
@@ -1384,14 +1372,7 @@ export function initSocketIO(io) {
             // Agar shu savolga allaqachon javob berilgan bo'lsa — idempotent javob qaytaramiz
             const existingAns = findAnswer(player, questionIndex);
             if (existingAns) {
-              return socket.emit("player:answer:ok", {
-                questionIndex,
-                isCorrect: existingAns.isCorrect,
-                pointsEarned: existingAns.pointsEarned,
-                rank: getPlayerRank(session.players, pId),
-                totalPlayers: session.players.length,
-                score: player.score || 0,
-              });
+              return socket.emit("player:answer:ok", { questionIndex });
             }
 
             const startedAtMs = session.questionStartedAt
@@ -1443,14 +1424,8 @@ export function initSocketIO(io) {
             player.score = (player.score || 0) + pointsEarned;
             await markLiveSessionDirty(session);
 
-            socket.emit("player:answer:ok", {
-              questionIndex,
-              isCorrect,
-              pointsEarned,
-              rank: getPlayerRank(session.players, pId),
-              totalPlayers: session.players.length,
-              score: player.score,
-            });
+            // Faqat "qabul qilindi": natija savol yopilganda boradi (sendAnswerResults)
+            socket.emit("player:answer:ok", { questionIndex });
 
             const { answeredCount, connectedCount, allConnectedAnswered } =
               getAnswerProgress(session.players, questionIndex);
@@ -1885,6 +1860,27 @@ async function sendNextQuestionLocked(io, sessionId, forceIndex) {
   );
 }
 
+/**
+ * Har bir javob bergan o'yinchiga o'z natijasini yuboradi. Savol ochiq paytda yuborilmaydi: aks holda
+ * bir necha soxta o'yinchi bilan to'g'ri variantni bilib olish mumkin. question:ended dan OLDIN
+ * chaqiriladi — o'yinchi ekrani natijani o'sha hodisada shu ma'lumotdan ko'rsatadi.
+ */
+function sendAnswerResults(io, session, questionIndex, leaderboard) {
+  const rankById = new Map(leaderboard.map((entry) => [entry.id, entry.rank]));
+  for (const player of session.players || []) {
+    const answer = findAnswer(player, questionIndex);
+    if (!answer || !player.socketId) continue;
+    io.to(player.socketId).emit("player:answer:ok", {
+      questionIndex,
+      isCorrect: answer.isCorrect,
+      pointsEarned: answer.pointsEarned,
+      rank: rankById.get(player._id?.toString()),
+      totalPlayers: session.players.length,
+      score: player.score || 0,
+    });
+  }
+}
+
 async function showAnswerLocked(io, sessionId, questionIndex) {
   const session = await loadSession(sessionId);
   if (!session || !session.quiz) return;
@@ -1930,6 +1926,8 @@ async function showAnswerLocked(io, sessionId, questionIndex) {
     optionCounts,
     serverTime: Date.now(),
   };
+  sendAnswerResults(io, session, questionIndex, allLeaderboard);
+
   // Kichik o'yin: bitta broadcast (ro'yxat bir marta serializatsiya qilinadi) — har bir
   // o'yinchi to'liq ro'yxatdan o'zini topadi, host ham shu xonada.
   if (allLeaderboard.length <= FULL_LEADERBOARD_MAX_PLAYERS) {
