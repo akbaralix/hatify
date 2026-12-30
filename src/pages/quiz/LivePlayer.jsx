@@ -38,6 +38,7 @@ import PageLoader from "../../components/PageLoader/PageLoader.jsx";
 
 
 import { joinByPin } from "../../api/quizApi.js";
+import { usePageTitle } from "../../hooks/usePageMeta.js";
 import { sfx } from "../../utils/soundEffects.js";
 import { toast } from "../../components/Toast/toast.js";
 import LiveCountdown from "./countdown.jsx";
@@ -212,6 +213,7 @@ export default function LivePlayer() {
     return saved && saved.playerId ? saved.playerId : null;
   });
   const [quizTitle, setQuizTitle] = useState("");
+  usePageTitle(quizTitle);
 
   const getLoggedInUser = useCallback(() => {
     const token = getAuthToken();

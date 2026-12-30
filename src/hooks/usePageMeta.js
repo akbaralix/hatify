@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { DEFAULT_PAGE, PAGES, SITE } from "../seo/pages.js";
 
 function setMeta(selector, attr, value) {
@@ -6,13 +7,28 @@ function setMeta(selector, attr, value) {
   if (el) el.setAttribute(attr, value);
 }
 
-export function usePageMeta(pathname) {
+function pageKey(pathname) {
+  if (pathname.startsWith("/live")) return "/live";
+  if (pathname.startsWith("/oyinlar/ai-tutor")) return "/oyinlar/ai-tutor";
+  return pathname;
+}
+
+/**
+ * Brauzer tabida sahifaning umumiy nomi o'rniga mavzu nomi (masalan, viktorina nomi).
+ * Bo'sh bo'lsa umumiy nom qaytadi. usePageMeta layout effektda ishlagani uchun bu doim keyin yoziladi.
+ */
+export function usePageTitle(title) {
+  const { pathname } = useLocation();
   useEffect(() => {
-    const key = pathname.startsWith("/live")
-      ? "/live"
-      : pathname.startsWith("/oyinlar/ai-tutor")
-        ? "/oyinlar/ai-tutor"
-        : pathname;
+    const name = String(title || "").trim();
+    const page = PAGES[pageKey(pathname)] || DEFAULT_PAGE;
+    document.title = name ? `${name} | Hatify` : page.title;
+  }, [title, pathname]);
+}
+
+export function usePageMeta(pathname) {
+  useLayoutEffect(() => {
+    const key = pageKey(pathname);
     const page = PAGES[key] || DEFAULT_PAGE;
     const url = SITE + (PAGES[key] ? key : pathname);
 
