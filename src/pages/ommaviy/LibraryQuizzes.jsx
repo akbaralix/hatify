@@ -4,6 +4,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import { TbCopy, TbRefresh, TbRosetteDiscountCheck, TbSchool } from "react-icons/tb";
 import { copyLibraryQuiz, getLibraryFilters, getLibraryQuizzes } from "../../api/quizApi.js";
 import { isProRequired } from "../../api/proApi.js";
+import { useAuthUser } from "../../hooks/useAuth.js";
 import { getAuthToken } from "../../utils/authSession.js";
 import EmptyState from "../../components/EmptyState/EmptyState.jsx";
 import ProDialog from "../../components/ProDialog/ProDialog.jsx";
@@ -16,6 +17,7 @@ import QuizCard, {
 import SearchField from "../../components/SearchField/SearchField.jsx";
 import SegmentedControl from "../../components/SegmentedControl/SegmentedControl.jsx";
 import { toast } from "../../components/Toast/toast.js";
+import { libraryDefaultsFor } from "../../utils/studyOptions.js";
 import { useDebouncedValue } from "./useDebouncedValue.js";
 
 const LEVEL_OPTIONS = [
@@ -31,7 +33,8 @@ const unique = (list) => [...new Set(list)];
 export default function LibraryQuizzes({ startingQuizId, onStart }) {
   const navigate = useNavigate();
   const [searchText, setSearchText] = useState("");
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const user = useAuthUser();
+  const [filters, setFilters] = useState(() => ({ ...NO_FILTERS, ...libraryDefaultsFor(user) }));
   const [copyingId, setCopyingId] = useState(null);
   const [proMessage, setProMessage] = useState("");
   const q = useDebouncedValue(searchText.trim());
@@ -92,7 +95,7 @@ export default function LibraryQuizzes({ startingQuizId, onStart }) {
   };
 
   const renderList = () => {
-    if (list.isPending) return <QuizGridSkeleton />;
+    if (list.isPending) return <QuizGridSkeleton withCount />;
     if (list.isError && games.length === 0) {
       return (
         <EmptyState
@@ -125,7 +128,7 @@ export default function LibraryQuizzes({ startingQuizId, onStart }) {
     }
     return (
       <>
-        <p className="ommaviy-count" role="status">
+        <p className="quiz-count" role="status">
           {total} ta viktorina
         </p>
         <QuizGrid>
@@ -203,10 +206,11 @@ export default function LibraryQuizzes({ startingQuizId, onStart }) {
             </option>
           ))}
         </select>
-        {grades.length > 0 && (
+        {filters.level !== "institut" && (
           <select
             className="ommaviy-select"
             aria-label="Sinf"
+            disabled={grades.length === 0}
             value={filters.grade}
             onChange={(e) => changeGrade(e.target.value)}
           >

@@ -369,8 +369,9 @@ function parseRegistrationProfile(body) {
   if (!STUDY_PLACES.includes(studyPlace)) {
     return { error: "Noto'g'ri ta'lim maskani tanlandi." };
   }
-  // Ustozdan sinf yoki kurs so'ralmaydi
-  if (studyPlace !== "ustoz" && !STUDY_COURSES[studyPlace].includes(course)) {
+  const isCourseValid = STUDY_COURSES[studyPlace].includes(course);
+  // Ustozning dars beradigan joyi majburiy emas: sahifaning eski nusxasi uni yubormaydi
+  if (studyPlace !== "ustoz" && !isCourseValid) {
     return { error: COURSE_REQUIRED_MSG };
   }
 
@@ -381,7 +382,7 @@ function parseRegistrationProfile(body) {
       lastName: typeof lastName === "string" ? lastName.trim().slice(0, 50) : "",
       profilePic: typeof profilePic === "string" ? sanitizeMediaUrl(profilePic, "") : "",
       studyPlace,
-      course: studyPlace === "ustoz" ? "" : course,
+      course: isCourseValid ? course : "",
     },
   };
 }
@@ -693,9 +694,9 @@ export const updateProfile = async (req, res) => {
       if (!isTeacher && !isCourseValid && studyPlace !== user.studyPlace) {
         return res.status(400).json({ success: false, message: COURSE_REQUIRED_MSG });
       }
+      if (isCourseValid) user.course = course;
+      else if (studyPlace !== user.studyPlace) user.course = "";
       user.studyPlace = studyPlace;
-      if (isTeacher) user.course = "";
-      else if (isCourseValid) user.course = course;
     }
 
     await user.save();

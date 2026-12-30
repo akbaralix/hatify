@@ -1,3 +1,6 @@
+import { OMMAVIY_SUBTITLE, OMMAVIY_TITLE } from "../../pages/ommaviy/pageText.js";
+import PageHeader from "../PageHeader/PageHeader.jsx";
+import { QuizGridSkeleton } from "../QuizCard/QuizCard.jsx";
 import "./PageLoader.css";
 
 /**
@@ -17,7 +20,8 @@ export function getLoaderVariant(pathname = "", token = null) {
   if (pathname.startsWith("/slayd")) return "slides";
   if (pathname.startsWith("/oyinlar")) return "games";
   if (pathname.startsWith("/reytinglar")) return "ranking";
-  if (pathname.startsWith("/ommaviy") || pathname === "/pro" || pathname.startsWith("/natijalar/")) return "catalog";
+  if (pathname.startsWith("/ommaviy")) return "quizzes";
+  if (pathname === "/pro" || pathname.startsWith("/natijalar/")) return "catalog";
   if (pathname === "/") return token ? "home" : "landing";
   if (["/imkoniyatlar", "/oqituvchilar", "/oquvchilar", "/nega-hatify"].includes(pathname)) {
     return "landing";
@@ -162,6 +166,25 @@ const VARIANTS = {
     </div>
   ),
 
+  // Ommaviy.jsx bilan bir xil joylashuv: sahifa ochilgach shu skelet o'rnida davom etadi
+  quizzes: () => (
+    <div className="ui-page">
+      <PageHeader
+        title={OMMAVIY_TITLE}
+        subtitle={OMMAVIY_SUBTITLE}
+        actions={<span className="ui-btn skeleton pl-ghost">Viktorina yaratish ++</span>}
+      />
+      <S className="pl-quiz-tabs" />
+      <div className="pl-row pl-wrap">
+        <S className="pl-quiz-search" />
+        <S className="pl-quiz-level" />
+        <S className="pl-quiz-select" />
+        <S className="pl-quiz-select" />
+      </div>
+      <QuizGridSkeleton withCount />
+    </div>
+  ),
+
   profile: () => (
     <div className="pl-page">
       <div className="pl-profile">
@@ -185,11 +208,7 @@ const VARIANTS = {
         ))}
       </div>
       <S className="pl-tabbar" />
-      <div className="pl-grid">
-        {repeat(4, (i) => (
-          <S key={i} className="pl-quizcard" />
-        ))}
-      </div>
+      <QuizGridSkeleton count={3} />
     </div>
   ),
 

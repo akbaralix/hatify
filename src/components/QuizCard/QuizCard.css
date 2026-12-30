@@ -25,10 +25,51 @@
   box-shadow: var(--shadow-md);
 }
 
+.quiz-count {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+
+.quiz-skeleton__count {
+  display: inline-block;
+  vertical-align: top;
+  border-radius: var(--radius-pill);
+  color: transparent;
+}
+
 .quiz-card--skeleton {
-  min-height: 216px;
-  background: var(--bg-muted);
   box-shadow: none;
+  pointer-events: none;
+}
+
+.quiz-card--skeleton .skeleton {
+  display: block;
+}
+
+.quiz-skeleton__tile {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+}
+
+.quiz-skeleton__line {
+  height: 12px;
+  margin: 4px 0;
+  border-radius: var(--radius-pill);
+}
+
+.quiz-skeleton__title {
+  width: 70%;
+  height: 18px;
+  margin: 4px 0 8px;
+  border-radius: var(--radius-pill);
+}
+
+.quiz-skeleton__btn {
+  flex: 1;
+  height: 42px;
+  border-radius: var(--radius-pill);
 }
 
 .quiz-card__top {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   clearPendingLogin, expireRegistration, readDraft, readRegistration, readWaiting, saveDraft, saveWaiting, startRegistration,
 } from "./pendingLogin.js";
-import { STUDY_ROLES } from "../utils/studyOptions.js";
+import { STUDY_ROLES, libraryDefaultsFor } from "../utils/studyOptions.js";
 import { STUDY_COURSES, STUDY_PLACES } from "../../server/config/constants.js";
 
 function fakeStorage() {
@@ -44,4 +44,15 @@ test("eskirgan holatdan davom etilmaydi", (t) => {
 test("rol va sinflar sayt va serverda bir xil", () => {
   assert.deepEqual(STUDY_ROLES.map((r) => r.value).sort(), [...STUDY_PLACES].sort());
   for (const role of STUDY_ROLES) assert.deepEqual(role.courses, [...STUDY_COURSES[role.value]]);
+});
+
+test("to'plam foydalanuvchining maskaniga mos ochiladi", () => {
+  const defaults = (studyPlace, course) => Object.values(libraryDefaultsFor({ studyPlace, course })).join("|");
+  assert.equal(defaults("ustoz", "Institut"), "institut|");
+  assert.equal(defaults("ustoz", "Maktab"), "maktab|");
+  assert.equal(defaults("ustoz", "Maktab va institut"), "|");
+  assert.equal(defaults("ustoz", ""), "|");
+  assert.equal(defaults("maktab", "7-sinf"), "maktab|7");
+  assert.equal(defaults("institut", "2-kurs"), "institut|");
+  assert.deepEqual(libraryDefaultsFor(null), { level: "", grade: "" });
 });

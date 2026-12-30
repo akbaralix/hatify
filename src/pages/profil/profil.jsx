@@ -392,7 +392,7 @@ function Profil() {
   }, [isPhotoModalOpen, editProfilePic]);
 
   const studyLabel = findStudyRole(u?.studyPlace)?.profileLabel;
-  const studyCourse = u?.studyPlace !== "ustoz" && u?.course ? ` (${u.course})` : "";
+  const studyCourse = u?.course ? ` (${u.course})` : "";
 
   const profileData = {
     // Ism o'rniga hech qachon username ko'rsatilmaydi — username alohida (@handle) chiqadi

@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { TbCalendar, TbEye, TbListNumbers, TbPlayerPlay } from "react-icons/tb";
 import { getGameModeMeta } from "./gameModeMeta.js";
 import "./QuizCard.css";
@@ -106,12 +107,52 @@ export function QuizGrid({ children }) {
   return <div className="quiz-grid">{children}</div>;
 }
 
-export function QuizGridSkeleton({ count = 6 }) {
+/** Yuklanayotgan karta: tayyor kartadagi har bir matn va tugma o'rnida alohida chiziq. */
+function QuizCardSkeleton() {
   return (
-    <div className="quiz-grid" role="status" aria-label="Yuklanmoqda">
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="quiz-card skeleton quiz-card--skeleton" />
-      ))}
+    <div className="quiz-card quiz-card--skeleton" aria-hidden="true">
+      <div className="quiz-card__top">
+        <span className="skeleton quiz-skeleton__tile" />
+        <span className="skeleton quiz-skeleton__line" style={{ width: 52 }} />
+        <span className="skeleton quiz-skeleton__line" style={{ width: 64, marginLeft: "auto" }} />
+      </div>
+      <div className="quiz-card__body">
+        <span className="skeleton quiz-skeleton__title" />
+        <span className="skeleton quiz-skeleton__line" style={{ width: "92%" }} />
+      </div>
+      <div className="quiz-card__meta">
+        <span className="skeleton quiz-skeleton__line" style={{ width: 84 }} />
+        <span className="skeleton quiz-skeleton__line" style={{ width: 120 }} />
+      </div>
+      <div className="quiz-card__actions">
+        <span className="skeleton quiz-skeleton__btn" />
+        <span className="skeleton quiz-skeleton__btn" />
+      </div>
     </div>
+  );
+}
+
+/** `withCount` — ro'yxat ustidagi "N ta viktorina" qatoriga ham joy qoldiradi. */
+export function QuizGridSkeleton({ count = 6, withCount = false }) {
+  // Sahifa skeletidan ma'lumot skeletiga o'tganda yaltirash boshidan boshlanmaydi: ikkalasi bitta
+  // vaqt o'qida yuradi va foydalanuvchiga bitta yuklanish bo'lib ko'rinadi
+  useLayoutEffect(() => {
+    for (const animation of document.getAnimations?.() || []) {
+      if (animation.animationName === "ui-shimmer") animation.startTime = 0;
+    }
+  }, []);
+  return (
+    <>
+      {withCount && (
+        <p className="quiz-count" aria-hidden="true">
+          <span className="skeleton quiz-skeleton__count">1000 ta viktorina</span>
+        </p>
+      )}
+      <div className="quiz-grid" role="status" aria-label="Yuklanmoqda">
+        {Array.from({ length: count }, (_, i) => (
+          <QuizCardSkeleton key={i} />
+        ))}
+      </div>
+    </>
   );
 }

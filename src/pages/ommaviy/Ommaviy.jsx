@@ -19,6 +19,7 @@ import QuizCard, {
 import ResumeBanner from "../../components/ResumeBanner/ResumeBanner.jsx";
 import SearchField from "../../components/SearchField/SearchField.jsx";
 import SegmentedControl from "../../components/SegmentedControl/SegmentedControl.jsx";
+import { OMMAVIY_SUBTITLE, OMMAVIY_TITLE } from "./pageText.js";
 import LibraryQuizzes from "./LibraryQuizzes.jsx";
 import { useDebouncedValue } from "./useDebouncedValue.js";
 import "./ommaviy.css";
@@ -213,8 +214,8 @@ function Ommaviy() {
       )}
 
       <PageHeader
-        title="Ommaviy viktorinalar"
-        subtitle="Tayyor viktorinani tanlang va bir bosishda jonli o'yin boshlang"
+        title={OMMAVIY_TITLE}
+        subtitle={OMMAVIY_SUBTITLE}
         actions={
           <button
             type="button"

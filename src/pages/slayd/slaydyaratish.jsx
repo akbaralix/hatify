@@ -1234,8 +1234,8 @@ function SlaydYaratish() {
         </section>
 
         {loading ? (
-          <div className="create-loading-state">
-            <div className="loading-spinner-ring" />
+          <div className="create-submit-row is-loading" role="status">
+            <span className="ui-spinner" aria-hidden="true" />
             <p className="loading-status-text">{loadingStep}</p>
           </div>
         ) : (

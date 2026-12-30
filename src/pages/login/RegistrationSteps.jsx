@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { IoIosArrowBack } from "react-icons/io";
 import { MdAddAPhoto } from "react-icons/md";
-import { TbBackpack, TbChalkboard, TbSchool } from "react-icons/tb";
+import { TbBackpack, TbBuildingCommunity, TbChalkboard, TbSchool } from "react-icons/tb";
 import { registerGoogleUser, registerTelegramUser } from "../../api/authApi.js";
 import { readDraft, saveDraft } from "../../auth/pendingLogin.js";
 import ModalOverlay from "../../components/ModalOverlay/ModalOverlay.jsx";
@@ -14,11 +14,18 @@ import AvatarPicker from "./AvatarPicker.jsx";
 const AVATAR_CHOICES = [DEFAULT_USER_AVATAR, ...DEFAULT_AVATAR_IMAGES];
 const NAME_MIN_LENGTH = 2;
 const NAME_MAX_LENGTH = 30;
+const TOTAL_STEPS = 3;
 
 const ROLE_VIEW = {
   ustoz: { tile: "orange", Icon: TbChalkboard, description: "Dars o'taman, viktorina o'tkazaman" },
   maktab: { tile: "blue", Icon: TbBackpack, description: "Maktabda o'qiyman" },
   institut: { tile: "violet", Icon: TbSchool, description: "Institut yoki universitetda o'qiyman" },
+};
+
+const TEACHING_PLACE_VIEW = {
+  Maktab: { tile: "blue", Icon: TbBackpack, description: "Maktab o'quvchilariga dars beraman" },
+  Institut: { tile: "violet", Icon: TbSchool, description: "Institut yoki universitet talabalariga dars beraman" },
+  "Maktab va institut": { tile: "orange", Icon: TbBuildingCommunity, description: "Ikkalasida ham dars beraman" },
 };
 
 /** Telegram'dagi "chiroyli" matematik shriftli harflarni oddiy lotin harflariga qaytaradi. */
@@ -32,13 +39,33 @@ function getNameError(firstName, lastName) {
   return "";
 }
 
-function StepHeader({ step, total, title, subtitle }) {
+function StepHeader({ step, title, subtitle }) {
   return (
     <>
-      <div className="step-badge">{total ? `${step} / ${total}-bosqich` : `${step}-bosqich`}</div>
+      <div className="step-badge">{`${step} / ${TOTAL_STEPS}-bosqich`}</div>
       <h2>{title}</h2>
       {subtitle && <p className="step-subtitle">{subtitle}</p>}
     </>
+  );
+}
+
+function OptionCard({ view, label, isActive, onSelect }) {
+  const { Icon, tile, description } = view;
+  return (
+    <button
+      type="button"
+      aria-pressed={isActive}
+      className={`study-option ${isActive ? "active-study" : ""}`}
+      onClick={onSelect}
+    >
+      <span className={`ui-tile ui-tile--${tile}`} aria-hidden="true">
+        <Icon />
+      </span>
+      <span className="study-info">
+        <strong>{label}</strong>
+        <span>{description}</span>
+      </span>
+    </button>
   );
 }
 
@@ -46,32 +73,37 @@ function RoleStep({ value, onChange }) {
   return (
     <>
       <StepHeader step={1} title="Siz kimsiz?" subtitle="Buni keyin profilda o'zgartirsangiz bo'ladi." />
-      {STUDY_ROLES.map((role) => {
-        const { Icon, tile, description } = ROLE_VIEW[role.value];
-        const isActive = role.value === value;
-        return (
-          <button
-            key={role.value}
-            type="button"
-            aria-pressed={isActive}
-            className={`study-option ${isActive ? "active-study" : ""}`}
-            onClick={() => onChange(role.value)}
-          >
-            <span className={`ui-tile ui-tile--${tile}`} aria-hidden="true">
-              <Icon />
-            </span>
-            <span className="study-info">
-              <strong>{role.label}</strong>
-              <span>{description}</span>
-            </span>
-          </button>
-        );
-      })}
+      {STUDY_ROLES.map((role) => (
+        <OptionCard
+          key={role.value}
+          view={ROLE_VIEW[role.value]}
+          label={role.label}
+          isActive={role.value === value}
+          onSelect={() => onChange(role.value)}
+        />
+      ))}
     </>
   );
 }
 
-function NameStep({ form, total, onChange }) {
+function TeachingPlaceStep({ role, value, onChange }) {
+  return (
+    <>
+      <StepHeader step={3} title={role.courseQuestion} subtitle="Sizga mos viktorinalarni ko'rsatamiz." />
+      {role.courses.map((place) => (
+        <OptionCard
+          key={place}
+          view={TEACHING_PLACE_VIEW[place]}
+          label={place}
+          isActive={place === value}
+          onSelect={() => onChange(place)}
+        />
+      ))}
+    </>
+  );
+}
+
+function NameStep({ form, onChange }) {
   const [isPickerOpen, setPickerOpen] = useState(false);
   const fields = [
     { name: "firstName", label: "Ismingiz", autoComplete: "given-name", required: true },
@@ -81,7 +113,6 @@ function NameStep({ form, total, onChange }) {
     <>
       <StepHeader
         step={2}
-        total={total}
         title={form.studyPlace === "ustoz" ? "O'quvchilar sizni qanday tanisin?" : "Ismingiz nima?"}
         subtitle="Bu ism o'yinlar va reytingda ko'rinadi."
       />
@@ -122,10 +153,10 @@ function NameStep({ form, total, onChange }) {
   );
 }
 
-function CourseStep({ role, value, total, onChange }) {
+function CourseStep({ role, value, onChange }) {
   return (
     <>
-      <StepHeader step={3} total={total} title={role.courseQuestion} />
+      <StepHeader step={3} title={role.courseQuestion} />
       <div className="study-curses-grid">
         {role.courses.map((course) => (
           <button
@@ -144,7 +175,7 @@ function CourseStep({ role, value, total, onChange }) {
 }
 
 /**
- * Yangi foydalanuvchi bosqichlari: rol → ism va rasm → sinf yoki kurs (ustozda 2 ta bosqich).
+ * Yangi foydalanuvchi bosqichlari: rol → ism va rasm → sinf yoki kurs (ustozda dars beradigan joy).
  * Yozilganlar har o'zgarishda saqlanadi — sahifa yangilansa shu joydan davom etadi.
  * @param {object} registration  tasdiqlangan hisob (auth/pendingLogin.js)
  * @param {(res: {token: string, user: object}) => void} onDone
@@ -165,8 +196,8 @@ export default function RegistrationSteps({ registration, onDone, onExpired, onC
   const [saving, setSaving] = useState(false);
   const { step, studyPlace, course, profilePic } = form;
   const role = findStudyRole(studyPlace);
-  const total = role?.courses.length ? 3 : 2;
-  const isLast = step === total;
+  const LastStep = studyPlace === "ustoz" ? TeachingPlaceStep : CourseStep;
+  const isLast = step === TOTAL_STEPS;
   const canContinue = step === 1 ? Boolean(role) : step === 2 ? Boolean(form.firstName.trim()) : Boolean(course);
 
   useEffect(() => saveDraft(owner, form), [owner, form]);
@@ -213,8 +244,8 @@ export default function RegistrationSteps({ registration, onDone, onExpired, onC
           onChange={(value) => update(value === studyPlace ? {} : { studyPlace: value, course: "" })}
         />
       )}
-      {step === 2 && <NameStep form={form} total={total} onChange={update} />}
-      {step === 3 && <CourseStep role={role} value={course} total={total} onChange={(value) => update({ course: value })} />}
+      {step === 2 && <NameStep form={form} onChange={update} />}
+      {step === 3 && <LastStep role={role} value={course} onChange={(value) => update({ course: value })} />}
 
       <button type="submit" className="next-stemp-btn" disabled={!canContinue || saving}>
         {saving ? "Saqlanmoqda..." : isLast ? "Yakunlash" : "Davom etish"}

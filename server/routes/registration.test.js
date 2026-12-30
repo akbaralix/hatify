@@ -56,7 +56,11 @@ test("ro'yxatdan o'tish: sinf tekshiruvi, muddat va xatodan keyin xavfsiz takror
   assert.equal(created, 1, "ikkinchi hisob ochilmaydi");
 
   stored = null;
-  assert.equal((await register({ studyPlace: "ustoz" })).body.user.course, "", "ustozdan sinf so'ralmaydi");
+  assert.equal((await register({ studyPlace: "ustoz" })).body.user.course, "", "ustozning joyi majburiy emas");
+  stored = null;
+  assert.equal((await register({ studyPlace: "ustoz", course: "Institut" })).body.user.course, "Institut");
+  stored = null;
+  assert.equal((await register({ studyPlace: "ustoz", course: "5-sinf" })).body.user.course, "", "begona qiymat saqlanmaydi");
 
   session = null;
   const expired = await register({ studyPlace: "ustoz" });

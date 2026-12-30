@@ -191,6 +191,33 @@
   height: 218px;
   border-radius: var(--radius-xl);
 }
+/* Ommaviy sahifa boshqaruvlari: o'lchamlari ommaviy.css va SegmentedControl.css bilan bir xil */
+.pl-ghost {
+  color: transparent;
+}
+.pl-quiz-tabs,
+.pl-quiz-search,
+.pl-quiz-level,
+.pl-quiz-select {
+  height: 44px;
+}
+.pl-quiz-search {
+  flex: 1 1 240px;
+}
+.pl-quiz-level {
+  width: 253px;
+}
+.pl-quiz-select {
+  flex: 0 1 165px;
+}
+@media (max-width: 768px) {
+  .pl-quiz-level {
+    width: 100%;
+  }
+  .pl-quiz-select {
+    flex: 1 1 140px;
+  }
+}
 /* O'lchamlari haqiqiy kartalarniki bilan bir xil: home.css, oyinlar.css */
 .pl-homecard {
   height: 276px;
