@@ -113,7 +113,7 @@ const STEPS = [
 const FAQ = [
   {
     q: "Hatify'dan foydalanish pullikmi?",
-    a: "Yo'q, ro'yxatdan o'tish va asosiy imkoniyatlar — viktorina yaratish, jonli o'yin, baraban — bepul. AI yordamida savol va slayd tuzish hamda AI Tutor'ning ham bepul limiti bor. Pro tarif (chegirmada oyiga 25 000 emas, 15 000 so'm) bu limitlarni oshiradi va 15–20 slaydli taqdimotlarni ochadi.",
+    a: "Yo'q, ro'yxatdan o'tish va asosiy imkoniyatlar — viktorina yaratish (10 tagacha), jonli o'yin, baraban — bepul. AI yordamida savol va slayd tuzish hamda AI Tutor'ning ham bepul limiti bor. Pro tarif (chegirmada oyiga 25 000 emas, 15 000 so'm) bu limitlarni oshiradi va 15–20 slaydli taqdimotlarni ochadi.",
   },
   {
     q: "O'quvchilar ro'yxatdan o'tishi kerakmi?",

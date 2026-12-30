@@ -88,7 +88,7 @@ const AUDIENCES = [
 const FAQ = [
   {
     q: "Hatify pullikmi?",
-    a: "Viktorina yaratish, jonli o'yin va baraban bepul, bank kartasi ham so'ralmaydi. AI bilan savol va slayd tuzish hamda AI Tutor'ning bepul limiti bor. Ko'proq kerak bo'lsa, Pro tarif bu limitlarni oshiradi.",
+    a: "Viktorina yaratish (10 tagacha), jonli o'yin va baraban bepul, bank kartasi ham so'ralmaydi. AI bilan savol va slayd tuzish hamda AI Tutor'ning bepul limiti bor. Ko'proq kerak bo'lsa, Pro tarif bu limitlarni oshiradi.",
   },
   {
     q: "O'quvchilar ro'yxatdan o'tishi kerakmi?",

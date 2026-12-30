@@ -26,9 +26,10 @@ import {
 } from "react-icons/io5";
 
 import { OPTION_COLORS, TRUE_FALSE_COLORS } from "./optionColors.jsx";
+import { useQuery } from "@tanstack/react-query";
 import { toast } from "../../components/Toast/toast.js";
 import ProDialog from "../../components/ProDialog/ProDialog.jsx";
-import { isProRequired } from "../../api/proApi.js";
+import { getProStatus, isProRequired } from "../../api/proApi.js";
 import ModalOverlay from "../../components/ModalOverlay";
 import {
   createQuizGame,
@@ -128,6 +129,15 @@ export default function QuizBuilder() {
   const [aiMode, setAiMode] = useState(openSlidesOnStart ? "slides" : "quick"); // 'quick' | 'slides' | 'manual'
   const [aiTopic, setAiTopic] = useState("");
   const [proMessage, setProMessage] = useState("");
+  // Limit to'lgan bo'lsa buni savollar yozilishidan oldin aytamiz (saqlashda server ham tekshiradi)
+  const { data: plan } = useQuery({
+    queryKey: ["proStatus"],
+    queryFn: getProStatus,
+    staleTime: 0,
+    enabled: !isEditing,
+  });
+  const quizUsage = plan?.usage?.quizzes;
+  const quizLimitFull = !isEditing && Boolean(quizUsage) && quizUsage.used >= quizUsage.limit;
   const [aiCount, setAiCount] = useState(
     initialModeParam === "true_false" ? 6 : 8,
   );
@@ -660,7 +670,8 @@ export default function QuizBuilder() {
         navigate("/profil");
       }, SAVE_REDIRECT_DELAY_MS);
     } catch (err) {
-      toast.error(err.message || "Saqlashda xatolik yuz berdi");
+      if (isProRequired(err)) setProMessage(err.message);
+      else toast.error(err.message || "Saqlashda xatolik yuz berdi");
       setErrorMsg(err.message || "Saqlashda xatolik yuz berdi");
     } finally {
       setIsLoading(false);
@@ -778,6 +789,29 @@ export default function QuizBuilder() {
       </header>
 
       {errorMsg && <div className="builder-error-banner">{errorMsg}</div>}
+
+      {quizLimitFull && !saveSuccess && !errorMsg && (
+        <div className="builder-draft-banner" role="status">
+          <span className="builder-draft-text">
+            Sizda {quizUsage.limit} ta viktorina bor, bu tarifingizdagi eng ko'p son. Yangisini
+            saqlash uchun keraksizini o'chiring{plan.isPro ? "." : " yoki Pro oling."}
+          </span>
+          <div className="builder-draft-actions">
+            <button type="button" className="builder-draft-btn" onClick={() => navigate("/profil")}>
+              Viktorinalarim
+            </button>
+            {!plan.isPro && (
+              <button
+                type="button"
+                className="builder-draft-btn primary"
+                onClick={() => navigate("/pro")}
+              >
+                Pro haqida
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {draftOffer && (
         <div className="builder-draft-banner" role="status">

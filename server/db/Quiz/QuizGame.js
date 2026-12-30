@@ -10,12 +10,27 @@ const questionSchema = new mongoose.Schema({
   explanation: { type: String, default: "" },
 });
 
+/** Hatify to'plamiga tegishli viktorina belgisi. `rank` — fan ichidagi tartib. */
+const librarySchema = new mongoose.Schema(
+  {
+    key: { type: String, required: true },
+    level: { type: String, enum: ["maktab", "institut"], required: true },
+    subject: { type: String, required: true },
+    grade: { type: Number, min: 1, max: 11 },
+    rank: { type: Number, default: 0 },
+  },
+  { _id: false },
+);
+
 const quizGameSchema = new mongoose.Schema(
   {
     host: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      // To'plamdagi viktorinaning egasi yo'q: uni foydalanuvchi o'zgartira ham, o'chira ham olmaydi
+      required() {
+        return !this.library;
+      },
     },
     title: { type: String, required: true, maxlength: 100 },
     description: { type: String, default: "" },
@@ -34,6 +49,7 @@ const quizGameSchema = new mongoose.Schema(
     },
     isPublic: { type: Boolean, default: true },
     playCount: { type: Number, default: 0 },
+    library: { type: librarySchema, default: undefined },
   },
   { timestamps: true },
 );
@@ -42,5 +58,11 @@ const quizGameSchema = new mongoose.Schema(
 quizGameSchema.index({ host: 1, createdAt: -1 });
 // Ommaviy sahifa: ochiq viktorinalar mashhurlik bo'yicha
 quizGameSchema.index({ isPublic: 1, playCount: -1, createdAt: -1 });
+
+// Hatify to'plami: qayta yuklash dublikat yaratmaydi
+quizGameSchema.index(
+  { "library.key": 1 },
+  { unique: true, partialFilterExpression: { "library.key": { $exists: true } } },
+);
 
 export default mongoose.model("QuizGame", quizGameSchema);

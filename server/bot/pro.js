@@ -51,6 +51,7 @@ export async function sendProOffer(ctx, param = "") {
   const active = hasActivePro(user);
   await ctx.reply(
     `💎 <b>Hatify Pro</b> — <s>${formatSum(PRO_FULL_PRICE_UZS)}</s> <b>${formatSum(PRO_PRICE_UZS)} so'm</b> / ${PRO_PERIOD_DAYS} kun\n\n` +
+      `• Viktorinalar: ${pro.quizzes} tagacha\n` +
       `• AI Tutor: oyiga ${pro.tutor} tagacha dars\n` +
       `• AI bilan savol tuzish: kuniga ${pro.aiQuiz} martagacha\n` +
       `• AI taqdimotlar: oyiga ${pro.slides} tagacha, har biri ${pro.maxSlides} slaydgacha\n` +

@@ -5,7 +5,44 @@
   gap: var(--space-3);
 }
 
+.ommaviy-select {
+  flex: 0 1 190px;
+  min-width: 0;
+  height: 44px;
+  padding: 0 36px 0 14px;
+  appearance: none;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-card);
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+    linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 18px) 50%,
+    calc(100% - 13px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--font-sm);
+  text-overflow: ellipsis;
+}
+
+.ommaviy-count {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+
+.ommaviy-more {
+  align-self: center;
+}
+
 @media (max-width: 768px) {
+  .ommaviy-select {
+    flex: 1 1 140px;
+  }
+
   .ommaviy-toolbar > .segmented {
     width: 100%;
   }

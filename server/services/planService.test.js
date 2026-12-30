@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import QuizGame from "../db/Quiz/QuizGame.js";
 import UsageCounter from "../db/Usage/UsageCounter.js";
 import { PLAN_LIMITS, formatSum } from "../config/plans.js";
 import { DAY_MS } from "../config/constants.js";
-import { assertQuotaLeft, currentPeriod, extendedProUntil, getUsage, takeQuota } from "./planService.js";
+import { assertQuotaLeft, createQuizWithinLimit, currentPeriod, extendedProUntil, getUsage, takeQuota } from "./planService.js";
 
 /** Bazaning kerakli qismi: _id noyob, filtrga tushmagan upsert 11000 xatosini beradi. */
 function fakeStore(t) {
@@ -19,7 +20,20 @@ function fakeStore(t) {
   t.mock.method(UsageCounter, "find", ({ _id }) => ({
     lean: async () => _id.$in.map((id) => rows.get(id)).filter(Boolean),
   }));
+  t.mock.method(QuizGame, "countDocuments", async () => 0);
   return rows;
+}
+
+/** Viktorinalar kolleksiyasi: yozuv bazadagidek biroz kechikib ko'rinadi. */
+function fakeQuizzes(t, count) {
+  let size = count;
+  t.mock.method(QuizGame, "countDocuments", async () => size);
+  t.mock.method(QuizGame, "create", async (data) => {
+    await new Promise((resolve) => setImmediate(resolve));
+    size += 1;
+    return data;
+  });
+  return { size: () => size, removeFirst: () => (size -= 1) };
 }
 
 const free = { _id: "a".repeat(24), isPro: false };
@@ -66,6 +80,25 @@ test("taqdimotlar: bepul — hisob uchun jami va muddatsiz, Pro — oyiga, hisob
   for (let i = 0; i < 50; i += 1) await takeQuota(upgraded, "slides");
   await assert.rejects(takeQuota(upgraded, "slides"), { code: "LIMIT_REACHED" });
   await assert.rejects(takeQuota(free, "slides"), { code: "PRO_REQUIRED" }); // Pro tugasa ham jami saqlanadi
+});
+
+test("viktorinalar: bepul 10, Pro 50; o'chirilsa joy bo'shaydi", async (t) => {
+  const quizzes = fakeQuizzes(t, 9);
+  await createQuizWithinLimit(free, { title: "10-viktorina" });
+  await assert.rejects(createQuizWithinLimit(free, {}), { code: "PRO_REQUIRED", status: 403 });
+  quizzes.removeFirst();
+  await createQuizWithinLimit(free, {});
+  assert.equal(quizzes.size(), 10);
+  for (let i = 10; i < 50; i += 1) await createQuizWithinLimit(pro, {});
+  await assert.rejects(createQuizWithinLimit(pro, {}), { code: "LIMIT_REACHED" });
+  assert.equal(quizzes.size(), 50);
+});
+
+test("viktorinalar: parallel so'rovlar limitdan oshmaydi, bo'sh joy ham yo'qolmaydi", async (t) => {
+  const quizzes = fakeQuizzes(t, 8);
+  const results = await Promise.allSettled(Array.from({ length: 6 }, () => createQuizWithinLimit(free, {})));
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 2);
+  assert.equal(quizzes.size(), 10);
 });
 
 test("davr Toshkent yarim tunida almashadi", () => {

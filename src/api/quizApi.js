@@ -42,6 +42,26 @@ export async function getPublicQuizGames(params = {}) {
   return apiClient(`/api/quiz/public${qs ? `?${qs}` : ""}`);
 }
 
+/** Hatify to'plami: { games, total, page, hasMore }. */
+export async function getLibraryQuizzes(params = {}, { signal } = {}) {
+  const searchParams = new URLSearchParams();
+  for (const [name, value] of Object.entries(params)) {
+    if (value) searchParams.set(name, String(value));
+  }
+  const qs = searchParams.toString();
+  return apiClient(`/api/quiz/library${qs ? `?${qs}` : ""}`, { signal });
+}
+
+/** To'plamdagi daraja, fan va sinflar: { groups: [{ level, subject, grade, count }] }. */
+export async function getLibraryFilters() {
+  return apiClient("/api/quiz/library/filters");
+}
+
+/** To'plam viktorinasidan o'ziga nusxa oladi: { quizId }. */
+export async function copyLibraryQuiz(id) {
+  return apiClient(`/api/quiz/${id}/copy`, { method: "POST" });
+}
+
 export async function getQuizGameById(id) {
   return apiClient(`/api/quiz/${id}`);
 }

@@ -10,12 +10,13 @@ import {
 import { resolveUserIdFromToken } from "../middleware/authMiddleware.js";
 import { extractRequestToken } from "../utils/tokenExtractor.js";
 import { discardLiveSession, peekLiveSession } from "../socket/liveSessionStore.js";
-import { escapeRegex, isValidObjectId } from "../utils/validators.js";
+import { buildSearchRegex, isValidObjectId } from "../utils/validators.js";
 import {
   clampQuestionPoints,
   clampTimeLimitSec,
   deriveGameMode,
 } from "../utils/quizRules.js";
+import { PlanLimitError, createQuizWithinLimit } from "../services/planService.js";
 import { buildQuizAuthor } from "../utils/userFormat.js";
 import { buildQuizSnapshot } from "../utils/quizSnapshot.js";
 import { createMicroCache } from "../utils/microCache.js";
@@ -177,11 +178,14 @@ export async function createQuizGame(req, res) {
       return res.status(400).json({ error });
     }
 
-    const quiz = await QuizGame.create({ host: req.user._id, ...data });
+    const quiz = await createQuizWithinLimit(req.user, data);
 
     invalidatePublicQuizzes();
     res.status(201).json({ success: true, quiz });
   } catch (err) {
+    if (err instanceof PlanLimitError) {
+      return res.status(err.status).json({ code: err.code, error: err.message });
+    }
     console.error("createQuizGame error:", err);
     res.status(500).json({ error: SERVER_ERROR });
   }
@@ -316,7 +320,8 @@ export async function getPublicQuizGames(req, res) {
       return res.json({ games: [] });
     }
 
-    const filter = { isPublic: true };
+    // Hatify to'plami alohida ro'yxatda (libraryController)
+    const filter = { isPublic: true, library: null };
     if (rawHost) {
       filter.host = rawHost;
     }
@@ -324,7 +329,7 @@ export async function getPublicQuizGames(req, res) {
       filter.gameMode = modeFilter;
     }
     if (rawSearch) {
-      const searchRegex = new RegExp(escapeRegex(rawSearch), "i");
+      const searchRegex = buildSearchRegex(rawSearch);
       filter.$or = [{ title: searchRegex }, { description: searchRegex }];
     }
 

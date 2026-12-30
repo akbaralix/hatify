@@ -16,6 +16,11 @@ import {
   getSessionResults,
   endGameSession,
 } from "../controllers/quizController.js";
+import {
+  copyLibraryQuiz,
+  getLibraryFilters,
+  getLibraryQuizzes,
+} from "../controllers/libraryController.js";
 import { generateAiQuiz, generateAiSlides } from "../controllers/aiController.js";
 
 const router = express.Router();
@@ -64,6 +69,10 @@ router.post("/ai/slides", authMiddleware, aiConcurrencyGate, aiLimiter, generate
 
 // Ommaviy viktorinalar (/:id dan oldin bo'lishi shart)
 router.get("/public", getPublicQuizGames);
+// Hatify to'plami (tayyor viktorinalar)
+router.get("/library", getLibraryQuizzes);
+router.get("/library/filters", getLibraryFilters);
+router.post("/:id/copy", authMiddleware, copyLibraryQuiz);
 
 // Viktorina CRUD (himoyalangan)
 router.post("/", authMiddleware, createQuizGame);

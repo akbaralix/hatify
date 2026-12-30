@@ -12,7 +12,8 @@ const formatDate = (value) =>
   new Date(value).toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent" });
 
 const planFeatures = (limits, slidesPeriod) => [
-  "Jonli viktorina va baraban cheksiz",
+  `Viktorinalar: ${limits.quizzes} tagacha`,
+  "Jonli o‘yin va baraban cheksiz",
   "O‘yinlar tarixi va hisoboti",
   `AI Tutor: oyiga ${limits.tutor} ta dars`,
   `AI bilan savol tuzish: kuniga ${limits.aiQuiz} marta`,
@@ -20,6 +21,7 @@ const planFeatures = (limits, slidesPeriod) => [
 ];
 
 const USAGE_LABELS = {
+  quizzes: "Viktorinalar",
   tutor: "AI Tutor darslari",
   aiQuiz: "AI bilan savol tuzish",
   slides: "AI taqdimotlar",
@@ -133,7 +135,7 @@ export default function Pro() {
 
   return (
     <div className="ui-page pro-page">
-      <PageHeader title="Hatify Pro" subtitle="AI Tutor, AI savollar va taqdimotlar uchun kattaroq limit" />
+      <PageHeader title="Hatify Pro" subtitle="Viktorinalar, AI Tutor, AI savollar va taqdimotlar uchun kattaroq limit" />
       {query.data ? (
         <ProContent data={query.data} />
       ) : query.isError ? (

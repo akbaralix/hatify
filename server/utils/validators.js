@@ -13,3 +13,10 @@ export function clampInt(val, min, max, fallback) {
   if (!Number.isFinite(num)) return fallback;
   return Math.min(max, Math.max(min, Math.round(num)));
 }
+
+const APOSTROPHES = "['`´‘’ʻʼ]";
+
+/** Qidiruv ifodasi: "o'zbek", "oʻzbek" va "o‘zbek" bir xil topiladi. */
+export function buildSearchRegex(query) {
+  return new RegExp(escapeRegex(query).replace(new RegExp(APOSTROPHES, "g"), APOSTROPHES), "i");
+}

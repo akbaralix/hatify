@@ -1,3 +1,4 @@
+import QuizGame from "../db/Quiz/QuizGame.js";
 import UsageCounter from "../db/Usage/UsageCounter.js";
 import User, { hasActivePro } from "../db/User/User.js";
 import { DAY_MS } from "../config/constants.js";
@@ -106,23 +107,67 @@ export async function assertQuotaLeft(user, kind) {
   if ((doc?.count || 0) >= PLAN_LIMITS[planOf(user)][kind]) throw limitError(user, kind);
 }
 
-/** Foydalanuvchining joriy davrdagi sarfi: { aiQuiz: { used, limit, period }, tutor, slides } */
+function quizLimitError(user) {
+  const limit = PLAN_LIMITS[planOf(user)].quizzes;
+  return hasActivePro(user)
+    ? new PlanLimitError(
+        `Viktorinalar limiti tugadi (${limit} ta). Yangisini saqlash uchun keraksiz viktorinani o'chiring.`,
+        "LIMIT_REACHED",
+      )
+    : new PlanLimitError(
+        `Bepul tarifda ${limit} tagacha viktorina saqlanadi. Keraksizini o'chiring yoki Pro obuna bilan ${PLAN_LIMITS.pro.quizzes} tagacha yarating.`,
+        "PRO_REQUIRED",
+      );
+}
+
+const quizCreations = new Map(); // userId -> navbatdagi oxirgi yaratish
+
+/**
+ * Viktorinani tarif limiti ichida yaratadi. Hisoblagich yo'q: bazadagi viktorinalarning o'zi
+ * sanaladi, shuning uchun o'chirilgani joyni bo'shatadi. Limitdan oshib ketgan eski
+ * viktorinalar qoladi, faqat yangisi qo'shilmaydi. Bitta foydalanuvchining so'rovlari navbat
+ * bilan bajariladi (server bitta nusxada ishlaydi) — parallel so'rovlar limitdan oshib ketmaydi.
+ */
+export async function createQuizWithinLimit(user, data) {
+  const key = String(user._id);
+  const create = async () => {
+    const count = await QuizGame.countDocuments({ host: user._id });
+    if (count >= PLAN_LIMITS[planOf(user)].quizzes) throw quizLimitError(user);
+    return QuizGame.create({ host: user._id, ...data });
+  };
+  const result = (quizCreations.get(key) ?? Promise.resolve()).then(create);
+  const settled = result.catch(() => {}); // bittasining xatosi navbatdagilarga o'tmaydi
+  quizCreations.set(key, settled);
+  try {
+    return await result;
+  } finally {
+    if (quizCreations.get(key) === settled) quizCreations.delete(key);
+  }
+}
+
+/** Foydalanuvchining joriy sarfi: { quizzes: { used, limit, period }, aiQuiz, tutor, slides } */
 export async function getUsage(user) {
   const kinds = Object.keys(QUOTAS);
   const ids = kinds.map((kind) => counterFor(user, kind).id);
-  const docs = await UsageCounter.find({ _id: { $in: ids } }).lean();
+  const [docs, quizCount] = await Promise.all([
+    UsageCounter.find({ _id: { $in: ids } }).lean(),
+    QuizGame.countDocuments({ host: user._id }),
+  ]);
   const counts = new Map(docs.map((doc) => [doc._id, doc.count]));
   const limits = PLAN_LIMITS[planOf(user)];
-  return Object.fromEntries(
-    kinds.map((kind, i) => [
-      kind,
-      {
-        used: Math.min(counts.get(ids[i]) || 0, limits[kind]),
-        limit: limits[kind],
-        period: QUOTAS[kind].period[planOf(user)],
-      },
-    ]),
-  );
+  return {
+    quizzes: { used: Math.min(quizCount, limits.quizzes), limit: limits.quizzes, period: "total" },
+    ...Object.fromEntries(
+      kinds.map((kind, i) => [
+        kind,
+        {
+          used: Math.min(counts.get(ids[i]) || 0, limits[kind]),
+          limit: limits[kind],
+          period: QUOTAS[kind].period[planOf(user)],
+        },
+      ]),
+    ),
+  };
 }
 
 /** Yangi tugash sanasi: muddati tugamagan obuna ustiga qo'shiladi, qolgan kunlar kuymaydi. */

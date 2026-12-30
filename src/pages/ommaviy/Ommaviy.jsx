@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { TbPlus, TbRefresh, TbUser } from "react-icons/tb";
@@ -19,6 +19,8 @@ import QuizCard, {
 import ResumeBanner from "../../components/ResumeBanner/ResumeBanner.jsx";
 import SearchField from "../../components/SearchField/SearchField.jsx";
 import SegmentedControl from "../../components/SegmentedControl/SegmentedControl.jsx";
+import LibraryQuizzes from "./LibraryQuizzes.jsx";
+import { useDebouncedValue } from "./useDebouncedValue.js";
 import "./ommaviy.css";
 
 const MODE_OPTIONS = [
@@ -28,7 +30,10 @@ const MODE_OPTIONS = [
   { value: "mixed", label: "Aralash" },
 ];
 
-const SEARCH_DEBOUNCE_MS = 240;
+const TAB_OPTIONS = [
+  { value: "library", label: "Hatify to'plami" },
+  { value: "users", label: "Foydalanuvchilar" },
+];
 
 const SAFE_MEDIA_URL_RE = /^(https?:\/\/|\/(?!\/)|data:image\/)/i;
 
@@ -70,17 +75,11 @@ function Ommaviy() {
   // Sahifa mehmonlarga ham ochiq — tugallanmagan o'yin faqat tizimga kirganlarda so'raladi
   const token = useAuthToken();
   const activeSession = useActiveHostSession(Boolean(token));
+  const [tab, setTab] = useState("library");
   const [searchText, setSearchText] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(searchText.trim());
   const [selectedMode, setSelectedMode] = useState("all");
   const [startingQuizId, setStartingQuizId] = useState(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchText.trim());
-    }, SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [searchText]);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["publicQuizzes", selectedMode, debouncedSearch],
@@ -89,6 +88,7 @@ function Ommaviy() {
         mode: selectedMode,
         q: debouncedSearch,
       }),
+    enabled: tab === "users",
     staleTime: 1000 * 60 * 2,
   });
 
@@ -97,7 +97,6 @@ function Ommaviy() {
 
   const resetFilters = () => {
     setSearchText("");
-    setDebouncedSearch("");
     setSelectedMode("all");
   };
 
@@ -228,22 +227,30 @@ function Ommaviy() {
         }
       />
 
-      <div className="ommaviy-toolbar">
-        <SearchField
-          value={searchText}
-          onChange={setSearchText}
-          placeholder="Viktorina nomini qidiring..."
-          label="Viktorina qidirish"
-        />
-        <SegmentedControl
-          options={MODE_OPTIONS}
-          value={selectedMode}
-          onChange={setSelectedMode}
-          label="O'yin formati"
-        />
-      </div>
+      <SegmentedControl options={TAB_OPTIONS} value={tab} onChange={setTab} label="Viktorinalar manbasi" />
 
-      {renderQuizzes()}
+      {tab === "library" ? (
+        <LibraryQuizzes startingQuizId={startingQuizId} onStart={handleStartLiveQuiz} />
+      ) : (
+        <>
+          <div className="ommaviy-toolbar">
+            <SearchField
+              value={searchText}
+              onChange={setSearchText}
+              placeholder="Viktorina nomini qidiring..."
+              label="Viktorina qidirish"
+            />
+            <SegmentedControl
+              options={MODE_OPTIONS}
+              value={selectedMode}
+              onChange={setSelectedMode}
+              label="O'yin formati"
+            />
+          </div>
+
+          {renderQuizzes()}
+        </>
+      )}
     </div>
   );
 }

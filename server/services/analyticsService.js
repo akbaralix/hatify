@@ -804,9 +804,10 @@ export async function getQuizStats() {
     activeSessions,
     topQuizzes,
   ] = await Promise.all([
-    QuizGame.countDocuments(),
-    QuizGame.countDocuments({ isPublic: true }),
-    QuizGame.countDocuments({ isPublic: false }),
+    // Foydalanuvchilar tuzganlari: Hatify to'plami sonlarni oshirib ko'rsatmasin
+    QuizGame.countDocuments({ library: null }),
+    QuizGame.countDocuments({ library: null, isPublic: true }),
+    QuizGame.countDocuments({ library: null, isPublic: false }),
     QuizGame.aggregate([
       {
         $group: {
