@@ -1,12 +1,30 @@
 import mongoose from "mongoose";
 
-export const VALID_SLIDE_THEMES = [
+/** Andozalar (src/pages/slayd/slideTemplates.js bilan bir xil). */
+export const SLIDE_TEMPLATES = [
+  "blocks-violet",
+  "business-blue",
+  "strategy-blue",
+  "blocks-teal",
+  "business-green",
+  "strategy-red",
+];
+
+/** Andozalardan oldingi uslublar: eski taqdimotlarda va yangilanmagan sahifalarda uchraydi. */
+const LEGACY_SLIDE_THEMES = [
   "hatify-purple",
   "dark-pro",
   "warm-cream",
   "emerald",
   "graphite",
+  "ocean",
+  "sunset",
+  "midnight-violet",
+  "academic",
+  "rose",
 ];
+
+export const VALID_SLIDE_THEMES = [...SLIDE_TEMPLATES, ...LEGACY_SLIDE_THEMES];
 
 export const VALID_SLIDE_LAYOUTS = [
   "cover",
@@ -21,6 +39,7 @@ export const VALID_SLIDE_LAYOUTS = [
 
 const slideCardSchema = new mongoose.Schema(
   {
+    icon: { type: String, default: "", maxlength: 40 },
     title: { type: String, default: "", maxlength: 200 },
     desc: { type: String, default: "", maxlength: 800 },
   },
@@ -29,6 +48,7 @@ const slideCardSchema = new mongoose.Schema(
 
 const slideStatSchema = new mongoose.Schema(
   {
+    icon: { type: String, default: "", maxlength: 40 },
     value: { type: String, default: "", maxlength: 60 },
     label: { type: String, default: "", maxlength: 140 },
     desc: { type: String, default: "", maxlength: 500 },
@@ -38,6 +58,7 @@ const slideStatSchema = new mongoose.Schema(
 
 const slideStepSchema = new mongoose.Schema(
   {
+    icon: { type: String, default: "", maxlength: 40 },
     step: { type: String, default: "", maxlength: 20 },
     title: { type: String, default: "", maxlength: 200 },
     desc: { type: String, default: "", maxlength: 800 },
@@ -47,6 +68,7 @@ const slideStepSchema = new mongoose.Schema(
 
 const slideColumnSchema = new mongoose.Schema(
   {
+    icon: { type: String, default: "", maxlength: 40 },
     title: { type: String, default: "", maxlength: 200 },
     points: { type: [String], default: [] },
   },
@@ -55,6 +77,7 @@ const slideColumnSchema = new mongoose.Schema(
 
 const slideItemSchema = new mongoose.Schema(
   {
+    icon: { type: String, default: "", maxlength: 40 },
     id: { type: mongoose.Schema.Types.Mixed },
     layout: {
       type: String,
@@ -86,7 +109,7 @@ const slideDeckSchema = new mongoose.Schema(
     themeId: {
       type: String,
       enum: VALID_SLIDE_THEMES,
-      default: "hatify-purple",
+      default: SLIDE_TEMPLATES[0],
     },
     slideCount: { type: Number, default: 0 },
     slides: {

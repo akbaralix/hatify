@@ -1,0 +1,171 @@
+.tpl-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+}
+
+/* Telefonda andozalar yonma-yon suriladi: "Taqdimot yaratish" tugmasi uzoqda qolmaydi */
+@media (max-width: 640px) {
+  .create-templates .tpl-gallery {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 84%;
+    gap: 12px;
+    margin: 0 -16px;
+    padding: 2px 16px 8px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 16px;
+    scrollbar-width: none;
+  }
+
+  .create-templates .tpl-card {
+    scroll-snap-align: start;
+  }
+}
+
+.tpl-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  background: var(--bg-card, #fff);
+  overflow: hidden;
+  transition: border-color 0.16s ease;
+}
+
+.tpl-card:hover {
+  border-color: var(--primary-border);
+}
+
+.tpl-card.is-selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.tpl-card__pick {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  background: var(--bg-subtle);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tpl-card__pick:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -3px;
+}
+
+.tpl-card__pick:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.tpl-card .slide-preview,
+.tpl-dialog__slides .slide-preview {
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--border-color);
+}
+
+.tpl-card__thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.tpl-card__check {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 16px;
+}
+
+.tpl-card__foot {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+}
+
+.tpl-card__foot .ui-btn {
+  flex-shrink: 0;
+}
+
+.tpl-card__text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tpl-card__name {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.tpl-card__note {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.tpl-dialog {
+  width: min(1000px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: var(--bg-card, #fff);
+  font-family: var(--font-family-base), sans-serif;
+}
+
+.tpl-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tpl-dialog__head h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.tpl-dialog__slides {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 14px;
+}
+
+.tpl-dialog__actions {
+  position: sticky;
+  bottom: -20px;
+  margin: 0 -20px -20px;
+  padding: 14px 20px;
+  display: flex;
+  justify-content: flex-end;
+  border-top: 1px solid var(--border-color);
+  background: var(--bg-card, #fff);
+}

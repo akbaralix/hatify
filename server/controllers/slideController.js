@@ -1,12 +1,14 @@
 import SlideDeck, {
+  SLIDE_TEMPLATES,
   VALID_SLIDE_LAYOUTS,
   VALID_SLIDE_THEMES,
 } from "../db/Slide/SlideDeck.js";
+import { cleanIcon } from "../utils/slideIcons.js";
 import { isValidObjectId } from "../utils/validators.js";
 
 const DECK_NOT_FOUND = "Taqdimot topilmadi";
 const MAX_LISTED_DECKS = 50;
-const DEFAULT_THEME_ID = "hatify-purple";
+const DEFAULT_THEME_ID = SLIDE_TEMPLATES[0];
 
 /** Istalgan qiymatni qirqilgan va uzunligi cheklangan qatorga aylantiradi (null/undefined → ""). */
 function cleanStr(val, maxLen = 400) {
@@ -39,6 +41,7 @@ function normalizeAndValidateSlideDeckPayload(body = {}) {
 
     const cards = Array.isArray(s?.cards)
       ? s.cards.slice(0, 6).map((c) => ({
+          icon: cleanIcon(c?.icon),
           title: cleanStr(c?.title, 200),
           desc: cleanStr(c?.desc, 800),
         }))
@@ -46,6 +49,7 @@ function normalizeAndValidateSlideDeckPayload(body = {}) {
 
     const stats = Array.isArray(s?.stats)
       ? s.stats.slice(0, 6).map((st) => ({
+          icon: cleanIcon(st?.icon),
           value: cleanStr(st?.value, 60),
           label: cleanStr(st?.label, 140),
           desc: cleanStr(st?.desc, 500),
@@ -55,6 +59,7 @@ function normalizeAndValidateSlideDeckPayload(body = {}) {
     const steps = Array.isArray(s?.steps)
       ? s.steps.slice(0, 6).map((sp, spIdx) => ({
           step: cleanStr(sp?.step, 20) || String(spIdx + 1).padStart(2, "0"),
+          icon: cleanIcon(sp?.icon),
           title: cleanStr(sp?.title, 200),
           desc: cleanStr(sp?.desc, 800),
         }))
@@ -62,6 +67,7 @@ function normalizeAndValidateSlideDeckPayload(body = {}) {
 
     const columns = Array.isArray(s?.columns)
       ? s.columns.slice(0, 4).map((col) => ({
+          icon: cleanIcon(col?.icon),
           title: cleanStr(col?.title, 200),
           points: Array.isArray(col?.points)
             ? col.points
@@ -81,6 +87,7 @@ function normalizeAndValidateSlideDeckPayload(body = {}) {
     return {
       id: safeId,
       layout,
+      icon: cleanIcon(s?.icon),
       badge: cleanStr(s?.badge, 120),
       title: cleanStr(s?.title, 300) || `Slayd ${idx + 1}`,
       subtitle: cleanStr(s?.subtitle, 600),
@@ -125,9 +132,11 @@ function toDeckSummary(doc) {
     updatedAt: obj.updatedAt,
     preview: {
       layout: first.layout || "cover",
+      icon: first.icon || "",
       badge: first.badge || "",
       title: first.title || obj.title,
       subtitle: first.subtitle || "",
+      bullets: Array.isArray(first.bullets) ? first.bullets : [],
     },
   };
 }

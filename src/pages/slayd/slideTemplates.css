@@ -1,0 +1,1691 @@
+/* ==========================================================================
+   SLAYD ANDOZALARI
+   Ranglar --t-* o'zgaruvchilaridan (slideTemplates.js), joylashuv .tpl-<oila> dan keladi.
+   O'lchamlar karta kengligiga nisbatan (--f = 1%): bir xil CSS tahrirlagichda, eskizda,
+   namoyishda, PDF va PPTX uchun 1280×720 sahifada ishlaydi.
+   PPTX eksporti shu ko'rinishni DOM'dan o'qiydi: ma'noli shakllar ::before/::after bilan emas,
+   haqiqiy element, background va border bilan chiziladi.
+   ========================================================================== */
+
+.gamma-slide-card {
+  container: slide / inline-size;
+  position: relative;
+  width: 100%;
+  max-width: 980px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--t-paper);
+  color: var(--t-ink);
+  font-family: "Plus Jakarta Sans", sans-serif;
+  text-align: left;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
+}
+
+.gamma-slide-card.selected-card {
+  box-shadow:
+    0 0 0 2px var(--primary),
+    0 18px 40px rgba(15, 23, 42, 0.12);
+}
+
+.slide-frame {
+  --f: 1cqw;
+  min-height: 56.25cqw;
+  box-sizing: border-box;
+  padding: calc(2.2 * var(--f)) calc(3 * var(--f)) calc(1.6 * var(--f));
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(1.6 * var(--f));
+}
+
+.slide-frame *,
+.slide-frame *::before {
+  box-sizing: border-box;
+}
+
+/* --- Matn maydonlari --- */
+.slide-text {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  overflow-wrap: anywhere;
+}
+
+div.slide-text {
+  white-space: pre-wrap;
+  overflow: visible;
+}
+
+textarea.slide-text::placeholder {
+  color: inherit;
+  opacity: 0.5;
+}
+
+textarea.slide-text:hover,
+textarea.slide-text:focus,
+input.slide-badge:hover,
+input.slide-badge:focus {
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.slide-title {
+  font-size: calc(4 * var(--f));
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+.slide-subtitle {
+  font-size: calc(1.85 * var(--f));
+  line-height: 1.4;
+}
+
+.slide-bullet {
+  flex: 1;
+  font-size: calc(1.95 * var(--f));
+  line-height: 1.42;
+}
+
+.slide-item-title {
+  font-size: calc(2.1 * var(--f));
+  line-height: 1.25;
+}
+
+.slide-item-desc {
+  font-size: calc(1.65 * var(--f));
+  line-height: 1.45;
+}
+
+.slide-stat-value {
+  font-size: calc(3.4 * var(--f));
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.slide-quote {
+  font-size: calc(2.6 * var(--f));
+  line-height: 1.35;
+}
+
+/* --- Yuqori va pastki qator --- */
+.slide-top-bar {
+  display: flex;
+  align-items: center;
+  gap: calc(1 * var(--f));
+  font-size: max(calc(1.05 * var(--f)), 11px);
+  font-weight: 500;
+}
+
+.slide-index-tag,
+.slide-num,
+.agenda-num {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.slide-badge {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.slide-footer-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: max(calc(0.95 * var(--f)), 10px);
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.slide-footer-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Umumiy tuzilma --- */
+.slide-main-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: calc(1 * var(--f));
+}
+
+.slide-main-body > *,
+.slide-heading-group,
+.slide-card,
+.slide-stat,
+.slide-stat-text,
+.slide-step,
+.slide-column {
+  position: relative;
+  min-width: 0;
+}
+
+.slide-heading-group {
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.9 * var(--f));
+}
+
+.slide-heading-group > .slide-text {
+  position: relative;
+}
+
+.bullet-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: calc(1 * var(--f));
+}
+
+.bullet-marker {
+  flex-shrink: 0;
+  font-size: calc(1.95 * var(--f));
+  line-height: 1.42;
+}
+
+.agenda-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.agenda-list.is-two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: calc(2 * var(--f));
+}
+
+.cards-grid,
+.process-grid,
+.comparison-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+
+.cards-grid:has(> :nth-child(5)),
+.process-grid:has(> :nth-child(5)) {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.slide-card,
+.slide-step,
+.slide-column {
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.8 * var(--f));
+}
+
+.slide-num {
+  font-size: calc(1.45 * var(--f));
+  line-height: 1.2;
+}
+
+.slide-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  pointer-events: none;
+  user-select: none;
+}
+
+.art-blocks,
+.art-circles {
+  object-fit: contain;
+}
+
+/* --- Ikonkalar --- */
+.slide-icon {
+  flex-shrink: 0;
+  width: calc(3.4 * var(--f));
+  height: calc(3.4 * var(--f));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.slide-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+button.slide-icon {
+  cursor: pointer;
+}
+
+button.slide-icon:hover,
+button.slide-icon:focus-visible {
+  outline: 2px dashed currentColor;
+  outline-offset: 3px;
+}
+
+button.slide-icon.is-empty {
+  opacity: 0.6;
+}
+
+.heading-icon {
+  width: calc(5 * var(--f));
+  height: calc(5 * var(--f));
+  border-radius: 0;
+}
+
+.art-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(14 * var(--f));
+  height: calc(14 * var(--f));
+  margin: calc(-7 * var(--f)) 0 0 calc(-7 * var(--f));
+  background: #fff;
+  color: var(--t-primary);
+}
+
+.art-badge svg {
+  width: 56%;
+  height: 56%;
+}
+
+/* Burchakdagi ikonka uzun sarlavhaga tegmasin */
+.slide-heading-group:has(> .heading-icon) {
+  --icon-gap: calc(7.5 * var(--f));
+  position: relative;
+}
+
+.tpl-blocks:is(.layout-process, .layout-comparison)
+  .slide-heading-group:has(> .heading-icon)
+  > :is(.slide-title, .slide-subtitle),
+.slide-frame:is(.tpl-strategy, .tpl-business.layout-cards):is(
+    .layout-cards,
+    .layout-process
+  )
+  .slide-heading-group:has(> .heading-icon)
+  > :is(.slide-title, .slide-subtitle) {
+  box-sizing: border-box;
+  padding-right: var(--icon-gap);
+}
+
+.slide-frame.tpl-business.layout-process
+  .slide-heading-group:has(> .heading-icon)
+  > *,
+.tpl-strategy:is(.layout-comparison, .layout-conclusion)
+  .slide-heading-group:has(> .heading-icon)
+  > :is(.slide-title, .slide-subtitle) {
+  box-sizing: border-box;
+  padding-right: 0;
+  padding-left: var(--icon-gap);
+}
+
+.slide-frame.tpl-business.layout-process .slide-heading-group > .heading-icon {
+  padding: 0;
+}
+
+/* --- Tahrirlash tugmalari --- */
+.remove-bullet-btn {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.bullet-row:hover .remove-bullet-btn,
+.bullet-row:focus-within .remove-bullet-btn {
+  opacity: 0.8;
+}
+
+/* Sensorli ekranda hover yo'q */
+@media (hover: none) {
+  .remove-bullet-btn {
+    opacity: 0.6;
+  }
+}
+
+.remove-bullet-btn:hover,
+.add-bullet-btn:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.add-bullet-btn {
+  align-self: flex-start;
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border: 1px dashed currentColor;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font:
+    500 12.5px/1.3 var(--font-family-base),
+    sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+.agenda-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* ==========================================================================
+   1. RANGLI BLOKLAR: yumaloq bloklar, burchakdagi rangli doiralar
+   ========================================================================== */
+.tpl-blocks {
+  --r: calc(1.9 * var(--f));
+}
+
+.tpl-blocks .slide-top-bar,
+.tpl-blocks .slide-footer-row {
+  color: var(--t-muted);
+}
+
+.tpl-blocks .slide-title {
+  font-weight: 700;
+}
+
+.tpl-blocks .slide-item-title,
+.tpl-blocks .slide-quote {
+  font-weight: 600;
+}
+
+.tpl-blocks .bullet-marker {
+  width: calc(0.7 * var(--f));
+  height: calc(0.7 * var(--f));
+  margin-top: calc(1.03 * var(--f));
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Chapda katta rangli blok, o'ngda mazmun */
+.tpl-blocks:is(.layout-agenda, .layout-split, .layout-stats, .layout-conclusion)
+  .slide-main-body {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.tpl-blocks:is(.layout-agenda, .layout-split, .layout-stats, .layout-conclusion)
+  .slide-heading-group {
+  justify-content: space-between;
+  padding: calc(2.4 * var(--f));
+  border-radius: var(--r);
+  background: var(--t-second);
+  color: #fff;
+}
+
+.tpl-blocks.layout-agenda .slide-heading-group {
+  background: var(--t-primary);
+}
+
+.tpl-blocks
+  :is(
+    .agenda-item,
+    .slide-card,
+    .slide-stat,
+    .slide-column,
+    .conclusion-points .bullet-row
+  ),
+.tpl-blocks .split-points .bullet-row {
+  padding: calc(1.6 * var(--f)) calc(1.8 * var(--f));
+  border-radius: var(--r);
+  background: var(--t-panel);
+}
+
+/* Muqova */
+.tpl-blocks.layout-cover .slide-main-body {
+  grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+  grid-template-rows: 1fr auto;
+}
+
+.tpl-blocks.layout-cover .slide-heading-group {
+  grid-row: 1 / -1;
+  justify-content: space-between;
+  padding: calc(2.8 * var(--f));
+  border-radius: var(--r);
+  background: var(--t-panel);
+}
+
+.tpl-blocks.layout-cover .slide-heading-group .art-rays {
+  display: none;
+}
+
+.tpl-blocks.layout-cover .slide-title {
+  font-size: calc(4.4 * var(--f));
+}
+
+.tpl-blocks .cover-art {
+  min-height: calc(24 * var(--f));
+  border-radius: var(--r);
+  background: var(--t-primary);
+}
+
+.tpl-blocks .art-blocks {
+  inset: 8%;
+  width: 84%;
+  height: 84%;
+  border-radius: 0;
+}
+
+.tpl-blocks .cover-points {
+  display: grid;
+  gap: calc(0.8 * var(--f));
+}
+
+.tpl-blocks .cover-points .bullet-row {
+  align-items: center;
+  padding: calc(1.1 * var(--f)) calc(1.8 * var(--f));
+  border: 2px solid var(--t-second);
+  border-radius: calc(2.4 * var(--f));
+}
+
+.tpl-blocks .cover-points .bullet-marker {
+  margin-top: 0;
+  background: var(--t-second);
+}
+
+/* Reja, matn */
+.tpl-blocks
+  :is(.agenda-box, .split-points, .conclusion-box, .conclusion-points) {
+  display: flex;
+  flex-direction: column;
+  gap: calc(1 * var(--f));
+}
+
+.tpl-blocks .agenda-list {
+  flex: 1;
+  gap: calc(0.8 * var(--f));
+}
+
+.tpl-blocks .agenda-item {
+  align-items: center;
+  padding-block: calc(0.8 * var(--f));
+}
+
+.tpl-blocks .slide-num {
+  width: calc(3.4 * var(--f));
+  height: calc(3.4 * var(--f));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-weight: 600;
+  background: var(--t-primary);
+  color: #fff;
+}
+
+.tpl-blocks .agenda-item:nth-child(4n + 2) .slide-num,
+.tpl-blocks :is(.slide-card, .slide-step):nth-child(4n + 2) .slide-icon {
+  background: var(--t-second);
+}
+
+.tpl-blocks .agenda-item:nth-child(4n + 3) .slide-num,
+.tpl-blocks :is(.slide-card, .slide-step):nth-child(4n + 3) .slide-icon {
+  background: var(--t-pop);
+  color: #1b1b1f;
+}
+
+.tpl-blocks .agenda-item:nth-child(4n) .slide-num,
+.tpl-blocks
+  :is(.slide-card:not(.card-art), .slide-step):nth-child(4n)
+  .slide-icon {
+  background: #1b1b1f;
+}
+
+.tpl-blocks .split-points .bullet-row {
+  flex: 1;
+  align-items: center;
+}
+
+.tpl-blocks .split-points .bullet-marker {
+  margin-top: 0;
+  background: var(--t-primary);
+}
+
+.tpl-blocks .split-points .bullet-row:nth-child(3) {
+  background: var(--t-primary);
+  color: #fff;
+}
+
+.tpl-blocks .split-points .bullet-row:nth-child(3) .bullet-marker {
+  background: var(--t-pop);
+}
+
+/* Kartalar: 2×2, to'rtinchisi rangli bezak */
+.tpl-blocks:is(.layout-cards, .layout-comparison) .slide-main-body {
+  grid-template-rows: auto 1fr;
+  gap: calc(1.8 * var(--f));
+}
+
+.tpl-blocks:is(.layout-cards, .layout-comparison)
+  .slide-heading-group
+  .art-rays {
+  display: none;
+}
+
+.tpl-blocks:is(.layout-cards, .layout-comparison) .slide-title {
+  color: var(--t-primary);
+}
+
+.tpl-blocks .cards-grid {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(1 * var(--f));
+}
+
+.tpl-blocks .slide-card {
+  padding-right: calc(5.6 * var(--f));
+}
+
+/* Ikonka doirasi oq halqa bilan karta burchagini "kesib" turadi */
+.tpl-blocks :is(.slide-card, .slide-step) > .slide-icon {
+  background: var(--t-primary);
+  color: #fff;
+}
+
+.tpl-blocks .slide-card > .slide-icon:not(.art-badge) {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(5.8 * var(--f));
+  height: calc(5.8 * var(--f));
+  border: calc(0.8 * var(--f)) solid var(--t-paper);
+}
+
+.tpl-blocks :is(.slide-card, .slide-step) > .slide-icon:not(.art-badge) svg {
+  width: 56%;
+  height: 56%;
+}
+
+.tpl-blocks .slide-card > .art-badge {
+  width: calc(9 * var(--f));
+  height: calc(9 * var(--f));
+  margin: calc(-4.5 * var(--f)) 0 0 calc(-4.5 * var(--f));
+  background: #fff;
+  color: var(--t-primary);
+}
+
+.tpl-blocks .art-badge {
+  border-radius: 28%;
+}
+
+/* Rangli blokda ikonka sarlavha bilan taglavha orasida, oq plitkada */
+.tpl-blocks .heading-icon {
+  order: 1;
+  position: relative;
+  width: calc(8 * var(--f));
+  height: calc(8 * var(--f));
+  border-radius: 28%;
+  background: #fff;
+  color: var(--t-second);
+}
+
+.tpl-blocks .heading-icon svg {
+  width: 56%;
+  height: 56%;
+}
+
+.tpl-blocks .slide-subtitle {
+  order: 2;
+}
+
+.tpl-blocks.layout-agenda .heading-icon {
+  color: var(--t-primary);
+}
+
+.tpl-blocks:is(.layout-process, .layout-comparison) .heading-icon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: calc(6 * var(--f));
+  height: calc(6 * var(--f));
+}
+
+.tpl-blocks.layout-process .heading-icon {
+  top: calc(2.6 * var(--f));
+  right: calc(2.6 * var(--f));
+}
+
+.tpl-blocks.layout-comparison .heading-icon {
+  background: var(--t-primary);
+  color: #fff;
+}
+
+.tpl-blocks .slide-step > .slide-icon {
+  position: absolute;
+  right: calc(1.4 * var(--f));
+  top: calc(1.4 * var(--f));
+  width: calc(4.4 * var(--f));
+  height: calc(4.4 * var(--f));
+}
+
+.tpl-blocks .slide-stat .slide-icon {
+  color: var(--t-second);
+}
+
+.tpl-blocks .slide-stat:nth-child(3) .slide-icon {
+  color: var(--t-pop);
+}
+
+.tpl-blocks .slide-column > .slide-icon {
+  width: calc(4 * var(--f));
+  height: calc(4 * var(--f));
+  color: var(--t-second);
+}
+
+.tpl-blocks .slide-column:nth-child(2) > .slide-icon {
+  color: var(--t-pop);
+}
+
+.tpl-blocks .slide-step .slide-num {
+  background: var(--t-panel);
+  color: var(--t-ink);
+}
+
+.tpl-blocks .slide-card.card-art {
+  background: var(--t-primary);
+}
+
+.tpl-blocks .slide-item-desc {
+  color: var(--t-muted);
+}
+
+/* Statistika */
+.tpl-blocks .stats-grid {
+  display: grid;
+  gap: calc(1 * var(--f));
+}
+
+.tpl-blocks .slide-stat {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  align-items: center;
+  gap: calc(1.8 * var(--f));
+}
+
+.tpl-blocks .slide-stat-value {
+  padding: calc(1.6 * var(--f)) calc(0.8 * var(--f));
+  border-radius: calc(3.2 * var(--f));
+  background: var(--t-paper);
+  color: var(--t-primary);
+  font-weight: 700;
+  text-align: center;
+}
+
+.tpl-blocks .slide-stat:nth-child(3) {
+  background: var(--t-primary);
+  color: #fff;
+}
+
+.tpl-blocks .slide-stat:nth-child(3) .slide-item-desc {
+  color: inherit;
+}
+
+/* Bosqichlar: bitta katta blok ichida oq kartalar */
+.tpl-blocks.layout-process .slide-main-body {
+  grid-template-rows: 1fr auto;
+  align-items: start;
+  padding: calc(2.6 * var(--f));
+  border-radius: var(--r);
+  background: var(--t-second);
+  color: #fff;
+}
+
+.tpl-blocks.layout-process .slide-heading-group {
+  position: static;
+}
+
+.tpl-blocks.layout-process .slide-heading-group .art-rays {
+  border-radius: var(--r);
+}
+
+.tpl-blocks.layout-process .slide-main-body {
+  position: relative;
+}
+
+.tpl-blocks .process-grid {
+  gap: calc(1 * var(--f));
+}
+
+.tpl-blocks .slide-step {
+  min-height: calc(18 * var(--f));
+  padding: calc(1.8 * var(--f));
+  border-radius: var(--r);
+  background: #fff;
+  color: var(--t-ink);
+}
+
+.tpl-blocks .step-line {
+  display: none;
+}
+
+/* Taqqoslash */
+.tpl-blocks .comparison-grid {
+  gap: calc(1 * var(--f));
+}
+
+.tpl-blocks .slide-column {
+  gap: calc(1.2 * var(--f));
+  padding: calc(2.2 * var(--f));
+}
+
+.tpl-blocks .slide-column .slide-item-title {
+  font-size: calc(2.4 * var(--f));
+}
+
+.tpl-blocks .slide-column:nth-child(2) {
+  background: var(--t-primary);
+  color: #fff;
+}
+
+.tpl-blocks .slide-column:nth-child(2) .bullet-marker {
+  background: var(--t-pop);
+}
+
+/* Xulosa */
+.tpl-blocks .quote-box {
+  flex: 1;
+  order: 2;
+  display: flex;
+  align-items: center;
+  padding: calc(2.2 * var(--f));
+  border-radius: var(--r);
+  background: var(--t-primary);
+  color: #fff;
+}
+
+.tpl-blocks .conclusion-points .bullet-marker {
+  background: var(--t-second);
+}
+
+/* ==========================================================================
+   2. BIZNES: yupqa sarlavha, chiziqlar, bo'yoq bilan ajratilgan so'zlar
+   ========================================================================== */
+.tpl-business .slide-title {
+  font-weight: 400;
+}
+
+.tpl-business .slide-text-run {
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Bo'yalgan sarlavha: ko'rsatishda har qatorga, tahrirlashda matn kengligiga */
+.tpl-business:is(.layout-agenda, .layout-stats) .slide-title .slide-text-run,
+.tpl-business.layout-cards .slide-item-title .slide-text-run {
+  padding: 0 0.12em;
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+.tpl-business:is(.layout-agenda, .layout-stats) textarea.slide-title,
+.tpl-business.layout-cards textarea.slide-item-title {
+  field-sizing: content;
+  width: auto;
+  max-width: 100%;
+  padding: 0 0.12em;
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+.tpl-business:is(
+  .layout-cover,
+  .layout-split,
+  .layout-process,
+  .layout-conclusion
+) {
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+.tpl-business.layout-stats {
+  background: var(--t-panel);
+}
+
+/* Muqova */
+.tpl-business.layout-cover .slide-main-body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: calc(2 * var(--f)) calc(4 * var(--f));
+}
+
+.tpl-business.layout-cover .slide-heading-group {
+  display: contents;
+}
+
+.tpl-business.layout-cover .slide-subtitle {
+  grid-area: 1 / 2;
+  padding: calc(1.6 * var(--f)) 0;
+  border-top: 1px solid currentColor;
+  border-radius: 0;
+  font-size: calc(2 * var(--f));
+}
+
+.tpl-business.layout-cover .slide-title {
+  grid-area: 2 / 1 / 3 / 3;
+  align-self: end;
+  width: 88%;
+  font-size: calc(6.4 * var(--f));
+  line-height: 1.04;
+}
+
+.tpl-business .cover-art {
+  grid-area: 2 / 1 / 3 / 3;
+  align-self: start;
+  justify-self: end;
+}
+
+.tpl-business .art-badge {
+  position: static;
+  width: calc(15 * var(--f));
+  height: calc(15 * var(--f));
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.tpl-business .art-badge svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 1;
+}
+
+.tpl-business .cover-points {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.6 * var(--f));
+  padding: calc(1.6 * var(--f)) 0;
+  border-top: 1px solid currentColor;
+}
+
+.cover-arrow {
+  font-size: calc(4 * var(--f));
+  line-height: 1;
+}
+
+.tpl-business .cover-arrow {
+  position: absolute;
+  right: calc(3 * var(--f));
+  bottom: calc(5 * var(--f));
+}
+
+/* Chapda pastda sarlavha, o'ngda chiziqlar bilan mazmun */
+.tpl-business:is(.layout-agenda, .layout-split, .layout-conclusion)
+  .slide-main-body {
+  grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+  gap: calc(3 * var(--f));
+}
+
+.tpl-business:is(.layout-agenda, .layout-split, .layout-conclusion)
+  .slide-heading-group {
+  justify-content: flex-end;
+}
+
+.tpl-business :is(.agenda-box, .split-points, .conclusion-box) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: calc(3 * var(--f));
+  border-left: 1px solid currentColor;
+}
+
+.tpl-business :is(.agenda-item, .conclusion-points .bullet-row) {
+  padding: calc(0.9 * var(--f)) 0;
+  border-bottom: 1px solid currentColor;
+}
+
+.tpl-business .agenda-num {
+  width: calc(3 * var(--f));
+  line-height: calc(2.77 * var(--f));
+}
+
+.tpl-business.layout-split .slide-title {
+  order: 2;
+}
+
+.tpl-business .split-points {
+  gap: calc(1.4 * var(--f));
+}
+
+/* Kartalar */
+.tpl-business.layout-cards .slide-main-body {
+  grid-template-rows: auto 1fr;
+  gap: calc(2.6 * var(--f));
+}
+
+.tpl-business.layout-cards .slide-heading-group {
+  padding-bottom: calc(1.8 * var(--f));
+  border-bottom: 1px solid currentColor;
+}
+
+.tpl-business.layout-cards .slide-title,
+.tpl-business.layout-comparison .slide-title {
+  font-size: calc(4.4 * var(--f));
+}
+
+.tpl-business .cards-grid {
+  gap: calc(2.4 * var(--f));
+}
+
+.tpl-business .slide-card > .slide-icon {
+  width: calc(4.4 * var(--f));
+  height: calc(4.4 * var(--f));
+  margin-bottom: calc(0.8 * var(--f));
+}
+
+/* Bosqich doirasida raqam o'rnida ikonka, tartibni chiziq ko'rsatadi */
+.tpl-business .slide-step .slide-num {
+  display: none;
+}
+
+.tpl-business .heading-icon {
+  order: -1;
+  margin-bottom: auto;
+}
+
+.tpl-business:is(.layout-cards, .layout-process) .heading-icon,
+.tpl-strategy:is(.layout-cards, .layout-process) .heading-icon {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
+
+.tpl-business.layout-process .heading-icon {
+  top: calc(1.8 * var(--f));
+  right: auto;
+  left: calc(3 * var(--f));
+}
+
+.tpl-business.layout-stats .heading-icon {
+  margin-bottom: calc(1.4 * var(--f));
+}
+
+.tpl-business .slide-stat > .slide-icon {
+  position: absolute;
+  top: calc(1.4 * var(--f));
+  right: 0;
+}
+
+.tpl-business .slide-card .slide-item-desc {
+  font-size: calc(1.8 * var(--f));
+}
+
+/* Statistika */
+.tpl-business.layout-stats .slide-main-body {
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  gap: calc(3 * var(--f));
+}
+
+.tpl-business.layout-stats .slide-heading-group {
+  justify-content: center;
+}
+
+.tpl-business .stats-grid {
+  display: flex;
+  flex-direction: column;
+  padding: calc(1 * var(--f)) calc(2.6 * var(--f));
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+.tpl-business .slide-stat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(0.4 * var(--f));
+  padding: calc(1 * var(--f)) 0;
+}
+
+.tpl-business .slide-stat + .slide-stat {
+  border-top: 1px solid currentColor;
+}
+
+.tpl-business .slide-stat-value {
+  font-size: calc(3.6 * var(--f));
+}
+
+.tpl-business .slide-stat-text .slide-item-title {
+  font-size: calc(1.8 * var(--f));
+  font-weight: 600;
+}
+
+/* Bosqichlar: chiziqdagi doiralar, pastda sarlavha */
+.tpl-business.layout-process .slide-main-body {
+  grid-template-rows: 1fr auto;
+}
+
+.tpl-business.layout-process .slide-heading-group {
+  order: 2;
+  margin: 0 calc(-3 * var(--f));
+  padding: calc(1.8 * var(--f)) calc(3 * var(--f));
+  background: var(--t-paper);
+  color: var(--t-primary);
+  text-align: right;
+}
+
+.tpl-business .process-grid {
+  align-items: center;
+  gap: calc(2 * var(--f));
+}
+
+.tpl-business .slide-step {
+  align-items: center;
+  align-self: start;
+  margin-top: calc(5 * var(--f));
+  text-align: center;
+}
+
+.tpl-business .slide-step > .slide-icon {
+  position: relative;
+  width: calc(5.6 * var(--f));
+  height: calc(5.6 * var(--f));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--t-paper);
+  color: var(--t-primary);
+  font-size: calc(1.7 * var(--f));
+  font-weight: 600;
+}
+
+.tpl-business .slide-step > .slide-icon svg {
+  width: 54%;
+  height: 54%;
+}
+
+.tpl-business .step-line {
+  position: absolute;
+  top: calc(2.8 * var(--f));
+  left: calc(50% + 2.8 * var(--f));
+  width: calc(100% - 3.6 * var(--f));
+  height: 1px;
+  background: currentColor;
+}
+
+.tpl-business .slide-step .slide-item-title {
+  font-weight: 600;
+}
+
+/* Taqqoslash */
+.tpl-business.layout-comparison .slide-main-body {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 13fr);
+  gap: calc(3 * var(--f));
+}
+
+.tpl-business.layout-comparison .slide-title {
+  font-size: calc(3.7 * var(--f));
+}
+
+.tpl-business .comparison-grid {
+  gap: calc(1.4 * var(--f));
+}
+
+.tpl-business .slide-column {
+  gap: calc(1.2 * var(--f));
+  padding: calc(2 * var(--f));
+  border: 1px solid var(--t-primary);
+}
+
+.tpl-business .slide-column:nth-child(2) {
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+.tpl-business .slide-column .slide-item-title {
+  padding-bottom: calc(1 * var(--f));
+  border-bottom: 1px solid currentColor;
+  border-radius: 0;
+  font-size: calc(2.3 * var(--f));
+}
+
+/* Xulosa */
+.tpl-business .conclusion-box {
+  gap: calc(1.6 * var(--f));
+}
+
+.tpl-business .slide-quote {
+  font-size: calc(2.8 * var(--f));
+}
+
+.tpl-business.layout-conclusion .slide-title {
+  font-size: calc(5.4 * var(--f));
+}
+
+/* ==========================================================================
+   3. STRATEGIYA: ikki rangli maydon, yirik sarlavha, ustun va zinalar
+   ========================================================================== */
+.tpl-strategy .slide-title {
+  font-weight: 400;
+  font-size: calc(4.4 * var(--f));
+  line-height: 1.08;
+}
+
+.tpl-strategy .slide-item-title {
+  font-weight: 600;
+}
+
+.tpl-strategy:is(.layout-agenda, .layout-process) {
+  background: var(--t-panel);
+}
+
+.tpl-strategy.layout-cards {
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+/* Muqova */
+.tpl-strategy.layout-cover .slide-main-body {
+  grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  grid-template-rows: auto 1fr auto;
+  gap: calc(1.4 * var(--f)) calc(3 * var(--f));
+}
+
+.tpl-strategy.layout-cover .slide-heading-group {
+  grid-area: 2 / 1;
+  justify-content: flex-end;
+}
+
+.tpl-strategy.layout-cover .slide-title {
+  font-size: calc(5.6 * var(--f));
+}
+
+.tpl-strategy .cover-art {
+  grid-area: 1 / 2 / 4 / 3;
+  min-height: calc(30 * var(--f));
+  background: var(--t-primary);
+}
+
+.tpl-strategy .art-circles {
+  inset: 10%;
+  width: 80%;
+  height: 80%;
+}
+
+.tpl-strategy .cover-points {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(0.5 * var(--f));
+}
+
+.tpl-strategy .cover-arrow {
+  grid-area: 3 / 1;
+}
+
+/* Reja */
+.tpl-strategy.layout-agenda .slide-main-body {
+  grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+  gap: calc(3 * var(--f));
+}
+
+.tpl-strategy:is(.layout-agenda, .layout-stats) .slide-heading-group {
+  justify-content: flex-end;
+}
+
+.tpl-strategy .agenda-box {
+  align-self: center;
+}
+
+.tpl-strategy .agenda-list {
+  border-top: 1px solid currentColor;
+}
+
+.tpl-strategy .agenda-item {
+  align-items: center;
+  padding: calc(0.7 * var(--f)) 0;
+  border-bottom: 1px solid currentColor;
+}
+
+.tpl-strategy .agenda-num {
+  width: calc(5 * var(--f));
+  font-size: calc(2.6 * var(--f));
+}
+
+.tpl-strategy .agenda-list.is-two-col .agenda-num {
+  width: calc(3 * var(--f));
+  font-size: calc(1.8 * var(--f));
+}
+
+/* Matn: chapda mazmun, o'ngda rangli maydonda sarlavha */
+.tpl-strategy.layout-split .slide-main-body {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0;
+}
+
+.tpl-strategy.layout-split .slide-heading-group {
+  order: 2;
+  justify-content: space-between;
+  flex-direction: column-reverse;
+  padding: calc(2.6 * var(--f));
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+.tpl-strategy .split-points {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(1.4 * var(--f));
+  padding: calc(2.6 * var(--f));
+  background: var(--t-panel);
+}
+
+/* Kartalar: ustunlar orasida chiziq */
+.tpl-strategy.layout-cards .slide-main-body {
+  grid-template-rows: 1fr auto;
+}
+
+.tpl-strategy .slide-card {
+  min-height: calc(20 * var(--f));
+  padding: 0 calc(1.8 * var(--f));
+  border-left: 1px solid currentColor;
+}
+
+.tpl-strategy .slide-card > .slide-icon {
+  width: calc(4.6 * var(--f));
+  height: calc(4.6 * var(--f));
+  margin-bottom: calc(1.6 * var(--f));
+}
+
+.tpl-strategy .heading-icon {
+  order: -1;
+  margin-bottom: calc(1 * var(--f));
+}
+
+.tpl-strategy:is(.layout-comparison, .layout-conclusion) .heading-icon {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  margin: 0;
+}
+
+.tpl-strategy.layout-split .heading-icon {
+  order: 3;
+  margin: 0 0 auto;
+}
+
+.tpl-strategy .slide-step > .slide-icon {
+  position: absolute;
+  top: calc(1.8 * var(--f));
+  right: calc(1.8 * var(--f));
+}
+
+/* Statistika: qisqarib boruvchi ustunlar */
+.tpl-strategy.layout-stats .slide-main-body {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 13fr);
+  gap: calc(3 * var(--f));
+}
+
+.tpl-strategy .stats-grid {
+  display: grid;
+  align-content: stretch;
+  gap: calc(0.8 * var(--f));
+}
+
+.tpl-strategy .slide-stat {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  align-items: center;
+  gap: calc(1.4 * var(--f));
+  padding: calc(1.2 * var(--f)) calc(1.8 * var(--f));
+  border: 1px solid var(--t-primary);
+}
+
+.tpl-strategy .slide-stat:nth-child(1) {
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+.tpl-strategy .slide-stat:nth-child(2) {
+  width: 90%;
+}
+
+.tpl-strategy .slide-stat:nth-child(n + 3) {
+  width: 80%;
+}
+
+.tpl-strategy .slide-stat-value {
+  font-size: calc(3.6 * var(--f));
+}
+
+/* Bosqichlar: zina */
+.tpl-strategy.layout-process .slide-main-body {
+  grid-template-rows: auto 1fr;
+}
+
+.tpl-strategy .process-grid {
+  gap: calc(1 * var(--f));
+}
+
+.tpl-strategy .slide-step {
+  padding: calc(1.8 * var(--f));
+  background: var(--t-paper);
+}
+
+.tpl-strategy .slide-step:nth-child(1) {
+  margin-top: calc(9 * var(--f));
+}
+
+.tpl-strategy .slide-step:nth-child(2) {
+  margin-top: calc(4.5 * var(--f));
+}
+
+.tpl-strategy .process-grid > .slide-step:last-child {
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+.tpl-strategy .process-grid:has(> :nth-child(4)) > .slide-step {
+  margin-top: 0;
+}
+
+.tpl-strategy .slide-step .slide-num {
+  font-size: calc(2.6 * var(--f));
+}
+
+.tpl-strategy .step-line {
+  display: none;
+}
+
+/* Taqqoslash */
+.tpl-strategy.layout-comparison .slide-main-body {
+  grid-template-rows: 1fr auto;
+  gap: calc(1.6 * var(--f));
+}
+
+.tpl-strategy.layout-comparison .slide-heading-group {
+  order: 2;
+  text-align: right;
+}
+
+.tpl-strategy .slide-column {
+  gap: calc(1.2 * var(--f));
+  padding: calc(2.4 * var(--f));
+  background: var(--t-panel);
+}
+
+.tpl-strategy .slide-column:nth-child(2) {
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+.tpl-strategy .slide-column .slide-item-title {
+  font-size: calc(2.6 * var(--f));
+  font-weight: 400;
+}
+
+/* Xulosa */
+.tpl-strategy.layout-conclusion .slide-main-body {
+  grid-template-rows: 1fr auto;
+}
+
+.tpl-strategy.layout-conclusion .slide-heading-group {
+  order: 2;
+  text-align: right;
+}
+
+.tpl-strategy .conclusion-box {
+  display: flex;
+  flex-direction: column;
+  gap: calc(1.6 * var(--f));
+}
+
+.tpl-strategy .quote-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  padding: calc(2.6 * var(--f));
+  background: var(--t-primary);
+  color: var(--t-paper);
+}
+
+.tpl-strategy .slide-quote {
+  font-size: calc(3.2 * var(--f));
+}
+
+.tpl-strategy .conclusion-points {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(1 * var(--f)) calc(2.4 * var(--f));
+}
+
+/* ==========================================================================
+   TOR KARTA (telefon): bloklar ustma-ust, matn o'qiladigan o'lchamda
+   ========================================================================== */
+@container slide (max-width: 640px) {
+  .slide-frame.slide-frame {
+    --f: 10.5px;
+    min-height: 0;
+    padding: 18px 16px 14px;
+  }
+
+  .slide-frame.slide-frame .slide-main-body,
+  .slide-frame.slide-frame
+    :is(.cards-grid, .process-grid, .comparison-grid, .conclusion-points) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .slide-frame.slide-frame .slide-main-body {
+    gap: 14px;
+  }
+
+  .slide-frame.slide-frame .slide-title {
+    width: 100%;
+    font-size: 27px;
+  }
+
+  .slide-frame.slide-frame.layout-cover .slide-title {
+    font-size: 32px;
+  }
+
+  .slide-frame.slide-frame .slide-heading-group {
+    order: 0;
+    display: flex;
+    gap: 14px;
+    text-align: left;
+  }
+
+  .slide-frame.slide-frame .agenda-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .slide-frame.slide-frame .cover-art {
+    min-height: 190px;
+  }
+
+  .slide-frame.slide-frame.tpl-business .cover-art,
+  .slide-frame.slide-frame .step-line,
+  .slide-frame.slide-frame .cover-arrow {
+    display: none;
+  }
+
+  .slide-frame.slide-frame :is(.slide-card, .slide-step) {
+    min-height: 0;
+    margin-top: 0;
+  }
+
+  .slide-frame.slide-frame .card-art {
+    min-height: 150px;
+  }
+
+  .slide-frame.slide-frame.tpl-blocks .slide-stat-value {
+    padding-inline: 4px;
+  }
+
+  /* Burchakdagi sarlavha ikonkasi telefonda doim o'ng tepada */
+  .slide-frame.slide-frame.tpl-strategy:is(.layout-process, .layout-comparison)
+    .slide-heading-group
+    > .heading-icon,
+  .slide-frame.slide-frame.tpl-blocks.layout-comparison
+    .slide-heading-group
+    > .heading-icon,
+  .slide-frame.slide-frame.tpl-strategy.layout-conclusion
+    .slide-heading-group
+    > .heading-icon {
+    inset: 0 0 auto auto;
+  }
+
+  .slide-frame.slide-frame:is(.tpl-blocks, .tpl-business).layout-process
+    .slide-heading-group
+    > .heading-icon {
+    inset: 16px 16px auto auto;
+  }
+
+  .slide-frame.slide-frame:is(
+      .tpl-business.layout-process,
+      .tpl-strategy.layout-comparison,
+      .tpl-strategy.layout-conclusion
+    )
+    .slide-heading-group:has(> .heading-icon)
+    > :is(.slide-title, .slide-subtitle) {
+    padding-left: 0;
+    padding-right: var(--icon-gap);
+  }
+
+  .slide-frame.slide-frame .cover-art .art-badge {
+    width: 92px;
+    height: 92px;
+    margin: -46px 0 0 -46px;
+  }
+
+  .slide-frame.slide-frame.tpl-business
+    :is(.agenda-box, .split-points, .conclusion-box) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .slide-frame.slide-frame.tpl-business.layout-process .slide-heading-group {
+    margin: 0 -16px;
+    padding: 18px 16px;
+  }
+
+  .slide-frame.slide-frame.tpl-strategy .slide-card {
+    padding-block: 6px;
+  }
+
+  .slide-frame.slide-frame.tpl-strategy .slide-card > .slide-icon {
+    margin-bottom: 0;
+  }
+
+  .slide-frame.slide-frame.tpl-strategy .slide-stat {
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   TAYYOR SAHIFA (1280×720) VA KICHIK KO'RINISH
+   ========================================================================== */
+.gamma-slide-card.slide-sheet {
+  width: 1280px;
+  max-width: none;
+  height: 720px;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.slide-fit {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 0 0;
+}
+
+.slide-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.slide-preview-scale {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 720px;
+  transform-origin: 0 0;
+}
+
+/* PDF va PPTX uchun sahifalar: ekranda ko'rinmaydi */
+.slide-sheets {
+  position: fixed;
+  top: 0;
+  left: -20000px;
+}
+
+@media print {
+  @page slide {
+    size: 1280px 720px;
+    margin: 0;
+  }
+
+  body:has(> .slide-sheets) > *:not(.slide-sheets) {
+    display: none !important;
+  }
+
+  .slide-sheets {
+    position: static;
+  }
+
+  .slide-sheets .slide-sheet {
+    page: slide;
+    break-after: page;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .slide-sheets .slide-sheet:last-child {
+    break-after: auto;
+  }
+}

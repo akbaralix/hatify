@@ -73,6 +73,7 @@
 
 .profile-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -435,6 +436,11 @@
 
   .profile-actions {
     width: 100%;
+  }
+
+  /* Uchta tugma tor ekranda bir qatorga sig'maydi: birinchisi to'liq qatorda, qolganlari yonma-yon */
+  .profile-actions > .ui-btn:first-child {
+    flex-basis: 100%;
   }
 
   .profile-stats {

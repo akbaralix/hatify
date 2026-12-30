@@ -12,6 +12,7 @@ import { hasActivePro } from "../db/User/User.js";
 import { PlanLimitError, takeQuota } from "../services/planService.js";
 import { clampInt } from "../utils/validators.js";
 import { arrangeSlideDeck } from "../utils/slideDeck.js";
+import { SLIDE_ICONS } from "../utils/slideIcons.js";
 import { clampTimeLimitSec } from "../utils/quizRules.js";
 import { QUIZ_GAME_MODES } from "../config/constants.js";
 
@@ -231,26 +232,28 @@ QAT'IY QOIDALAR:
 - Har bir slayd sarlavhasi qisqa (2-6 so'z) va mazmunini aniq aytsin. Sarlavhalar takrorlanmasin.
 - Faqat mavzuga oid aniq ma'lumot yoz. Statistikada o'ylab topilgan aniq raqamlar o'rniga umumiy qabul qilingan, ishonchli ko'rsatkichlarni ishlat.
 - Rasm, imageKeyword yoki havola maydonlari qo'shma.
+- Har bir slaydga va har bir karta, ko'rsatkich, bosqich hamda ustunga mazmuniga eng mos "icon" ber. Bitta slayd ichida ikonkalar takrorlanmasin. Faqat shu ro'yxatdan, aynan shu yozuvda: ${SLIDE_ICONS.join(", ")}.
 
 SLAYDLAR TARTIBI:
 ${buildSlidePlan(slideCount)}
 
 LAYOUT MAYDONLARI:
+- Hammasida: icon
 - "cover": badge, title, subtitle, bullets (2 ta)
 - "agenda": badge ("Reja"), title, subtitle, bullets (keyingi slaydlar sarlavhalari)
 - "split": badge, title, subtitle, bullets (3-4 ta to'liq gap)
-- "cards": badge, title, subtitle, cards: [{ title, desc }] × 3
-- "stats": badge, title, subtitle, stats: [{ value, label, desc }] × 3  (value qisqa: "85%", "3x", "1990")
-- "process": badge, title, subtitle, steps: [{ step: "01", title, desc }] × 3
-- "comparison": badge, title, subtitle, columns: [{ title, points: [3 ta] }] × 2  (ikkinchi ustun — tavsiya etilgan)
+- "cards": badge, title, subtitle, cards: [{ icon, title, desc }] × 3
+- "stats": badge, title, subtitle, stats: [{ icon, value, label, desc }] × 3  (value qisqa: "85%", "3x", "1990")
+- "process": badge, title, subtitle, steps: [{ icon, step: "01", title, desc }] × 3
+- "comparison": badge, title, subtitle, columns: [{ icon, title, points: [3 ta] }] × 2  (ikkinchi ustun — tavsiya etilgan)
 - "conclusion": badge ("Xulosa"), title, subtitle, quote, bullets (2-4 ta)
 
 Javobni FAQAT toza JSON massiv ko'rinishida qaytar (markdown va izohsiz). Namuna (qisqartirilgan):
 [
   { "id": 1, "layout": "cover", "badge": "Taqdimot", "title": "${topic}", "subtitle": "...", "bullets": ["...", "..."] },
   { "id": 2, "layout": "agenda", "badge": "Reja", "title": "Taqdimot rejasi", "subtitle": "Bugun ko'rib chiqiladigan masalalar", "bullets": ["...", "..."] },
-  { "id": 3, "layout": "split", "badge": "Kirish", "title": "...", "subtitle": "...", "bullets": ["...", "...", "..."] },
-  { "id": 4, "layout": "cards", "badge": "...", "title": "...", "subtitle": "...", "cards": [{ "title": "...", "desc": "..." }] },
+  { "id": 3, "layout": "split", "icon": "book-open", "badge": "Kirish", "title": "...", "subtitle": "...", "bullets": ["...", "...", "..."] },
+  { "id": 4, "layout": "cards", "icon": "puzzle", "badge": "...", "title": "...", "subtitle": "...", "cards": [{ "icon": "sun", "title": "...", "desc": "..." }] },
   { "id": ${slideCount}, "layout": "conclusion", "badge": "Xulosa", "title": "Xulosa", "subtitle": "...", "quote": "...", "bullets": ["...", "..."] }
 ]
 Matnlar mazmunli, o'zbek tilida (lotin yozuvida) bexato bo'lsin.`;

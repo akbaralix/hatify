@@ -15,7 +15,6 @@
 .gamma-icon-btn:focus-visible,
 .gamma-btn-primary:focus-visible,
 .gamma-btn-secondary:focus-visible,
-.theme-tab-btn:focus-visible,
 .quick-topic-chip:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -52,21 +51,11 @@
 
 .create-composer-card {
   margin: 36px auto 0;
-  max-width: 720px;
   background: var(--bg-card, #ffffff);
   border: 1px solid var(--border-color);
   border-radius: 24px;
   padding: 26px;
   box-shadow: var(--shadow-sm);
-}
-
-.create-controls-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-bottom: 16px;
 }
 
 .slide-dropdown-wrapper {
@@ -99,56 +88,15 @@
   border-color: var(--primary);
 }
 
-.create-theme-picker-inline {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+.create-templates {
+  margin-top: 26px;
 }
 
-.create-theme-label {
-  font-size: 12.5px;
+.create-templates h3 {
+  margin: 0 0 12px;
+  font-size: 16px;
   font-weight: 500;
-  color: var(--text-muted);
-  margin-right: 4px;
-}
-
-.create-theme-swatch-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-subtle);
-  color: var(--text-secondary);
-  font-size: 12.5px;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    border-color 0.16s ease,
-    background-color 0.16s ease,
-    color 0.16s ease;
-}
-
-.create-theme-swatch-btn:hover {
-  border-color: var(--primary-border);
   color: var(--text-primary);
-}
-
-.create-theme-swatch-btn.active {
-  background: var(--primary-light, var(--bg-subtle));
-  border-color: var(--primary);
-  color: var(--primary);
-}
-
-.swatch-chip {
-  width: 11px;
-  height: 11px;
-  border-radius: 3px;
-  flex-shrink: 0;
-  border: 1px solid rgba(15, 23, 42, 0.14);
 }
 
 .board-container {
@@ -339,7 +287,13 @@
   transform: translateY(-1px);
 }
 
+.gamma-template-btn {
+  margin-left: auto;
+}
+
 .create-submit-row {
+  align-items: center;
+  gap: 12px;
   display: flex;
   justify-content: flex-end;
   margin-top: 20px;
@@ -431,79 +385,17 @@
 }
 
 .saved-deck-preview {
-  position: relative;
+  display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  padding: 18px 18px 16px;
+  padding: 0;
   border: none;
   border-bottom: 1px solid var(--border-color);
-  text-align: left;
+  background: none;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  overflow: hidden;
-  font-family: inherit;
 }
 
 .saved-deck-preview:disabled {
   cursor: wait;
-}
-
-.saved-preview-accent {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-}
-
-.saved-preview-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-width: 0;
-}
-
-.saved-preview-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.saved-preview-kicker {
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.saved-preview-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.25;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.saved-preview-sub {
-  margin: 0;
-  font-size: 11.5px;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .saved-deck-body {
@@ -688,74 +580,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gamma-themes {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.gamma-themes::-webkit-scrollbar {
-  display: none;
-}
-
-.theme-icon-wrap {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 6px;
-  color: var(--text-muted);
-  font-size: 16px;
-  flex-shrink: 0;
-}
-
-.theme-tab-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-  font-family: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition:
-    background-color 0.15s ease,
-    color 0.15s ease,
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.theme-tab-btn:hover {
-  color: var(--text-primary);
-  background: var(--surface-glass-soft);
-}
-
-.theme-tab-btn.active {
-  background: var(--bg-card, #ffffff);
-  color: var(--text-primary);
-  border-color: var(--border-color);
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
-}
-
-.theme-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  flex-shrink: 0;
-  border: 1px solid rgba(15, 23, 42, 0.16);
-}
-
 .gamma-actions {
   display: flex;
   align-items: center;
@@ -898,44 +722,10 @@
 
 .thumb-preview {
   flex: 1;
+  width: auto;
   min-width: 0;
-  height: 76px;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  padding: 8px 10px;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  position: relative;
-}
-
-.thumb-accent-line {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-}
-
-.thumb-title {
-  font-size: 11px;
-  font-weight: 500;
-  margin: 2px 0 0;
-  line-height: 1.3;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.thumb-layout-label {
-  font-size: 10px;
-  font-weight: 500;
-  opacity: 0.75;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px var(--border-color);
 }
 
 .thumb-controls {
@@ -1015,116 +805,7 @@
   scroll-behavior: smooth;
 }
 
-/* ==========================================================================
-   SLAYD KARTASI (HAR BIR SLAYD)
-   ========================================================================== */
-
-.gamma-slide-card {
-  width: 100%;
-  max-width: 980px;
-  min-height: 540px;
-  border-radius: 20px;
-  padding: 36px 44px 28px;
-  background-color: var(--s-bg);
-  color: var(--s-text);
-  border: 1px solid var(--s-card-border);
-  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.06);
-  position: relative;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  /* .gamma-canvas flex-ustun: overflow:hidden bo'lgan flex element 0 gacha siqila oladi —
-     mobilda (min-height: auto) karta qirqilib, matnning pastki qismi ko'rinmay qolardi */
-  flex-shrink: 0;
-  transition:
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
-}
-
-.gamma-slide-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 4px;
-  background: var(--s-accent);
-  opacity: 0.9;
-}
-
-.gamma-slide-card.selected-card {
-  border-color: var(--s-accent);
-  box-shadow:
-    0 0 0 1px var(--s-accent-border),
-    0 18px 40px rgba(15, 23, 42, 0.1);
-}
-
-/* Dark theme optical letter-spacing compensation */
-.gamma-slide-card.is-dark-theme {
-  letter-spacing: 0.01em;
-}
-
-/* Slayd Yuqori Paneli */
-.slide-top-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 22px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--s-hairline);
-}
-
-.slide-header-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1;
-}
-
-.slide-index-tag {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--s-accent);
-  font-variant-numeric: tabular-nums;
-  flex-shrink: 0;
-}
-
-.slide-sep {
-  color: var(--s-muted);
-  opacity: 0.5;
-  flex-shrink: 0;
-}
-
-.editable-badge-input {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--s-accent);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 3px 6px;
-  min-width: 90px;
-  max-width: 240px;
-  outline: none;
-  font-family: inherit;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.editable-badge-input:hover,
-.editable-badge-input:focus {
-  background: var(--s-accent-soft);
-  border-color: var(--s-accent-border);
-}
-
+/* Slayd ustidagi tahrirlash tugmalari (slaydning o'zi: slideTemplates.css) */
 .slide-quick-toolbar {
   display: flex;
   align-items: center;
@@ -1134,13 +815,13 @@
 
 .layout-picker-select {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   font-family: inherit;
   padding: 6px 10px;
   border-radius: 8px;
-  border: 1px solid var(--s-card-border);
-  background: var(--s-card-bg);
-  color: var(--s-title);
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  background: transparent;
+  color: currentColor;
   cursor: pointer;
   outline: none;
   transition: border-color 0.15s ease;
@@ -1148,12 +829,12 @@
 
 .layout-picker-select:hover,
 .layout-picker-select:focus {
-  border-color: var(--s-accent);
+  border-color: currentColor;
 }
 
 .card-action-btn {
-  background: var(--s-card-bg);
-  border: 1px solid var(--s-card-border);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
   border-radius: 8px;
   width: 30px;
   height: 30px;
@@ -1162,7 +843,7 @@
   justify-content: center;
   cursor: pointer;
   font-size: 14px;
-  color: var(--s-muted);
+  color: currentColor;
   transition:
     background-color 0.15s ease,
     color 0.15s ease,
@@ -1170,9 +851,9 @@
 }
 
 .card-action-btn:hover {
-  background: var(--s-accent-soft);
-  color: var(--s-accent);
-  border-color: var(--s-accent-border);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: currentColor;
+  border-color: currentColor;
 }
 
 .card-action-btn.delete:hover {
@@ -1181,833 +862,9 @@
   border-color: rgba(229, 57, 53, 0.35);
 }
 
-/* Avto-o'suvchi Sarlavha va Taglavha Textarea */
-.slide-main-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-
-.slide-heading-group {
-  margin-bottom: 20px;
-}
-
-.auto-textarea {
-  width: 100%;
-  resize: none;
-  overflow: hidden;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: 8px;
-  outline: none;
-  box-sizing: border-box;
-  display: block;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.auto-textarea:hover,
-.auto-textarea:focus {
-  border-color: var(--s-accent-border);
-  background: var(--s-accent-soft);
-}
-
-.editable-title {
-  font-family: var(--s-title-font, "Plus Jakarta Sans", sans-serif);
-  font-size: clamp(1.5rem, 2.2vw, 1.95rem);
-  font-weight: 800;
-  line-height: 1.22;
-  letter-spacing: -0.02em;
-  color: var(--s-title);
-  padding: 4px 8px;
-  margin-left: -8px;
-  width: calc(100% + 16px);
-  text-wrap: balance;
-}
-
-.editable-subtitle {
-  font-size: 15.5px;
-  font-weight: 500;
-  line-height: 1.48;
-  color: var(--s-muted);
-  padding: 4px 8px;
-  margin: 4px 0 0 -8px;
-  width: calc(100% + 16px);
-}
-
-/* ================= 1. COVER LAYOUT ================= */
-.layout-cover-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 36px;
-  align-items: stretch;
-  flex: 1;
-}
-
-.layout-cover-left {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 24px;
-  min-width: 0;
-}
-
-.cover-hero-text {
-  padding-top: 8px;
-}
-
-.cover-title {
-  font-family: var(--s-title-font, "Plus Jakarta Sans", sans-serif);
-  font-size: clamp(1.9rem, 3vw, 2.65rem) !important;
-  font-weight: 800 !important;
-  line-height: 1.15 !important;
-  letter-spacing: -0.025em;
-  margin-bottom: 10px;
-}
-
-.cover-subtitle {
-  font-size: 17px !important;
-  font-weight: 500 !important;
-  color: var(--s-muted) !important;
-  line-height: 1.5;
-}
-
-.cover-agenda-box {
-  border-top: 1px solid var(--s-hairline);
-  padding-top: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* ================= 2. SPLIT LAYOUT ================= */
-.slide-body-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 32px;
-  align-items: stretch;
-  flex: 1;
-}
-
-.slide-text-area {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-}
-
-.editable-bullets {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.bullet-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 4px 6px;
-  border-radius: 10px;
-  transition: background-color 0.15s ease;
-}
-
-.bullet-row:hover {
-  background: var(--s-card-bg);
-}
-
-.bullet-marker {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--s-accent);
-  margin-top: 10px;
-  flex-shrink: 0;
-  transform: rotate(45deg);
-}
-
-.editable-bullet-input {
-  flex: 1;
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--s-text);
-  padding: 3px 6px;
-  font-family: inherit;
-}
-
-.remove-bullet-btn {
-  background: transparent;
-  border: none;
-  color: var(--s-muted);
-  font-size: 18px;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: 0;
-  flex-shrink: 0;
-  transition:
-    opacity 0.15s ease,
-    color 0.15s ease,
-    background-color 0.15s ease;
-}
-
-.bullet-row:hover .remove-bullet-btn,
-.bullet-row:focus-within .remove-bullet-btn {
-  opacity: 1;
-}
-
-/* Sensorli ekranda hover yo'q — o'chirish tugmasi ko'rinmas bo'lib, bandni o'chirib bo'lmasdi */
-@media (hover: none) {
-  .remove-bullet-btn {
-    opacity: 0.55;
-  }
-}
-
-.remove-bullet-btn:hover {
-  color: #e53935;
-  background: rgba(229, 57, 53, 0.12);
-}
-
-.add-bullet-btn {
-  align-self: flex-start;
-  background: transparent;
-  border: 1px dashed var(--s-accent-border);
-  color: var(--s-accent);
-  font-size: 12.5px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  margin-top: 8px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  white-space: nowrap;
-  transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.add-bullet-btn:hover {
-  background: var(--s-accent-soft);
-  border-color: var(--s-accent);
-}
-
-/* ================= 3. CARDS LAYOUT ================= */
-.gamma-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-  align-items: stretch;
-}
-
-.gamma-card-item {
-  border-radius: 14px;
-  padding: 22px 20px;
-  background-color: var(--s-card-bg);
-  border: 1px solid var(--s-card-border);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-  transition:
-    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.18s ease;
-}
-
-.gamma-card-item:hover {
-  transform: translateY(-2px);
-  border-color: var(--s-accent-border);
-}
-
-.card-item-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--s-hairline);
-}
-
-.card-item-num {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--s-accent);
-  font-variant-numeric: tabular-nums;
-}
-
-.editable-card-title {
-  font-size: 16.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--s-title);
-  padding: 3px 6px;
-  margin-left: -6px;
-  width: calc(100% + 12px);
-  font-family: inherit;
-}
-
-.editable-card-desc {
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--s-text);
-  padding: 3px 6px;
-  margin-left: -6px;
-  width: calc(100% + 12px);
-  font-family: inherit;
-}
-
-/* ================= 4. STATS LAYOUT ================= */
-.gamma-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-  align-items: stretch;
-}
-
-.gamma-stat-card {
-  border-radius: 14px;
-  padding: 24px 20px;
-  background-color: var(--s-card-bg);
-  border: 1px solid var(--s-card-border);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  transition:
-    transform 0.18s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.18s ease;
-}
-
-.gamma-stat-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--s-accent-border);
-}
-
-.editable-stat-value {
-  font-family: "JetBrains Mono", "Plus Jakarta Sans", monospace;
-  font-size: clamp(1.9rem, 2.8vw, 2.5rem);
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--s-accent);
-  padding: 2px 6px;
-  margin-left: -6px;
-  width: calc(100% + 12px);
-  letter-spacing: -0.025em;
-  font-variant-numeric: tabular-nums;
-}
-
-.stat-divider-line {
-  width: 36px;
-  height: 2px;
-  background: var(--s-accent);
-  opacity: 0.45;
-  margin: 4px 0;
-}
-
-.editable-stat-label {
-  font-size: 15.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--s-title);
-  padding: 2px 6px;
-  margin-left: -6px;
-  width: calc(100% + 12px);
-  font-family: inherit;
-}
-
-.editable-stat-desc {
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--s-muted);
-  padding: 2px 6px;
-  margin-left: -6px;
-  width: calc(100% + 12px);
-  font-family: inherit;
-}
-
-/* ================= 5. PROCESS LAYOUT ================= */
-.gamma-process-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-  align-items: stretch;
-  position: relative;
-}
-
-.gamma-process-step {
-  border-radius: 14px;
-  padding: 22px 20px;
-  background-color: var(--s-card-bg);
-  border: 1px solid var(--s-card-border);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  position: relative;
-  min-width: 0;
-}
-
-.process-step-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--s-hairline);
-}
-
-.step-num-label {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--s-accent);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-}
-
-.process-arrow-hint {
-  color: var(--s-accent);
-  opacity: 0.65;
-  font-size: 15px;
-  display: inline-flex;
-  align-items: center;
-}
-
-/* ================= 6. COMPARISON LAYOUT ================= */
-.gamma-comparison-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  align-items: stretch;
-}
-
-.gamma-comparison-col {
-  border-radius: 14px;
-  padding: 22px;
-  background-color: var(--s-card-bg);
-  border: 1px solid var(--s-card-border);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.gamma-comparison-col.col-recommended {
-  border-color: var(--s-accent-border);
-  background: linear-gradient(
-    180deg,
-    var(--s-accent-soft) 0%,
-    var(--s-card-bg) 100%
-  );
-}
-
-.comparison-col-header-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 10px;
-  border-bottom: 1.5px solid var(--s-hairline);
-}
-
-.gamma-comparison-col.col-recommended .comparison-col-header-row {
-  border-bottom-color: var(--s-accent);
-}
-
-.comparison-col-header {
-  font-size: 16.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--s-title);
-  padding: 3px 6px;
-  margin-left: -6px;
-  width: calc(100% + 12px);
-  font-family: inherit;
-}
-
-/* ================= 7. CONCLUSION LAYOUT ================= */
-.gamma-conclusion-box {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  justify-content: center;
-}
-
-.quote-bubble {
-  border: 1px solid var(--s-card-border);
-  padding: 22px 26px;
-  border-radius: 14px;
-  background: var(--s-card-bg);
-  position: relative;
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-}
-
-.quote-mark-svg {
-  color: var(--s-accent);
-  opacity: 0.55;
-  flex-shrink: 0;
-  margin-top: 4px;
-}
-
-.editable-quote {
-  font-family: var(--s-title-font, "Playfair Display", Georgia, serif);
-  font-size: clamp(1.1rem, 1.8vw, 1.35rem);
-  font-weight: 600;
-  font-style: italic;
-  line-height: 1.5;
-  color: var(--s-title);
-  padding: 2px 6px;
-  margin-left: -6px;
-  width: calc(100% + 12px);
-}
-
-.conclusion-bullets-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.conclusion-bullets-grid.single-col {
-  grid-template-columns: 1fr;
-}
-
-.conclusion-takeaway-item {
-  background: var(--s-card-bg);
-  border: 1px solid var(--s-card-border);
-  border-radius: 12px;
-  padding: 10px 12px;
-}
-
-/* Slayd pastki panel */
-.slide-footer-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 24px;
-  padding-top: 12px;
-  border-top: 1px solid var(--s-hairline);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--s-muted);
-}
-
-.slide-footer-num {
-  font-family: "JetBrains Mono", monospace;
-  font-variant-numeric: tabular-nums;
-}
-
-/* ==========================================================================
-   SLAYD DIZAYNI: aksent gradienti, yumshoq nur va layout bezaklari
-   (--s-accent-2 — mavzuning ikkinchi rangi)
-   ========================================================================== */
-
-.gamma-slide-card {
-  background:
-    radial-gradient(
-      circle at 100% 0%,
-      var(--s-accent-soft) 0,
-      transparent 42%
-    ),
-    var(--s-bg);
-}
-
-.gamma-slide-card::before {
-  height: 5px;
-  opacity: 1;
-  background: linear-gradient(90deg, var(--s-accent), var(--s-accent-2));
-}
-
-.slide-top-bar {
-  border-bottom-color: transparent;
-  padding-bottom: 6px;
-}
-
-.slide-index-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 30px;
-  height: 22px;
-  padding: 0 7px;
-  border-radius: 999px;
-  background: var(--s-accent-soft);
-  border: 1px solid var(--s-accent-border);
-}
-
-/* Sarlavha ostidagi qisqa gradient chiziq */
-.slide-heading-group::after {
-  content: "";
-  display: block;
-  width: 44px;
-  height: 4px;
-  margin-top: 12px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--s-accent), var(--s-accent-2));
-}
-
-.bullet-marker {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  transform: none;
-  background: linear-gradient(135deg, var(--s-accent), var(--s-accent-2));
-  box-shadow: 0 0 0 4px var(--s-accent-soft);
-}
-
-/* --- Muqova: katta sarlavha va bezak doiralar --- */
-.gamma-slide-card.layout-cover {
-  background:
-    radial-gradient(
-      circle at 92% 18%,
-      var(--s-accent-soft) 0,
-      transparent 30%
-    ),
-    radial-gradient(
-      circle at 8% 100%,
-      var(--s-accent-soft) 0,
-      transparent 36%
-    ),
-    var(--s-bg);
-}
-
-.gamma-slide-card.layout-cover::after {
-  content: "";
-  position: absolute;
-  right: -70px;
-  top: 50%;
-  width: 260px;
-  height: 260px;
-  border-radius: 50%;
-  border: 36px solid var(--s-accent-soft);
-  outline: 1px dashed var(--s-accent-border);
-  outline-offset: 22px;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-.layout-cover-left {
-  max-width: 78%;
-  position: relative;
-  z-index: 1;
-}
-
-.cover-hero-text {
-  padding-top: 18px;
-}
-
-.cover-title {
-  font-size: clamp(2.1rem, 3.6vw, 3.1rem) !important;
-}
-
-.cover-hero-text::before {
-  content: "";
-  display: block;
-  width: 64px;
-  height: 6px;
-  margin-bottom: 18px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--s-accent), var(--s-accent-2));
-}
-
-.cover-agenda-box {
-  border-top: none;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--s-card-bg);
-  border: 1px solid var(--s-card-border);
-  border-left: 4px solid var(--s-accent);
-}
-
-/* --- Reja --- */
-.agenda-box {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.agenda-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-
-.agenda-list.is-two-col {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 16px;
-}
-
-.agenda-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--s-card-bg);
-  border: 1px solid var(--s-card-border);
-  min-width: 0;
-  transition: border-color 0.15s ease;
-}
-
-.agenda-item:hover {
-  border-color: var(--s-accent-border);
-}
-
-.agenda-num {
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 11px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 13px;
-  font-weight: 700;
-  color: #ffffff;
-  background: linear-gradient(135deg, var(--s-accent), var(--s-accent-2));
-  font-variant-numeric: tabular-nums;
-}
-
-.agenda-input {
-  font-size: 15.5px;
-  font-weight: 600;
-  color: var(--s-title);
-}
-
-.agenda-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.agenda-actions .add-bullet-btn {
-  margin-top: 0;
-}
-
-/* --- Matn: bandlar kartochka ko'rinishida --- */
-.layout-split .slide-text-area .bullet-row {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--s-card-bg);
-  border: 1px solid var(--s-card-border);
-}
-
-.layout-split .slide-text-area .bullet-row .bullet-marker {
-  margin-top: 11px;
-}
-
-/* --- Kartalar va bosqichlar: raqam nishoni, yuqori aksent --- */
-.gamma-card-item,
-.gamma-stat-card,
-.gamma-process-step {
-  position: relative;
-  overflow: hidden;
-  border-radius: 16px;
-}
-
-.gamma-card-item::before,
-.gamma-stat-card::before,
-.gamma-process-step::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 3px;
-  background: linear-gradient(90deg, var(--s-accent), var(--s-accent-2));
-  opacity: 0.85;
-}
-
-.card-item-header,
-.process-step-header {
-  border-bottom: none;
-  padding-bottom: 2px;
-}
-
-.card-item-num {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  color: #ffffff;
-  background: linear-gradient(135deg, var(--s-accent), var(--s-accent-2));
-}
-
-.step-num-label {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--s-accent-soft);
-  border: 1px solid var(--s-accent-border);
-}
-
-/* --- Statistika: katta raqam --- */
-.gamma-stat-card {
-  padding-top: 28px;
-}
-
-.editable-stat-value {
-  font-family: var(--s-title-font, "Plus Jakarta Sans", sans-serif);
-  font-size: clamp(2.2rem, 3.4vw, 2.9rem);
-  font-weight: 800;
-}
-
-.stat-divider-line {
-  width: 44px;
-  height: 4px;
-  border-radius: 999px;
-  opacity: 1;
-  background: linear-gradient(90deg, var(--s-accent), var(--s-accent-2));
-}
-
-/* --- Taqqoslash --- */
-.gamma-comparison-col {
-  border-radius: 16px;
-}
-
-.gamma-comparison-col.col-recommended {
-  box-shadow: 0 10px 28px var(--s-accent-soft);
-}
-
-/* --- Xulosa --- */
-.quote-bubble {
-  border-radius: 16px;
-  border-left: 5px solid var(--s-accent);
-  background: linear-gradient(
-    120deg,
-    var(--s-accent-soft) 0%,
-    var(--s-card-bg) 70%
-  );
-}
-
-.quote-mark-svg {
-  opacity: 0.85;
-}
-
-.slide-footer-row {
-  border-top-style: dashed;
-}
-
-@media (max-width: 820px) {
-  .agenda-list.is-two-col {
-    grid-template-columns: 1fr;
-  }
-
-  .layout-cover-left {
-    max-width: none;
-  }
-
-  .gamma-slide-card.layout-cover::after {
-    display: none;
-  }
+.layout-picker-select option {
+  background: var(--bg-card, #fff);
+  color: var(--text-primary);
 }
 
 /* ==========================================================================
@@ -2032,61 +889,29 @@
   cursor: none;
 }
 
-/* Slayd butun ekranni egallaydi: o'lchami va masshtabi JS da (ekran nisbatiga mos) */
-.present-slide-card {
+/* Slayd butun ekranni egallaydi: o'lchami va masshtabi JS da (ekran nisbatiga mos).
+   Ikki klass: .gamma-slide-card dagi max-width CSS fayllari qaysi tartibda yuklansa ham yutmasin */
+.gamma-slide-card.present-slide-card {
   position: absolute;
   top: 0;
   left: 0;
   transform-origin: 0 0;
-  max-width: none !important;
-  min-height: 0 !important;
-  border: none !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  padding: 52px 72px 34px;
-  overflow: hidden;
+  container-type: size;
+  max-width: none;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
   cursor: inherit;
   animation: presentFadeIn 0.22s ease-out;
 }
 
-/* Slayd tarkibi; juda uzun bo'lsa JS uni ekranga sig'adigan qilib kichraytiradi */
-.present-fit {
-  flex: 1 0 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  transform-origin: 0 0;
-}
-
-/* Sig'dirish hisobi kenglik/balandlikni sinxron o'lchaydi — o'tishlar uni buzmasin */
-.present-fit,
-.present-fit * {
-  transition: none !important;
-}
-
-.present-fit > .slide-body-grid,
-.present-fit > .layout-cover-grid {
-  flex: 1;
-}
-
-.present-slide-card textarea,
-.present-slide-card input {
-  cursor: inherit;
-  pointer-events: none;
-}
-
-/* Namoyishda tahrirlash belgilari (hover fonlari) ko'rinmaydi */
-.present-slide-card .bullet-row:hover,
-.present-slide-card .bullet-row:focus-within {
-  background: transparent;
-}
-
-.present-badge {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--s-accent);
+/* Ekran 16:9 bo'lmasa ham matn eng tor tomonga moslanadi (telefonda — tor karta o'lchamlari) */
+@container slide (min-width: 641px) {
+  .gamma-slide-card.present-slide-card .slide-frame {
+    --f: min(1cqw, 1.7778cqh);
+    min-height: 0;
+  }
 }
 
 @keyframes presentFadeIn {
@@ -2134,44 +959,6 @@
 }
 
 /* ==========================================================================
-   PDF / CHOP ETISH REJIMI
-   ========================================================================== */
-
-@media print {
-  * {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-  .gamma-topbar,
-  .gamma-sidebar,
-  .slide-quick-toolbar,
-  .add-bullet-btn,
-  .remove-bullet-btn,
-  .thumb-controls,
-  .navbar,
-  .mobil-nav {
-    display: none !important;
-  }
-  .gamma-workspace,
-  .gamma-main,
-  .gamma-canvas {
-    height: auto !important;
-    overflow: visible !important;
-    padding: 0 !important;
-    background: #ffffff !important;
-    display: block !important;
-  }
-  .gamma-slide-card {
-    box-shadow: none !important;
-    page-break-after: always;
-    break-after: page;
-    margin: 0 auto 24px !important;
-    max-width: 100% !important;
-    min-height: 540px;
-  }
-}
-
-/* ==========================================================================
    TABLET VA MOBIL MOSLASHUVCHANLIK
    ========================================================================== */
 
@@ -2186,18 +973,8 @@
     flex: 1 1 auto;
   }
 
-  .gamma-themes {
-    order: 3;
-    width: 100%;
-  }
-
   .gamma-sidebar {
     width: 205px;
-  }
-
-  .gamma-slide-card {
-    padding: 28px 26px 22px;
-    min-height: 460px;
   }
 }
 
@@ -2231,10 +1008,6 @@
     flex-shrink: 0;
   }
 
-  .thumb-preview {
-    height: 60px;
-  }
-
   .gamma-add-slide-btn {
     margin-top: 0;
     flex-shrink: 0;
@@ -2245,17 +1018,6 @@
   .gamma-canvas {
     padding: 20px 14px 110px;
     gap: 20px;
-  }
-
-  .layout-cover-grid,
-  .slide-body-grid,
-  .gamma-cards-grid,
-  .gamma-stats-grid,
-  .gamma-process-grid,
-  .gamma-comparison-grid,
-  .conclusion-bullets-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
   }
 }
 
@@ -2286,31 +1048,8 @@
     display: none;
   }
 
-  .gamma-slide-card {
-    padding: 20px 16px 18px;
-    border-radius: 16px;
-    min-height: auto;
-  }
-
-  .slide-top-bar {
+  .slide-frame > .slide-top-bar {
     flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  /* Bo'lim nomi qolgan joyni egallaydi (avval 240px gacha qirqilardi: "TAFSILOTLAF") */
-  .slide-header-info {
-    flex: 1 1 140px;
-  }
-
-  .editable-badge-input {
-    flex: 1 1 auto;
-    min-width: 0;
-    max-width: none;
-    text-overflow: ellipsis;
-  }
-
-  .present-slide-card {
-    padding: 28px 18px 20px;
   }
 }
 
@@ -2338,10 +1077,4 @@
 
 :root[data-theme="dark"] .board-container button.pro-locked-option:hover {
   color: #f0b057;
-}
-
-/* Qorong'i mavzularda aksent och rang — raqam nishonlarida oq matn kontrasti yetmaydi */
-.gamma-slide-card.is-dark-theme .agenda-num,
-.gamma-slide-card.is-dark-theme .card-item-num {
-  color: var(--s-bg);
 }

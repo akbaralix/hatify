@@ -1,417 +1,195 @@
-// Taqdimotni PowerPoint (.pptx) fayliga aylantirish (pptxgenjs faqat eksport paytida yuklanadi)
-import { formatOrdinal } from "../../utils/format.js";
+/**
+ * Taqdimotni PowerPoint (.pptx) ga aylantirish.
+ * Tayyor sahifalarning (SlideSheet, 1280×720) DOM'i o'qiladi: fon va chegaralar shaklga, matn
+ * tahrirlanadigan matnga, bezaklar rasmga aylanadi. Shu bois fayl istalgan andozada ekrandagi
+ * slayd bilan bir xil chiqadi. pptxgenjs faqat eksport paytida yuklanadi.
+ */
+const PX_PER_INCH = 128; // 1280px = 10 dyuym
+const PT_PER_PX = 72 / PX_PER_INCH;
+const FONT = "Arial"; // sayt shrifti kompyuterlarda yo'q; Arial undan torroq, matn sig'adi
 
-const BULLET_TEXT_OPTIONS = { bullet: true, breakLine: true };
+const inch = (px) => px / PX_PER_INCH;
 
-function toBulletItems(lines) {
-  return lines.map((text) => ({ text, options: BULLET_TEXT_OPTIONS }));
+function parseColor(value) {
+  const nums = (value.match(/-?[\d.]+(?:e-?\d+)?/g) || []).map(Number);
+  if (nums.length < 3) return null;
+  const rgb = value.startsWith("color(") ? nums.slice(0, 3).map((n) => n * 255) : nums.slice(0, 3);
+  const alpha = nums[3] ?? 1;
+  if (alpha === 0) return null;
+  const hex = rgb.map((n) => Math.round(n).toString(16).padStart(2, "0")).join("");
+  return { color: hex.toUpperCase(), transparency: Math.round((1 - alpha) * 100) };
 }
 
-/** Kartalar / statistika / bosqichlar slaydlaridagi sarlavha va taglavha. */
-function addSectionHeading(slide, s, { titleColor, mutedColor }) {
-  slide.addText(s.title, {
-    x: 0.7,
-    y: 0.7,
-    w: 8.6,
-    h: 0.65,
-    fontSize: 22,
-    bold: true,
-    color: titleColor,
-  });
-  if (s.subtitle) {
-    slide.addText(s.subtitle, {
-      x: 0.7,
-      y: 1.35,
-      w: 8.6,
-      h: 0.4,
-      fontSize: 13,
-      color: mutedColor,
+/** Rasmni ekrandagi o'lchami, object-fit va burchak radiusi bilan PNG qilib beradi. */
+async function rasterize(img, rect, style, ratio = 2) {
+  await img.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(rect.width * ratio));
+  canvas.height = Math.max(1, Math.round(rect.height * ratio));
+  const ctx = canvas.getContext("2d");
+  ctx.scale(ratio, ratio);
+  ctx.beginPath();
+  ctx.roundRect(0, 0, rect.width, rect.height, parseFloat(style.borderTopLeftRadius) || 0);
+  ctx.clip();
+  const fit = style.objectFit === "cover" ? Math.max : Math.min;
+  const k = fit(rect.width / img.naturalWidth, rect.height / img.naturalHeight);
+  const w = img.naturalWidth * k;
+  const h = img.naturalHeight * k;
+  ctx.drawImage(img, (rect.width - w) / 2, (rect.height - h) / 2, w, h);
+  return canvas.toDataURL("image/png");
+}
+
+/** Ikonka (inline SVG) o'z rangida, katta ekranda ham tiniq qoladigan o'lchamda. */
+function rasterizeIcon(svg, rect, style) {
+  const copy = svg.cloneNode(true);
+  copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  copy.setAttribute("color", style.color);
+  copy.setAttribute("width", rect.width);
+  copy.setAttribute("height", rect.height);
+  const img = new Image();
+  img.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+  return rasterize(img, rect, style, 4);
+}
+
+function addBox(slide, box, style, scale) {
+  const fill = parseColor(style.backgroundColor);
+  const borders = ["Top", "Right", "Bottom", "Left"].map((side) => ({
+    side,
+    width: parseFloat(style[`border${side}Width`]) * scale,
+    color: parseColor(style[`border${side}Color`]),
+  }));
+  const uniform = borders.every((b) => b.width > 0 && b.width === borders[0].width);
+  if (!fill && !borders.some((b) => b.width > 0)) return;
+
+  if (fill || uniform) {
+    // CSS chegarasi quti ichida, PowerPoint'niki uning o'rtasida chiziladi
+    const inset = uniform ? borders[0].width / 2 : 0;
+    const w = box.w - inset * 2;
+    const h = box.h - inset * 2;
+    const rawRadius = style.borderTopLeftRadius;
+    const half = Math.min(w, h) / 2;
+    const radius = rawRadius.endsWith("%")
+      ? (half * 2 * parseFloat(rawRadius)) / 100
+      : Math.max(0, parseFloat(rawRadius) * scale - inset);
+    const isCircle = radius >= half - 0.5 && Math.abs(w - h) < 2;
+    const shape = isCircle ? "ellipse" : radius > 1 ? "roundRect" : "rect";
+    slide.addShape(shape, {
+      x: inch(box.x + inset),
+      y: inch(box.y + inset),
+      w: inch(w),
+      h: inch(h),
+      ...(fill ? { fill } : {}),
+      ...(uniform
+        ? { line: { ...borders[0].color, width: borders[0].width * PT_PER_PX } }
+        : {}),
+      ...(shape === "roundRect" ? { rectRadius: inch(Math.min(radius, half)) } : {}),
+    });
+  }
+  if (uniform) return;
+  for (const { side, width, color } of borders) {
+    if (!width || !color) continue;
+    const horizontal = side === "Top" || side === "Bottom";
+    slide.addShape("rect", {
+      x: inch(side === "Right" ? box.x + box.w - width : box.x),
+      y: inch(side === "Bottom" ? box.y + box.h - width : box.y),
+      w: inch(horizontal ? box.w : width),
+      h: inch(horizontal ? width : box.h),
+      fill: color,
     });
   }
 }
 
-/** Uch ustunli slaydlardagi bitta karta foni. */
-function addColumnCard(slide, pptx, posX, colWidth, { cardBgColor, cardBorderColor }) {
-  slide.addShape(pptx.ShapeType.roundRect, {
-    x: posX,
-    y: 1.95,
-    w: colWidth,
-    h: 3.05,
-    fill: { color: cardBgColor },
-    line: { color: cardBorderColor, width: 1 },
-    rectRadius: 0.08,
+function addText(slide, el, style, origin, scale) {
+  const text = el.textContent.trim();
+  if (!text) return;
+  // Qator ichidagi bo'lak (span) o'z blokining kengligini oladi
+  const inline = style.display === "inline";
+  const host = inline ? el.parentElement : el;
+  const hostStyle = inline ? getComputedStyle(host) : style;
+  const hostRect = host.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const textRect = range.getBoundingClientRect();
+  const padLeft = parseFloat(hostStyle.paddingLeft) * scale;
+  const padRight = parseFloat(hostStyle.paddingRight) * scale;
+  // "normal" qator balandligi raqam emas
+  const lineHeight =
+    (parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.25) * scale;
+  const color = parseColor(style.color);
+  const highlight = inline ? parseColor(style.backgroundColor) : null;
+  const centered = hostStyle.display.includes("flex") && hostStyle.justifyContent === "center";
+  const align = centered ? "center" : hostStyle.textAlign;
+  const lines = Math.max(1, Math.round(textRect.height / lineHeight));
+  const height = lines * lineHeight;
+
+  slide.addText(text, {
+    x: inch(hostRect.left - origin.left + padLeft),
+    y: inch(textRect.top - origin.top + (textRect.height - height) / 2),
+    w: inch(hostRect.width - padLeft - padRight),
+    h: inch(height),
+    margin: 0,
+    wrap: lines > 1,
+    align: align === "center" || align === "right" ? align : "left",
+    valign: "middle",
+    fontFace: FONT,
+    fontSize: Math.round(parseFloat(style.fontSize) * scale * PT_PER_PX * 10) / 10,
+    lineSpacing: Math.round(lineHeight * PT_PER_PX * 10) / 10,
+    bold: Number(style.fontWeight) >= 600,
+    ...color,
+    ...(highlight ? { highlight: highlight.color } : {}),
   });
 }
 
-export async function exportSlidesToPptx({ slides, theme, title }) {
+async function addElement(slide, el, origin) {
+  const style = getComputedStyle(el);
+  if (style.display === "none" || style.visibility === "hidden") return;
+  const rect = el.getBoundingClientRect();
+
+  const isIcon = el.tagName === "svg";
+  if (isIcon || el.tagName === "IMG") {
+    if (!rect.width || !rect.height) return;
+    slide.addImage({
+      data: await (isIcon ? rasterizeIcon : rasterize)(el, rect, style),
+      x: inch(rect.left - origin.left),
+      y: inch(rect.top - origin.top),
+      w: inch(rect.width),
+      h: inch(rect.height),
+    });
+    return;
+  }
+
+  // Sig'dirish uchun kichraytirilgan slaydda (transform: scale) o'lchamlar ham kichrayadi
+  const scale = el.offsetWidth ? rect.width / el.offsetWidth : 1;
+  if (style.display !== "inline" && rect.width && rect.height) {
+    addBox(
+      slide,
+      { x: rect.left - origin.left, y: rect.top - origin.top, w: rect.width, h: rect.height },
+      style,
+      scale,
+    );
+  }
+  if (el.children.length === 0) {
+    addText(slide, el, style, origin, scale);
+    return;
+  }
+  // Ketma-ket: keyingi element oldingisining ustiga chiziladi
+  for (const child of el.children) await addElement(slide, child, origin);
+}
+
+export async function exportSlidesToPptx({ sheets, title }) {
   const { default: pptxgen } = await import("pptxgenjs");
   const pptx = new pptxgen();
   pptx.layout = "LAYOUT_16x9";
   pptx.author = "Hatify";
   pptx.title = title || "Taqdimot";
 
-  const bgColor = theme.bg.replace("#", "");
-  const cardBgColor = theme.cardBg.replace("#", "");
-  const cardBorderColor = theme.cardBorder.replace("#", "");
-  const titleColor = theme.titleColor.replace("#", "");
-  const accentColor = theme.accent.replace("#", "");
-  const textColor = theme.textColor.replace("#", "");
-  const mutedColor = theme.mutedColor.replace("#", "");
-
-  slides.forEach((s, idx) => {
+  for (const sheet of sheets) {
     const slide = pptx.addSlide();
-    slide.background = { color: bgColor };
-
-    // Yuqori ingichka aksent chiziq
-    slide.addShape(pptx.ShapeType.rect, {
-      x: 0,
-      y: 0,
-      w: 10,
-      h: 0.06,
-      fill: { color: accentColor },
-      line: { type: "none" },
-    });
-
-    // Kicker / Bo'lim nomi
-    const kickerText = `${formatOrdinal(idx)} · ${(s.badge || "Bo'lim").toUpperCase()}`;
-    slide.addText(kickerText, {
-      x: 0.7,
-      y: 0.35,
-      w: 8.6,
-      h: 0.28,
-      fontSize: 10,
-      bold: true,
-      color: accentColor,
-    });
-
-    if (s.layout === "cover") {
-      const textWidth = 8.6;
-      slide.addText(s.title, {
-        x: 0.7,
-        y: 1.0,
-        w: textWidth,
-        h: 1.5,
-        fontSize: 30,
-        bold: true,
-        color: titleColor,
-        valign: "top",
-      });
-      if (s.subtitle) {
-        slide.addText(s.subtitle, {
-          x: 0.7,
-          y: 2.55,
-          w: textWidth,
-          h: 0.8,
-          fontSize: 15,
-          color: mutedColor,
-          valign: "top",
-        });
-      }
-      if (s.bullets?.length > 0) {
-        slide.addText(toBulletItems(s.bullets), {
-          x: 0.7,
-          y: 3.5,
-          w: textWidth,
-          h: 1.4,
-          fontSize: 13,
-          color: textColor,
-          valign: "top",
-        });
-      }
-    } else if (s.layout === "cards" && s.cards?.length > 0) {
-      addSectionHeading(slide, s, { titleColor, mutedColor });
-      const colWidth = 2.65;
-      s.cards.slice(0, 3).forEach((card, cIdx) => {
-        const posX = 0.7 + cIdx * (colWidth + 0.32);
-        addColumnCard(slide, pptx, posX, colWidth, {
-          cardBgColor,
-          cardBorderColor,
-        });
-        slide.addText(formatOrdinal(cIdx), {
-          x: posX + 0.18,
-          y: 2.1,
-          w: colWidth - 0.36,
-          h: 0.3,
-          fontSize: 11,
-          bold: true,
-          color: accentColor,
-        });
-        slide.addText(card.title, {
-          x: posX + 0.18,
-          y: 2.42,
-          w: colWidth - 0.36,
-          h: 0.55,
-          fontSize: 14,
-          bold: true,
-          color: titleColor,
-          valign: "top",
-        });
-        slide.addText(card.desc, {
-          x: posX + 0.18,
-          y: 3.0,
-          w: colWidth - 0.36,
-          h: 1.85,
-          fontSize: 11.5,
-          color: textColor,
-          valign: "top",
-        });
-      });
-    } else if (s.layout === "stats" && s.stats?.length > 0) {
-      addSectionHeading(slide, s, { titleColor, mutedColor });
-      const colWidth = 2.65;
-      s.stats.slice(0, 3).forEach((st, sIdx) => {
-        const posX = 0.7 + sIdx * (colWidth + 0.32);
-        addColumnCard(slide, pptx, posX, colWidth, {
-          cardBgColor,
-          cardBorderColor,
-        });
-        slide.addText(st.value, {
-          x: posX + 0.18,
-          y: 2.15,
-          w: colWidth - 0.36,
-          h: 0.75,
-          fontSize: 28,
-          bold: true,
-          color: accentColor,
-        });
-        slide.addText(st.label, {
-          x: posX + 0.18,
-          y: 2.95,
-          w: colWidth - 0.36,
-          h: 0.45,
-          fontSize: 13,
-          bold: true,
-          color: titleColor,
-          valign: "top",
-        });
-        slide.addText(st.desc, {
-          x: posX + 0.18,
-          y: 3.45,
-          w: colWidth - 0.36,
-          h: 1.4,
-          fontSize: 11,
-          color: mutedColor,
-          valign: "top",
-        });
-      });
-    } else if (s.layout === "process" && s.steps?.length > 0) {
-      addSectionHeading(slide, s, { titleColor, mutedColor });
-      const colWidth = 2.65;
-      s.steps.slice(0, 3).forEach((st, pIdx) => {
-        const posX = 0.7 + pIdx * (colWidth + 0.32);
-        addColumnCard(slide, pptx, posX, colWidth, {
-          cardBgColor,
-          cardBorderColor,
-        });
-        slide.addText(
-          `${st.step || formatOrdinal(pIdx)}-bosqich`,
-          {
-            x: posX + 0.18,
-            y: 2.15,
-            w: colWidth - 0.36,
-            h: 0.35,
-            fontSize: 11,
-            bold: true,
-            color: accentColor,
-          },
-        );
-        slide.addText(st.title, {
-          x: posX + 0.18,
-          y: 2.52,
-          w: colWidth - 0.36,
-          h: 0.5,
-          fontSize: 14,
-          bold: true,
-          color: titleColor,
-          valign: "top",
-        });
-        slide.addText(st.desc, {
-          x: posX + 0.18,
-          y: 3.08,
-          w: colWidth - 0.36,
-          h: 1.75,
-          fontSize: 11.5,
-          color: textColor,
-          valign: "top",
-        });
-      });
-    } else if (s.layout === "comparison" && s.columns?.length > 0) {
-      addSectionHeading(slide, s, { titleColor, mutedColor });
-      const colWidth = 4.15;
-      s.columns.slice(0, 2).forEach((col, cIdx) => {
-        const posX = 0.7 + cIdx * (colWidth + 0.3);
-        slide.addShape(pptx.ShapeType.roundRect, {
-          x: posX,
-          y: 1.9,
-          w: colWidth,
-          h: 3.1,
-          fill: { color: cardBgColor },
-          line: {
-            color: cIdx === 1 ? accentColor : cardBorderColor,
-            width: cIdx === 1 ? 1.25 : 1,
-          },
-          rectRadius: 0.08,
-        });
-        slide.addText(col.title, {
-          x: posX + 0.22,
-          y: 2.08,
-          w: colWidth - 0.44,
-          h: 0.45,
-          fontSize: 15,
-          bold: true,
-          color: titleColor,
-        });
-        slide.addText(toBulletItems(col.points || []), {
-          x: posX + 0.22,
-          y: 2.6,
-          w: colWidth - 0.44,
-          h: 2.25,
-          fontSize: 12,
-          color: textColor,
-          valign: "top",
-        });
-      });
-    } else if (s.layout === "agenda" && s.bullets?.length > 0) {
-      addSectionHeading(slide, s, { titleColor, mutedColor });
-      // 5 tadan ko'p band bo'lsa — ikki ustun
-      const items = s.bullets.slice(0, 16);
-      const perCol = items.length > 5 ? Math.ceil(items.length / 2) : items.length;
-      const colCount = items.length > 5 ? 2 : 1;
-      const colWidth = colCount === 2 ? 4.15 : 8.6;
-      const rowH = Math.min(0.5, 3.1 / perCol);
-      items.forEach((text, i) => {
-        const col = Math.floor(i / perCol);
-        const row = i % perCol;
-        const x = 0.7 + col * (colWidth + 0.3);
-        const y = 1.95 + row * rowH;
-        slide.addShape(pptx.ShapeType.roundRect, {
-          x,
-          y: y + 0.04,
-          w: 0.42,
-          h: rowH - 0.1,
-          fill: { color: accentColor },
-          line: { type: "none" },
-          rectRadius: 0.06,
-        });
-        slide.addText(formatOrdinal(i), {
-          x,
-          y: y + 0.04,
-          w: 0.42,
-          h: rowH - 0.1,
-          fontSize: 10,
-          bold: true,
-          color: "FFFFFF",
-          align: "center",
-          valign: "middle",
-        });
-        slide.addText(text, {
-          x: x + 0.55,
-          y,
-          w: colWidth - 0.55,
-          h: rowH,
-          fontSize: 13,
-          bold: true,
-          color: titleColor,
-          valign: "middle",
-        });
-      });
-    } else if (s.layout === "conclusion") {
-      slide.addText(s.title, {
-        x: 0.7,
-        y: 0.75,
-        w: 8.6,
-        h: 0.65,
-        fontSize: 24,
-        bold: true,
-        color: titleColor,
-      });
-      if (s.quote) {
-        slide.addShape(pptx.ShapeType.roundRect, {
-          x: 0.7,
-          y: 1.55,
-          w: 8.6,
-          h: 1.35,
-          fill: { color: cardBgColor },
-          line: { color: cardBorderColor, width: 1 },
-          rectRadius: 0.08,
-        });
-        slide.addText(`"${s.quote}"`, {
-          x: 0.95,
-          y: 1.68,
-          w: 8.1,
-          h: 1.1,
-          fontSize: 15,
-          italic: true,
-          color: titleColor,
-          valign: "middle",
-        });
-      }
-      if (s.bullets?.length > 0) {
-        slide.addText(toBulletItems(s.bullets), {
-          x: 0.7,
-          y: 3.15,
-          w: 8.6,
-          h: 1.8,
-          fontSize: 13,
-          color: textColor,
-          valign: "top",
-        });
-      }
-    } else {
-      const leftW = 8.6;
-      slide.addText(s.title, {
-        x: 0.7,
-        y: 0.7,
-        w: leftW,
-        h: 0.85,
-        fontSize: 22,
-        bold: true,
-        color: titleColor,
-        valign: "top",
-      });
-      if (s.subtitle) {
-        slide.addText(s.subtitle, {
-          x: 0.7,
-          y: 1.6,
-          w: leftW,
-          h: 0.45,
-          fontSize: 13,
-          color: mutedColor,
-          valign: "top",
-        });
-      }
-      if (s.bullets?.length > 0) {
-        slide.addText(toBulletItems(s.bullets), {
-          x: 0.7,
-          y: 2.2,
-          w: leftW,
-          h: 2.7,
-          fontSize: 13,
-          color: textColor,
-          valign: "top",
-        });
-      }
-    }
-
-    // Pastki satr
-    slide.addText("Hatify Taqdimot", {
-      x: 0.7,
-      y: 5.2,
-      w: 3.0,
-      h: 0.28,
-      fontSize: 9.5,
-      color: mutedColor,
-    });
-    slide.addText(`${idx + 1} / ${slides.length}`, {
-      x: 8.5,
-      y: 5.2,
-      w: 0.8,
-      h: 0.28,
-      fontSize: 9.5,
-      color: mutedColor,
-      align: "right",
-    });
-  });
+    const paper = parseColor(getComputedStyle(sheet).backgroundColor);
+    slide.background = { color: paper?.color || "FFFFFF" };
+    const origin = sheet.getBoundingClientRect();
+    for (const child of sheet.children) await addElement(slide, child, origin);
+  }
 
   await pptx.writeFile({ fileName: `${title || "Taqdimot"}.pptx` });
 }
