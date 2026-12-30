@@ -27,6 +27,13 @@
       }
     ],
     "rewrites": [
+      { "source": "/imkoniyatlar", "destination": "/imkoniyatlar.html" },
+      { "source": "/oqituvchilar", "destination": "/oqituvchilar.html" },
+      { "source": "/oquvchilar", "destination": "/oquvchilar.html" },
+      { "source": "/nega-hatify", "destination": "/nega-hatify.html" },
+      { "source": "/ommaviy", "destination": "/ommaviy.html" },
+      { "source": "/live", "destination": "/live.html" },
+      { "source": "/login", "destination": "/login.html" },
       {
         "source": "**",
         "destination": "/index.html"

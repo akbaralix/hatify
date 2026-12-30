@@ -21,7 +21,7 @@ const STEPS = [
   {
     art: STICKERS.enterPin,
     title: "Kodni kiriting",
-    text: "O'qituvchingiz ekranda ko'rsatgan PIN-kodni shu sahifada yoki hatify-uz.web.app/live da kiriting.",
+    text: "O'qituvchingiz ekranda ko'rsatgan PIN-kodni shu sahifada yoki hatify.uz/live da kiriting.",
   },
   {
     art: STICKERS.enterName,

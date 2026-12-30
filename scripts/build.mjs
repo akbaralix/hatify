@@ -9,3 +9,6 @@ process.env.NODE_ENV = "production";
 
 const { build } = await import("vite");
 await build();
+
+const { writeSeoPages } = await import("./seoPages.mjs");
+await writeSeoPages("dist");
