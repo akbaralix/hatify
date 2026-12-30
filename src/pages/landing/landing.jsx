@@ -6,29 +6,22 @@ import {
   TbCheck,
   TbChristmasTree,
   TbClock,
-  TbDeviceMobile,
   TbFileTypePdf,
   TbFileUpload,
   TbGift,
-  TbLibrary,
   TbMicrophone,
   TbPlus,
   TbPresentation,
   TbReportAnalytics,
   TbSchool,
   TbSparkles,
-  TbSquareCheck,
   TbTrophy,
-  TbUsers,
   TbWheel,
-  TbX,
 } from "react-icons/tb";
 import { NEW_YEAR_ACTIVE } from "../../season/newYear.js";
 import { useNewYearCountdown } from "../../components/NewYear/NewYearDecor.jsx";
-import TutorAvatar from "../oyinlar/aiTutor/avatar/TutorAvatar.jsx";
 import JoinForm from "./JoinForm.jsx";
 import { LandingFooter, LandingHeader } from "./LandingShell.jsx";
-import LiveLeaderboard from "./LiveLeaderboard.jsx";
 import TutorLessonMock from "./TutorLessonMock.jsx";
 import "./landing.css";
 import "./home.css";
@@ -38,38 +31,28 @@ import { STICKERS } from "../../components/Sticker/stickers.js";
    Ma'lumotlar
    ========================================================================== */
 
-const FACTS = [
-  { Icon: TbBolt, tile: "violet", value: "7 xil", label: "o'yin va dars vositasi" },
-  { Icon: TbDeviceMobile, tile: "blue", value: "PIN-kod", label: "bilan ro'yxatdan o'tmasdan qo'shilish" },
-  { Icon: TbSparkles, tile: "pink", value: "AI", label: "savol tuzadi va ovozli dars o'tadi" },
-  { Icon: TbGift, tile: "green", value: "Bepul", label: "boshlash, karta shart emas" },
-];
-
-const OUTCOMES = [
+/** Har qadamda kim nima qilishi alohida ko'rsatiladi: ustoz va o'quvchi o'z ishini darhol topadi. */
+const STEPS = [
   {
-    art: STICKERS.activeClass,
-    title: "Har bir o'quvchi darsda faol qatnashadi",
-    text: "Savol ekranda, javob telefonda. Jim o'tirganlar ham bellashuvga qo'shiladi.",
+    art: STICKERS.stepCreate,
+    who: "O'qituvchi",
+    tone: "violet",
+    title: "Viktorina tayyorlaydi",
+    text: "Savollarni o'zi yozadi, AI'ga tuzdiradi yoki kutubxonadan tayyorini oladi.",
   },
   {
-    art: STICKERS.robot,
-    title: "Dars tayyorlashga ketadigan vaqt qisqaradi",
-    text: "Mavzuni yozing, AI savollar va javob variantlarini o'zi tayyorlaydi.",
+    art: STICKERS.enterPin,
+    who: "O'quvchilar",
+    tone: "green",
+    title: "Kod bilan qo'shiladi",
+    text: "Ekrandagi PIN-kodni telefonida kiritadi va ismini yozadi. Akkaunt kerak emas.",
   },
   {
-    art: STICKERS.results,
-    title: "Kim nimani tushunmaganini darhol ko'rasiz",
-    text: "Har bir savol bo'yicha natijalar real vaqtda chiqadi.",
-  },
-  {
-    art: STICKERS.champion,
-    title: "O'quvchilar yana o'ynashni xohlaydi",
-    text: "XP, darajalar va peshqadamlar jadvali qiziqishni saqlaydi.",
-  },
-  {
-    art: STICKERS.toolkit,
-    title: "Hammasi bitta joyda",
-    text: "Viktorina, baraban, slaydlar, AI ustoz va kutubxona: boshqa ilova kerak emas.",
+    art: STICKERS.stepResult,
+    who: "Butun sinf",
+    tone: "orange",
+    title: "Birga o'ynaydi",
+    text: "Hamma telefonidan javob beradi. Oxirida g'oliblar va har bir savol natijasi chiqadi.",
   },
 ];
 
@@ -78,13 +61,12 @@ const AUDIENCES = [
     Icon: TbSchool,
     tone: "violet",
     tag: "O'qituvchilarga",
-    title: "Darsni kamroq tayyorlang, ko'proq o'rgating",
+    title: "Tayyorgarlik kamayadi, butun sinf qatnashadi",
     points: [
-      "Viktorina, baraban va slaydlar bitta joyda",
-      "AI bilan savollarni bir necha soniyada tuzish",
-      "Kim qanday javob berganini real vaqtda ko'rish",
-      "Sinfda ovozli dars o'tib, talabalarni baholaydigan AI ustoz",
-      "Ommaviy kutubxonadagi tayyor viktorinalar",
+      "Savollarni mavzu, slayd yoki PDF asosida AI tuzadi, siz tekshirasiz",
+      "Jim o'tiradigan o'quvchi ham o'z telefonidan javob beradi",
+      "Qaysi savol qiyin bo'lganini shu darsning o'zida ko'rasiz",
+      "Boshqa o'qituvchilar ulashgan tayyor viktorinalar bor",
     ],
     cta: { to: "/oqituvchilar", label: "O'qituvchilar uchun batafsil" },
   },
@@ -92,61 +74,41 @@ const AUDIENCES = [
     Icon: TbBackpack,
     tone: "green",
     tag: "O'quvchilarga",
-    title: "Bilimingizni sinang va reytingda ko'tariling",
+    title: "Dars o'yindek o'tadi, bilim esa qoladi",
     points: [
-      "PIN-kod bilan qo'shilish, ro'yxatdan o'tish shart emas",
-      "Istalgan telefon yoki kompyuterdan ishlaydi",
-      "Har bir to'g'ri javob uchun XP, darajalar va reytingda o'rin",
+      "Kod va ism yetarli, hech narsa o'rnatilmaydi",
+      "Har qanday telefon, planshet yoki kompyuterda ishlaydi",
+      "To'g'ri va tez javob ko'proq ball beradi",
+      "Akkaunt ochsangiz, XP saqlanadi va umumiy reytingga kirasiz",
     ],
     cta: { to: "/oquvchilar", label: "O'quvchilar uchun batafsil" },
-  },
-];
-
-const STEPS = [
-  {
-    Icon: TbPlus,
-    tone: "violet",
-    title: "Yarating",
-    text: "Viktorinani o'zingiz tuzing, AI'dan yordam oling yoki kutubxonadan tanlang.",
-  },
-  {
-    Icon: TbUsers,
-    tone: "blue",
-    title: "Kodni ulashing",
-    text: "O'yinni boshlang, ekranda PIN-kod chiqadi. O'quvchilar uni telefonida kiritadi.",
-  },
-  {
-    Icon: TbTrophy,
-    tone: "orange",
-    title: "Jonli o'ynang",
-    text: "Savollar birma-bir chiqadi, ballar hisoblanadi va g'oliblar e'lon qilinadi.",
   },
 ];
 
 const FAQ = [
   {
     q: "Hatify pullikmi?",
-    a: "Yo'q, ro'yxatdan o'tish va asosiy imkoniyatlardan foydalanish bepul. Boshlash uchun bank kartasi kerak emas.",
+    a: "Viktorina yaratish, jonli o'yin va baraban bepul, bank kartasi ham so'ralmaydi. AI bilan savol va slayd tuzish hamda AI Tutor'ning bepul limiti bor. Ko'proq kerak bo'lsa, Pro tarif bu limitlarni oshiradi.",
   },
   {
     q: "O'quvchilar ro'yxatdan o'tishi kerakmi?",
-    a: "Shart emas. O'quvchi o'qituvchi bergan PIN-kodni kiritadi, ismini yozadi va darhol o'yinga qo'shiladi.",
+    a: "Yo'q. O'quvchi ekrandagi PIN-kodni kiritadi, ismini yozadi va darhol o'yinga qo'shiladi.",
+  },
+  {
+    q: "Sinfda proyektor bo'lishi shartmi?",
+    a: "Savollarni katta ekranga chiqarish qulay, lekin shart emas: ular o'quvchilarning telefonida ham ko'rinadi.",
   },
   {
     q: "Qanday qurilmalarda ishlaydi?",
     a: "Brauzeri bor har qanday telefon, planshet yoki kompyuterda. Ilova o'rnatish shart emas.",
   },
   {
-    q: "AI savollarni qanday tuzadi?",
-    a: "Mavzu va savollar sonini kiritasiz, AI savollar hamda javob variantlarini tayyorlaydi. Natijani o'zingiz tahrirlab, keyin saqlaysiz.",
+    q: "AI tuzgan savollarni o'zgartirsa bo'ladimi?",
+    a: "Ha. Har bir savol, variant va to'g'ri javobni o'yindan oldin tahrirlaysiz. AI ham xato qilishi mumkin, shuning uchun savollarni ko'zdan kechirib chiqishni maslahat beramiz.",
   },
   {
-    q: "Hatify AI Tutor nima?",
-    a: "O'qituvchi dars paytida sinf uchun yoqib qo'yadigan AI ustoz. Siz PDF yoki PowerPoint dars materialini yuklaysiz, AI uni tahlil qilib dars rejasini tuzadi. Darsda AI ustoz mavzuni o'zbek, rus yoki ingliz tilida butun sinfga ovozda tushuntiradi, talabalar istalgan payt savol berishi mumkin. Oxirida 3–4 talaba bilan savol-javob o'tkazadi va har biriga alohida baho qo'yadi, hisobot esa sizga chiqadi. Buning uchun o'qituvchiga Hatify akkaunti, sinfga karnay va mikrofon kerak.",
-  },
-  {
-    q: "Tayyor viktorinalar bormi?",
-    a: "Ha. Ommaviy kutubxonada boshqa o'qituvchilar ulashgan viktorinalar bor, ulardan to'g'ridan-to'g'ri foydalanishingiz mumkin.",
+    q: "AI Tutor uchun sinfda nima kerak?",
+    a: "O'qituvchining Hatify akkaunti, karnay va mikrofon. O'quvchilarga akkaunt kerak emas. Dars o'zbek, rus yoki ingliz tilida o'tadi, baholar va hisobot faqat o'qituvchiga ko'rinadi.",
   },
 ];
 
@@ -192,7 +154,7 @@ function NewYearBadge() {
   );
 }
 
-/** Hero ostidagi katta "ekran": chapda o'qituvchi ekrani, o'ngda o'quvchi telefoni. */
+/** Hero ostidagi namuna: chapda o'qituvchi ekrani, o'ngda (telefonda pastda) o'quvchi telefoni. */
 function HeroStage() {
   const options = [
     { text: "40", color: "green", correct: true },
@@ -208,15 +170,11 @@ function HeroStage() {
 
   return (
     <div className="lh-stage-wrap" aria-hidden="true">
-      <div className="lh-stage-glow" />
       <div className="lh-stage">
         <div className="lh-stage-bar">
-          <span className="lh-dots">
-            <i />
-            <i />
-            <i />
+          <span className="lh-stage-label">
+            <TbSchool /> O'qituvchi ekrani
           </span>
-          <span className="lh-stage-url">hatify.uz/quiz/host</span>
           <span className="lh-stage-live">
             <span className="landing-live-dot" /> Jonli
           </span>
@@ -243,17 +201,14 @@ function HeroStage() {
               ))}
             </div>
             <div className="lh-stage-progress">
-              <span style={{ width: "72%" }} />
+              <span style={{ width: "75%" }} />
             </div>
             <p className="lh-stage-answered">28 o'quvchidan 21 tasi javob berdi</p>
           </div>
 
           <div className="lh-stage-side">
-            <p className="lh-stage-side-title">
-              PIN-kod
-            </p>
             <div className="lh-stage-pin">
-              <span>PIN</span>
+              <span>PIN-kod</span>
               <strong>482 913</strong>
             </div>
             <p className="lh-stage-side-title">
@@ -272,34 +227,23 @@ function HeroStage() {
 
       <div className="lh-phone">
         <div className="lh-phone-notch" />
-        <p className="lh-phone-label">Javobingiz</p>
+        <p className="lh-phone-label">O'quvchi telefoni</p>
         <div className="lh-phone-grid">
-          <span className="landing-option--green is-picked">40</span>
-          <span className="landing-option--blue">45</span>
-          <span className="landing-option--orange">35</span>
-          <span className="landing-option--red">48</span>
+          {options.map((o) => (
+            <span
+              key={o.text}
+              className={`landing-option--${o.color} ${o.correct ? "is-picked" : ""}`.trim()}
+            >
+              {o.text}
+            </span>
+          ))}
         </div>
         <p className="lh-phone-ok">
           <TbCheck /> To'g'ri! +120 XP
         </p>
       </div>
 
-      <div className="landing-float landing-float--xp lh-float-xp">
-        <span className="landing-tile landing-tile--orange landing-tile--sm">
-          <TbTrophy />
-        </span>
-        +120 XP
-      </div>
-      {NEW_YEAR_ACTIVE ? (
-        <NewYearFloat />
-      ) : (
-        <div className="landing-float landing-float--players lh-float-players">
-          <span className="landing-tile landing-tile--green landing-tile--sm">
-            <TbBackpack />
-          </span>
-          28 o'quvchi qo'shildi
-        </div>
-      )}
+      {NEW_YEAR_ACTIVE && <NewYearFloat />}
     </div>
   );
 }
@@ -316,47 +260,50 @@ function Hero() {
             <span className="lh-badge-dot" aria-hidden="true" />
             <span>
               Yangi: Hatify AI Tutor
-              <span className="lh-badge-more"> — sinf uchun AI ustoz</span>
+              <span className="lh-badge-more">, sinf uchun AI ustoz</span>
             </span>
             <TbArrowRight aria-hidden="true" />
           </a>
         )}
 
-        <h1 className="lh-title">
-          Darsni jonli o'yinga
-          aylantiring
-        </h1>
+        <h1 className="lh-title">Darsni jonli o'yinga aylantiring</h1>
         <p className="lh-lead">
-          Viktorina, baraban va slaydlarni bir necha daqiqada tayyorlang. O'quvchilar
-          telefonidan kod bilan qo'shiladi, bilimini sinaydi va reytingda bellashadi.
+          O'qituvchi savolni ekranga chiqaradi, o'quvchilar telefonidan javob beradi.
+          Natija shu zahoti ko'rinadi.
         </p>
 
-        <div className="lh-actions">
-          <Link to="/login" className="lh-btn lh-btn--primary">
-            Bepul boshlash
-            <TbArrowRight aria-hidden="true" />
-          </Link>
-          <a href="#natijalar" className="lh-btn lh-btn--ghost">
-            Nimalar bor?
-          </a>
+        {/* Ikki yo'l: tashrif buyuruvchi o'zini darhol topsin */}
+        <div className="lh-ways">
+          <section className="lh-way" aria-labelledby="lh-way-teacher">
+            <h2 id="lh-way-teacher">
+              <TbSchool aria-hidden="true" /> O'qituvchiman
+            </h2>
+            <p>Viktorina tuzing va sinfingiz bilan o'ynang.</p>
+            <Link to="/login" className="lh-btn lh-btn--primary">
+              Bepul boshlash
+              <TbArrowRight aria-hidden="true" />
+            </Link>
+          </section>
+          <section className="lh-way" aria-labelledby="lh-way-student">
+            <h2 id="lh-way-student">
+              <TbBackpack aria-hidden="true" /> O'quvchiman
+            </h2>
+            <p>O'qituvchingiz bergan kodni kiriting.</p>
+            <JoinForm />
+          </section>
         </div>
 
         <ul className="lh-micro">
           <li>
-            <TbCheck aria-hidden="true" /> Ro'yxatdan o'tish bepul
-          </li>
-          <li>
-            <TbCheck aria-hidden="true" /> Karta shart emas
+            <TbCheck aria-hidden="true" /> Boshlash bepul
           </li>
           <li>
             <TbCheck aria-hidden="true" /> Ilova o'rnatilmaydi
           </li>
+          <li>
+            <TbCheck aria-hidden="true" /> O'quvchiga akkaunt kerak emas
+          </li>
         </ul>
-
-        <div className="lh-join">
-          <p>O'quvchimisiz? O'qituvchingiz bergan kodni kiriting:</p>
-          <JoinForm />
-        </div>
       </div>
 
       <div className="landing-container">
@@ -382,52 +329,27 @@ function Head({ eyebrow, title, accent, text, center = true }) {
   );
 }
 
-function Facts() {
+function Steps() {
   return (
-    <section className="lh-facts-sec">
+    <section id="qanday-ishlaydi" className="lh-sec">
       <div className="landing-container">
-        <div className="lh-facts">
-          {FACTS.map(({ Icon, tile, value, label }) => (
-            <div key={value} className="lh-fact">
-              <span className={`lh-fact-icon landing-tile--${tile}`} aria-hidden="true">
-                <Icon />
-              </span>
-              <strong>{value}</strong>
-              <span>{label}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Outcomes() {
-  return (
-    <section id="natijalar" className="lh-sec">
-      <div className="landing-container">
-        <Head
-          eyebrow="Natijalar"
-          title="Darsingizda nima"
-          accent="o'zgaradi?"
-          text="Hatify — bu shunchaki test emas. Bu o'quvchilarni darsga qaytaradigan o'yin."
-        />
-        <div className="lh-outcomes">
-          {OUTCOMES.map((o, i) => (
-            <article key={o.title} className={`lh-outcome lh-outcome--${i + 1}`}>
-              <div className="lh-outcome-art" aria-hidden="true">
-                <img src={o.art} alt="" loading="lazy" decoding="async" />
+        <Head title="Hatify qanday ishlaydi?" text="Birinchi o'yingacha uch qadam." />
+        <ol className="lh-steps">
+          {STEPS.map(({ art, who, tone, title, text }, i) => (
+            <li key={title} className={`lh-step lh-tone--${tone}`}>
+              <div className="lh-step-art" aria-hidden="true">
+                <img src={art} alt="" loading="lazy" decoding="async" />
               </div>
-              <div className="lh-outcome-body">
-                <span className="lh-outcome-num">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-                <h3>{o.title}</h3>
-                <p>{o.text}</p>
+              <div className="lh-step-body">
+                <p className="lh-step-who">
+                  <b>{i + 1}</b> {who}
+                </p>
+                <h3>{title}</h3>
+                <p>{text}</p>
               </div>
-            </article>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   );
@@ -454,13 +376,13 @@ const TUTOR_STEPS = [
     Icon: TbMicrophone,
     tone: "blue",
     title: "Darsda yoqing",
-    text: "Ustoz butun sinfga tushuntiradi, talabalar istalgan payt savol beradi.",
+    text: "Ustoz butun sinfga tushuntiradi, o'quvchilar istalgan payt savol beradi.",
   },
   {
     Icon: TbReportAnalytics,
     tone: "green",
     title: "Savol-javob va baholar",
-    text: "3–4 talaba javob beradi, har biriga alohida baho va sizga hisobot.",
+    text: "3–4 o'quvchi javob beradi, har biriga alohida baho va sizga hisobot.",
   },
 ];
 
@@ -479,7 +401,7 @@ function TutorSpotlight() {
               }
               title="Darsda sinfingiz uchun"
               accent={"yordamchi AI\u00a0ustoz"}
-              text="PDF yoki PowerPoint faylni yuklang va darsda yoqib qo'ying — AI ustoz mavzuni butun sinfga ovozda tushuntiradi, real hayotdan misollar keltiradi va talabalar bilan savol-javob o'tkazadi."
+              text="PDF yoki PowerPoint faylni yuklang va darsda yoqib qo'ying. AI ustoz mavzuni butun sinfga ovozda tushuntiradi, misollar keltiradi va o'quvchilar bilan savol-javob o'tkazadi."
             />
             <ol className="lh-tutor-steps">
               {TUTOR_STEPS.map(({ Icon, tone, title, text }) => (
@@ -566,19 +488,6 @@ function VisWheel() {
   );
 }
 
-function VisTF() {
-  return (
-    <div className="lv-tf">
-      <span className="lv-tf-btn lv-tf-btn--yes">
-        <TbCheck /> To'g'ri
-      </span>
-      <span className="lv-tf-btn lv-tf-btn--no">
-        <TbX /> Noto'g'ri
-      </span>
-    </div>
-  );
-}
-
 function VisSlides() {
   return (
     <div className="lv-slides">
@@ -589,45 +498,24 @@ function VisSlides() {
   );
 }
 
-function VisXP() {
+/** O'yin hisoboti: savollar eng qiyinidan boshlab, haqiqiy hisobotdagi tartibda. */
+function VisReport() {
+  const rows = [
+    { label: "4-savol", value: 38, low: true },
+    { label: "2-savol", value: 71 },
+    { label: "1-savol", value: 92 },
+  ];
   return (
-    <div className="lv-xp">
-      <div className="lv-xp-top">
-        <span>Daraja 7</span>
-        <span>2 340 XP</span>
-      </div>
-      <div className="lv-xp-bar">
-        <span />
-      </div>
-    </div>
-  );
-}
-
-// Karta kengligi ekranga qarab 260–700px oralig'ida o'zgaradi: tartibni container query boshqaradi
-function VisTutor() {
-  return (
-    <div className="lv-tutor">
-      <div className="lv-tutor-row">
-        <span className="lv-tutor-files">
-          <span className="lv-tutor-file lv-tutor-file--pdf">
-            <TbFileTypePdf /> PDF
+    <div className="lv-report">
+      {rows.map((r) => (
+        <div key={r.label} className={`lv-report-row ${r.low ? "is-low" : ""}`.trim()}>
+          <span>{r.label}</span>
+          <span className="lv-report-bar">
+            <i style={{ width: `${r.value}%` }} />
           </span>
-          <span className="lv-tutor-file lv-tutor-file--ppt">
-            <TbPresentation /> PPTX
-          </span>
-        </span>
-        <div className="lv-tutor-avatar">
-          <TutorAvatar activity="idle" mood="happy" />
+          <b>{r.value}%</b>
         </div>
-        <span className="lv-tutor-say">
-          <span className="lv-tutor-bars">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <i key={i} style={{ "--i": i }} />
-            ))}
-          </span>
-          <span className="lv-tutor-say-text">Aziz talabalar, darsni boshlaymiz!</span>
-        </span>
-      </div>
+      ))}
     </div>
   );
 }
@@ -638,52 +526,36 @@ const BENTO = [
     tone: "violet",
     size: "wide",
     title: "Jonli viktorina",
-    text: "Savollarni ekranga chiqaring, o'quvchilar telefonidan javob beradi, natijalar shu zahoti ko'rinadi.",
+    text: "Test yoki To'g'ri/Noto'g'ri savollar. O'quvchilar telefonidan javob beradi, ball va o'rinlar darhol chiqadi.",
     Vis: VisQuiz,
   },
   {
     Icon: TbSparkles,
     tone: "pink",
-    title: "AI yordamida yaratish",
-    text: "Mavzuni yozing, savollar soniyalarda tayyor.",
+    title: "AI bilan savol tuzish",
+    text: "Mavzuni yozing yoki fayl yuklang, savol va variantlar tayyor bo'ladi.",
     Vis: VisAI,
   },
   {
     Icon: TbWheel,
     tone: "orange",
-    title: "Aylanuvchi baraban",
-    text: "O'quvchini tasodifiy tanlab, savol bering.",
+    title: "Baraban",
+    text: "Doskaga kim chiqishini tasodif hal qiladi.",
     Vis: VisWheel,
-  },
-  {
-    Icon: TbSquareCheck,
-    tone: "green",
-    title: "To'g'ri / Noto'g'ri",
-    text: "Dars boshida takrorlash uchun tezkor bellashuv.",
-    Vis: VisTF,
   },
   {
     Icon: TbPresentation,
     tone: "blue",
-    title: "Slaydlar",
-    text: "Taqdimot tayyorlang va PowerPoint'ga yuklab oling.",
+    title: "AI slaydlar",
+    text: "Yangi mavzuga taqdimot tuzing va PowerPoint'ga yuklab oling.",
     Vis: VisSlides,
   },
   {
-    Icon: TbTrophy,
-    tone: "gold",
-    title: "Reyting va XP",
-    text: "Har bir to'g'ri javob XP beradi. Peshqadamlar jadvali o'quvchilarni yana o'ynashga undaydi.",
-    Vis: VisXP,
-  },
-  {
-    Icon: TbMicrophone,
-    tone: "purple",
-    size: "wide-lg",
-    badge: "Yangi",
-    title: "Hatify AI Tutor",
-    text: "PDF yoki slaydingizni yuklab, darsda yoqing: AI ustoz mavzuni sinfga ovozda tushuntiradi va talabalarni baholaydi.",
-    Vis: VisTutor,
+    Icon: TbReportAnalytics,
+    tone: "green",
+    title: "Natijalar hisoboti",
+    text: "Qaysi savol qiyin bo'lgani va har bir o'quvchining natijasi saqlanadi.",
+    Vis: VisReport,
   },
 ];
 
@@ -692,24 +564,21 @@ function Bento() {
     <section id="imkoniyatlar" className="lh-sec lh-sec--soft">
       <div className="landing-container">
         <Head
-          eyebrow="Imkoniyatlar"
-          title="Qiziqarli dars uchun"
-          accent="hamma narsa"
-          text="Tayyorlash, o'tkazish va natijalarni kuzatish — bitta platformada."
+          title="Dars uchun kerakli vositalar"
+          text="Tayyorlash, o'tkazish va natijani ko'rish bitta joyda."
         />
         <div className="lh-bento">
-          {BENTO.map(({ Icon, tone, size, badge, title, text, Vis }) => (
-            <article key={title} className={`lh-bcard lh-tone--${tone} ${size ? `is-${size}` : ""}`}>
+          {BENTO.map(({ Icon, tone, size, title, text, Vis }) => (
+            <article key={title} className={`lh-bcard lh-tone--${tone} ${size ? `is-${size}` : ""}`.trim()}>
               <div className="lh-bcard-vis" aria-hidden="true">
                 <Vis />
               </div>
               <div className="lh-bcard-text">
-                <span className="lh-bcard-icon" aria-hidden="true">
-                  <Icon />
-                </span>
                 <h3>
+                  <span className="lh-bcard-icon" aria-hidden="true">
+                    <Icon />
+                  </span>
                   {title}
-                  {badge && <span className="lh-new">{badge}</span>}
                 </h3>
                 <p>{text}</p>
               </div>
@@ -731,7 +600,7 @@ function Audiences() {
   return (
     <section id="kimlar-uchun" className="lh-sec">
       <div className="landing-container">
-        <Head eyebrow="Kimlar uchun" title="Sinfdagi har bir kishi uchun" accent="qulay" />
+        <Head title="Ustozga ham, o'quvchiga ham foydali" />
         <div className="lh-aud">
           {AUDIENCES.map(({ Icon, tone, tag, title, points, cta }) => (
             <article key={tag} className={`lh-aud-card lh-tone--${tone}`}>
@@ -761,28 +630,6 @@ function Audiences() {
   );
 }
 
-function Steps() {
-  return (
-    <section id="qanday-ishlaydi" className="lh-sec">
-      <div className="landing-container">
-        <Head eyebrow="Qanday ishlaydi" title="Uch qadamda" accent="birinchi o'yin" />
-        <ol className="lh-steps">
-          {STEPS.map(({ Icon, tone, title, text }, i) => (
-            <li key={title} className={`lh-step lh-tone--${tone}`}>
-              <span className="lh-step-icon" aria-hidden="true">
-                <Icon />
-                <b>{i + 1}</b>
-              </span>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
 function Faq() {
   return (
     <section id="savollar" className="lh-sec lh-sec--soft">
@@ -798,10 +645,9 @@ function Faq() {
           />
           <Head
             center={false}
-            eyebrow="Savollar"
             title="Ko'p so'raladigan"
             accent="savollar"
-            text="Javob topa olmadingizmi? Pastdagi aloqa havolalari orqali yozing."
+            text="Javob topa olmadingizmi? Pastdagi «Admin bilan chat» orqali yozing."
           />
         </div>
         <div className="lh-faq">
@@ -836,20 +682,13 @@ function FinalCta() {
             loading="lazy"
             decoding="async"
           />
-          <span className="lh-eyebrow lh-eyebrow--dark">
-            <TbLibrary aria-hidden="true" /> Bugunoq boshlang
-          </span>
-          <h2>
-            Keyingi darsingizni unutilmas
-            qiling
-          </h2>
-          <p>Ro'yxatdan o'tish bepul va bir daqiqadan kam vaqt oladi.</p>
+          <h2>Keyingi darsingizni o'yin bilan o'tkazing</h2>
+          <p>Bepul ro'yxatdan o'ting va birinchi viktorinangizni tuzing.</p>
           <div className="lh-final-actions">
             <Link to="/login" className="lh-btn lh-btn--white">
               Bepul boshlash
               <TbArrowRight aria-hidden="true" />
             </Link>
-            <JoinForm variant="cta" />
           </div>
         </div>
       </div>
@@ -862,13 +701,10 @@ function Landing() {
     <div className="landing lh">
       <LandingHeader />
       <Hero />
-      <Facts />
-      <Outcomes />
-      <TutorSpotlight />
+      <Steps />
       <Bento />
       <Audiences />
-      <LiveLeaderboard soft />
-      <Steps />
+      <TutorSpotlight />
       <Faq />
       <FinalCta />
       <LandingFooter />

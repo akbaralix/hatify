@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { FaTelegram, FaSpinner } from "react-icons/fa";
+import { FaTelegram } from "react-icons/fa";
 import { IoIosArrowBack } from "react-icons/io";
 import { toast } from "../../components/Toast/toast.js";
 import {
@@ -119,7 +119,13 @@ function MethodChoice({ expired, busy, onTelegram, onGoogleToken }) {
         <p>
           {expired
             ? "Yozganlaringiz saqlandi. Xuddi shu hisob bilan qayta kiring va davom eting."
-            : "Kirish va ro'yxatdan o'tish bir xil: usulni tanlang."}
+            : (
+              <>
+                Telegram yoki Google orqali davom eting.
+                <br />
+                O'zingiz uchun qulay usulni tanlang.
+              </>
+            )}
         </p>
       </div>
 
@@ -137,17 +143,20 @@ function TelegramWaiting({ botUrl, onOpenBot, onBack }) {
     <div className="telegram-login">
       <img src={telegramImg} alt="" />
       <h2>Telegram orqali kirish</h2>
-      <p>
-        Botni oching, <b>Start</b> ni, so'ng <b>“✅ Ha, bu men”</b> ni bosing va shu sahifaga qayting.
-      </p>
+      <ol className="login-tg-steps">
+        <li>Pastdagi tugma orqali Telegram botni oching.</li>
+        <li>
+          Botda <b>Start</b> tugmasini bosing.
+        </li>
+        <li>
+          Bot yuborgan xabarda <b>“✅ Ha, bu men”</b> tugmasini bosing.
+        </li>
+        <li>Shu sahifaga qayting, kirish o'zi davom etadi.</li>
+      </ol>
       <a href={botUrl} target="_blank" rel="noopener noreferrer" className="login-tg-btn" onClick={onOpenBot}>
         <FaTelegram />
         Telegram botga o'tish
       </a>
-      <div className="waiting-status-box" role="status">
-        <FaSpinner className="spinner-icon" aria-hidden="true" />
-        <span>Botda tasdiqlashingiz kutilmoqda...</span>
-      </div>
       <button type="button" className="back-login-btn" onClick={onBack}>
         <IoIosArrowBack aria-hidden="true" />
         Orqaga

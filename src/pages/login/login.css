@@ -133,6 +133,48 @@
   margin-bottom: 20px;
 }
 
+.login-tg-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin: 4px 0 20px;
+  padding: 0;
+  list-style: none;
+  counter-reset: tg-step;
+  text-align: left;
+  font-size: var(--font-base);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.login-tg-steps li {
+  position: relative;
+  padding-left: 34px;
+  counter-increment: tg-step;
+}
+
+.login-tg-steps li::before {
+  content: counter(tg-step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(var(--primary-rgb), 0.12);
+  color: var(--primary-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.login-tg-steps b {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
 .login-tg-btn {
   padding: 14px 20px;
   border-radius: var(--radius-pill);
@@ -158,27 +200,6 @@
 .login-tg-btn:disabled {
   opacity: 0.65;
   cursor: not-allowed;
-}
-
-/* --- Waiting / Polling Status --- */
-.waiting-status-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 18px;
-  padding: 12px 16px;
-  background-color: var(--color-info-bg);
-  border: 1px solid var(--color-info-border);
-  border-radius: var(--radius-xl);
-  color: var(--color-info-dark);
-  font-size: var(--font-sm);
-  font-weight: 500;
-}
-
-.spinner-icon {
-  animation: ui-spin 1s linear infinite;
-  font-size: 16px;
 }
 
 /* --- Step Badges & Subtitles --- */
