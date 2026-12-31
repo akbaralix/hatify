@@ -25,6 +25,10 @@ const LEVEL_OPTIONS = [
   { value: "maktab", label: "Maktab" },
   { value: "institut", label: "Institut" },
 ];
+/** "6-sinf", "institut" yoki "maktab va institut" */
+const placeOf = ({ grade, level, alsoLevel }) =>
+  grade ? `${grade}-sinf` : [level, alsoLevel].filter(Boolean).join(" va ");
+
 const NO_FILTERS = { level: "", subject: "", grade: "" };
 
 const unique = (list) => [...new Set(list)];
@@ -136,6 +140,7 @@ export default function LibraryQuizzes({ startingQuizId, onStart }) {
             <QuizCard
               key={quiz._id}
               gameMode={quiz.gameMode}
+              icon={quiz.library.icon}
               title={quiz.title}
               description={quiz.description}
               playCount={quiz.playCount}
@@ -143,7 +148,7 @@ export default function LibraryQuizzes({ startingQuizId, onStart }) {
               meta={
                 <>
                   <QuizMeta icon={<TbSchool aria-hidden="true" />}>
-                    {quiz.library.subject}, {quiz.library.grade ? `${quiz.library.grade}-sinf` : quiz.library.level}
+                    {quiz.library.subject}, {placeOf(quiz.library)}
                   </QuizMeta>
                   <QuizMeta tone="success" icon={<TbRosetteDiscountCheck aria-hidden="true" />}>
                     Hatify

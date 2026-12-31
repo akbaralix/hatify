@@ -1,7 +1,10 @@
 import { useLayoutEffect } from "react";
-import { TbCalendar, TbEye, TbListNumbers, TbPlayerPlay } from "react-icons/tb";
+import { TbCalendar, TbEye, TbFlagFilled, TbListNumbers, TbPlayerPlay } from "react-icons/tb";
 import { getGameModeMeta } from "./gameModeMeta.js";
 import "./QuizCard.css";
+
+/** Viktorinaning o'z belgisi (library.icon) — bo'lmasa o'yin turiniki chiqadi. */
+const CUSTOM_ICONS = { flag: TbFlagFilled };
 
 const formatDate = (date) => new Date(date).toLocaleDateString("uz-UZ");
 
@@ -50,6 +53,7 @@ export function StartQuizButton({
  */
 export default function QuizCard({
   gameMode,
+  icon,
   title,
   description,
   playCount,
@@ -60,7 +64,8 @@ export default function QuizCard({
   meta,
   children,
 }) {
-  const { tone, Icon, label } = getGameModeMeta(gameMode);
+  const { tone, Icon: ModeIcon, label } = getGameModeMeta(gameMode);
+  const Icon = CUSTOM_ICONS[icon] || ModeIcon;
   return (
     <article className="quiz-card">
       <div className="quiz-card__top">

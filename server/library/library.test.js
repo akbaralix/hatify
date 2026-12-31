@@ -62,6 +62,7 @@ test("fan ichida tartib sinf bo'yicha o'sadi", () => {
 test("bayroqlar: 195 davlat, har birining rasmi bor, har o'yinga tasodifiy 20 tasi chiqadi", () => {
   const flags = library.find((q) => q.title === "Davlatlar bayroqlari");
   assert.equal(flags.questions.length, 195);
+  assert.deepEqual([flags.library.level, flags.library.alsoLevel], ["maktab", "institut"]);
   assert.equal(new Set(COUNTRIES.map((c) => c.name)).size, 195);
   for (const { code, name } of COUNTRIES) {
     const question = flags.questions.find((q) => q.image === flagImage(code));

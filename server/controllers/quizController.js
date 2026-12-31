@@ -10,7 +10,8 @@ import {
 import { resolveUserIdFromToken } from "../middleware/authMiddleware.js";
 import { extractRequestToken } from "../utils/tokenExtractor.js";
 import { discardLiveSession, peekLiveSession } from "../socket/liveSessionStore.js";
-import { buildSearchRegex, isValidObjectId } from "../utils/validators.js";
+import { indexEntry, searchEntries } from "../utils/fuzzySearch.js";
+import { isValidObjectId } from "../utils/validators.js";
 import {
   clampQuestionPoints,
   QUESTION_IMAGE_RE,
@@ -39,7 +40,28 @@ const PIN_RE = /^\d{6}$/;
  * Viktorina yaratilganda/o'zgarganda kesh darhol tozalanadi (bitta server jarayoni).
  */
 const publicQuizzesCache = createMicroCache({ ttlMs: 20 * 1000, maxEntries: 300 });
-const invalidatePublicQuizzes = () => publicQuizzesCache.clear();
+/** Qidiruv uchun nom va tavsiflar: har bir yangi so'z uchun butun ro'yxat bazadan qayta o'qilmaydi. */
+const publicSearchCache = createMicroCache({ ttlMs: 20 * 1000, maxEntries: 10 });
+/** Qidiruvda ko'riladigan eng mashhur viktorinalar soni (xotira va javob vaqti chegarasi). */
+const PUBLIC_SEARCH_POOL = 5000;
+const PUBLIC_ORDER = { playCount: -1, createdAt: -1 };
+const invalidatePublicQuizzes = () => {
+  publicQuizzesCache.clear();
+  publicSearchCache.clear();
+};
+
+/** Imlo xatosiga chidamli qidiruv: mos viktorinalarning ID'lari, eng yaqinidan boshlab. */
+async function searchPublicQuizIds(filter, search) {
+  const entries = await publicSearchCache.get(JSON.stringify(filter), async () => {
+    const docs = await QuizGame.find(filter)
+      .select("title description")
+      .sort(PUBLIC_ORDER)
+      .limit(PUBLIC_SEARCH_POOL)
+      .lean();
+    return docs.map((doc) => indexEntry(String(doc._id), [doc.title, doc.description]));
+  });
+  return searchEntries(entries, search).slice(0, PUBLIC_QUIZZES_LIMIT);
+}
 
 // 6 raqamli noyob PIN yaratish (kriptografik tasodifiy — taxmin qilib bo'lmaydi)
 function generatePin() {
@@ -330,22 +352,24 @@ export async function getPublicQuizGames(req, res) {
     if (modeFilter) {
       filter.gameMode = modeFilter;
     }
-    if (rawSearch) {
-      const searchRegex = buildSearchRegex(rawSearch);
-      filter.$or = [{ title: searchRegex }, { description: searchRegex }];
-    }
 
     const cacheKey = JSON.stringify([rawHost, modeFilter, rawSearch.toLowerCase()]);
     const games = await publicQuizzesCache.get(cacheKey, async () => {
-      const docs = await QuizGame.find(filter)
+      const foundIds = rawSearch ? await searchPublicQuizIds(filter, rawSearch) : null;
+      if (foundIds?.length === 0) return [];
+      const docs = await QuizGame.find(foundIds ? { ...filter, _id: { $in: foundIds } } : filter)
         .select("-questions")
         .populate(
           "host",
           "firstName lastName username profilePic isPro proUntil",
         )
-        .sort({ playCount: -1, createdAt: -1 })
+        .sort(PUBLIC_ORDER)
         .limit(PUBLIC_QUIZZES_LIMIT)
         .lean();
+      if (foundIds) {
+        const place = new Map(foundIds.map((id, i) => [id, i]));
+        docs.sort((a, b) => place.get(String(a._id)) - place.get(String(b._id)));
+      }
 
       return docs.map((doc) => {
         const hostObj =

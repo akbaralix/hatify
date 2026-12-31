@@ -85,5 +85,6 @@ export function flagQuizzes() {
     description: `Dunyodagi ${COUNTRIES.length} ta davlat bayrog'i: har o'yinda tasodifiy ${DRAW_COUNT} tasi chiqadi.`,
     questions,
   });
-  return [{ ...quiz, questionCount: DRAW_COUNT, drawCount: DRAW_COUNT }];
+  const library = { ...quiz.library, alsoLevel: "institut", icon: "flag" };
+  return [{ ...quiz, library, questionCount: DRAW_COUNT, drawCount: DRAW_COUNT }];
 }

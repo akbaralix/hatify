@@ -29,9 +29,11 @@ const retiredFilter = (quizzes) => ({
  * To'plamni bazaga yozadi. To'plamdan chiqarilganlari o'chirilmaydi, faqat yashiriladi (isPublic: false). Bazada bor viktorinaga tegilmaydi; `overwrite` bo'lsa matni
  * yangilanadi, lekin _id, o'ynalgan soni va ko'rinishi (isPublic) saqlanadi.
  */
-export async function seedLibrary({ overwrite = false } = {}) {
+export async function seedLibrary({ overwrite = false, only = "" } = {}) {
   await QuizGame.createIndexes();
-  const quizzes = rankLibrary(buildLibrary());
+  const library = rankLibrary(buildLibrary());
+  const quizzes = only ? library.filter((quiz) => quiz.library.key === only) : library;
+  if (quizzes.length === 0) throw new Error(`Bunday kalit yo'q: ${only}`);
   const result = { total: quizzes.length, added: 0, updated: 0, hidden: 0 };
   for (let i = 0; i < quizzes.length; i += BATCH_SIZE) {
     const res = await QuizGame.bulkWrite(
@@ -50,7 +52,7 @@ export async function seedLibrary({ overwrite = false } = {}) {
     if (overwrite) result.updated += res.matchedCount;
   }
   // Yangilari yozilgandan keyin: ro'yxat bir lahza ham bo'sh qolmaydi
-  result.hidden = (await QuizGame.updateMany(retiredFilter(quizzes), { $set: { isPublic: false } })).modifiedCount;
+  result.hidden = (await QuizGame.updateMany(retiredFilter(library), { $set: { isPublic: false } })).modifiedCount;
   return result;
 }
 
@@ -58,10 +60,12 @@ export async function seedLibrary({ overwrite = false } = {}) {
  * node server/library/seed.js                      — faqat hisobot, bazaga yozmaydi
  * node server/library/seed.js --apply              — yetishmaganlarini qo'shadi
  * node server/library/seed.js --apply --overwrite  — borlarining matnini ham yangilaydi
+ * --only=<kalit>                                    — faqat shu bitta viktorinani yozadi
  */
 async function main() {
   const { env } = await import("../config/env.js");
   const flags = new Set(process.argv.slice(2));
+  const only = process.argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length);
   if (!env.dbUrl) throw new Error("DB_URL belgilanmagan");
   await mongoose.connect(env.dbUrl, { serverSelectionTimeoutMS: 10000, autoIndex: false });
   try {
@@ -75,7 +79,7 @@ async function main() {
       console.log("Yozish uchun --apply qo'shing.");
       return;
     }
-    const { total, added, updated, hidden } = await seedLibrary({ overwrite: flags.has("--overwrite") });
+    const { total, added, updated, hidden } = await seedLibrary({ overwrite: flags.has("--overwrite"), only });
     console.log(`Jami ${total} ta: ${added} tasi qo'shildi, ${updated} tasi yangilandi, ${hidden} tasi yashirildi.`);
   } finally {
     await mongoose.disconnect();

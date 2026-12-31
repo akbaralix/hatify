@@ -18,6 +18,10 @@ const librarySchema = new mongoose.Schema(
   {
     key: { type: String, required: true },
     level: { type: String, enum: ["maktab", "institut"], required: true },
+    // Ikkinchi daraja: viktorina maktab ro'yxatida ham, institutnikida ham chiqadi
+    alsoLevel: { type: String, enum: ["maktab", "institut"] },
+    // Kartadagi belgi (bo'lmasa o'yin turining belgisi)
+    icon: { type: String, enum: ["flag"] },
     subject: { type: String, required: true },
     grade: { type: Number, min: 1, max: 11 },
     rank: { type: Number, default: 0 },
