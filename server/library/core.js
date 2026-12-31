@@ -5,7 +5,7 @@
 const QUESTIONS_PER_QUIZ = 10;
 const MAX_TRIES = 4000;
 
-function seededRandom(key) {
+export function seededRandom(key) {
   let h = 2166136261;
   for (const ch of key) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
   const next = () => {
@@ -92,7 +92,7 @@ function toQuestion(r, item, timeLimit) {
 const slug = (text) =>
   text.toLowerCase().replace(/['‘’ʻ]/g, "").replace(/[^a-zа-я0-9]+/gi, "-").replace(/^-|-$/g, "");
 
-function makeQuiz({ subject, level, grade, title, description, questions }, suffix) {
+export function makeQuiz({ subject, level, grade, title, description, questions }, suffix) {
   const key = `${level}:${slug(subject)}:${slug(title)}${suffix ? `:${suffix.n}` : ""}`;
   return {
     title: suffix ? `${title} (${suffix.n}-${suffix.word})` : title,
@@ -132,10 +132,11 @@ export const pairs = (text) =>
 /**
  * Juftliklar jadvali: chapi so'raladi, javobi o'ngdagi. Xato variantlar shu jadvalning boshqa
  * satrlaridan; savolga ham mos keladigan javob (bir asar — bir necha muallif kabi) xato deb berilmaydi.
+ * `draw` berilsa qismlarga bo'linmaydi: hamma savol bitta viktorinada, har o'yinga `draw` tasi tasodifiy olinadi.
  */
-export function table({ rows, ask, wrongs, time = 20, explain, ...info }) {
+export function table({ rows, ask, wrongs, time = 20, explain, draw, ...info }) {
   const r = seededRandom(`${info.level}:${info.subject}:${info.title}`);
-  const count = Math.max(1, Math.floor(rows.length / QUESTIONS_PER_QUIZ));
+  const count = draw ? 1 : Math.max(1, Math.floor(rows.length / QUESTIONS_PER_QUIZ));
   const buckets = Array.from({ length: count }, () => []);
   r.shuffle(rows).forEach((row, i) => buckets[i % count].push(row));
   return buckets.map((bucket, n) => {
@@ -150,7 +151,10 @@ export function table({ rows, ask, wrongs, time = 20, explain, ...info }) {
       if (!question) throw new Error(`Variant yetmadi: ${info.title} / ${left}`);
       return question;
     });
-    return makeQuiz({ ...info, questions }, count > 1 ? { n: n + 1, word: "qism" } : null);
+    const quiz = makeQuiz({ ...info, questions }, count > 1 ? { n: n + 1, word: "qism" } : null);
+    if (!draw) return quiz;
+    const description = `${info.description} ${questions.length} ta savoldan har o'yinda tasodifiy ${draw} tasi chiqadi.`;
+    return { ...quiz, description, questionCount: draw, drawCount: draw };
   });
 }
 

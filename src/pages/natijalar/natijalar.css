@@ -114,6 +114,14 @@
   gap: var(--space-4);
 }
 
+.report-question__image {
+  flex-shrink: 0;
+  max-width: 64px;
+  height: 36px;
+  object-fit: contain;
+  outline: 1px solid var(--border-color);
+}
+
 .report-question h3,
 .report-player h3 {
   font-size: var(--font-md);

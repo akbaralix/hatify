@@ -37,6 +37,17 @@
   text-overflow: ellipsis;
 }
 
+.start-setup,
+.start-setup__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.start-setup {
+  gap: var(--space-4);
+}
+
 .ommaviy-more {
   align-self: center;
 }

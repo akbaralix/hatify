@@ -1689,7 +1689,12 @@ export default function LivePlayer() {
                     Savol va javoblarni katta ekrandan o'qing 👀
                   </p>
                 ) : (
-                  <h3>{currentQuestion.text}</h3>
+                  <>
+                    {currentQuestion.image && (
+                      <img className="player-q-image" src={currentQuestion.image} alt="Savol rasmi" draggable={false} />
+                    )}
+                    <h3>{currentQuestion.text}</h3>
+                  </>
                 )}
               </div>
 
@@ -1966,6 +1971,7 @@ export default function LivePlayer() {
                         >
                           <div className="ended-review-head">
                             <span className="ended-review-num">{q.num}</span>
+                            {q.image && <img className="ended-review-image" src={q.image} alt="Savol rasmi" loading="lazy" />}
                             <p className="ended-review-question">{q.text}</p>
                             {q.isCorrect ? (
                               <FaCheckCircle

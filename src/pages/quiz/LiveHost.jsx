@@ -1848,6 +1848,9 @@ function LiveHostScreen() {
                 {isTrueFalseQ && (
                   <span className="host-tf-type-tag">To'g'ri / Noto'g'ri</span>
                 )}
+                {currentQuestion.image && (
+                  <img className="host-question-image" src={currentQuestion.image} alt="Savol rasmi" draggable={false} />
+                )}
                 <h1>{currentQuestion.text}</h1>
               </div>
 

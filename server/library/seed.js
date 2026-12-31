@@ -19,14 +19,20 @@ export function rankLibrary(quizzes) {
     });
 }
 
+/** To'plamdan chiqarilgan (masalan, qismlari birlashtirilgan), lekin bazada hali ochiq viktorinalar. */
+const retiredFilter = (quizzes) => ({
+  "library.key": { $exists: true, $nin: quizzes.map((quiz) => quiz.library.key) },
+  isPublic: true,
+});
+
 /**
- * To'plamni bazaga yozadi. Bazada bor viktorinaga tegilmaydi; `overwrite` bo'lsa matni
+ * To'plamni bazaga yozadi. To'plamdan chiqarilganlari o'chirilmaydi, faqat yashiriladi (isPublic: false). Bazada bor viktorinaga tegilmaydi; `overwrite` bo'lsa matni
  * yangilanadi, lekin _id, o'ynalgan soni va ko'rinishi (isPublic) saqlanadi.
  */
 export async function seedLibrary({ overwrite = false } = {}) {
   await QuizGame.createIndexes();
   const quizzes = rankLibrary(buildLibrary());
-  const result = { total: quizzes.length, added: 0, updated: 0 };
+  const result = { total: quizzes.length, added: 0, updated: 0, hidden: 0 };
   for (let i = 0; i < quizzes.length; i += BATCH_SIZE) {
     const res = await QuizGame.bulkWrite(
       quizzes.slice(i, i + BATCH_SIZE).map((quiz) => ({
@@ -43,6 +49,8 @@ export async function seedLibrary({ overwrite = false } = {}) {
     result.added += res.upsertedCount;
     if (overwrite) result.updated += res.matchedCount;
   }
+  // Yangilari yozilgandan keyin: ro'yxat bir lahza ham bo'sh qolmaydi
+  result.hidden = (await QuizGame.updateMany(retiredFilter(quizzes), { $set: { isPublic: false } })).modifiedCount;
   return result;
 }
 
@@ -60,11 +68,15 @@ async function main() {
     const inDb = await QuizGame.countDocuments({ library: { $exists: true } });
     console.log(`Baza: ${mongoose.connection.name}, to'plamdan ${inDb} ta viktorina bor.`);
     if (!flags.has("--apply")) {
-      console.log(`Tayyor: ${buildLibrary().length} ta. Yozish uchun --apply qo'shing.`);
+      const quizzes = buildLibrary();
+      const retired = await QuizGame.find(retiredFilter(quizzes)).select("title").lean();
+      console.log(`Tayyor: ${quizzes.length} ta. Yashiriladi: ${retired.length} ta.`);
+      for (const quiz of retired) console.log(`  - ${quiz.title}`);
+      console.log("Yozish uchun --apply qo'shing.");
       return;
     }
-    const { total, added, updated } = await seedLibrary({ overwrite: flags.has("--overwrite") });
-    console.log(`Jami ${total} ta: ${added} tasi qo'shildi, ${updated} tasi yangilandi.`);
+    const { total, added, updated, hidden } = await seedLibrary({ overwrite: flags.has("--overwrite") });
+    console.log(`Jami ${total} ta: ${added} tasi qo'shildi, ${updated} tasi yangilandi, ${hidden} tasi yashirildi.`);
   } finally {
     await mongoose.disconnect();
   }

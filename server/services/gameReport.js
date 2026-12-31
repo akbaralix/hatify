@@ -49,6 +49,7 @@ export function buildGameReport(session) {
     const options = question.options || [];
     return {
       text: question.text || "",
+      image: question.image,
       options,
       correctIndex: question.correctIndex,
       optionCounts: options.map((_, o) => answers.filter((a) => a?.chosenIndex === o).length),

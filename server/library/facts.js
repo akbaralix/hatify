@@ -557,9 +557,9 @@ Yopiq idishdagi gaz bosimi = manometr
 Massa = tarozi`);
 
 export const factQuizzes = () => [
-  school("Geografiya", 6, "Davlatlar va poytaxtlar", CAPITALS, (c) => `${c} poytaxti qaysi shahar?`),
+  school("Geografiya", 6, "Davlatlar va poytaxtlar", CAPITALS, (c) => `${c} poytaxti qaysi shahar?`, { draw: 20 }),
   school("Geografiya", 7, "Poytaxt bo'yicha davlatni top", flip(CAPITALS), (c) => `${c} qaysi davlatning poytaxti?`),
-  school("Geografiya", 6, "Davlat qaysi qit'ada?", CONTINENTS, (c) => `${c} dunyoning qaysi qismida joylashgan?`),
+  school("Geografiya", 6, "Davlat qaysi qit'ada?", CONTINENTS, (c) => `${c} dunyoning qaysi qismida joylashgan?`, { draw: 20 }),
   school("Geografiya", 8, "Davlatlar pul birligi", CURRENCIES, (c) => `${c} pul birligi qaysi?`),
   school("Geografiya", 5, "O'zbekiston shaharlari va viloyatlari", REGIONS, (c) => `${c} qaysi hududda joylashgan?`),
   school("Geografiya", 6, "Geografik rekordlar", GEO_FACTS.map(([c, a]) => [c, a]), (c) => `${c} qaysi?`, { wrongs: (r, a, c) => GEO_FACTS.find(([q]) => q === c).slice(2) }),

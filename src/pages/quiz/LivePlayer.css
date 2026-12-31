@@ -614,6 +614,23 @@
   box-shadow: var(--player-card-shadow);
 }
 
+.player-q-image {
+  display: block;
+  max-width: 100%;
+  max-height: clamp(96px, 22vh, 200px);
+  margin: 0 auto 12px;
+  object-fit: contain;
+  outline: 1px solid var(--border-color);
+}
+
+.ended-review-image {
+  flex-shrink: 0;
+  max-width: 64px;
+  height: 36px;
+  object-fit: contain;
+  outline: 1px solid var(--border-color);
+}
+
 .player-q-text-card h3 {
   margin: 0;
   font-size: clamp(17px, 4.6vw, 22px);

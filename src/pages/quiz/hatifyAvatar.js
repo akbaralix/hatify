@@ -123,31 +123,31 @@ const normalEyes = () =>
 const sunglassEyes = () =>
   `<path d="M158 238h196v18c0 30-22 44-50 44-26 0-40-16-48-30-8 14-22 30-48 30-28 0-50-14-50-44z" fill="#1d1d2b"/><path d="M176 250l26-8" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".6"/>`;
 const cyclopsEye = () =>
-  `<circle cx="256" cy="250" r="56" fill="#fff"/><circle cx="264" cy="258" r="28" fill="#1d1d2b"/><circle cx="274" cy="246" r="10" fill="#fff"/>`;
+  `<circle cx="256" cy="250" r="56" fill="#fff"/><circle cx="256" cy="254" r="28" fill="#1d1d2b"/><circle cx="266" cy="243" r="10" fill="#fff"/>`;
 
+// Hammasi ochiq va to'g'riga qaraydi: ko'z yumish va atrofga qarash — faqat animatsiyada
 const EYES = [
   normalEyes,
-  () =>
-    `<path d="M178 270q28-34 56 0" stroke="#1d1d2b" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M278 270q28-34 56 0" stroke="#1d1d2b" stroke-width="13" fill="none" stroke-linecap="round"/>`,
-  () =>
-    `<circle cx="206" cy="262" r="33" fill="#fff"/><circle cx="306" cy="262" r="33" fill="#fff"/><circle cx="220" cy="264" r="17" fill="#1d1d2b"/><circle cx="320" cy="264" r="17" fill="#1d1d2b"/><circle cx="226" cy="257" r="6" fill="#fff"/><circle cx="326" cy="257" r="6" fill="#fff"/>`,
+  normalEyes,
+  normalEyes,
   () =>
     `<circle cx="204" cy="262" r="38" fill="#fff" stroke="#1d1d2b" stroke-width="10"/><circle cx="308" cy="262" r="38" fill="#fff" stroke="#1d1d2b" stroke-width="10"/><path d="M242 262h28" stroke="#1d1d2b" stroke-width="10"/><circle cx="210" cy="266" r="14" fill="#1d1d2b"/><circle cx="302" cy="266" r="14" fill="#1d1d2b"/>`,
   cyclopsEye,
   sunglassEyes,
 ];
 
+// Hammasi yopiq tabassum: doim ochiq turgan og'iz va chiqqan til kichik o'lchamda g'alati ko'rinadi
 const MOUTHS = [
   () =>
-    `<path d="M206 330q50 46 100 0" stroke="#1d1d2b" stroke-width="13" fill="none" stroke-linecap="round"/>`,
+    `<path d="M206 330q50 46 100 0" stroke="#1d1d2b" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
   () =>
-    `<path d="M200 322q56 70 112 0z" fill="#1d1d2b"/><path d="M226 352q30 22 60 0q-30-14-60 0z" fill="#ff7575"/>`,
+    `<path d="M200 326q56 52 112 0" stroke="#1d1d2b" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M190 330q8-10 20-8M322 330q-8-10-20-8" stroke="#1d1d2b" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
   () =>
-    `<path d="M208 326q48 40 96 0z" fill="#1d1d2b"/><rect x="232" y="326" width="20" height="16" rx="3" fill="#fff"/><rect x="260" y="326" width="20" height="16" rx="3" fill="#fff"/>`,
+    `<path d="M212 338q52 24 90-14" stroke="#1d1d2b" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M294 318q12 0 16 12" stroke="#1d1d2b" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
   () =>
-    `<path d="M216 336q40 22 80 0" stroke="#1d1d2b" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M262 344q4 34 26 26 10-6 2-30z" fill="#ff7575" stroke="#1d1d2b" stroke-width="6"/>`,
+    `<path d="M222 334q34 26 68 0" stroke="#1d1d2b" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
   () =>
-    `<ellipse cx="256" cy="342" rx="26" ry="30" fill="#1d1d2b"/><ellipse cx="256" cy="356" rx="16" ry="12" fill="#ff7575"/>`,
+    `<path d="M202 326q54 60 108 0" stroke="#1d1d2b" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
 ];
 
 function bow(x, y, rot, color, knot, size = 1) {

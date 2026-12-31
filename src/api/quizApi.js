@@ -87,12 +87,15 @@ export async function deleteQuizGame(id) {
  * previousSessionId — tugagan o'yin ekranidan boshlanganda: oldingi o'yinchilar
  * PIN kiritmasdan yangi o'yinga o'tadi.
  */
-export async function createGameSession(quizId, { previousSessionId } = {}) {
+export async function createGameSession(quizId, { previousSessionId, settings } = {}) {
+  const body = {
+    ...(previousSessionId ? { previousSessionId: String(previousSessionId) } : {}),
+    // Tasodifiy savolli viktorina uchun: { questionCount, timeLimit, points }
+    ...(settings ? { settings } : {}),
+  };
   return apiClient(`/api/quiz/${quizId}/session`, {
     method: "POST",
-    ...(previousSessionId
-      ? { body: JSON.stringify({ previousSessionId: String(previousSessionId) }) }
-      : {}),
+    ...(Object.keys(body).length > 0 ? { body: JSON.stringify(body) } : {}),
   });
 }
 

@@ -36,10 +36,11 @@ function downloadBlob(blob, name) {
 const fileNameOf = (title) => `${title.replace(/[\\/:*?"<>|]+/g, " ").trim() || "Hisobot"} - natijalar.xlsx`;
 
 function QuestionRow({ question, number }) {
-  const { text, options, correctIndex, optionCounts, unanswered, accuracy } = question;
+  const { text, image, options, correctIndex, optionCounts, unanswered, accuracy } = question;
   return (
     <li className="report-question">
       <div className="report-question__head">
+        {image && <img className="report-question__image" src={image} alt="Savol rasmi" loading="lazy" />}
         <h3>
           {number}. {text}
         </h3>

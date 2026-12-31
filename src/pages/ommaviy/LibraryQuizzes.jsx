@@ -143,7 +143,7 @@ export default function LibraryQuizzes({ startingQuizId, onStart }) {
               meta={
                 <>
                   <QuizMeta icon={<TbSchool aria-hidden="true" />}>
-                    {quiz.library.subject}, {quiz.library.grade ? `${quiz.library.grade}-sinf` : "institut"}
+                    {quiz.library.subject}, {quiz.library.grade ? `${quiz.library.grade}-sinf` : quiz.library.level}
                   </QuizMeta>
                   <QuizMeta tone="success" icon={<TbRosetteDiscountCheck aria-hidden="true" />}>
                     Hatify
@@ -165,7 +165,7 @@ export default function LibraryQuizzes({ startingQuizId, onStart }) {
                 )}
                 Nusxa olish
               </button>
-              <StartQuizButton isStarting={startingQuizId === quiz._id} onStart={() => onStart(quiz._id)} />
+              <StartQuizButton isStarting={startingQuizId === quiz._id} onStart={() => onStart(quiz)} />
             </QuizCard>
           ))}
         </QuizGrid>

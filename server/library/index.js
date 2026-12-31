@@ -1,4 +1,5 @@
 import { factQuizzes } from "./facts.js";
+import { flagQuizzes } from "./flags.js";
 import { instituteQuizzes } from "./institute.js";
 import { languageQuizzes } from "./languages.js";
 import { mathQuizzes } from "./math.js";
@@ -10,5 +11,6 @@ export const buildLibrary = () => [
   ...scienceQuizzes(),
   ...languageQuizzes(),
   ...factQuizzes(),
+  ...flagQuizzes(),
   ...instituteQuizzes(),
 ];

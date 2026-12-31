@@ -21,6 +21,7 @@ import SearchField from "../../components/SearchField/SearchField.jsx";
 import SegmentedControl from "../../components/SegmentedControl/SegmentedControl.jsx";
 import { OMMAVIY_SUBTITLE, OMMAVIY_TITLE } from "./pageText.js";
 import LibraryQuizzes from "./LibraryQuizzes.jsx";
+import StartSetupDialog from "./StartSetupDialog.jsx";
 import { useDebouncedValue } from "./useDebouncedValue.js";
 import "./ommaviy.css";
 
@@ -81,6 +82,7 @@ function Ommaviy() {
   const debouncedSearch = useDebouncedValue(searchText.trim());
   const [selectedMode, setSelectedMode] = useState("all");
   const [startingQuizId, setStartingQuizId] = useState(null);
+  const [setupQuiz, setSetupQuiz] = useState(null);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["publicQuizzes", selectedMode, debouncedSearch],
@@ -101,7 +103,7 @@ function Ommaviy() {
     setSelectedMode("all");
   };
 
-  const handleStartLiveQuiz = async (quizId) => {
+  const handleStartLiveQuiz = async (quizId, settings) => {
     if (!getAuthToken()) {
       toast.info("Jonli o'yinni boshlash uchun tizimga kiring");
       navigate("/login", { state: { from: "/ommaviy" } });
@@ -112,7 +114,7 @@ function Ommaviy() {
     if (startingQuizId) return;
     setStartingQuizId(quizId);
     try {
-      const res = await createGameSession(quizId);
+      const res = await createGameSession(quizId, { settings });
       if (res?.sessionId) {
         navigate(`/quiz/host/${res.sessionId}`);
       }
@@ -121,6 +123,15 @@ function Ommaviy() {
     } finally {
       setStartingQuizId(null);
     }
+  };
+
+  // Savollari tasodifiy tanlanadigan viktorinada avval savollar soni, vaqt va ball so'raladi
+  const handleStartLibraryQuiz = (quiz) => {
+    if (quiz.drawCount && getAuthToken()) {
+      if (!startingQuizId) setSetupQuiz(quiz);
+      return;
+    }
+    handleStartLiveQuiz(quiz._id);
   };
 
   const handleCreateQuiz = () =>
@@ -231,7 +242,7 @@ function Ommaviy() {
       <SegmentedControl options={TAB_OPTIONS} value={tab} onChange={setTab} label="Viktorinalar manbasi" />
 
       {tab === "library" ? (
-        <LibraryQuizzes startingQuizId={startingQuizId} onStart={handleStartLiveQuiz} />
+        <LibraryQuizzes startingQuizId={startingQuizId} onStart={handleStartLibraryQuiz} />
       ) : (
         <>
           <div className="ommaviy-toolbar">
@@ -251,6 +262,15 @@ function Ommaviy() {
 
           {renderQuizzes()}
         </>
+      )}
+
+      {setupQuiz && (
+        <StartSetupDialog
+          quiz={setupQuiz}
+          busy={Boolean(startingQuizId)}
+          onStart={(settings) => handleStartLiveQuiz(setupQuiz._id, settings)}
+          onClose={() => setSetupQuiz(null)}
+        />
       )}
     </div>
   );

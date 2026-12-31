@@ -12,6 +12,9 @@ export function clampQuestionPoints(value) {
   return clampInt(value, POINTS.min, POINTS.max, POINTS.fallback);
 }
 
+/** Savol rasmining ruxsat etilgan manzili: public/flags/ dagi fayl, tashqi havola emas. */
+export const QUESTION_IMAGE_RE = /^\/flags\/[0-9a-f]{12}\.webp$/;
+
 /** Savollar turiga qarab viktorina rejimini aniqlaydi: hammasi true_false / aralash / oddiy quiz. */
 export function deriveGameMode(questions = []) {
   const isTrueFalse = (q) => q.type === "true_false";

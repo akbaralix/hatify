@@ -301,6 +301,7 @@ export function toQuestionPayload(q) {
       timeLimit: Number(q.timeLimit) || DEFAULT_TIME_LIMIT,
       points: Number(q.points) || DEFAULT_POINTS,
       explanation: q.explanation ? String(q.explanation).trim() : "",
+      image: q.image,
     };
   }
 
@@ -333,5 +334,6 @@ export function toQuestionPayload(q) {
     timeLimit: Number(q.timeLimit) || DEFAULT_TIME_LIMIT,
     points: Number(q.points) || DEFAULT_POINTS,
     explanation: q.explanation ? String(q.explanation).trim() : "",
+    image: q.image,
   };
 }

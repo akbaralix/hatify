@@ -13,12 +13,13 @@ import { discardLiveSession, peekLiveSession } from "../socket/liveSessionStore.
 import { buildSearchRegex, isValidObjectId } from "../utils/validators.js";
 import {
   clampQuestionPoints,
+  QUESTION_IMAGE_RE,
   clampTimeLimitSec,
   deriveGameMode,
 } from "../utils/quizRules.js";
 import { PlanLimitError, createQuizWithinLimit } from "../services/planService.js";
 import { buildQuizAuthor } from "../utils/userFormat.js";
-import { buildQuizSnapshot } from "../utils/quizSnapshot.js";
+import { buildQuizSnapshot, drawSettingsOf } from "../utils/quizSnapshot.js";
 import { createMicroCache } from "../utils/microCache.js";
 import {
   ACTIVE_SESSION_STATUSES,
@@ -45,13 +46,14 @@ function generatePin() {
   return String(crypto.randomInt(100000, 1000000));
 }
 
-/** Ikkala savol turi uchun umumiy maydonlar: vaqt, ball va izoh. */
+/** Ikkala savol turi uchun umumiy maydonlar: vaqt, ball, izoh va rasm. */
 function normalizeQuestionMeta(q) {
   return {
     timeLimit: clampTimeLimitSec(q.timeLimit),
     points: clampQuestionPoints(q.points),
     explanation:
       typeof q.explanation === "string" ? q.explanation.trim().slice(0, 500) : "",
+    ...(typeof q.image === "string" && QUESTION_IMAGE_RE.test(q.image) ? { image: q.image } : {}),
   };
 }
 
@@ -390,10 +392,24 @@ async function endPreviousHostSessions(sessionIds, hostId) {
 }
 
 /**
+ * Savollari tasodifiy tanlanadigan viktorina sozlamalari: boshlovchi yuborgani, bo'lmasa
+ * (shu viktorina "Yana o'ynash" bilan qayta boshlansa) oldingi o'yindagisi.
+ */
+async function resolveDrawSettings(quiz, hostId, body) {
+  if (!quiz.drawCount) return undefined;
+  if (body?.settings && typeof body.settings === "object") return body.settings;
+  if (!isValidObjectId(body?.previousSessionId)) return undefined;
+  const previous = await GameSession.findOne({ _id: body.previousSessionId, host: hostId, quiz: quiz._id })
+    .select("quizSnapshot")
+    .lean();
+  return drawSettingsOf(previous?.quizSnapshot);
+}
+
+/**
  * Hostning avvalgi faol sessiyalarini yakunlab, noyob PIN bilan yangi sessiya yaratadi.
  * PIN band bo'lsa yoki parallel so'rov uni olib qo'ysa (E11000) — qayta urinadi.
  */
-async function createSessionForHost(quiz, hostId) {
+async function createSessionForHost(quiz, hostId, settings) {
   const activeSessions = await GameSession.find({
     host: hostId,
     status: { $in: ACTIVE_SESSION_STATUSES },
@@ -431,7 +447,7 @@ async function createSessionForHost(quiz, hostId) {
     try {
       const session = await GameSession.create({
         quiz: quiz._id,
-        quizSnapshot: buildQuizSnapshot(quiz),
+        quizSnapshot: buildQuizSnapshot(quiz, settings),
         host: hostId,
         pin,
         status: "waiting",
@@ -474,7 +490,8 @@ async function createGameSessionLocked(req, res) {
     const quiz = await findPlayableQuiz(req.params.quizId, req.user._id);
     if (!quiz) return res.status(404).json({ error: QUIZ_NOT_FOUND });
 
-    const session = await createSessionForHost(quiz, req.user._id);
+    const settings = await resolveDrawSettings(quiz, req.user._id, req.body);
+    const session = await createSessionForHost(quiz, req.user._id, settings);
     if (!session) {
       return res
         .status(500)
@@ -499,7 +516,7 @@ async function createGameSessionLocked(req, res) {
       sessionId: session._id,
       pin: session.pin,
       quizTitle: quiz.title,
-      questionsCount: quiz.questions.length,
+      questionsCount: session.quizSnapshot.questions.length,
       playersInvited,
     });
   } catch (err) {

@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { QUESTION_IMAGE_RE } from "../../utils/quizRules.js";
 
 const questionSchema = new mongoose.Schema({
   type: { type: String, enum: ["quiz", "true_false"], default: "quiz" },
@@ -8,6 +9,8 @@ const questionSchema = new mongoose.Schema({
   timeLimit: { type: Number, default: 20 }, // soniyalar
   points: { type: Number, default: 100 },
   explanation: { type: String, default: "" },
+  // Savol rasmi — faqat saytning o'zidagi fayl (hozircha davlat bayroqlari)
+  image: { type: String, match: QUESTION_IMAGE_RE },
 });
 
 /** Hatify to'plamiga tegishli viktorina belgisi. `rank` — fan ichidagi tartib. */
@@ -43,10 +46,14 @@ const quizGameSchema = new mongoose.Schema(
     questions: {
       type: [questionSchema],
       validate: {
-        validator: (arr) => arr.length >= 5 && arr.length <= 25,
+        validator(arr) {
+          return arr.length >= 5 && (arr.length <= 25 || this?.drawCount > 0);
+        },
         message: "Savollar soni 5 dan 25 tagacha bo'lishi kerak",
       },
     },
+    // Katta savollar to'plami: har o'yinga shulardan nechtasi tasodifiy olinadi (questionCount bilan teng)
+    drawCount: { type: Number, min: 5, max: 25 },
     isPublic: { type: Boolean, default: true },
     playCount: { type: Number, default: 0 },
     library: { type: librarySchema, default: undefined },

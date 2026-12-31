@@ -1,5 +1,6 @@
 import QuizGame from "../db/Quiz/QuizGame.js";
 import { PlanLimitError, createQuizWithinLimit } from "../services/planService.js";
+import { drawQuestions } from "../utils/quizSnapshot.js";
 import { createMicroCache } from "../utils/microCache.js";
 import { buildSearchRegex, isValidObjectId } from "../utils/validators.js";
 
@@ -27,7 +28,11 @@ export async function getLibraryQuizzes(req, res) {
     const filter = { "library.key": { $exists: true }, isPublic: true };
     if (level) filter["library.level"] = level;
     if (subject) filter["library.subject"] = subject;
-    if (grade) filter["library.grade"] = grade;
+    if (grade) {
+      // Sinfi ko'rsatilmagan maktab viktorinasi (masalan, bayroqlar) hamma sinfga mos
+      filter["library.level"] = "maktab";
+      filter["library.grade"] = { $in: [grade, null] };
+    }
     if (q) {
       const regex = buildSearchRegex(q);
       filter.$or = [{ title: regex }, { "library.subject": regex }];
@@ -37,7 +42,7 @@ export async function getLibraryQuizzes(req, res) {
     const result = await pagesCache.get(key, async () => {
       const [games, total] = await Promise.all([
         QuizGame.find(filter)
-          .select("title description gameMode questionCount playCount library")
+          .select("title description gameMode questionCount drawCount playCount library")
           // rank fan ichida hisoblanadi — filtrsiz ro'yxatda fanlar aralash, avval maktab chiqadi
           .sort({ "library.rank": 1, "library.level": -1, _id: 1 })
           .skip((page - 1) * PAGE_SIZE)
@@ -87,17 +92,18 @@ export async function copyLibraryQuiz(req, res) {
           "library.key": { $exists: true },
           isPublic: true,
         })
-          .select("title description gameMode questionCount questions")
+          .select("title description gameMode questions drawCount")
           .lean()
       : null;
     if (!source) return res.status(404).json({ error: "Viktorina topilmadi" });
 
-    const { title, description, gameMode, questionCount, questions } = source;
+    const { title, description, gameMode } = source;
+    const questions = drawQuestions(source);
     const quiz = await createQuizWithinLimit(req.user, {
       title,
       description,
       gameMode,
-      questionCount,
+      questionCount: questions.length,
       questions: questions.map(({ _id, ...question }) => question),
       isPublic: false,
     });

@@ -281,7 +281,7 @@ export default function QuizBuilder() {
   }, []);
 
   const getAiPrompt = () =>
-    buildManualAiPrompt({ format: aiFormat, topic: aiTopic, count: aiCount });
+    buildManualAiPrompt({ format: aiFormat, topic: aiTopic, count: clampQuestionCount(aiCount) });
 
   const handleCopyAiPrompt = async () => {
     const promptText = getAiPrompt();
@@ -694,7 +694,8 @@ export default function QuizBuilder() {
             min={MIN_QUESTIONS}
             max={MAX_QUESTIONS}
             value={aiCount}
-            onChange={(e) => setAiCount(Number(e.target.value))}
+            onChange={(e) => setAiCount(e.target.value)}
+            onBlur={() => setAiCount(clampQuestionCount(aiCount))}
             disabled={isGenerating}
           />
         </div>
@@ -959,6 +960,10 @@ export default function QuizBuilder() {
                 </button>
               </div>
             </div>
+
+            {currentQ.image && (
+              <img className="question-image-preview" src={currentQ.image} alt="Savol rasmi" />
+            )}
 
             <textarea
               id="question-text"
@@ -1404,7 +1409,8 @@ export default function QuizBuilder() {
                         min={MIN_QUESTIONS}
                         max={MAX_QUESTIONS}
                         value={aiCount}
-                        onChange={(e) => setAiCount(Number(e.target.value))}
+                        onChange={(e) => setAiCount(e.target.value)}
+                        onBlur={() => setAiCount(clampQuestionCount(aiCount))}
                       />
                     </div>
                   </div>

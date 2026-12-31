@@ -642,6 +642,15 @@
   text-transform: uppercase;
 }
 
+/* Savol rasmi (davlat bayrog'i): oq bayroq ham fondan ajralib tursin */
+.host-question-image {
+  max-width: 100%;
+  /* Qolgan joy: savol matni va to'rtala variant ham aylantirmasdan ko'rinsin */
+  max-height: clamp(96px, calc(70vh - 404px), 420px);
+  object-fit: contain;
+  outline: 1px solid rgba(28, 22, 48, 0.18);
+}
+
 .host-question-banner h1 {
   margin: 0;
   max-width: 1000px;

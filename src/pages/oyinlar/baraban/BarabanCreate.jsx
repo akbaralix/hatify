@@ -320,7 +320,7 @@ export default function BarabanCreate() {
   // AI Prompt copy
   const getAiPrompt = () => {
     const topic = aiTopic.trim() || "Umumiy bilimlar";
-    const count = aiCount || 5;
+    const count = Math.min(Math.max(Number(aiCount) || 5, 1), 30);
     return `Siz ta'lim bo'yicha ekspert AI siz. Menga '${topic}' mavzusida ${count} ta test savolini aniq ushbu JSON formatda tuzib bering:
 [
 {
@@ -917,7 +917,8 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                         max={20}
                         className="baraban-input tabular-nums"
                         value={aiCount}
-                        onChange={(e) => setAiCount(Number(e.target.value))}
+                        onChange={(e) => setAiCount(e.target.value)}
+                        onBlur={() => setAiCount(Math.min(Math.max(Number(aiCount) || 5, 1), MAX_AI_QUESTIONS))}
                       />
                     </div>
                     <div>
@@ -975,7 +976,8 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                           max={30}
                           className="baraban-input tabular-nums"
                           value={aiCount}
-                          onChange={(e) => setAiCount(Number(e.target.value))}
+                          onChange={(e) => setAiCount(e.target.value)}
+                          onBlur={() => setAiCount(Math.min(Math.max(Number(aiCount) || 5, 1), 30))}
                         />
                       </div>
                     </div>
