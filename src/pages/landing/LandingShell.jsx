@@ -19,7 +19,6 @@ import hatifyLogoLight from "../../assets/images/logo/hatify_white_logo.png";
 import { useTheme } from "../../theme/theme.js";
 import { useAuthToken } from "../../hooks/useAuth.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
-import { Garland, SnowToggle } from "../../components/NewYear/NewYearDecor.jsx";
 import JoinForm from "./JoinForm.jsx";
 import "./landing.css";
 
@@ -220,7 +219,6 @@ export function LandingHeader() {
 
   return (
     <header className="landing-header">
-      <Garland />
       <div className="landing-container landing-header-inner">
         <Link to="/" className="landing-logo" aria-label="Hatify bosh sahifa">
           <img src={logo} alt="Hatify" />
@@ -231,24 +229,15 @@ export function LandingHeader() {
         </nav>
 
         <div className="landing-header-actions">
-          <SnowToggle className="landing-desktop-only" />
           <ThemeToggle variant="icon" className="landing-desktop-only" />
           {token ? (
             <Link to="/" className="landing-btn landing-btn--primary">
               Platformaga o'tish
             </Link>
           ) : (
-            <>
-              <Link
-                to="/login"
-                className="landing-btn landing-btn--ghost landing-login"
-              >
-                Kirish
-              </Link>
-              <Link to="/login" className="landing-btn landing-btn--primary">
-                Boshlash
-              </Link>
-            </>
+            <Link to="/login" className="landing-btn landing-btn--primary">
+              Boshlash
+            </Link>
           )}
           <button
             ref={burgerRef}
@@ -467,16 +456,12 @@ export function LandingCTA({
   );
 }
 
-/** Ichki sahifalar uchun ixcham hero: belgi, sarlavha, matn va tugmalar. */
-export function PageHero({ badge, BadgeIcon, title, accent, lead, children }) {
+/** Ichki sahifalar uchun ixcham hero: sarlavha, matn va tugmalar. */
+export function PageHero({ title, accent, lead, children }) {
   return (
     <section className="landing-hero landing-page-hero">
       <div className="landing-container">
         <div className="landing-page-hero-text">
-          <span className="landing-badge">
-            {BadgeIcon && <BadgeIcon aria-hidden="true" />}
-            {badge}
-          </span>
           <h1>
             {title} {accent}
           </h1>

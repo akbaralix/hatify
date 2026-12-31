@@ -300,11 +300,6 @@
   padding-top: var(--space-8);
 }
 
-/* Yangi yil bezagi osilib turganda sarlavhaga tegmasin */
-html[data-season="newyear"] .home-container > .ui-page {
-  padding-top: 52px;
-}
-
 .home-title {
   margin-bottom: var(--space-4);
   font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);

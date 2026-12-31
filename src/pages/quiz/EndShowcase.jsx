@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import confetti from "canvas-confetti";
-import { getFestiveConfettiOptions } from "../../season/newYear.js";
 import { prefersReducedMotion } from "../../utils/motion.js";
 import { DEFAULT_AVATAR, avatarImageSrc } from "./hatifyAvatar.js";
 import "./EndShowcase.css";
@@ -165,7 +164,6 @@ export default function EndShowcase({ name, profilePic, rank, totalPlayers, scor
           particleCount: rank === 1 ? 90 : 55,
           spread: 70,
           startVelocity: 45,
-          ...getFestiveConfettiOptions(confetti),
         };
         confetti({ ...base, angle: 60, origin: { x: 0, y: 0.6 } });
         confetti({ ...base, angle: 120, origin: { x: 1, y: 0.6 } });

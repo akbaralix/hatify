@@ -206,8 +206,6 @@ export default function Imkoniyatlar() {
   return (
     <LandingShell>
       <PageHero
-        badge="Barcha imkoniyatlar"
-        BadgeIcon={TbSparkles}
         title="Qiziqarli dars uchun"
         accent="bitta platforma"
         lead="Viktorina, baraban, slaydlar, AI ustoz va reyting — hammasi bir joyda, o'zbek tilida. Quyida har bir vosita qanday ishlashini ko'ring."

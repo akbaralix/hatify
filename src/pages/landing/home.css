@@ -8,8 +8,8 @@
   --lh-ink: #0b0a12;
   --lh-ink-2: #14121e;
   --lh-hair: rgba(255, 255, 255, 0.08);
-  --lh-grad-stops: #6d4aff 0%, #6161ff 22%, #9b5cff 45%, #c04cf0 62%, #7d6bff 82%,
-    #6d4aff 100%;
+  --lh-grad-stops:
+    #6d4aff 0%, #6161ff 22%, #9b5cff 45%, #c04cf0 62%, #7d6bff 82%, #6d4aff 100%;
   --lh-grad: linear-gradient(110deg, var(--lh-grad-stops));
   --lh-stage-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.08),
@@ -135,69 +135,9 @@
   animation: landing-rise 0.6s var(--ease-out) both;
 }
 
-.lh-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 16px 6px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  color: var(--text-secondary);
-  font-size: var(--font-sm);
-  font-weight: 500;
-  box-shadow: var(--shadow-xs);
-}
-
-.lh-badge-dot {
-  position: relative;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--primary);
-}
-
-.lh-badge-dot::after {
-  content: "";
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 2px solid var(--primary);
-  animation: lh-ping 2s var(--ease-out) infinite;
-}
-
-/* Yangi imkoniyat e'loni — bosilganda sahifadagi bo'limiga olib boradi */
-.lh-badge--link {
-  text-decoration: none;
-  transition:
-    border-color var(--transition-fast),
-    color var(--transition-fast),
-    box-shadow var(--transition-normal);
-}
-
-.lh-badge--link:hover {
-  border-color: var(--border-hover);
-  color: var(--text-primary);
-}
-
-.lh-badge--link:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.lh-badge--link > svg {
-  flex-shrink: 0;
-  font-size: 15px;
-  transition: transform var(--transition-fast);
-}
-
-.lh-badge--link:hover > svg {
-  transform: translateX(2px);
-}
-
 .lh-title {
   max-width: 1040px;
-  margin: 24px 0 20px;
+  margin: 0 0 20px;
   font-size: clamp(2.3rem, 5.6vw, 4.25rem);
   line-height: 1.1;
   font-weight: 500;
@@ -547,18 +487,12 @@
   color: #72d376;
 }
 
-.lh-stage-wrap > .landing-float--players {
-  top: auto;
-  bottom: 16px;
-  left: -20px;
-}
-
 /* ==========================================================================
    Umumiy bo'lim
    ========================================================================== */
 .lh-sec {
   padding: 104px 0;
-  scroll-margin-top: var(--landing-header-h);
+  scroll-margin-top: var(--landing-header-offset);
 }
 
 .lh-sec--soft {
@@ -893,9 +827,11 @@
   --lv-hair: rgba(50, 51, 56, 0.1);
   --lv-soft: #535768;
   --lv-track: rgba(50, 51, 56, 0.1);
-  --lv-line: linear-gradient(90deg, rgba(50, 51, 56, 0.22), rgba(50, 51, 56, 0.09));
-  --lv-ok-bg: #e2f6e5;
-  --lv-ok-text: #1d6b33;
+  --lv-line: linear-gradient(
+    90deg,
+    rgba(50, 51, 56, 0.22),
+    rgba(50, 51, 56, 0.09)
+  );
   --lv-pink-text: #a81f63;
   --lv-gold-text: #8a5200;
   --lv-red-text: #b3261e;
@@ -908,9 +844,11 @@
   --lv-hair: rgba(255, 255, 255, 0.08);
   --lv-soft: rgba(255, 255, 255, 0.65);
   --lv-track: rgba(255, 255, 255, 0.08);
-  --lv-line: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08));
-  --lv-ok-bg: rgba(76, 181, 81, 0.22);
-  --lv-ok-text: #a9f0ac;
+  --lv-line: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.22),
+    rgba(255, 255, 255, 0.08)
+  );
   --lv-pink-text: #ffc1df;
   --lv-gold-text: #ffd27a;
   --lv-red-text: #ffb3ad;
@@ -920,7 +858,11 @@
 
 [data-theme="dark"] .lh-bcard-vis {
   background:
-    radial-gradient(120% 90% at 50% 0%, rgba(var(--tone), 0.28), transparent 65%),
+    radial-gradient(
+      120% 90% at 50% 0%,
+      rgba(var(--tone), 0.28),
+      transparent 65%
+    ),
     linear-gradient(180deg, #1b1927 0%, var(--lh-ink) 100%);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
@@ -932,7 +874,11 @@
   height: 190px;
   border-radius: 20px;
   overflow: hidden;
-  background: linear-gradient(180deg, rgba(var(--tone), 0.2) 0%, rgba(var(--tone), 0.07) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(var(--tone), 0.2) 0%,
+    rgba(var(--tone), 0.07) 100%
+  );
   box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.14);
   color: var(--text-primary);
 }
@@ -971,56 +917,51 @@
 
 /* Sarlavha yonidagi "Yangi" belgisi */
 
-/* --- Vizual: viktorina --- */
+/* --- Vizual: viktorina (LiveHost.css dagi .host-question-banner va .host-option-card kabi) --- */
 .lv-quiz {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  width: min(320px, 80%);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: min(520px, calc(100% - 32px));
 }
 
 .lv-quiz-q {
-  margin-bottom: 4px;
-  font-size: 15px;
-  font-weight: 500;
+  grid-column: 1 / -1;
+  padding: 10px 14px 14px;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow:
+    inset 0 -4px 0 rgba(30, 22, 70, 0.12),
+    0 6px 16px rgba(6, 6, 20, 0.14);
+  color: #1c1630;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
 }
 
 .lv-opt {
-  padding: 9px 14px;
-  border-radius: 10px;
-  background: var(--lv-surface);
-  box-shadow: inset 0 0 0 1px var(--lv-hair);
-  font-size: 13px;
-  color: var(--lv-soft);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 14px 13px;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 -4px 0 rgba(0, 0, 0, 0.24),
+    0 5px 14px rgba(6, 6, 20, 0.18);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
 }
 
-.lv-opt--ok {
-  background: var(--lv-ok-bg);
-  box-shadow: inset 0 0 0 1px rgba(114, 211, 118, 0.6);
-  color: var(--lv-ok-text);
-  animation: lh-pick 3.2s ease-in-out infinite;
-}
-
-/* Keng kartada javoblar bir qatorda */
-@media (min-width: 641px) {
-  .lh-bcard.is-wide .lv-quiz {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
-    width: min(600px, 86%);
-    text-align: center;
-  }
-
-  .lh-bcard.is-wide .lv-quiz-q {
-    grid-column: 1 / -1;
-    margin-bottom: 10px;
-    font-size: var(--font-2xl);
-  }
-
-  .lh-bcard.is-wide .lv-opt {
-    padding: 13px 12px;
-    font-size: var(--font-base);
-  }
+.lv-opt-shape {
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 20px;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.25));
 }
 
 /* --- Vizual: AI --- */
@@ -1073,7 +1014,9 @@
     #2a9dfb 240deg 300deg,
     #8a8aff 300deg 360deg
   );
-  box-shadow: 0 0 0 5px var(--lv-surface), var(--lv-shadow);
+  box-shadow:
+    0 0 0 5px var(--lv-surface),
+    var(--lv-shadow);
   animation: lh-spin 6s cubic-bezier(0.3, 0, 0.2, 1) infinite;
 }
 
@@ -1279,7 +1222,7 @@
 
 .lh-faq-side {
   position: sticky;
-  top: calc(var(--landing-header-h) + 24px);
+  top: calc(var(--landing-header-offset) + 24px);
 }
 
 .lh-faq-wrap .lh-head {
@@ -1380,7 +1323,6 @@
   padding: 80px 32px;
   border-radius: 36px;
   background: linear-gradient(180deg, #1a1630 0%, var(--lh-ink) 100%);
-  box-shadow: var(--lh-stage-shadow);
   text-align: center;
   color: #ffffff;
   overflow: hidden;
@@ -1443,7 +1385,6 @@
    Moslashuvchanlik
    ========================================================================== */
 @media (max-width: 1024px) {
-
   .lh-bento {
     grid-template-columns: 1fr 1fr;
   }
@@ -1497,11 +1438,6 @@
 
   .lh-stage-wrap {
     padding: 0 0 70px;
-  }
-
-  .lh-stage-wrap > .landing-float--players {
-    bottom: 46px;
-    left: 12px;
   }
 
   .lh-phone {
@@ -1564,10 +1500,6 @@
     height: 48px;
   }
 
-  .lh-stage-wrap > .landing-float--players {
-    display: none;
-  }
-
   /* Ekran va telefon ustma-ust: "savol ekranda, javob telefonda" kichik ekranda ham ko'rinadi */
   .lh-phone {
     position: relative;
@@ -1595,10 +1527,6 @@
 
   .lh-bcard.is-wide .lh-bcard-vis {
     height: 204px;
-  }
-
-  .lh-badge-more {
-    display: none;
   }
 
   .lh-tutor {
@@ -1673,17 +1601,6 @@
    Animatsiyalar
    ========================================================================== */
 
-@keyframes lh-ping {
-  0% {
-    opacity: 0.8;
-    transform: scale(0.6);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.8);
-  }
-}
-
 @keyframes lh-rise-in {
   from {
     opacity: 0;
@@ -1701,16 +1618,6 @@
   }
   to {
     transform: scaleX(1);
-  }
-}
-
-@keyframes lh-pick {
-  0%,
-  100% {
-    transform: none;
-  }
-  50% {
-    transform: translateX(4px);
   }
 }
 

@@ -4,11 +4,9 @@ import {
   TbBackpack,
   TbBolt,
   TbCheck,
-  TbChristmasTree,
   TbClock,
   TbFileTypePdf,
   TbFileUpload,
-  TbGift,
   TbMicrophone,
   TbPlus,
   TbPresentation,
@@ -18,14 +16,13 @@ import {
   TbTrophy,
   TbWheel,
 } from "react-icons/tb";
-import { NEW_YEAR_ACTIVE } from "../../season/newYear.js";
-import { useNewYearCountdown } from "../../components/NewYear/NewYearDecor.jsx";
 import JoinForm from "./JoinForm.jsx";
 import { LandingFooter, LandingHeader } from "./LandingShell.jsx";
 import TutorLessonMock from "./TutorLessonMock.jsx";
 import "./landing.css";
 import "./home.css";
 import { STICKERS } from "../../components/Sticker/stickers.js";
+import { OPTION_COLORS } from "../quiz/optionColors.jsx";
 
 /* ==========================================================================
    Ma'lumotlar
@@ -115,45 +112,6 @@ const FAQ = [
 /* ==========================================================================
    Hero
    ========================================================================== */
-
-/** Yangi yil mavsumida "o'quvchi qo'shildi" kartochkasi o'rnida chiqadigan sanoq. */
-function NewYearFloat() {
-  const { year, done, days, hours, minutes, seconds, pad2 } =
-    useNewYearCountdown();
-  return (
-    <div className="landing-float landing-float--players">
-      <span className="landing-tile landing-tile--red landing-tile--sm">
-        <TbGift />
-      </span>
-      {done ? (
-        <span className="ny-countdown">
-          <span className="ny-countdown-label">Hatify jamoasidan</span>
-          <span className="ny-countdown-value">{year}-yil muborak! 🎉</span>
-        </span>
-      ) : (
-        <span className="ny-countdown">
-          <span className="ny-countdown-label">{year}-yilgacha</span>
-          <span className="ny-countdown-value">
-            {days} kun · {pad2(hours)}:{pad2(minutes)}:{pad2(seconds)}
-          </span>
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** Mavsumiy hero belgisi: dekabrda "yilni boshlang", yanvarda tabrik. */
-function NewYearBadge() {
-  const { year, done } = useNewYearCountdown();
-  return (
-    <span className="lh-badge">
-      <TbChristmasTree className="ny-badge-icon" aria-hidden="true" />
-      {done
-        ? `${year}-yil muborak — bilim bilan boshlang!`
-        : `${year}-yilni bilim bilan boshlang`}
-    </span>
-  );
-}
 
 /** Hero ostidagi namuna: chapda o'qituvchi ekrani, o'ngda (telefonda pastda) o'quvchi telefoni. */
 function HeroStage() {
@@ -247,8 +205,6 @@ function HeroStage() {
           <TbCheck /> To'g'ri! +120 XP
         </p>
       </div>
-
-      {NEW_YEAR_ACTIVE && <NewYearFloat />}
     </div>
   );
 }
@@ -258,19 +214,6 @@ function Hero() {
     <section className="lh-hero">
       <div className="lh-hero-bg" aria-hidden="true" />
       <div className="landing-container lh-hero-inner">
-        {NEW_YEAR_ACTIVE ? (
-          <NewYearBadge />
-        ) : (
-          <a href="#ai-tutor" className="lh-badge lh-badge--link">
-            <span className="lh-badge-dot" aria-hidden="true" />
-            <span>
-              Yangi: Hatify AI Tutor
-              <span className="lh-badge-more">, sinf uchun AI ustoz</span>
-            </span>
-            <TbArrowRight aria-hidden="true" />
-          </a>
-        )}
-
         <h1 className="lh-title">Darsni jonli o'yinga aylantiring</h1>
         <p className="lh-lead">
           O'qituvchi savolni ekranga chiqaradi, o'quvchilar telefonidan javob
@@ -469,13 +412,21 @@ function TutorSpotlight() {
 
 /* ---------- Bento kartalar ichidagi kichik "jonli" ko'rinishlar ---------- */
 
+/** Jonli o'yin ekranining kichik nusxasi: rang va shakllar o'yindagi bilan bitta joydan olinadi. */
 function VisQuiz() {
   return (
     <div className="lv-quiz">
       <span className="lv-quiz-q">Poytaxtimiz qaysi shahar?</span>
-      <span className="lv-opt lv-opt--ok">Toshkent</span>
-      <span className="lv-opt">Samarqand</span>
-      <span className="lv-opt">Buxoro</span>
+      {["Samarqand", "Toshkent", "Buxoro", "Xiva"].map((city, i) => (
+        <span
+          key={city}
+          className="lv-opt"
+          style={{ backgroundColor: OPTION_COLORS[i].bg }}
+        >
+          <span className="lv-opt-shape">{OPTION_COLORS[i].shape}</span>
+          {city}
+        </span>
+      ))}
     </div>
   );
 }

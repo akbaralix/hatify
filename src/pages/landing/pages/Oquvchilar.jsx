@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import {
   TbArrowRight,
-  TbBackpack,
   TbBolt,
   TbDeviceMobile,
   TbFlame,
@@ -104,10 +103,6 @@ export default function Oquvchilar() {
       <section className="landing-hero">
         <div className="landing-container landing-hero-inner">
           <div className="landing-hero-text">
-            <span className="landing-badge">
-              <TbBackpack aria-hidden="true" />
-              O'quvchilar uchun
-            </span>
             <h1>
               O'qish ham o'yin bo'lsa qanday
               yaxshi!

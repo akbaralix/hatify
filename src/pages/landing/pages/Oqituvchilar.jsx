@@ -6,7 +6,6 @@ import {
   TbClockHour4,
   TbFileText,
   TbHandClick,
-  TbSchool,
   TbUsersGroup,
 } from "react-icons/tb";
 import LandingShell, { SectionHead } from "../LandingShell.jsx";
@@ -153,10 +152,6 @@ export default function Oqituvchilar() {
       <section className="landing-hero">
         <div className="landing-container landing-hero-inner">
           <div className="landing-hero-text">
-            <span className="landing-badge">
-              <TbSchool aria-hidden="true" />
-              O'qituvchilar uchun
-            </span>
             <h1>Darsga tayyorlanish{"\u00a0"}— daqiqalarda, natija{"\u00a0"}— darhol</h1>
             <p className="landing-lead">
               Hatify o'qituvchining eng qimmat resursi — vaqtni tejaydi.

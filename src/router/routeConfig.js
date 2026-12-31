@@ -9,16 +9,6 @@ export function isFullscreenRoute(pathname) {
   return FULLSCREEN_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
-/**
- * Yangi yil qori yog'maydigan sahifalar: jonli o'yin, viktorina va slayd
- * muharrirlari — u yerda e'tibor savol va ish jarayonida bo'lishi kerak.
- */
-const SNOW_FREE_ROUTE_PREFIXES = ["/live", "/quiz/host", "/quiz/builder", "/slayd", "/oyinlar/ai-tutor/"];
-
-export function isSnowFreeRoute(pathname) {
-  return SNOW_FREE_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
-}
-
 /** Sayt haqidagi ochiq landing sahifalari — o'z header/footer'i bor, navbarsiz. */
 export const INFO_PAGE_PATHS = ["/imkoniyatlar", "/oqituvchilar", "/oquvchilar", "/nega-hatify"];
 

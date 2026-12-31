@@ -4,8 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Router from "./router/router.jsx";
 import Navbar from "./pages/navbar/navbar.jsx";
 import Toaster from "./components/Toast/Toaster.jsx";
-import Snowfall from "./components/NewYear/Snowfall.jsx";
-import { NEW_YEAR_ACTIVE, useSnowEnabled } from "./season/newYear.js";
 import { getMe } from "./api/authApi.js";
 import { getAuthToken, setAuthSession } from "./utils/authSession.js";
 import { usePresenceSocket } from "./hooks/usePresenceSocket.js";
@@ -16,7 +14,6 @@ import {
   isFullscreenRoute,
   isLandingRoute,
   isLiveGameRoute,
-  isSnowFreeRoute,
 } from "./router/routeConfig.js";
 import "./App.css";
 
@@ -48,7 +45,6 @@ function App() {
   const queryClient = useQueryClient();
   const token = useAuthToken();
   const prevTokenRef = useRef(token);
-  const snowEnabled = useSnowEnabled();
 
   usePresenceSocket(location.pathname, {
     enabled: !isLiveGameRoute(location.pathname),
@@ -115,10 +111,6 @@ function App() {
         Asosiy kontentga o'tish
       </a>
       <Toaster />
-      {/* Yangi yil: qor barcha sahifalarda, faqat o'yin va muharrir ekranlarida o'chiq */}
-      {NEW_YEAR_ACTIVE && snowEnabled && !isSnowFreeRoute(location.pathname) && (
-        <Snowfall />
-      )}
       {showNavbar && (
         <Navbar isCollapsed={isCollapsed} onToggle={toggleSidebar} />
       )}

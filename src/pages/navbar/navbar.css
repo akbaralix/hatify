@@ -172,15 +172,6 @@
   justify-content: center;
 }
 
-/* Yangi yil qor tugmasi: sarlavhada, yig'ish tugmasidan oldin (logo o'ngga suriladi) */
-.navbar-snow-toggle {
-  margin-left: auto;
-}
-
-.navbar--collapsed .navbar-snow-toggle {
-  margin-left: 0;
-}
-
 .navbar-theme-full {
   width: 100%;
 }
@@ -353,11 +344,6 @@
   }
   .navbar .navbar-theme-compact {
     display: inline-flex;
-  }
-  /* Yig'ish tugmasi yashirilsa ham qor tugmasi ko'rinib turadi */
-  .navbar .navbar-snow-toggle {
-    display: flex;
-    margin-left: 0;
   }
 }
 

@@ -119,8 +119,6 @@ export default function NegaHatify() {
   return (
     <LandingShell>
       <PageHero
-        badge="Nega Hatify"
-        BadgeIcon={TbHeart}
         title="O'zbek sinfi uchun yaratilgan"
         accent="interaktiv dars platformasi"
         lead="Xorijiy xizmatlarning tarjimasi emas — o'qituvchilarimizning haqiqiy ehtiyojlaridan kelib chiqib qurilgan. Mana bizning eng kuchli tomonlarimiz."

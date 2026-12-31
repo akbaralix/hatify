@@ -17,8 +17,24 @@ import { registerSupport, sendSupportHelp, SUPPORT_START_PARAM } from "./support
 
 let bot = null;
 
-function getAdminChatId() {
-  return env.telegram.primaryAdminId;
+/** Kirish haqidagi xabar bosh adminga. Yetib bormasa ham foydalanuvchining kirishiga ta'sir qilmaydi. */
+async function notifyPrimaryAdmin(text) {
+  const chatId = env.telegram.primaryAdminId;
+  if (!bot || !chatId) return;
+  try {
+    await bot.telegram.sendMessage(chatId, text, { parse_mode: "HTML" });
+  } catch {
+    // Admin botni bloklagan yoki Telegram'ga ulanib bo'lmadi
+  }
+}
+
+/** Google orqali kirilganda adminga xabar (Telegram'dagi "tasdiqlandi" xabarining o'xshashi). */
+export function notifyAdminGoogleLogin({ firstName, lastName, email, isNewUser }) {
+  const name = [firstName, lastName].filter(Boolean).join(" ") || "Ismsiz";
+  return notifyPrimaryAdmin(
+    `✅ Google orqali kirdi: <b>${escapeHtml(name)}</b> (${escapeHtml(email) || "—"})` +
+      (isNewUser ? "\n🆕 Yangi foydalanuvchi, ro‘yxatdan o‘tishni boshladi" : ""),
+  );
 }
 
 export function getBot() {
@@ -350,18 +366,9 @@ export default function startBot() {
         await safeEditLoginMessage(ctx, replyText, getWebAppKeyboard());
 
         // Adminga xabar yuborish
-        const targetAdminChatId = getAdminChatId();
-        if (targetAdminChatId) {
-          try {
-            await bot.telegram.sendMessage(
-              targetAdminChatId,
-              `✅ Telegram bot orqali tasdiqlandi: <a href="tg://user?id=${telegramId}">${escapeHtml(firstName)}</a> (@${escapeHtml(username) || "—"})`,
-              { parse_mode: "HTML" }
-            );
-          } catch {
-            // Admin chat mavjud bo'lmasa xatolik chiqmasligi uchun
-          }
-        }
+        await notifyPrimaryAdmin(
+          `✅ Telegram bot orqali tasdiqlandi: <a href="tg://user?id=${telegramId}">${escapeHtml(firstName)}</a> (@${escapeHtml(username) || "—"})`
+        );
       } catch (err) {
         console.error("Login tasdiqlash xatosi:", err);
         await ctx

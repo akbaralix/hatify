@@ -4,7 +4,7 @@ import OTP from "../db/OTP/otp.js";
 import QuizGame from "../db/Quiz/QuizGame.js";
 import User, { hasActivePro } from "../db/User/User.js";
 import { env, JWT_SECRET } from "../config/env.js";
-import { getBotUsername } from "../bot/bot.js";
+import { getBotUsername, notifyAdminGoogleLogin } from "../bot/bot.js";
 import { sanitizeMediaUrl } from "../utils/safeUrl.js";
 import { describeLoginDevice } from "../utils/loginDevice.js";
 import { verifyTelegramInitData } from "../utils/telegramInitData.js";
@@ -501,6 +501,13 @@ export const loginWithGoogle = async (req, res) => {
     if (user) {
       if (user.isBanned === true) return sendBanned(res);
       const login = await issueLoginForUser(req, res, user);
+      // Javob Telegram'ni kutmaydi
+      void notifyAdminGoogleLogin({
+        firstName: user.firstName,
+        lastName: user.lastName,
+        email: google.email,
+        isNewUser: false,
+      });
       return res.json({ success: true, isNewUser: false, ...login });
     }
 
@@ -520,6 +527,7 @@ export const loginWithGoogle = async (req, res) => {
       verified: true,
       verifiedAt: now,
     }).save();
+    void notifyAdminGoogleLogin({ ...google, isNewUser: true });
 
     return res.json({
       success: true,

@@ -6,7 +6,10 @@
 
 .landing {
   --landing-max: 1280px;
-  --landing-header-h: 68px;
+  --landing-pad: var(--space-6);
+  --landing-header-h: 64px;
+  --landing-header-gap: 16px; /* suzuvchi header tepadan shuncha pastda turadi */
+  --landing-header-offset: calc(var(--landing-header-h) + var(--landing-header-gap));
   width: 100%;
   min-height: 100dvh;
   background: var(--bg-main);
@@ -18,7 +21,7 @@
   width: 100%;
   max-width: var(--landing-max);
   margin: 0 auto;
-  padding: 0 var(--space-6);
+  padding: 0 var(--landing-pad);
 }
 
 .landing h1,
@@ -145,18 +148,25 @@
   background: #f0f3ff;
 }
 
-/* ---------- Header ---------- */
+/* ---------- Header: o'rtada suzib turadigan dumaloq panel ---------- */
 .landing-header {
   position: sticky;
-  top: var(--tg-top-inset, 0px);
+  top: calc(var(--tg-top-inset, 0px) + var(--landing-header-gap));
   z-index: 100;
+  /* chetlari .landing-container ichidagi kontent bilan bir chiziqda */
+  width: calc(100% - 2 * var(--landing-pad));
+  max-width: calc(var(--landing-max) - 2 * var(--landing-pad));
+  margin: var(--landing-header-gap) auto 0;
   background: var(--surface-glass);
   backdrop-filter: blur(14px);
-  border-bottom: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
 }
 
-.landing-header-inner {
+.landing-header .landing-header-inner {
   height: var(--landing-header-h);
+  padding: 0 11px 0 24px;
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -184,23 +194,18 @@
 .landing-nav a {
   white-space: nowrap;
   padding: 8px 14px;
-  border-radius: var(--radius-pill);
   font-size: var(--font-base);
   font-weight: 500;
   color: var(--text-secondary);
   text-decoration: none;
-  transition:
-    background-color var(--transition-fast),
-    color var(--transition-fast);
+  /* transition: color var(--transition-fast); */
 }
 
 .landing-nav a:hover {
-  background: var(--bg-hover);
   color: var(--text-primary);
 }
 
 .landing-nav a.is-active {
-  background: rgba(var(--primary-rgb), 0.1);
   color: var(--primary-text);
   font-weight: 500;
 }
@@ -212,7 +217,7 @@
   height: 40px;
   flex-shrink: 0;
   place-items: center;
-  border-radius: 12px;
+  border-radius: var(--radius-full);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
   color: var(--text-primary);
@@ -446,22 +451,8 @@
   animation: landing-rise 0.6s var(--ease-out) both;
 }
 
-.landing-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  color: var(--primary-text);
-  font-size: var(--font-sm);
-  font-weight: 500;
-  box-shadow: var(--shadow-xs);
-}
-
 .landing-hero h1 {
-  margin: 20px 0 18px;
+  margin: 0 0 18px;
   font-size: clamp(2.1rem, 4.2vw, 3.25rem);
   line-height: 1.14;
   font-weight: 500;
@@ -824,16 +815,10 @@
   right: 0;
 }
 
-.landing-float--players {
-  bottom: 4px;
-  left: 0;
-  animation-delay: -2.5s;
-}
-
 /* ---------- Bo'limlar ---------- */
 .landing-section {
   padding: 88px 0;
-  scroll-margin-top: var(--landing-header-h);
+  scroll-margin-top: var(--landing-header-offset);
 }
 
 .landing-section--soft {
@@ -1685,15 +1670,9 @@
   }
 
   .landing {
-    --landing-header-h: 60px;
-  }
-
-  .landing-container {
-    padding: 0 16px;
-  }
-
-  .landing-login {
-    display: none;
+    --landing-header-h: 58px;
+    --landing-header-gap: 10px;
+    --landing-pad: 16px;
   }
 
   .landing-logo {
@@ -1735,10 +1714,6 @@
 
   .landing-float--xp {
     right: 4px;
-  }
-
-  .landing-float--players {
-    left: 4px;
   }
 
   .landing-section {

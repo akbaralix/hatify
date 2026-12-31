@@ -111,7 +111,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 64px;
-  scroll-margin-top: calc(var(--landing-header-h) + 24px);
+  scroll-margin-top: calc(var(--landing-header-offset) + 24px);
 }
 
 .lp-showcase-row.is-reversed .lp-showcase-text {
@@ -789,7 +789,7 @@
 
 .lp-faq-side {
   position: sticky;
-  top: calc(var(--landing-header-h) + 32px);
+  top: calc(var(--landing-header-offset) + 32px);
 }
 
 .lp-faq-side .landing-section-head {
