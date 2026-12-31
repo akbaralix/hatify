@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   TbArrowLeft,
@@ -29,6 +29,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../../components/Toast/toast.js";
 import ProBadge from "../../components/ProBadge/ProBadge.jsx";
 import ModalOverlay from "../../components/ModalOverlay";
+import AvatarPicker from "../../components/AvatarPicker/AvatarPicker.jsx";
 import PageLoader from "../../components/PageLoader/PageLoader.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog/ConfirmDialog.jsx";
 import EmptyState from "../../components/EmptyState/EmptyState.jsx";
@@ -68,7 +69,6 @@ import {
   DEFAULT_USER_AVATAR as userPic,
 } from "../../utils/defaultAvatars.js";
 import { STUDY_ROLES, findStudyRole } from "../../utils/studyOptions.js";
-import { findCenteredChildIndex } from "../../utils/carousel.js";
 import { useActiveHostSession } from "../quiz/activeHostSession.js";
 import {
   ACTIVE_BARABAN_KEY,
@@ -205,8 +205,6 @@ function Profil() {
   const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
-  const photoContainerRef = useRef(null);
 
   // 1. TanStack Query: O'zining profilini olish (agar isMe bo'lsa)
   const myProfileQuery = useQuery({
@@ -354,42 +352,6 @@ function Profil() {
       }
     }
   };
-
-  // Scroll qilinganda markazdagi rasmni aniqlash
-  const handlePhotoScroll = () => {
-    if (!photoContainerRef.current) return;
-    setActivePhotoIndex(
-      findCenteredChildIndex(photoContainerRef.current, ".profile-img-btn"),
-    );
-  };
-
-  useEffect(() => {
-    if (isPhotoModalOpen) {
-      const idx = DEFAULT_AVATAR_IMAGES.findIndex(
-        (img) => img === editProfilePic,
-      );
-      if (idx !== -1) {
-        requestAnimationFrame(() => {
-          setActivePhotoIndex(idx);
-          if (photoContainerRef.current) {
-            const buttons =
-              photoContainerRef.current.querySelectorAll(".profile-img-btn");
-            if (buttons[idx]) {
-              buttons[idx].scrollIntoView({
-                behavior: "auto",
-                inline: "center",
-                block: "nearest",
-              });
-            }
-          }
-        });
-      } else {
-        requestAnimationFrame(() => {
-          handlePhotoScroll();
-        });
-      }
-    }
-  }, [isPhotoModalOpen, editProfilePic]);
 
   const studyLabel = findStudyRole(u?.studyPlace)?.profileLabel;
   const studyCourse = u?.course ? ` (${u.course})` : "";
@@ -1144,51 +1106,15 @@ function Profil() {
 
       {/* PROFIL RASMINI TANLASH MODALI */}
       {isMe && (
-        <ModalOverlay
+        <AvatarPicker
           isOpen={isPhotoModalOpen}
+          value={editProfilePic || userPic}
+          onSelect={(image) => {
+            setEditProfilePic(image);
+            setIsPhotoModalOpen(false);
+          }}
           onClose={() => setIsPhotoModalOpen(false)}
-          className="photo-carousel-modal-overlay"
-        >
-          <div className="profile-carousel-container">
-            <div className="profile-carousel-header">
-              <h3>Profil rasmini tanlang</h3>
-              <button
-                type="button"
-                className="ui-icon-btn"
-                aria-label="Yopish"
-                onClick={() => setIsPhotoModalOpen(false)}
-              >
-                <TbX />
-              </button>
-            </div>
-
-            <div className="profile-carousel-wrapper">
-              <div
-                className="profile-all-img"
-                ref={photoContainerRef}
-                onScroll={handlePhotoScroll}
-              >
-                {DEFAULT_AVATAR_IMAGES.map((image, index) => {
-                  const isActive = index === activePhotoIndex;
-                  const isSelected = editProfilePic === image;
-                  return (
-                    <button
-                      key={image}
-                      type="button"
-                      className={`profile-img-btn ${isActive ? "active-profile" : ""} ${isSelected ? "selected-profile" : ""}`}
-                      onClick={() => {
-                        setEditProfilePic(image);
-                        setIsPhotoModalOpen(false);
-                      }}
-                    >
-                      <img src={image} alt={`Profil rasmi ${index + 1}`} />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </ModalOverlay>
+        />
       )}
 
       <ConfirmDialog

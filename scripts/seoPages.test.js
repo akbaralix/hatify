@@ -28,3 +28,11 @@ test("sitemap faqat bosh sahifa va shu sahifalardan iborat", () => {
   const urls = [...read("public/sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
   assert.deepEqual(urls.sort(), [`${SITE}/`, ...SEO_ROUTES.map((r) => SITE + r)].sort());
 });
+
+test("Google uchun sayt nomi Hatify deb ko'rsatilgan", () => {
+  const [, json] = read("index.html").match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+  const site = JSON.parse(json);
+  assert.equal(site["@type"], "WebSite");
+  assert.equal(site.name, "Hatify");
+  assert.equal(site.url, `${SITE}/`);
+});

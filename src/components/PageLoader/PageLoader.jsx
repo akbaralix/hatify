@@ -9,7 +9,7 @@ import "./PageLoader.css";
  * qaysi sahifa ochilayotganini darrov tushunadi.
  */
 
-/** Manzil bo'yicha skelet turini aniqlaydi (router va boshqa joylar uchun umumiy). */
+/** Manzil bo'yicha skelet turini aniqlaydi. null — landing sahifalari: ular skeletsiz ochiladi. */
 export function getLoaderVariant(pathname = "", token = null) {
   if (pathname.startsWith("/login")) return "login";
   if (pathname.startsWith("/live") || pathname.startsWith("/quiz/host")) return "live";
@@ -22,9 +22,9 @@ export function getLoaderVariant(pathname = "", token = null) {
   if (pathname.startsWith("/reytinglar")) return "ranking";
   if (pathname.startsWith("/ommaviy")) return "quizzes";
   if (pathname === "/pro" || pathname.startsWith("/natijalar/")) return "catalog";
-  if (pathname === "/") return token ? "home" : "landing";
+  if (pathname === "/") return token ? "home" : null;
   if (["/imkoniyatlar", "/oqituvchilar", "/oquvchilar", "/nega-hatify"].includes(pathname)) {
-    return "landing";
+    return null;
   }
   // /profil, /profil/:username, /:username
   return "profile";
@@ -341,39 +341,6 @@ const VARIANTS = {
         <S className="skeleton--line pl-w-70 pl-mx-auto" />
         <S className="pl-btn pl-btn--full" />
         <S className="pl-btn pl-btn--full" />
-      </div>
-    </div>
-  ),
-
-  landing: () => (
-    <div className="pl-page pl-page--wide">
-      <div className="pl-topbar">
-        <S className="pl-logo" />
-        <div className="pl-row pl-hide-sm">
-          {repeat(4, (i) => (
-            <S key={i} className="skeleton--line pl-navlink" />
-          ))}
-        </div>
-        <S className="pl-btn pl-btn--sm" />
-      </div>
-      <div className="pl-hero">
-        <div className="pl-stack pl-gap-4">
-          <S className="pl-pill" />
-          <S className="pl-hero__title" />
-          <S className="pl-hero__title pl-w-70" />
-          <S className="skeleton--line pl-w-80" />
-          <S className="skeleton--line pl-w-60" />
-          <div className="pl-row">
-            <S className="pl-btn" />
-            <S className="pl-btn" />
-          </div>
-        </div>
-        <S className="pl-hero__preview pl-hide-sm" />
-      </div>
-      <div className="pl-grid pl-grid--3">
-        {repeat(3, (i) => (
-          <S key={i} className="pl-tile" />
-        ))}
       </div>
     </div>
   ),

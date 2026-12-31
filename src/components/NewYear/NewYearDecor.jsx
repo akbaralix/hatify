@@ -11,11 +11,10 @@ import "./NewYear.css";
 /* ------------------------------ Qorbobo qalpoqchasi ------------------------------ */
 
 /**
- * Logoga qo'yiladigan qalpoqcha ("Hatify" — "hat"). Joylashuvi `variant`
- * orqali beriladi: "mascot" (kvadrat belgi) yoki "wordmark" (yozuvli logo).
+ * Navbar'dagi kvadrat belgiga qo'yiladigan qalpoqcha.
  * Ota element `position: relative` bo'lishi kerak.
  */
-export function SantaHat({ variant = "wordmark", className = "" }) {
+export function SantaHat() {
   // Sahifada bir nechta qalpoqcha bo'lishi mumkin (ba'zilari display:none) —
   // gradient ID lari takrorlanmasligi kerak, aks holda rang yo'qolib qoladi
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
@@ -25,7 +24,7 @@ export function SantaHat({ variant = "wordmark", className = "" }) {
   const pom = `ny-hat-pom-${uid}`;
   return (
     <svg
-      className={`ny-hat ny-hat--${variant} ${className}`.trim()}
+      className="ny-hat"
       viewBox="0 0 64 56"
       aria-hidden="true"
       focusable="false"

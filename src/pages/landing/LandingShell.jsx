@@ -19,11 +19,7 @@ import hatifyLogoLight from "../../assets/images/logo/hatify_white_logo.png";
 import { useTheme } from "../../theme/theme.js";
 import { useAuthToken } from "../../hooks/useAuth.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
-import {
-  Garland,
-  SantaHat,
-  SnowToggle,
-} from "../../components/NewYear/NewYearDecor.jsx";
+import { Garland, SnowToggle } from "../../components/NewYear/NewYearDecor.jsx";
 import JoinForm from "./JoinForm.jsx";
 import "./landing.css";
 
@@ -228,7 +224,6 @@ export function LandingHeader() {
       <div className="landing-container landing-header-inner">
         <Link to="/" className="landing-logo" aria-label="Hatify bosh sahifa">
           <img src={logo} alt="Hatify" />
-          <SantaHat variant="wordmark" />
         </Link>
 
         <nav className="landing-nav" aria-label="Sayt bo'limlari">

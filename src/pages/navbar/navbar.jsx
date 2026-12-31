@@ -50,7 +50,7 @@ function Navbar({ isCollapsed, onToggle }) {
         <div className="navbar-header">
           <NavLink to="/" className="navbar-logo" aria-label="Hatify bosh sahifa">
             <img src={headerLogo} alt="" draggable="false" />
-            <SantaHat variant="mascot" />
+            <SantaHat />
           </NavLink>
           <SnowToggle plain className="navbar-sidebar-btn navbar-snow-toggle" />
           <button

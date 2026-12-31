@@ -4,14 +4,11 @@ import { MdAddAPhoto } from "react-icons/md";
 import { TbBackpack, TbBuildingCommunity, TbChalkboard, TbSchool } from "react-icons/tb";
 import { registerGoogleUser, registerTelegramUser } from "../../api/authApi.js";
 import { readDraft, saveDraft } from "../../auth/pendingLogin.js";
-import ModalOverlay from "../../components/ModalOverlay/ModalOverlay.jsx";
+import AvatarPicker from "../../components/AvatarPicker/AvatarPicker.jsx";
 import { toast } from "../../components/Toast/toast.js";
-import { DEFAULT_AVATAR_IMAGES, DEFAULT_USER_AVATAR } from "../../utils/defaultAvatars.js";
+import { DEFAULT_USER_AVATAR } from "../../utils/defaultAvatars.js";
 import { STUDY_ROLES, findStudyRole } from "../../utils/studyOptions.js";
-import AvatarPicker from "./AvatarPicker.jsx";
 
-// Boshlang'ich rasm — neytral siluet; karuselda birinchi turadi
-const AVATAR_CHOICES = [DEFAULT_USER_AVATAR, ...DEFAULT_AVATAR_IMAGES];
 const NAME_MIN_LENGTH = 2;
 const NAME_MAX_LENGTH = 30;
 const TOTAL_STEPS = 3;
@@ -136,19 +133,15 @@ function NameStep({ form, onChange }) {
           <label htmlFor={`register-${name}`}>{label}</label>
         </div>
       ))}
-      <ModalOverlay isOpen={isPickerOpen} onClose={() => setPickerOpen(false)}>
-        {isPickerOpen && (
-          <AvatarPicker
-            images={AVATAR_CHOICES}
-            value={form.profilePic}
-            onSelect={(profilePic) => {
-              onChange({ profilePic });
-              setPickerOpen(false);
-            }}
-            onClose={() => setPickerOpen(false)}
-          />
-        )}
-      </ModalOverlay>
+      <AvatarPicker
+        isOpen={isPickerOpen}
+        value={form.profilePic}
+        onSelect={(profilePic) => {
+          onChange({ profilePic });
+          setPickerOpen(false);
+        }}
+        onClose={() => setPickerOpen(false)}
+      />
     </>
   );
 }

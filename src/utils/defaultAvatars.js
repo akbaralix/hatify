@@ -1,5 +1,7 @@
 /** Rasmi yo'q foydalanuvchi uchun umumiy standart avatar (bir joyda e'lon qilinadi). */
-export { default as DEFAULT_USER_AVATAR } from "../assets/images/avatars/user.jpg";
+import DEFAULT_USER_AVATAR from "../assets/images/avatars/user.jpg";
+
+export { DEFAULT_USER_AVATAR };
 
 export const DEFAULT_AVATAR_IMAGES = Object.values(
   import.meta.glob("../assets/images/avatars/defaults/*.{png,jpg,jpeg,webp}", {
@@ -7,3 +9,6 @@ export const DEFAULT_AVATAR_IMAGES = Object.values(
     import: "default",
   }),
 );
+
+/** Tanlash karuselidagi rasmlar: neytral siluet birinchi turadi. */
+export const AVATAR_CHOICES = [DEFAULT_USER_AVATAR, ...DEFAULT_AVATAR_IMAGES];

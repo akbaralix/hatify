@@ -21,11 +21,7 @@ import hatifyLogoLight from "../../assets/images/logo/hatify_white_logo.png";
 import { useTheme } from "../../theme/theme.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
 import LinkifiedText from "../../components/LinkifiedText/LinkifiedText.jsx";
-import {
-  Garland,
-  SantaHat,
-  SnowToggle,
-} from "../../components/NewYear/NewYearDecor.jsx";
+import { Garland, SnowToggle } from "../../components/NewYear/NewYearDecor.jsx";
 import { StickerCover } from "../../components/Sticker/Sticker.jsx";
 import ResumeBanner from "../../components/ResumeBanner/ResumeBanner.jsx";
 
@@ -289,7 +285,6 @@ function Home() {
         <Garland />
         <Link to="/" className="home-logo" aria-label="Hatify bosh sahifa">
           <img src={hatifyLogo} alt="Hatify" />
-          <SantaHat variant="wordmark" />
         </Link>
 
         <div className="header-action">

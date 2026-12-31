@@ -7,6 +7,8 @@ const FOCUSABLE_SELECTOR =
 
 // Ochiq modallar sonini kuzatish (Nested modallarda scroll buzilmasligi uchun)
 let activeModalsCount = 0;
+// Ustma-ust ochilgan modallar: klaviaturaga faqat eng ustidagisi javob beradi
+const openOverlays = [];
 let preservedScrollY = 0;
 
 const lockBodyScroll = () => {
@@ -74,7 +76,9 @@ function ModalOverlay({
       overlay.focus({ preventScroll: true });
     }
 
+    openOverlays.push(overlay);
     const handleKeyDown = (e) => {
+      if (openOverlays.at(-1) !== overlay) return;
       if (e.key === "Escape" && onCloseRef.current) {
         onCloseRef.current();
         return;
@@ -101,6 +105,7 @@ function ModalOverlay({
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
+      openOverlays.splice(openOverlays.indexOf(overlay), 1);
       unlockBodyScroll();
       if (previouslyFocused && typeof previouslyFocused.focus === "function") {
         previouslyFocused.focus({ preventScroll: true });

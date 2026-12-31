@@ -20,7 +20,6 @@ import {
 import logoDark from "../../assets/images/logo/hatify_black_logo.png";
 import logoLight from "../../assets/images/logo/hatify_white_logo.png";
 import telegramImg from "../../assets/images/icons/telegram.png";
-import { SantaHat } from "../../components/NewYear/NewYearDecor.jsx";
 import { useTheme } from "../../theme/theme.js";
 import { getTelegramWebApp } from "../../telegram/telegramWebApp.js";
 import { setAuthSession } from "../../utils/authSession.js";
@@ -113,7 +112,6 @@ function MethodChoice({ expired, busy, onTelegram, onGoogleToken }) {
       <div className="login-header">
         <div className="login-logo-img">
           <img src={isDark ? logoLight : logoDark} alt="Hatify" draggable="false" />
-          <SantaHat variant="wordmark" />
         </div>
         <h2>{expired ? "Vaqt tugadi" : "Xush kelibsiz!"}</h2>
         <p>

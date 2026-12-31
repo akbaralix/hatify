@@ -7,23 +7,10 @@
       content="dFP0Mibm-wiWPzC9uOqcUjxE_TUY25BR2RhCCfvOBww"
     />
 
-    <link
-      rel="icon"
-      type="image/png"
-      href="/src/assets/images/logo/logo-qora.png"
-    />
-    <link
-      rel="icon"
-      type="image/png"
-      href="/src/assets/images/logo/logo-qora.png"
-      media="(prefers-color-scheme: light)"
-    />
-    <link
-      rel="icon"
-      type="image/png"
-      href="/src/assets/images/logo/logo-oq.png"
-      media="(prefers-color-scheme: dark)"
-    />
+    <!-- Google qidiruvi uchun: manzil doimiy bo'lsin (public/ dan, hash'siz) -->
+    <link rel="icon" type="image/png" href="/favicon-qora.png" sizes="192x192" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/png" href="/favicon-oq.png" sizes="192x192" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -50,6 +37,17 @@
     <!-- Canonical URL -->
     <link rel="canonical" href="https://hatify.uz/" />
 
+    <!-- Google natijalarida sayt nomi "hatify.uz" emas, "Hatify" bo'lib chiqishi uchun -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Hatify",
+        "alternateName": ["Hatify.uz", "hatify.uz"],
+        "url": "https://hatify.uz/"
+      }
+    </script>
+
     <!-- Open Graph: Telegram, Facebook, LinkedIn -->
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="uz_UZ" />
@@ -66,7 +64,7 @@
 
     <meta
       property="og:image"
-      content="https://hatify.uz/Hatify-logo.png"
+      content="https://hatify.uz/hatify-share.png"
     />
 
     <meta property="og:image:alt" content="Hatify ta’limiy o‘yin platformasi" />
@@ -83,7 +81,7 @@
 
     <meta
       name="twitter:image"
-      content="https://hatify.uz/Hatify-logo.png"
+      content="https://hatify.uz/hatify-share.png"
     />
 
     <!-- Sayt dizayni -->

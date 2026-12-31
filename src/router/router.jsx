@@ -105,7 +105,7 @@ function Router() {
 
   return (
     <ErrorBoundary resetKey={location.pathname}>
-      <Suspense fallback={<PageLoader variant={loaderVariant} />}>
+      <Suspense fallback={loaderVariant ? <PageLoader variant={loaderVariant} /> : null}>
         <Routes>
           <Route path="/login" element={<LoginRoute />} />
           <Route

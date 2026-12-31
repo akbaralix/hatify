@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IoChevronBack, IoChevronForward, IoClose, IoCheckmark } from "react-icons/io5";
 import { findCenteredChildIndex } from "../../utils/carousel.js";
+import { AVATAR_CHOICES } from "../../utils/defaultAvatars.js";
+import ModalOverlay from "../ModalOverlay/ModalOverlay.jsx";
+import "./AvatarPicker.css";
 
 const ITEM_SELECTOR = ".profile-img-btn";
 const DRAG_THRESHOLD_PX = 6;
 const WHEEL_STEP_DELAY_MS = 220;
 
 /**
- * Profil rasmini tanlash karuseli.
+ * Profil rasmini tanlash karuseli: ro'yxatdan o'tish va profilni tahrirlash uchun bitta.
  * - Barmoq bilan surish (mobil), sichqoncha bilan sudrash, g'ildirak va strelka tugmalari,
  *   klaviaturadagi ← → tugmalari.
  * - Markazdagi rasm "faol": "Tanlash" uni saqlaydi. Chetdagi rasm bosilsa avval markazga keladi.
  */
-export default function AvatarPicker({ images, value, onSelect, onClose }) {
+function AvatarCarousel({ images, value, onSelect, onClose }) {
   const containerRef = useRef(null);
   const dragRef = useRef(null);
   const suppressClickRef = useRef(false);
@@ -231,5 +234,13 @@ export default function AvatarPicker({ images, value, onSelect, onClose }) {
         </button>
       </div>
     </div>
+  );
+}
+
+export default function AvatarPicker({ isOpen, value, onSelect, onClose }) {
+  return (
+    <ModalOverlay isOpen={isOpen} onClose={onClose} className="avatar-picker-overlay">
+      <AvatarCarousel images={AVATAR_CHOICES} value={value} onSelect={onSelect} onClose={onClose} />
+    </ModalOverlay>
   );
 }

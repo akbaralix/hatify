@@ -118,7 +118,8 @@ const FAQ = [
 
 /** Yangi yil mavsumida "o'quvchi qo'shildi" kartochkasi o'rnida chiqadigan sanoq. */
 function NewYearFloat() {
-  const { year, done, days, hours, minutes, seconds, pad2 } = useNewYearCountdown();
+  const { year, done, days, hours, minutes, seconds, pad2 } =
+    useNewYearCountdown();
   return (
     <div className="landing-float landing-float--players">
       <span className="landing-tile landing-tile--red landing-tile--sm">
@@ -203,7 +204,9 @@ function HeroStage() {
             <div className="lh-stage-progress">
               <span style={{ width: "75%" }} />
             </div>
-            <p className="lh-stage-answered">28 o'quvchidan 21 tasi javob berdi</p>
+            <p className="lh-stage-answered">
+              28 o'quvchidan 21 tasi javob berdi
+            </p>
           </div>
 
           <div className="lh-stage-side">
@@ -216,7 +219,9 @@ function HeroStage() {
             </p>
             {leaders.map((l, i) => (
               <div key={l.name} className="lh-stage-row">
-                <span className={`landing-board-rank rank-${i + 1}`}>{i + 1}</span>
+                <span className={`landing-board-rank rank-${i + 1}`}>
+                  {i + 1}
+                </span>
                 <span className="lh-stage-name">{l.name}</span>
                 <span className="lh-stage-xp">{l.xp}</span>
               </div>
@@ -268,8 +273,8 @@ function Hero() {
 
         <h1 className="lh-title">Darsni jonli o'yinga aylantiring</h1>
         <p className="lh-lead">
-          O'qituvchi savolni ekranga chiqaradi, o'quvchilar telefonidan javob beradi.
-          Natija shu zahoti ko'rinadi.
+          O'qituvchi savolni ekranga chiqaradi, o'quvchilar telefonidan javob
+          beradi. Natija shu zahoti ko'rinadi.
         </p>
 
         {/* Ikki yo'l: tashrif buyuruvchi o'zini darhol topsin */}
@@ -333,7 +338,10 @@ function Steps() {
   return (
     <section id="qanday-ishlaydi" className="lh-sec">
       <div className="landing-container">
-        <Head title="Hatify qanday ishlaydi?" text="Birinchi o'yingacha uch qadam." />
+        <Head
+          title="Hatify qanday ishlaydi?"
+          text="Birinchi o'yingacha uch qadam."
+        />
         <ol className="lh-steps">
           {STEPS.map(({ art, who, tone, title, text }, i) => (
             <li key={title} className={`lh-step lh-tone--${tone}`}>
@@ -431,7 +439,10 @@ function TutorSpotlight() {
           <div className="lh-tutor-visual">
             <div className="lh-tutor-glow" aria-hidden="true" />
             <TutorLessonMock tone="dark" />
-            <div className="landing-float lh-tutor-float lh-tutor-float--file" aria-hidden="true">
+            <div
+              className="landing-float lh-tutor-float lh-tutor-float--file"
+              aria-hidden="true"
+            >
               <span className="landing-tile landing-tile--red landing-tile--sm">
                 <TbFileTypePdf />
               </span>
@@ -440,7 +451,10 @@ function TutorSpotlight() {
                 <small>Tahlil qilindi · 4 bo'lim</small>
               </span>
             </div>
-            <div className="landing-float lh-tutor-float lh-tutor-float--score" aria-hidden="true">
+            <div
+              className="landing-float lh-tutor-float lh-tutor-float--score"
+              aria-hidden="true"
+            >
               <span className="landing-tile landing-tile--orange landing-tile--sm">
                 <TbTrophy />
               </span>
@@ -508,7 +522,10 @@ function VisReport() {
   return (
     <div className="lv-report">
       {rows.map((r) => (
-        <div key={r.label} className={`lv-report-row ${r.low ? "is-low" : ""}`.trim()}>
+        <div
+          key={r.label}
+          className={`lv-report-row ${r.low ? "is-low" : ""}`.trim()}
+        >
           <span>{r.label}</span>
           <span className="lv-report-bar">
             <i style={{ width: `${r.value}%` }} />
@@ -569,7 +586,10 @@ function Bento() {
         />
         <div className="lh-bento">
           {BENTO.map(({ Icon, tone, size, title, text, Vis }) => (
-            <article key={title} className={`lh-bcard lh-tone--${tone} ${size ? `is-${size}` : ""}`.trim()}>
+            <article
+              key={title}
+              className={`lh-bcard lh-tone--${tone} ${size ? `is-${size}` : ""}`.trim()}
+            >
               <div className="lh-bcard-vis" aria-hidden="true">
                 <Vis />
               </div>
@@ -682,8 +702,7 @@ function FinalCta() {
             loading="lazy"
             decoding="async"
           />
-          <h2>Keyingi darsingizni o'yin bilan o'tkazing</h2>
-          <p>Bepul ro'yxatdan o'ting va birinchi viktorinangizni tuzing.</p>
+          <h2>Keyingi darsingizni qiziqarliroq qiling.</h2>
           <div className="lh-final-actions">
             <Link to="/login" className="lh-btn lh-btn--white">
               Bepul boshlash
