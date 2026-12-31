@@ -36,3 +36,7 @@ test("Google uchun sayt nomi Hatify deb ko'rsatilgan", () => {
   assert.equal(site.name, "Hatify");
   assert.equal(site.url, `${SITE}/`);
 });
+
+test("bosh sahifa sarlavhasi index.html va pages.js da bir xil", () => {
+  assert.ok(read("index.html").includes(`<title>${PAGES["/"].title}</title>`));
+});

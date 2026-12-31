@@ -10,7 +10,7 @@ export const DEFAULT_PAGE = {
 // Har bir sahifa uchun Google'da ko'rinadigan sarlavha va tavsif
 export const PAGES = {
   "/": {
-    title: "Hatify – Jonli viktorina va ta’limiy o‘yinlar o‘zbek tilida",
+    title: "Hatify – Viktorinalar va ta’limiy o‘yinlar o‘zbek tilida",
     description:
       "O‘zbek tilida jonli viktorina yarating, o‘quvchilar va do‘stlar bilan onlayn bellashing. Matematika, ingliz tili, tarix va boshqa fanlar bo‘yicha bepul quiz platformasi.",
   },
