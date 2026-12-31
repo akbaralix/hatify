@@ -680,9 +680,11 @@ export const updateProfile = async (req, res) => {
         if (formatError) {
           return res.status(400).json({ success: false, message: formatError });
         }
+        // O'zgarmagan nom tekshirilmaydi: himoyalangan nom (@hatify) egasi profilini saqlay olsin
         if (
-          RESERVED_USERNAMES.has(cleanUsername) ||
-          (await findUsernameConflict(cleanUsername, user._id))
+          cleanUsername !== user.username &&
+          (RESERVED_USERNAMES.has(cleanUsername) ||
+            (await findUsernameConflict(cleanUsername, user._id)))
         ) {
           return res.status(400).json({
             success: false,

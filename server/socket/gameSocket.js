@@ -1490,6 +1490,33 @@ export function initSocketIO(io) {
       }
     });
 
+    // ===================== SAVOLNI MUDDATIDAN OLDIN YOPISH (HOST) =====================
+    // Vaqt tugashi kutilmaydi: javob ochiladi, berilgan javoblar va ballar odatdagidek hisoblanadi
+    socket.on("host:skip-question", async ({ sessionId, questionIndex } = {}, callback) => {
+      const ack = typeof callback === "function" ? callback : () => {};
+      if (!sessionId) return ack({ ok: false, msg: "Sessiya topilmadi" });
+      try {
+        await withSessionLock(sessionId, async () => {
+          const session = await loadSession(sessionId);
+          if (!session || !session.quiz) {
+            return ack({ ok: false, msg: "O'yin sessiyasi topilmadi" });
+          }
+          if (!isAuthorizedHost(session, socket)) {
+            return ack({ ok: false, msg: "Faqat boshlovchi savolni yakunlashi mumkin!" });
+          }
+          // Shu lahzada vaqt tugagan yoki ikki marta bosilgan: keyingi savol yopilib qolmasin
+          if (session.status !== "question" || session.currentQuestion !== questionIndex) {
+            return ack({ ok: false, resync: true });
+          }
+          await showAnswerLocked(io, sessionId, questionIndex);
+          ack({ ok: true });
+        });
+      } catch (err) {
+        console.error("host:skip-question error:", err);
+        ack({ ok: false, msg: "Savolni yakunlashda xatolik yuz berdi" });
+      }
+    });
+
     // ===================== O'YINNI TUGATISH (HOST) =====================
     socket.on("host:end", async ({ sessionId } = {}, callback) => {
       const sId = sessionId || socket.sessionId;

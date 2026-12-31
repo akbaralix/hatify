@@ -64,7 +64,7 @@ async function openGame(t, extra = 0) {
     session.questionStartedAt = new Date();
     session.questionEndsAt = new Date(Date.now() + 30_000);
   };
-  return { session, join, answer, startQuestion };
+  return { session, sessionId, host, join, answer, startQuestion };
 }
 
 for (const [size, extra] of [["kichik", 0], ["katta", 60]]) {
@@ -103,3 +103,29 @@ for (const [size, extra] of [["kichik", 0], ["katta", 60]]) {
     }
   });
 }
+
+test("boshlovchi savolni vaqtidan oldin yopadi, boshqa hech kim yopa olmaydi", { timeout: 15_000 }, async (t) => {
+  const { session, sessionId, host, join, answer, startQuestion } = await openGame(t);
+  const skip = (socket, questionIndex) => socket.emitWithAck("host:skip-question", { sessionId, questionIndex });
+  const ali = await join({ name: "Ali" });
+  const vali = await join({ name: "Vali" });
+
+  assert.deepEqual(await skip(host, 0), { ok: false, resync: true }, "savol hali boshlanmagan");
+  startQuestion();
+  session.players.find((p) => p.name === "Vali").streak = 3;
+  await answer(ali, 0);
+
+  assert.equal((await skip(vali.socket, 0)).ok, false, "o'yinchi yopa olmaydi");
+  assert.deepEqual(await skip(host, 1), { ok: false, resync: true }, "boshqa savol raqami");
+  assert.equal(session.status, "question");
+
+  const ended = next(vali.socket, "question:ended");
+  assert.deepEqual(await skip(host, 0), { ok: true });
+  assert.equal((await ended).correctIndex, 0);
+  assert.equal(session.status, "answer");
+  const [first, second] = ["Ali", "Vali"].map((name) => session.players.find((p) => p.name === name));
+  assert.ok(first.score > 0, "berilgan javob hisoblanadi");
+  assert.deepEqual([second.score, second.streak, second.answers.length], [0, 0, 0]);
+
+  assert.deepEqual(await skip(host, 0), { ok: false, resync: true }, "ikkinchi bosish");
+});

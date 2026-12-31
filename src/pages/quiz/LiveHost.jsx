@@ -481,6 +481,8 @@ function LiveHostScreen() {
   // Action locks (ikki marta bosilishining oldini olish)
   const [isStarting, setIsStarting] = useState(false);
   const [isAdvancing, setIsAdvancing] = useState(false);
+  /** Muddatidan oldin yopilayotgan savol raqami (tugma ikki marta bosilmasin). */
+  const [skippingIndex, setSkippingIndex] = useState(null);
   const [isEnding, setIsEnding] = useState(false);
   const [isServerAuthorizedHost, setIsServerAuthorizedHost] = useState(false);
 
@@ -1239,6 +1241,23 @@ function LiveHostScreen() {
     });
   }, [isAdvancing, socket, sessionId]);
 
+  /** Vaqt tugashini kutmasdan savolni yopib, to'g'ri javobni ko'rsatadi (o'yin davom etadi). */
+  const handleSkipQuestion = (questionIndex) => {
+    if (skippingIndex !== null) return;
+    if (!socket?.connected) {
+      toast.warning("Server bilan aloqa tiklanmoqda...");
+      socket?.connect();
+      return;
+    }
+    setSkippingIndex(questionIndex);
+    socket.timeout(5000).emit("host:skip-question", { sessionId, questionIndex }, (err, res) => {
+      setSkippingIndex(null);
+      if (res?.ok) return;
+      if (res?.msg) toast.error(res.msg);
+      if (err || res?.resync) socket.emit("host:join", { sessionId, token: getAuthToken() });
+    });
+  };
+
   const applyEndedState = useCallback(
     (data) => {
       clearQuestionTimer();
@@ -1835,10 +1854,22 @@ function LiveHostScreen() {
                   timeLimit={currentQuestion.timeLimit}
                 />
 
-                <span className="answers-counter">
-                  <Users size={15} strokeWidth={2.2} aria-hidden="true" />
-                  {answeredCount} / {connectedPlayersCount} javob
-                </span>
+                <div className="question-top-actions">
+                  <span className="answers-counter">
+                    <Users size={15} strokeWidth={2.2} aria-hidden="true" />
+                    {answeredCount} / {connectedPlayersCount} javob
+                  </span>
+                  <button
+                    type="button"
+                    className="host-skip-btn"
+                    onClick={() => handleSkipQuestion(currentQuestion.questionIndex)}
+                    disabled={skippingIndex !== null}
+                    title="Vaqt tugashini kutmasdan javobni ko'rsatish"
+                  >
+                    Javobni ochish
+                    <SkipForward size={15} strokeWidth={2.4} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
 
               <div
@@ -1884,13 +1915,11 @@ function LiveHostScreen() {
           return (
             <div className="host-answer-view">
               <div className="answer-header-box">
-                <div className="answer-heading">
-                  <span className="question-counter">
-                    Savol {currentQuestion.questionIndex + 1} /{" "}
-                    {currentQuestion.totalQuestions}
-                  </span>
-                  <h2>Natijalar & To'g'ri javob</h2>
-                </div>
+                <span className="question-counter">
+                  Savol {currentQuestion.questionIndex + 1} /{" "}
+                  {currentQuestion.totalQuestions}
+                </span>
+                <h2>Natijalar & To'g'ri javob</h2>
                 <button
                   type="button"
                   className="host-next-btn"

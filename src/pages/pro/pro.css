@@ -1,144 +1,294 @@
 .pro-page {
-  max-width: 860px;
+  max-width: 880px;
 }
 
-.pro-active {
-  display: flex;
+.pro-header {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  padding: var(--space-8) 0 var(--space-6);
+  text-align: center;
+}
+
+.pro-header__label {
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--font-lg);
-  color: var(--text-primary);
+  gap: 6px;
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--color-success) 45%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  font-size: var(--font-sm);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-success);
 }
 
+/* Matn o'ngga qarab so'nadi */
+.pro-header h1 {
+  max-width: 15em;
+  padding-bottom: 0.08em;
+  background: linear-gradient(
+    90deg,
+    var(--text-primary) 35%,
+    color-mix(in srgb, var(--text-primary) 52%, var(--bg-main)) 100%
+  );
+  background-clip: text;
+  font-size: clamp(2rem, 1.3rem + 3vw, 3.25rem);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  color: transparent;
+}
+
+.pro-header p {
+  max-width: 26em;
+  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.125rem);
+  line-height: 1.5;
+  text-wrap: balance;
+  color: var(--text-secondary);
+}
+
+/* --- Tarif kartalari: qatorlari ikki kartada bir balandlikda (subgrid) --- */
 .pro-plans {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: 0 var(--space-5);
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
 }
 
 .pro-plan {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-6);
-  border: 1px solid var(--border-color);
+  --plan-text: var(--text-primary);
+  --plan-dim: var(--text-secondary);
+  --plan-line: var(--border-color);
+  display: grid;
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+  align-content: start;
+  padding: 28px;
+  border: 1px solid var(--plan-line);
   border-radius: var(--radius-xl);
-  background: var(--bg-card);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--text-primary) 5%, var(--bg-card)), var(--bg-card) 45%);
+  color: var(--plan-text);
 }
 
-.pro-plan--highlighted {
-  border: 2px solid var(--primary);
+/* Pro — ikkala mavzuda ham bir xil: to'q binafshadan yorug'iga, atrofida nur */
+.pro-plan--pro {
+  --plan-text: #ffffff;
+  --plan-dim: #d9d6ff;
+  --plan-line: rgba(255, 255, 255, 0.24);
+  position: relative;
+  isolation: isolate;
+  border-color: #6d63f5;
+  background: linear-gradient(180deg, #19144f 0%, #3227a0 48%, #5a4bea 82%, #6758f0 100%);
+  box-shadow: 0 0 70px -8px rgba(94, 76, 240, 0.6);
+}
+
+/* Tepadagi nuqtali to'r */
+.pro-plan--pro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(rgba(255, 255, 255, 0.28) 0.8px, transparent 1px) 0 0 / 7px 7px;
+  mask-image: radial-gradient(90% 45% at 75% 0%, #000, transparent);
 }
 
 .pro-plan__name {
-  font-size: var(--font-xl);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 28px;
+  font-size: var(--font-2xl);
   font-weight: 500;
-  color: var(--text-primary);
+}
+
+.pro-plan__tag {
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.16);
+  font-size: var(--font-sm);
+  line-height: 1.4;
+  white-space: nowrap;
 }
 
 .pro-plan__price {
-  font-size: var(--font-4xl);
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: var(--tracking-heading);
-  color: var(--text-primary);
-}
-
-.pro-plan__price span {
-  font-size: var(--font-base);
-  font-weight: 400;
-  letter-spacing: normal;
-  color: var(--text-secondary);
-}
-
-.pro-plan__discount {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-1);
-  font-size: var(--font-lg);
-  color: var(--text-muted);
+  align-items: flex-end;
+  gap: 0 10px;
+  margin-top: var(--space-4);
+  font-size: clamp(2.25rem, 1.7rem + 1.8vw, 2.875rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
 }
 
-.pro-plan__discount strong {
-  padding: 2px 10px;
-  border-radius: var(--radius-pill);
-  background: var(--primary);
-  font-size: var(--font-sm);
+.pro-plan__unit {
+  padding-bottom: 0.4em;
+  font-size: var(--font-base);
+  line-height: 1.3;
+  letter-spacing: normal;
+}
+
+.pro-plan__unit s {
+  display: block;
+  color: var(--plan-dim);
+}
+
+.pro-plan__for {
+  margin-top: var(--space-3);
+  font-size: var(--font-base);
+  line-height: 1.5;
+  color: var(--plan-dim);
+}
+
+.pro-plan__action {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  margin-top: var(--space-5);
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-md);
   font-weight: 500;
-  color: #fff;
+  text-align: center;
+}
+
+.pro-plan__action--buy {
+  background: #ffffff;
+  color: #15131f;
+  text-decoration: none;
+  box-shadow: 0 2px 10px rgba(10, 5, 60, 0.35);
+  transition: background-color var(--transition-fast);
+}
+
+.pro-plan__action--buy:hover {
+  background: #e9e7ff;
+}
+
+.pro-plan__action--buy:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+/* Tugma emas, holat: bosiladigandek ko'rinmasin */
+.pro-plan__action--current {
+  border: 1px solid var(--plan-line);
+  color: var(--plan-dim);
+}
+
+.pro-plan__note {
+  margin-top: 10px;
+  font-size: var(--font-sm);
+  line-height: 1.5;
+  text-align: center;
+  color: var(--plan-dim);
 }
 
 .pro-plan__features {
+  margin-top: var(--space-5);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--plan-line);
+}
+
+.pro-plan__features h3 {
+  font-size: var(--font-md);
+  font-weight: 500;
+}
+
+.pro-plan__features ul {
   display: grid;
   gap: var(--space-3);
-  margin: 0;
+  margin: var(--space-4) 0 0;
   padding: 0;
   list-style: none;
-  font-size: var(--font-md);
+  font-size: var(--font-base);
   line-height: 1.45;
-  color: var(--text-secondary);
+  color: var(--plan-dim);
+}
+
+.pro-plan--pro .pro-plan__features ul {
+  color: var(--plan-text);
 }
 
 .pro-plan__features li {
   display: flex;
-  gap: var(--space-2);
+  gap: 10px;
 }
 
 .pro-plan__features svg {
   flex-shrink: 0;
-  margin-top: 2px;
+  margin-top: 1px;
   font-size: 18px;
-  color: var(--color-success);
-}
-
-.pro-plan__buy {
-  margin-top: auto;
-}
-
-.pro-plan__note {
-  font-size: var(--font-sm);
-  line-height: 1.5;
-  color: var(--text-muted);
 }
 
 .pro-plan__skeleton {
-  height: 340px;
+  height: 480px;
   border-radius: var(--radius-xl);
 }
 
-.pro-usage {
+/* --- Bo'limlar --- */
+.pro-section {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-5);
+  margin-top: var(--space-10);
 }
 
-.pro-usage__list {
+.pro-section > h2 {
+  font-size: var(--font-3xl);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: var(--tracking-heading);
+  text-align: center;
+  color: var(--text-primary);
+}
+
+/* --- Limitlar --- */
+.pro-usage {
   display: grid;
-  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-10);
   margin: 0;
-  padding: 0;
+  padding: var(--space-6) var(--space-8);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
   list-style: none;
 }
 
-.pro-usage__list li {
+.pro-usage li {
+  --bar: var(--primary);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-2);
   font-size: var(--font-md);
-  color: var(--text-secondary);
-}
-
-.pro-usage__list strong {
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
-.pro-usage__list progress {
+.pro-usage li.is-full {
+  --bar: var(--color-danger);
+}
+
+.pro-usage__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.pro-usage__count strong {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.pro-usage progress {
   grid-column: 1 / -1;
   width: 100%;
-  height: 8px;
+  height: 6px;
   border: 0;
   border-radius: var(--radius-pill);
   overflow: hidden;
@@ -146,25 +296,173 @@
   background: var(--bg-muted);
 }
 
-.pro-usage__list progress::-webkit-progress-bar {
+.pro-usage progress::-webkit-progress-bar {
   background: var(--bg-muted);
 }
 
-.pro-usage__list progress::-webkit-progress-value {
-  background: var(--primary);
+.pro-usage progress::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: var(--bar);
 }
 
-.pro-usage__list progress::-moz-progress-bar {
-  background: var(--primary);
+.pro-usage progress::-moz-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--bar);
+}
+
+.pro-usage small {
+  grid-column: 1 / -1;
+  font-size: var(--font-sm);
+  color: var(--text-muted);
+}
+
+.pro-usage .is-full small {
+  color: var(--color-danger-dark);
+}
+
+/* --- Taqqoslash jadvali --- */
+.pro-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--font-md);
+  line-height: 1.4;
+}
+
+.pro-table :is(th, td) {
+  padding: 14px var(--space-3);
+  border-bottom: 1px solid var(--border-color);
+  text-align: center;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.pro-table tr > :first-child {
+  width: 50%;
+  padding-left: 0;
+  text-align: left;
+  color: var(--text-primary);
+}
+
+.pro-table thead th {
+  font-size: var(--font-lg);
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.pro-table tbody td:last-child {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.pro-table .pro-table__group th {
+  padding-top: var(--space-6);
+  font-weight: 500;
+}
+
+.pro-table svg {
+  display: inline-block;
+  vertical-align: middle;
+  font-size: 20px;
+  color: var(--text-light);
+}
+
+.pro-table svg.pro-table__yes {
+  color: var(--primary-text);
+}
+
+/* --- Savol-javob --- */
+.pro-faq details {
+  border-bottom: 1px solid var(--border-color);
+}
+
+.pro-faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 18px 0;
+  font-size: var(--font-lg);
+  font-weight: 500;
+  line-height: 1.4;
+  list-style: none;
+  cursor: pointer;
+  color: var(--text-primary);
+}
+
+.pro-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.pro-faq summary:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.pro-faq summary svg {
+  flex-shrink: 0;
+  font-size: 20px;
+  color: var(--text-muted);
+  transition: transform var(--transition-fast);
+}
+
+.pro-faq details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.pro-faq p {
+  max-width: 65ch;
+  padding-bottom: 18px;
+  font-size: var(--font-md);
+  line-height: 1.6;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 640px) {
+  .pro-header {
+    padding: var(--space-4) 0 var(--space-3);
+  }
+
   .pro-plans {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    max-width: 440px;
+  }
+
+  .pro-plan {
+    grid-row: auto;
+    grid-template-rows: none;
+    padding: var(--space-6);
   }
 
   /* Telefonda avval Pro ko'rinsin */
-  .pro-plan--highlighted {
+  .pro-plan--pro {
     order: -1;
+  }
+
+  .pro-section {
+    margin-top: var(--space-6);
+  }
+
+  .pro-section > h2 {
+    font-size: var(--font-2xl);
+  }
+
+  .pro-usage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    padding: var(--space-5);
+  }
+
+  .pro-table {
+    font-size: var(--font-base);
+  }
+
+  .pro-table :is(th, td) {
+    padding: 13px var(--space-1);
+  }
+
+  .pro-table tr > :first-child {
+    width: 46%;
   }
 }

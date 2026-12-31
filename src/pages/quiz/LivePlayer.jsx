@@ -1768,7 +1768,7 @@ export default function LivePlayer() {
               <FaTimesCircle className="feedback-icon wrong" />
               <h2>
                 {answerFeedback?.noAnswer
-                  ? "Vaqt tugadi! Javob belgilanmadi"
+                  ? "Savol yakunlandi! Javob belgilanmadi"
                   : "Afsus, noto'g'ri! ❌"}
               </h2>
 
