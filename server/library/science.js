@@ -1,14 +1,14 @@
 import { computed, fmt, frac } from "./core.js";
 
-const make = (level, subject, description) => (grade, title, variants, time, gen) =>
-  computed({ level, subject, ...(grade ? { grade } : {}), title, variants, time, gen, description });
+const make = (level, subject, description) => (grade, title, tens, time, gen) =>
+  computed({ level, subject, ...(grade ? { grade } : {}), title, tens, time, gen, description });
 
-const phys = make("maktab", "Fizika", "Formula bo'yicha hisoblash. Har variantda boshqa sonlar.");
-const chem = make("maktab", "Kimyo", "Kimyoviy hisoblash. Har variantda boshqa sonlar.");
-const info = make("maktab", "Informatika", "Informatika mashqlari. Har variantda boshqa sonlar.");
-const uphys = make("institut", "Umumiy fizika", "Umumiy fizika masalalari. Har variantda boshqa sonlar.");
-const stat = make("institut", "Statistika va ehtimollar", "Statistika mashqlari. Har variantda boshqa sonlar.");
-const econ = make("institut", "Iqtisodiyot", "Iqtisodiy hisoblash. Har variantda boshqa sonlar.");
+const phys = make("maktab", "Fizika", "Formula bo'yicha hisoblash.");
+const chem = make("maktab", "Kimyo", "Kimyoviy hisoblash.");
+const info = make("maktab", "Informatika", "Informatika mashqlari.");
+const uphys = make("institut", "Umumiy fizika", "Umumiy fizika masalalari.");
+const stat = make("institut", "Statistika va ehtimollar", "Statistika mashqlari.");
+const econ = make("institut", "Iqtisodiyot", "Iqtisodiy hisoblash.");
 const code = make("institut", "Dasturlash", "Kod natijasini aniqlash. Python 3 bo'yicha.");
 
 const bin = (n) => n.toString(2);

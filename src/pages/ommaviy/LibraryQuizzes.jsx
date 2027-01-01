@@ -144,7 +144,7 @@ export default function LibraryQuizzes({ startingQuizId, onStart }) {
               title={quiz.title}
               description={quiz.description}
               playCount={quiz.playCount}
-              questionCount={quiz.questionCount}
+              questionCount={quiz.library.size ?? quiz.questionCount}
               meta={
                 <>
                   <QuizMeta icon={<TbSchool aria-hidden="true" />}>

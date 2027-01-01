@@ -3,7 +3,7 @@ import { clampQuestionPoints, clampTimeLimitSec } from "./quizRules.js";
 import { clampInt } from "./validators.js";
 
 /**
- * O'yinga chiqadigan savollar. `drawCount` bor viktorinada (masalan, davlatlar bayroqlari)
+ * O'yinga chiqadigan savollar. `drawCount` bor viktorinada (Hatify to'plami)
  * har safar tasodifiy shuncha savol olinadi, qolganlarida — hammasi o'z tartibida.
  * `settings` — boshlovchi tanlagan { questionCount, timeLimit, points }; faqat shunday viktorinaga ta'sir qiladi.
  */

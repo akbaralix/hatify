@@ -25,6 +25,9 @@ const librarySchema = new mongoose.Schema(
     subject: { type: String, required: true },
     grade: { type: Number, min: 1, max: 11 },
     rank: { type: Number, default: 0 },
+    // Boshlash oynasi uchun: bazadagi savollar soni va mavzuga mos vaqt (soniya)
+    size: { type: Number },
+    timeLimit: { type: Number },
   },
   { _id: false },
 );

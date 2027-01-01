@@ -2,7 +2,8 @@
  * Hatify to'plami: tayyor viktorinalarni tuzish yordamchilari. Natija har safar bir xil chiqadi
  * (tasodif viktorina kalitidan boshlanadi), shuning uchun qayta yuklash dublikat yaratmaydi.
  */
-const QUESTIONS_PER_QUIZ = 10;
+/** O'yinga odatda shuncha savol chiqadi; boshlovchi 5 tadan 25 tagacha o'zgartira oladi. */
+const DEFAULT_DRAW = 10;
 const MAX_TRIES = 4000;
 
 export function seededRandom(key) {
@@ -92,33 +93,40 @@ function toQuestion(r, item, timeLimit) {
 const slug = (text) =>
   text.toLowerCase().replace(/['‘’ʻ]/g, "").replace(/[^a-zа-я0-9]+/gi, "-").replace(/^-|-$/g, "");
 
-export function makeQuiz({ subject, level, grade, title, description, questions }, suffix) {
-  const key = `${level}:${slug(subject)}:${slug(title)}${suffix ? `:${suffix.n}` : ""}`;
+/**
+ * Bitta mavzu — bitta viktorina. Bazada mavzuning hamma savoli turadi, har o'yinga ulardan `draw` tasi
+ * tasodifiy olinadi (utils/quizSnapshot.js). `library.size` va `library.timeLimit` — boshlash oynasi uchun.
+ */
+export function makeQuiz({ subject, level, grade, title, description, questions, draw = DEFAULT_DRAW }) {
+  const drawCount = Math.min(draw, questions.length);
   return {
-    title: suffix ? `${title} (${suffix.n}-${suffix.word})` : title,
-    description,
+    title,
+    description: questions.length > drawCount ? `${description} Har o'yinda savollar tasodifiy tanlanadi.` : description,
     gameMode: "quiz",
-    questionCount: questions.length,
+    questionCount: drawCount,
+    drawCount,
     questions,
-    library: { key, level, subject, ...(grade ? { grade } : {}) },
+    library: {
+      key: `${level}:${slug(subject)}:${slug(title)}`,
+      level,
+      subject,
+      ...(grade ? { grade } : {}),
+      size: questions.length,
+      timeLimit: questions[0].timeLimit,
+    },
   };
 }
 
-/** Hisoblanadigan mavzu: har variantda 10 ta savol, variantlar orasida savol takrorlanmaydi. */
-export function computed({ variants, time = 30, gen, ...info }) {
-  const used = new Set();
-  return Array.from({ length: variants }, (_, v) => {
-    const r = seededRandom(`${info.level}:${info.subject}:${info.title}:${v}`);
-    const questions = [];
-    for (let tries = 0; questions.length < QUESTIONS_PER_QUIZ; tries += 1) {
-      if (tries > MAX_TRIES) throw new Error(`Savol yetmadi: ${info.subject} / ${info.title}, ${v + 1}-variant`);
-      const question = toQuestion(r, gen(r), time);
-      if (!question || used.has(question.text)) continue;
-      used.add(question.text);
-      questions.push(question);
-    }
-    return makeQuiz({ ...info, questions }, variants > 1 ? { n: v + 1, word: "variant" } : null);
-  });
+/** Hisoblanadigan mavzu: `tens` × 10 ta bir-birini takrorlamaydigan savol. */
+export function computed({ tens, time = 30, gen, ...info }) {
+  const r = seededRandom(`${info.level}:${info.subject}:${info.title}`);
+  const questions = new Map();
+  for (let tries = 0; questions.size < tens * 10; tries += 1) {
+    if (tries > MAX_TRIES * tens) throw new Error(`Savol yetmadi: ${info.subject} / ${info.title}`);
+    const question = toQuestion(r, gen(r), time);
+    if (question && !questions.has(question.text)) questions.set(question.text, question);
+  }
+  return [makeQuiz({ ...info, questions: [...questions.values()] })];
 }
 
 /** Har satr "chap = o'ng" ko'rinishidagi juftliklar. */
@@ -132,30 +140,21 @@ export const pairs = (text) =>
 /**
  * Juftliklar jadvali: chapi so'raladi, javobi o'ngdagi. Xato variantlar shu jadvalning boshqa
  * satrlaridan; savolga ham mos keladigan javob (bir asar — bir necha muallif kabi) xato deb berilmaydi.
- * `draw` berilsa qismlarga bo'linmaydi: hamma savol bitta viktorinada, har o'yinga `draw` tasi tasodifiy olinadi.
  */
-export function table({ rows, ask, wrongs, time = 20, explain, draw, ...info }) {
+export function table({ rows, ask, wrongs, time = 20, explain, ...info }) {
   const r = seededRandom(`${info.level}:${info.subject}:${info.title}`);
-  const count = draw ? 1 : Math.max(1, Math.floor(rows.length / QUESTIONS_PER_QUIZ));
-  const buckets = Array.from({ length: count }, () => []);
-  r.shuffle(rows).forEach((row, i) => buckets[i % count].push(row));
-  return buckets.map((bucket, n) => {
-    const questions = bucket.map(([left, right]) => {
-      const valid = new Set(rows.filter(([l]) => l === left).map(([, v]) => v));
-      const others = rows.map(([, v]) => v).filter((v) => !valid.has(v));
-      const question = toQuestion(
-        r,
-        { q: ask(left), a: right, w: wrongs ? wrongs(r, right, left) : r.shuffle(others), e: explain?.(left, right) ?? "" },
-        time,
-      );
-      if (!question) throw new Error(`Variant yetmadi: ${info.title} / ${left}`);
-      return question;
-    });
-    const quiz = makeQuiz({ ...info, questions }, count > 1 ? { n: n + 1, word: "qism" } : null);
-    if (!draw) return quiz;
-    const description = `${info.description} ${questions.length} ta savoldan har o'yinda tasodifiy ${draw} tasi chiqadi.`;
-    return { ...quiz, description, questionCount: draw, drawCount: draw };
+  const questions = r.shuffle(rows).map(([left, right]) => {
+    const valid = new Set(rows.filter(([l]) => l === left).map(([, v]) => v));
+    const others = rows.map(([, v]) => v).filter((v) => !valid.has(v));
+    const question = toQuestion(
+      r,
+      { q: ask(left), a: right, w: wrongs ? wrongs(r, right, left) : r.shuffle(others), e: explain?.(left, right) ?? "" },
+      time,
+    );
+    if (!question) throw new Error(`Variant yetmadi: ${info.title} / ${left}`);
+    return question;
   });
+  return [makeQuiz({ ...info, questions })];
 }
 
 export const flip = (rows) => rows.map(([a, b]) => [b, a]);

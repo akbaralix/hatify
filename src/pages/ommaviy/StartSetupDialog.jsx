@@ -4,18 +4,32 @@ import SegmentedControl from "../../components/SegmentedControl/SegmentedControl
 
 const toOptions = (values, unit = "") => values.map((value) => ({ value, label: `${value}${unit}` }));
 
-const FIELDS = [
-  { key: "questionCount", label: "Savollar soni", options: toOptions([5, 10, 15, 20, 25]) },
-  { key: "timeLimit", label: "Har savolga vaqt, soniya", options: toOptions([10, 20, 30, 60]) },
-  { key: "points", label: "Har savolga ball", options: toOptions([50, 100, 200]) },
-];
+const MAX_QUESTIONS = 25;
+const DEFAULT_TIME = 20;
+
+/** Tanlovlar viktorinaga mos: bazadagidan ko'p savol taklif qilinmaydi, mavzuning o'z vaqti doim bor. */
+function fieldsOf({ library }) {
+  const max = Math.min(library?.size ?? MAX_QUESTIONS, MAX_QUESTIONS);
+  const time = library?.timeLimit ?? DEFAULT_TIME;
+  const counts = [5, 10, 15, 20, 25].filter((n) => n < max);
+  const times = [...new Set([10, 20, 30, 60, time])].sort((a, b) => a - b);
+  return [
+    { key: "questionCount", label: "Savollar soni", options: toOptions([...counts, max]) },
+    { key: "timeLimit", label: "Har savolga vaqt, soniya", options: toOptions(times) },
+    { key: "points", label: "Har savolga ball", options: toOptions([50, 100, 200]) },
+  ];
+}
 
 /**
  * Savollari tasodifiy tanlanadigan viktorina (quiz.drawCount) boshlanishidan oldingi sozlamalar.
  * Faqat ochilganda chiziladi — har safar standart qiymatlardan boshlanadi.
  */
 export default function StartSetupDialog({ quiz, busy, onStart, onClose }) {
-  const [settings, setSettings] = useState({ questionCount: quiz.drawCount, timeLimit: 20, points: 100 });
+  const [settings, setSettings] = useState({
+    questionCount: quiz.drawCount,
+    timeLimit: quiz.library?.timeLimit ?? DEFAULT_TIME,
+    points: 100,
+  });
   return (
     <ConfirmDialog
       open
@@ -26,7 +40,7 @@ export default function StartSetupDialog({ quiz, busy, onStart, onClose }) {
       onClose={onClose}
     >
       <div className="start-setup">
-        {FIELDS.map(({ key, label, options }) => (
+        {fieldsOf(quiz).map(({ key, label, options }) => (
           <div key={key} className="start-setup__field">
             <span aria-hidden="true">{label}</span>
             <SegmentedControl

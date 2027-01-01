@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { Suspense, lazy, useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   FaPlus,
@@ -25,6 +25,7 @@ import {
   IoAlbumsOutline,
 } from "react-icons/io5";
 
+import { TbFlag } from "react-icons/tb";
 import { OPTION_COLORS, TRUE_FALSE_COLORS } from "./optionColors.jsx";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "../../components/Toast/toast.js";
@@ -73,6 +74,9 @@ import { useAuthUser } from "../../hooks/useAuth.js";
 
 import "./QuizBuilder.css";
 
+// 195 bayroq ro'yxati faqat oyna ochilganda yuklanadi
+const FlagPicker = lazy(() => import("./flags/FlagPicker.jsx"));
+
 const SAVE_REDIRECT_DELAY_MS = 1200;
 const DRAFT_SAVE_DELAY_MS = 500;
 
@@ -93,7 +97,8 @@ function formatDraftTime(ts) {
 function padToMinimumQuestions(list, format) {
   const padded = [...list];
   const type = format === "true_false" ? "true_false" : "quiz";
-  while (padded.length < MIN_QUESTIONS) padded.push(createDefaultQuestion(type));
+  while (padded.length < MIN_QUESTIONS)
+    padded.push(createDefaultQuestion(type));
   return padded;
 }
 
@@ -129,6 +134,7 @@ export default function QuizBuilder() {
   const [aiMode, setAiMode] = useState(openSlidesOnStart ? "slides" : "quick"); // 'quick' | 'slides' | 'manual'
   const [aiTopic, setAiTopic] = useState("");
   const [proMessage, setProMessage] = useState("");
+  const [flagPickerOpen, setFlagPickerOpen] = useState(false);
   // Limit to'lgan bo'lsa buni savollar yozilishidan oldin aytamiz (saqlashda server ham tekshiradi)
   const { data: plan } = useQuery({
     queryKey: ["proStatus"],
@@ -137,7 +143,8 @@ export default function QuizBuilder() {
     enabled: !isEditing,
   });
   const quizUsage = plan?.usage?.quizzes;
-  const quizLimitFull = !isEditing && Boolean(quizUsage) && quizUsage.used >= quizUsage.limit;
+  const quizLimitFull =
+    !isEditing && Boolean(quizUsage) && quizUsage.used >= quizUsage.limit;
   const [aiCount, setAiCount] = useState(
     initialModeParam === "true_false" ? 6 : 8,
   );
@@ -214,7 +221,12 @@ export default function QuizBuilder() {
 
   // O'zgarishlarni kichik kechikish bilan avtomatik saqlash
   useEffect(() => {
-    if (baseline === null || draftOffer || offerPendingRef.current || saveSuccess) {
+    if (
+      baseline === null ||
+      draftOffer ||
+      offerPendingRef.current ||
+      saveSuccess
+    ) {
       return undefined;
     }
     if (!isDirty) {
@@ -266,7 +278,9 @@ export default function QuizBuilder() {
   const handleBack = () => {
     if (isDirty && !draftOffer) {
       flushDraft();
-      toast.info("O'zgarishlar qoralama sifatida saqlandi — muharrirga qaytsangiz tiklashingiz mumkin.");
+      toast.info(
+        "O'zgarishlar qoralama sifatida saqlandi — muharrirga qaytsangiz tiklashingiz mumkin.",
+      );
     }
     navigate(-1);
   };
@@ -281,7 +295,11 @@ export default function QuizBuilder() {
   }, []);
 
   const getAiPrompt = () =>
-    buildManualAiPrompt({ format: aiFormat, topic: aiTopic, count: clampQuestionCount(aiCount) });
+    buildManualAiPrompt({
+      format: aiFormat,
+      topic: aiTopic,
+      count: clampQuestionCount(aiCount),
+    });
 
   const handleCopyAiPrompt = async () => {
     const promptText = getAiPrompt();
@@ -378,13 +396,17 @@ export default function QuizBuilder() {
 
   // "Mening slaydlarim" birinchi marta ochilganda taqdimotlar ro'yxati yuklanadi
   const needDecks =
-    aiQuizOpen && aiMode === "slides" && aiSourceKind === "deck" && slideDecks === null;
+    aiQuizOpen &&
+    aiMode === "slides" &&
+    aiSourceKind === "deck" &&
+    slideDecks === null;
   useEffect(() => {
     if (!needDecks) return;
     let cancelled = false;
     getMySlideDecks()
       .then((res) => {
-        if (!cancelled) setSlideDecks(Array.isArray(res?.decks) ? res.decks : []);
+        if (!cancelled)
+          setSlideDecks(Array.isArray(res?.decks) ? res.decks : []);
       })
       .catch(() => {
         if (!cancelled) {
@@ -465,7 +487,9 @@ export default function QuizBuilder() {
       toast.success(`Slaydlardan ${validated.length} ta savol yaratildi! 🎉`);
       warnIfBelowMinimum(validated.length);
       if (source.truncated) {
-        toast.info("Material juda katta edi — savollar uning boshlang'ich qismidan tuzildi.");
+        toast.info(
+          "Material juda katta edi — savollar uning boshlang'ich qismidan tuzildi.",
+        );
       }
     } catch (err) {
       if (isProRequired(err)) {
@@ -512,7 +536,8 @@ export default function QuizBuilder() {
           }
         })
         .catch(() => {
-          if (!cancelled) setErrorMsg("Viktorinani yuklashda xatolik yuz berdi");
+          if (!cancelled)
+            setErrorMsg("Viktorinani yuklashda xatolik yuz berdi");
         })
         .finally(() => {
           if (!cancelled) setIsLoading(false);
@@ -525,12 +550,23 @@ export default function QuizBuilder() {
 
   const currentQ = questions[currentIndex] || createDefaultQuestion();
   const isCurrentTrueFalse = currentQ.type === "true_false";
+  // Bayroqlar viktorinasi: yangi qo'shilgan savolga ham bayroq qo'yish mumkin
+  const isFlagQuiz = questions.some((q) => q.image);
 
   /** Joriy (tahrirlanayotgan) savolning maydonlarini yangilaydi. */
   const updateCurrentQuestion = (patch) => {
     const updated = [...questions];
     updated[currentIndex] = { ...updated[currentIndex], ...patch };
     setQuestions(updated);
+  };
+
+  const handleFlagPick = ({ question, synced }) => {
+    updateCurrentQuestion(question);
+    if (synced) toast.success("Bayroq va javob variantlari yangilandi");
+    else
+      toast.info(
+        "Bayroq almashtirildi. To'g'ri javobni ham tekshirib qo'ying",
+      );
   };
 
   const showMaxQuestionsWarning = () => {
@@ -580,7 +616,8 @@ export default function QuizBuilder() {
     updateCurrentQuestion({ options: newOptions });
   };
 
-  const handleSetCorrect = (optIdx) => updateCurrentQuestion({ correctIndex: optIdx });
+  const handleSetCorrect = (optIdx) =>
+    updateCurrentQuestion({ correctIndex: optIdx });
 
   const handleExplanationChange = (explanation) =>
     updateCurrentQuestion({ explanation });
@@ -794,11 +831,16 @@ export default function QuizBuilder() {
       {quizLimitFull && !saveSuccess && !errorMsg && (
         <div className="builder-draft-banner" role="status">
           <span className="builder-draft-text">
-            Sizda {quizUsage.limit} ta viktorina bor, bu tarifingizdagi eng ko'p son. Yangisini
-            saqlash uchun keraksizini o'chiring{plan.isPro ? "." : " yoki Pro oling."}
+            Sizda {quizUsage.limit} ta viktorina bor, bu tarifingizdagi eng ko'p
+            son. Yangisini saqlash uchun keraksizini o'chiring
+            {plan.isPro ? "." : " yoki Pro oling."}
           </span>
           <div className="builder-draft-actions">
-            <button type="button" className="builder-draft-btn" onClick={() => navigate("/profil")}>
+            <button
+              type="button"
+              className="builder-draft-btn"
+              onClick={() => navigate("/profil")}
+            >
               Viktorinalarim
             </button>
             {!plan.isPro && (
@@ -828,7 +870,11 @@ export default function QuizBuilder() {
             >
               Tiklash
             </button>
-            <button type="button" className="builder-draft-btn" onClick={discardDraft}>
+            <button
+              type="button"
+              className="builder-draft-btn"
+              onClick={discardDraft}
+            >
               O'chirish
             </button>
           </div>
@@ -961,8 +1007,24 @@ export default function QuizBuilder() {
               </div>
             </div>
 
-            {currentQ.image && (
-              <img className="question-image-preview" src={currentQ.image} alt="Savol rasmi" />
+            {isFlagQuiz && (
+              <div className="question-flag">
+                {currentQ.image && (
+                  <img
+                    className="question-image-preview"
+                    src={currentQ.image}
+                    alt="Savol rasmi"
+                  />
+                )}
+                <button
+                  type="button"
+                  className="ui-btn ui-btn--soft"
+                  onClick={() => setFlagPickerOpen(true)}
+                >
+                  <TbFlag aria-hidden="true" />
+                  {currentQ.image ? "Bayroqni almashtirish" : "Bayroq qo'shish"}
+                </button>
+              </div>
             )}
 
             <textarea
@@ -1099,7 +1161,7 @@ export default function QuizBuilder() {
               >
                 <option value={50}>50 ball</option>
                 <option value={100}>100 ball </option>
-                <option value={200}>200 ball (2x)</option>
+                <option value={200}>200 ball </option>
               </select>
             </div>
           </div>
@@ -1164,10 +1226,7 @@ export default function QuizBuilder() {
         </button>
       </div>
 
-      <ModalOverlay
-        isOpen={aiQuizOpen}
-        onClose={closeAiModal}
-      >
+      <ModalOverlay isOpen={aiQuizOpen} onClose={closeAiModal}>
         <div className="aiQuiz-container" onClick={(e) => e.stopPropagation()}>
           <div className="aiQuiz-header">
             <div className="aiQuiz-title-group">
@@ -1288,9 +1347,14 @@ export default function QuizBuilder() {
                       role="button"
                       tabIndex={0}
                       aria-disabled={isGenerating}
-                      onClick={() => !isGenerating && sourceInputRef.current?.click()}
+                      onClick={() =>
+                        !isGenerating && sourceInputRef.current?.click()
+                      }
                       onKeyDown={(e) => {
-                        if ((e.key === "Enter" || e.key === " ") && !isGenerating) {
+                        if (
+                          (e.key === "Enter" || e.key === " ") &&
+                          !isGenerating
+                        ) {
                           e.preventDefault();
                           sourceInputRef.current?.click();
                         }
@@ -1303,7 +1367,8 @@ export default function QuizBuilder() {
                       onDrop={(e) => {
                         e.preventDefault();
                         setIsDraggingSource(false);
-                        if (!isGenerating) pickSourceFile(e.dataTransfer.files?.[0]);
+                        if (!isGenerating)
+                          pickSourceFile(e.dataTransfer.files?.[0]);
                       }}
                     >
                       <input
@@ -1319,17 +1384,23 @@ export default function QuizBuilder() {
                       {aiSourceFile ? (
                         <>
                           <IoDocumentTextOutline className="ai-source-drop-icon" />
-                          <strong className="ai-source-drop-name">{aiSourceFile.name}</strong>
+                          <strong className="ai-source-drop-name">
+                            {aiSourceFile.name}
+                          </strong>
                           <span>
-                            {(aiSourceFile.size / (1024 * 1024)).toFixed(1)} MB · boshqa fayl
-                            tanlash uchun bosing
+                            {(aiSourceFile.size / (1024 * 1024)).toFixed(1)} MB
+                            · boshqa fayl tanlash uchun bosing
                           </span>
                         </>
                       ) : (
                         <>
                           <IoCloudUploadOutline className="ai-source-drop-icon" />
-                          <strong>Faylni shu yerga tashlang yoki tanlang</strong>
-                          <span>PowerPoint (.pptx) yoki PDF · PDF 8 MB gacha</span>
+                          <strong>
+                            Faylni shu yerga tashlang yoki tanlang
+                          </strong>
+                          <span>
+                            PowerPoint (.pptx) yoki PDF · PDF 8 MB gacha
+                          </span>
                         </>
                       )}
                     </div>
@@ -1337,12 +1408,17 @@ export default function QuizBuilder() {
                     <div className="ai-deck-list">
                       {slideDecks === null ? (
                         <div className="ai-deck-empty">
-                          <div className="ai-spinner" /> Taqdimotlar yuklanmoqda...
+                          <div className="ai-spinner" /> Taqdimotlar
+                          yuklanmoqda...
                         </div>
                       ) : slideDecksError ? (
                         <div className="ai-deck-empty">
                           Taqdimotlarni yuklab bo'lmadi.
-                          <button type="button" className="ai-deck-link" onClick={reloadSlideDecks}>
+                          <button
+                            type="button"
+                            className="ai-deck-link"
+                            onClick={reloadSlideDecks}
+                          >
                             Qayta urinish
                           </button>
                         </div>
@@ -1371,7 +1447,9 @@ export default function QuizBuilder() {
                               <strong>{deck.title || "Nomsiz taqdimot"}</strong>
                               <span>{deck.slideCount || 0} ta slayd</span>
                             </span>
-                            {aiSourceDeckId === deck._id && <IoCheckmark className="ai-deck-item-check" />}
+                            {aiSourceDeckId === deck._id && (
+                              <IoCheckmark className="ai-deck-item-check" />
+                            )}
                           </button>
                         ))
                       )}
@@ -1463,7 +1541,9 @@ export default function QuizBuilder() {
                 type="button"
                 className="aiQuiz-submit-btn"
                 onClick={
-                  aiMode === "slides" ? handleGenerateFromSource : handleGenerateWithGemini
+                  aiMode === "slides"
+                    ? handleGenerateFromSource
+                    : handleGenerateWithGemini
                 }
                 disabled={isGenerating}
               >
@@ -1489,6 +1569,18 @@ export default function QuizBuilder() {
           </div>
         </div>
       </ModalOverlay>
+      {flagPickerOpen && (
+        <Suspense fallback={null}>
+          <FlagPicker
+            question={currentQ}
+            usedImages={
+              new Set(questions.map((q) => q.image).filter(Boolean))
+            }
+            onPick={handleFlagPick}
+            onClose={() => setFlagPickerOpen(false)}
+          />
+        </Suspense>
+      )}
       <ProDialog message={proMessage} onClose={() => setProMessage("")} />
     </div>
   );

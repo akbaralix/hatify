@@ -8,9 +8,12 @@ import { buildLibrary } from "./index.js";
 import { rankLibrary } from "./seed.js";
 
 const library = buildLibrary();
+/** Foydalanuvchi o'zi tuzgan viktorina: savollari tasodifiy tanlanmaydi. */
+const userQuiz = { title: "Meniki", questions: library[0].questions.slice(0, 10) };
 
-test("kamida 1000 ta viktorina, kalit va nomlar takrorlanmaydi", () => {
-  assert.ok(library.length >= 1000, `hozir ${library.length} ta`);
+test("kamida 390 ta mavzu, kalit va nomlar takrorlanmaydi, mavzu qismlarga bo'linmagan", () => {
+  assert.ok(library.length >= 390, `hozir ${library.length} ta`);
+  for (const { title } of library) assert.doesNotMatch(title, /\d+-(variant|qism)/);
   assert.equal(new Set(library.map((q) => q.library.key)).size, library.length);
   const names = library.map((q) => [q.library.level, q.library.subject, q.library.grade, q.title].join("|"));
   assert.equal(new Set(names).size, names.length);
@@ -20,7 +23,9 @@ test("har bir viktorina baza sxemasidan o'tadi", () => {
   for (const quiz of library) {
     const error = new QuizGame({ ...quiz, isPublic: true }).validateSync();
     assert.equal(error, undefined, `${quiz.title}: ${error?.message}`);
-    assert.equal(quiz.questionCount, quiz.drawCount ?? quiz.questions.length);
+    assert.equal(quiz.questionCount, quiz.drawCount);
+    assert.deepEqual([quiz.library.size, quiz.library.timeLimit], [quiz.questions.length, quiz.questions[0].timeLimit]);
+    assert.ok(quiz.questions.every((q) => q.timeLimit === quiz.library.timeLimit), quiz.title);
   }
 });
 
@@ -75,7 +80,7 @@ test("bayroqlar: 195 davlat, har birining rasmi bor, har o'yinga tasodifiy 20 ta
   assert.notDeepEqual(first, second);
   assert.equal(flags.questions.length, 195);
   // Oddiy viktorinada savollar tartibi o'zgarmaydi
-  assert.deepEqual(buildQuizSnapshot(library[0]).questions, library[0].questions);
+  assert.deepEqual(buildQuizSnapshot(userQuiz).questions, userQuiz.questions);
 });
 
 test("poytaxtlar va qit'alar qismlarsiz bitta viktorina, har o'yinga 20 ta tasodifiy savol", () => {
@@ -101,7 +106,7 @@ test("boshlovchi tanlagan savollar soni, vaqt va ball faqat tasodifiy viktorinag
   assert.equal(buildQuizSnapshot(flags, { questionCount: -3 }).questions.length, 5);
   assert.equal(buildQuizSnapshot(flags, { questionCount: "x", timeLimit: "x", points: {} }).questions.length, 20);
   assert.equal(buildQuizSnapshot(flags, null).questions.length, 20);
-  assert.deepEqual(buildQuizSnapshot(library[0], settings).questions, library[0].questions);
+  assert.deepEqual(buildQuizSnapshot(userQuiz, settings).questions, userQuiz.questions);
 });
 
 test("25 tadan ko'p savol faqat drawCount bilan, rasm faqat saytning o'zidan", () => {

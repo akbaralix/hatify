@@ -1,9 +1,9 @@
 import { computed, fmt, frac, gcd, par, poly, sup } from "./core.js";
 
-const school = (grade, title, variants, time, gen) =>
-  computed({ level: "maktab", subject: "Matematika", grade, title, variants, time, gen, description: `${grade}-sinf matematika. Har variantda boshqa sonlar.` });
-const higher = (title, variants, time, gen) =>
-  computed({ level: "institut", subject: "Oliy matematika", title, variants, time, gen, description: "Oliy matematika mashqlari. Har variantda boshqa misollar." });
+const school = (grade, title, tens, time, gen) =>
+  computed({ level: "maktab", subject: "Matematika", grade, title, tens, time, gen, description: `${grade}-sinf matematika.` });
+const higher = (title, tens, time, gen) =>
+  computed({ level: "institut", subject: "Oliy matematika", title, tens, time, gen, description: "Oliy matematika mashqlari." });
 
 const nonZero = (r, n) => r.pick([-1, 1]) * r.i(1, n);
 const choose = (n, k) => (k === 0 ? 1 : (choose(n, k - 1) * (n - k + 1)) / k);

@@ -58,6 +58,15 @@ export const flagImage = (code) =>
 
 const alike = (a, b) => LOOKALIKES.some((pair) => pair === `${a} ${b}` || pair === `${b} ${a}`);
 
+/** Muharrirda bayroq tanlash uchun ro'yxat (scripts/buildFlagList.mjs uni frontendga yozadi). */
+export const flagList = () =>
+  COUNTRIES.map(({ code, name, region }) => ({
+    image: flagImage(code),
+    name,
+    region,
+    alike: COUNTRIES.filter((c) => alike(code, c.code)).map((c) => c.name),
+  }));
+
 export function flagQuizzes() {
   const r = seededRandom("hatify-flags");
   const questions = COUNTRIES.map(({ code, name, region }) => {
@@ -82,9 +91,10 @@ export function flagQuizzes() {
     subject: "Geografiya",
     level: "maktab",
     title: "Davlatlar bayroqlari",
-    description: `Dunyodagi ${COUNTRIES.length} ta davlat bayrog'i: har o'yinda tasodifiy ${DRAW_COUNT} tasi chiqadi.`,
+    description: `Dunyodagi ${COUNTRIES.length} ta davlat bayrog'i.`,
     questions,
+    draw: DRAW_COUNT,
   });
   const library = { ...quiz.library, alsoLevel: "institut", icon: "flag" };
-  return [{ ...quiz, library, questionCount: DRAW_COUNT, drawCount: DRAW_COUNT }];
+  return [{ ...quiz, library }];
 }
