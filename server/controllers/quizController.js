@@ -476,7 +476,6 @@ async function createSessionForHost(quiz, hostId, settings) {
         pin,
         status: "waiting",
       });
-      await QuizGame.findByIdAndUpdate(quiz._id, { $inc: { playCount: 1 } });
       return session;
     } catch (createErr) {
       if (createErr?.code !== 11000) throw createErr;

@@ -7,6 +7,7 @@ import { Server } from "socket.io";
 import { io as connect } from "socket.io-client";
 import { JWT_SECRET } from "../config/env.js";
 import GameSession from "../db/Quiz/GameSession.js";
+import QuizGame from "../db/Quiz/QuizGame.js";
 import { clearSessionTimers, initSocketIO } from "./gameSocket.js";
 import { discardLiveSession, flushAllLiveSessions, getLiveSession } from "./liveSessionStore.js";
 
@@ -19,7 +20,7 @@ async function openLobby(t, players = [], previous = []) {
   const _id = new ObjectId();
   const sessionId = String(_id);
   const questions = [{ text: "2 + 2?", options: ["4", "5"], correctIndex: 0 }];
-  const doc = { _id, host: HOST, pin: "123456", status: "waiting", currentQuestion: -1, players, quizSnapshot: { title: "Sinov", questions } };
+  const doc = { _id, quiz: new ObjectId(), host: HOST, pin: "123456", status: "waiting", currentQuestion: -1, players, quizSnapshot: { title: "Sinov", questions } };
   const previousDoc = { ...doc, _id: new ObjectId(), status: "ended", players: previous, nextSession: { sessionId: _id, pin: doc.pin, linkedAt: new Date() } };
   const previousId = String(previousDoc._id);
   const writes = [];
@@ -134,4 +135,18 @@ test("oldingi o'yindan o'tgan o'yinchi chiqarilsa, eski ismi bilan qaytib kirmay
   await remove(host, playerId);
   assert.equal((await join({ name: "Ali", carryFrom })).code, "REMOVED_BY_HOST");
   assert.deepEqual(names(), []);
+});
+
+test("o'ynalgan soni lobbi ochilganda emas, o'yin boshlanganda bir marta oshadi", { timeout: 10_000 }, async (t) => {
+  const counted = [];
+  t.mock.method(QuizGame, "updateOne", async (filter, update) => counted.push([String(filter._id), update]));
+  const { session, host, join } = await openLobby(t);
+  const start = () => host.emitWithAck("host:start", { sessionId: String(session._id) });
+  assert.equal((await start()).ok, false, "o'yinchisiz boshlanmaydi");
+  await join({ name: "Ali" });
+  assert.equal(counted.length, 0);
+  assert.deepEqual(await start(), { ok: true });
+  assert.equal((await start()).ok, false, "ikkinchi bosish");
+  assert.deepEqual(counted, [[String(session.quiz._id), { $inc: { playCount: 1 } }]]);
+  assert.ok(session.quiz._id);
 });

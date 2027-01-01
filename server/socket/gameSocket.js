@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import mongoose from "mongoose";
 import GameSession from "../db/Quiz/GameSession.js";
+import QuizGame from "../db/Quiz/QuizGame.js";
 import {
   flushAllLiveSessions,
   getLiveSession,
@@ -1285,6 +1286,12 @@ export function initSocketIO(io) {
             serverTime: postSaveNow,
           });
           ack({ ok: true });
+
+          // Lobbi ochilishi o'yin emas: "necha marta o'ynalgan" faqat o'yin boshlanganda oshadi.
+          // Kutilmaydi — hisoblagich yozilmasa ham o'yin davom etadi
+          QuizGame.updateOne({ _id: session.quiz._id }, { $inc: { playCount: 1 } }).catch((err) =>
+            console.error("playCount error:", err?.message || err),
+          );
 
           const triggerDelayMs = Math.max(
             MIN_TIMER_DELAY_MS,
