@@ -10,7 +10,6 @@ import { initOffline } from "./app/offline.js";
 
 initTheme();
 initInstalledApp();
-initOffline();
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,6 +34,8 @@ const queryClient = new QueryClient({
     mutations: { networkMode: "always" },
   },
 });
+
+initOffline({ refetch: () => queryClient.refetchQueries() });
 
 const rootElement = document.getElementById("hatify");
 

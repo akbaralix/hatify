@@ -65,7 +65,8 @@ async function fromPage(request) {
 async function fromAssets(request) {
   const cache = await caches.open(ASSET_CACHE);
   const saved = await cache.match(request, { ignoreVary: true });
-  if (saved) return saved;
+  // "opaque" javobni crossorigin so'rovga berib bo'lmaydi
+  if (saved && !(saved.type === "opaque" && request.mode === "cors")) return saved;
   const response = await fetch(request);
   if (response.status === 200 || response.type === "opaque") {
     await cache.put(request, response.clone()).catch(() => {}); // joy qolmagan bo'lishi mumkin
