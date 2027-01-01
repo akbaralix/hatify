@@ -12,3 +12,6 @@ await build();
 
 const { writeSeoPages } = await import("./seoPages.mjs");
 await writeSeoPages("dist");
+
+const { writeServiceWorker } = await import("./buildServiceWorker.mjs");
+await writeServiceWorker("dist");

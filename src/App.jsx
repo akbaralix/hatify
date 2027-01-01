@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Router from "./router/router.jsx";
 import Navbar from "./pages/navbar/navbar.jsx";
 import Toaster from "./components/Toast/Toaster.jsx";
+import OfflineBar from "./components/OfflineBar/OfflineBar.jsx";
 import { getMe } from "./api/authApi.js";
 import { getAuthToken, setAuthSession } from "./utils/authSession.js";
 import { usePresenceSocket } from "./hooks/usePresenceSocket.js";
@@ -111,6 +112,7 @@ function App() {
         Asosiy kontentga o'tish
       </a>
       <Toaster />
+      <OfflineBar />
       {showNavbar && (
         <Navbar isCollapsed={isCollapsed} onToggle={toggleSidebar} />
       )}
