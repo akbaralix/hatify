@@ -4,10 +4,11 @@ import { buildLibrary } from "../library/index.js";
 import { indexEntry, searchEntries } from "./fuzzySearch.js";
 
 const entries = buildLibrary().map((quiz) =>
-  indexEntry(quiz.title, [quiz.title, quiz.library.subject, `${quiz.library.grade ?? ""}-sinf`]),
+  indexEntry(quiz, [quiz.title, quiz.library.subject, `${quiz.library.grade ?? ""}-sinf`]),
 );
-const subjectOf = new Map(buildLibrary().map((quiz) => [quiz.title, quiz.library]));
-const search = (query) => searchEntries(entries, query);
+// Bir xil nom turli fanda bo'lishi mumkin ("Ranglar va sonlar"), shuning uchun fan viktorinaning o'zidan olinadi
+const searchQuizzes = (query) => searchEntries(entries, query);
+const search = (query) => searchQuizzes(query).map((quiz) => quiz.title);
 const FLAGS = "Davlatlar bayroqlari";
 const CAPITALS = "Davlatlar va poytaxtlar";
 
@@ -23,16 +24,16 @@ test("xato yozilgan so'z ham to'g'ri viktorinani birinchi chiqaradi", () => {
 test("fan nomidagi xato: natijalarning hammasi o'sha fandan", () => {
   const cases = { tarx: "Tarix", "rus tli": "Rus tili", matemtika: "Matematika", matimatika: "Matematika", fizka: "Fizika", kimo: "Kimyo", geografya: "Geografiya", "инглиз тили": "Ingliz tili" };
   for (const [query, subject] of Object.entries(cases)) {
-    const found = search(query);
+    const found = searchQuizzes(query);
     assert.ok(found.length > 0, query);
-    assert.equal(subjectOf.get(found[0]).subject, subject, `${query}: ${found[0]}`);
+    assert.equal(found[0].library.subject, subject, `${query}: ${found[0].title}`);
   }
 });
 
 test("to'g'ri yozilsa faqat aniq mosi chiqadi, bema'ni so'rovda natija yo'q", () => {
   assert.deepEqual(search("bayroqlari"), [FLAGS]);
   for (const query of ["", "  ", "'", "qwzptkv", "zzzz", ".*", "((("]) assert.deepEqual(search(query), [], query);
-  for (const title of search("6-sinf geografiya")) assert.equal(subjectOf.get(title).subject, "Geografiya");
+  for (const quiz of searchQuizzes("6-sinf geografiya")) assert.equal(quiz.library.subject, "Geografiya");
 });
 
 test("5000 ta yozuvda ham tez", () => {

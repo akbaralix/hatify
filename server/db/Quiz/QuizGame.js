@@ -28,6 +28,7 @@ const librarySchema = new mongoose.Schema(
     // Boshlash oynasi uchun: bazadagi savollar soni va mavzuga mos vaqt (soniya)
     size: { type: Number },
     timeLimit: { type: Number },
+    paired: { type: Boolean }, // bitta bilim bir necha shaklda so'raladi (qarang: drawQuestions)
   },
   { _id: false },
 );

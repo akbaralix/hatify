@@ -3,20 +3,37 @@ import { clampQuestionPoints, clampTimeLimitSec } from "./quizRules.js";
 import { clampInt } from "./validators.js";
 
 /**
+ * "black → qora" va "qora → black" savollarining izohi bir xil. Biri ikkinchisining javobini aytib
+ * qo'ymasligi uchun takror izohlilar oxiriga suriladi: ular faqat boshqa savol qolmasa tushadi.
+ */
+function distinctFactsFirst(pool) {
+  const seen = new Set();
+  const repeats = [];
+  const distinct = pool.filter((question) => {
+    const isNew = !seen.has(question.explanation);
+    seen.add(question.explanation);
+    if (!isNew) repeats.push(question);
+    return isNew;
+  });
+  return [...distinct, ...repeats];
+}
+
+/**
  * O'yinga chiqadigan savollar. `drawCount` bor viktorinada (Hatify to'plami)
  * har safar tasodifiy shuncha savol olinadi, qolganlarida — hammasi o'z tartibida.
  * `settings` — boshlovchi tanlagan { questionCount, timeLimit, points }; faqat shunday viktorinaga ta'sir qiladi.
  */
-export function drawQuestions({ questions, drawCount }, settings) {
+export function drawQuestions({ questions, drawCount, library }, settings) {
   const pool = Array.isArray(questions) ? [...questions] : [];
   if (!(drawCount > 0)) return pool;
   const { questionCount, timeLimit, points } = settings || {};
   const count = Math.min(clampInt(questionCount ?? undefined, 5, 25, drawCount), pool.length);
-  for (let i = 0; i < count; i += 1) {
-    const j = crypto.randomInt(i, pool.length);
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(i + 1);
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
-  return pool.slice(0, count).map((question) => ({
+  const ordered = library?.paired ? distinctFactsFirst(pool) : pool;
+  return ordered.slice(0, count).map((question) => ({
     ...question,
     ...(timeLimit ? { timeLimit: clampTimeLimitSec(timeLimit) } : {}),
     ...(points ? { points: clampQuestionPoints(points) } : {}),

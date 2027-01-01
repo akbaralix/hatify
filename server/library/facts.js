@@ -1,7 +1,13 @@
-import { flip, pairs, table } from "./core.js";
+import { bothWays, flip, merge, pairs, table } from "./core.js";
 
 const school = (subject, grade, title, rows, ask, extra = {}) =>
   table({ level: "maktab", subject, grade, title, rows, ask, description: `${grade}-sinf, ${subject.toLowerCase()}.`, explain: (a, b) => `${a} — ${b}`, ...extra });
+
+/** Ikki yo'nalish bitta viktorinada. */
+const schoolBoth = (subject, grade, title, rows, ask, askBack, extra = {}) =>
+  bothWays({ level: "maktab", subject, grade, title, rows, ask, askBack, description: `${grade}-sinf, ${subject.toLowerCase()}.`, ...extra });
+
+const lower = (text) => text[0].toLowerCase() + text.slice(1);
 
 // Poytaxt va qit'a. Ikki qit'ada joylashgan davlatlar "-" bilan: qit'a savoliga kirmaydi.
 const COUNTRIES = `O'zbekiston|Toshkent|Osiyo
@@ -195,6 +201,10 @@ O'rta Osiyodagi eng sersuv daryo|Amudaryo|Sirdaryo|Zarafshon|Chu
 Londondan oqib o'tuvchi daryo|Temza|Sena|Dunay|Reyn
 Parijdan oqib o'tuvchi daryo|Sena|Temza|Volga|Dunay
 Qohiradan oqib o'tuvchi daryo|Nil|Kongo|Niger|Zambezi
+Eng kichik okean|Shimoliy Muz okeani|Hind okeani|Atlantika okeani|Tinch okeani
+Dunyodagi eng katta yarimorol|Arabiston yarimoroli|Skandinaviya yarimoroli|Bolqon yarimoroli|Kamchatka yarimoroli
+Rimdan oqib o'tuvchi daryo|Tibr|Sena|Temza|Dunay
+Venadan oqib o'tuvchi daryo|Dunay|Volga|Temza|Sena
 Atmosferaning eng quyi qatlami|Troposfera|Stratosfera|Mezosfera|Termosfera`.split("\n").map((l) => l.split("|"));
 
 const ELEMENTS = `Vodorod|H|1
@@ -557,36 +567,46 @@ Yopiq idishdagi gaz bosimi = manometr
 Massa = tarozi`);
 
 export const factQuizzes = () => [
-  school("Geografiya", 6, "Davlatlar va poytaxtlar", CAPITALS, (c) => `${c} poytaxti qaysi shahar?`, { draw: 20 }),
-  school("Geografiya", 7, "Poytaxt bo'yicha davlatni top", flip(CAPITALS), (c) => `${c} qaysi davlatning poytaxti?`),
+  schoolBoth("Geografiya", 6, "Davlatlar va poytaxtlar", CAPITALS, (c) => `${c} poytaxti qaysi shahar?`, (c) => `${c} qaysi davlatning poytaxti?`, { draw: 20 }),
   school("Geografiya", 6, "Davlat qaysi qit'ada?", CONTINENTS, (c) => `${c} dunyoning qaysi qismida joylashgan?`, { draw: 20 }),
   school("Geografiya", 8, "Davlatlar pul birligi", CURRENCIES, (c) => `${c} pul birligi qaysi?`),
   school("Geografiya", 5, "O'zbekiston shaharlari va viloyatlari", REGIONS, (c) => `${c} qaysi hududda joylashgan?`),
   school("Geografiya", 6, "Geografik rekordlar", GEO_FACTS.map(([c, a]) => [c, a]), (c) => `${c} qaysi?`, { wrongs: (r, a, c) => GEO_FACTS.find(([q]) => q === c).slice(2) }),
-  school("Kimyo", 7, "Element belgisi", ELEMENTS.map(([n, s]) => [n, s]), (c) => `${c} elementining kimyoviy belgisi?`),
-  school("Kimyo", 7, "Belgidan elementni top", ELEMENTS.map(([n, s]) => [s, n]), (c) => `${c} belgisi qaysi elementga tegishli?`),
-  school("Kimyo", 8, "Element tartib raqami", ELEMENTS.map(([n, , z]) => [n, z]), (c) => `${c} elementining davriy jadvaldagi tartib raqami?`),
-  school("Kimyo", 8, "Modda formulasi", FORMULAS, (c) => `${c} formulasi qaysi?`),
-  school("Kimyo", 8, "Formuladan moddani top", flip(FORMULAS), (c) => `${c} — qaysi modda?`),
-  school("Tarix", 8, "O'zbekiston tarixi: sanalar", HISTORY_UZ, (c) => `${c}: nechanchi yil?`, { wrongs: nearYears }),
-  school("Tarix", 9, "O'zbekiston tarixi: yil bo'yicha voqea", flip(HISTORY_UZ), (c) => `${c}-yilda qaysi voqea bo'lgan?`, { time: 25 }),
-  school("Tarix", 9, "Jahon tarixi: sanalar", HISTORY_WORLD, (c) => `${c}: nechanchi yil?`, { wrongs: nearYears }),
-  school("Tarix", 10, "Jahon tarixi: yil bo'yicha voqea", flip(HISTORY_WORLD), (c) => `${c}-yilda qaysi voqea bo'lgan?`, { time: 25 }),
-  school("Adabiyot", 9, "Asar va muallif", WORKS, (c) => `"${c}" asarining muallifi kim?`),
-  school("Adabiyot", 10, "Muallif va asar", flip(WORKS).filter(([a], i, all) => all.findIndex(([b]) => b === a) === i), (c) => `${c} qaysi asar muallifi?`),
-  school("Adabiyot", 8, "Adabiy atamalar", LIT_TERMS, (c) => `${c} nima?`, { time: 25 }),
-  school("Adabiyot", 8, "Ta'rifdan atamani top", flip(LIT_TERMS), (c) => `Bu qaysi atama: ${c.toLowerCase()}?`, { time: 25 }),
+  merge(
+    { level: "maktab", subject: "Kimyo", grade: 7, title: "Kimyoviy elementlar", description: "Elementlar belgisi va tartib raqami." },
+    schoolBoth("Kimyo", 7, "Element belgisi", ELEMENTS.map(([n, s]) => [n, s]), (c) => `${c} elementining kimyoviy belgisi?`, (c) => `${c} belgisi qaysi elementga tegishli?`),
+    school("Kimyo", 7, "Element tartib raqami", ELEMENTS.map(([n, , z]) => [n, z]), (c) => `${c} elementining davriy jadvaldagi tartib raqami?`),
+  ),
+  schoolBoth("Kimyo", 8, "Modda formulasi", FORMULAS, (c) => `${c} formulasi qaysi?`, (c) => `${c} — qaysi modda?`),
+  merge(
+    { level: "maktab", subject: "Tarix", grade: 8, title: "O'zbekiston tarixi", description: "Voqealar va yillar." },
+    school("Tarix", 8, "O'zbekiston tarixi: sanalar", HISTORY_UZ, (c) => `${c}: nechanchi yil?`, { wrongs: nearYears, time: 25 }),
+    school("Tarix", 8, "O'zbekiston tarixi: voqealar", flip(HISTORY_UZ), (c) => `${c}-yilda qaysi voqea bo'lgan?`, { time: 25, explain: (year, event) => `${event} — ${year}` }),
+  ),
+  merge(
+    { level: "maktab", subject: "Tarix", grade: 9, title: "Jahon tarixi", description: "Voqealar va yillar." },
+    school("Tarix", 9, "Jahon tarixi: sanalar", HISTORY_WORLD, (c) => `${c}: nechanchi yil?`, { wrongs: nearYears, time: 25 }),
+    school("Tarix", 9, "Jahon tarixi: voqealar", flip(HISTORY_WORLD), (c) => `${c}-yilda qaysi voqea bo'lgan?`, { time: 25, explain: (year, event) => `${event} — ${year}` }),
+  ),
+  schoolBoth("Adabiyot", 9, "Asar va muallif", WORKS, (c) => `"${c}" asarining muallifi kim?`, (c) => `${c} qaysi asar muallifi?`, {
+    backRows: flip(WORKS).filter(([a], i, all) => all.findIndex(([b]) => b === a) === i),
+  }),
+  schoolBoth("Adabiyot", 8, "Adabiy atamalar", LIT_TERMS, (c) => `${c} nima?`, (c) => `Bu qaysi atama: ${c.toLowerCase()}?`, { time: 25 }),
   school("Biologiya", 7, "Hayvonlar guruhlari", ANIMALS, (c) => `${c} qaysi guruhga kiradi?`),
-  school("Biologiya", 8, "Odam organlari vazifasi", ORGANS, (c) => `${c}ning asosiy vazifasi?`, { time: 25 }),
-  school("Biologiya", 8, "Vazifasidan organni top", flip(ORGANS), (c) => `Qaysi organ: ${c.toLowerCase()}?`, { time: 25 }),
-  school("Biologiya", 9, "Hujayra tuzilishi", CELL, (c) => `${c}ning vazifasi yoki ta'rifi?`, { time: 25 }),
-  school("Biologiya", 9, "Hujayra qismini top", flip(CELL), (c) => `Hujayraning qaysi qismi: ${c[0].toLowerCase()}${c.slice(1)}?`, { time: 25 }),
-  school("Biologiya", 10, "Biologik atamalar", BIO_TERMS, (c) => `${c} nima?`, { time: 25 }),
-  school("Biologiya", 10, "Ta'rifdan biologik atamani top", flip(BIO_TERMS), (c) => `Bu qaysi atama: ${c[0].toLowerCase()}${c.slice(1)}?`, { time: 25 }),
-  school("Informatika", 5, "Kompyuter qurilmalari", DEVICES, (c) => `${c} nima qiladi?`),
-  school("Informatika", 5, "Qurilmani vazifasidan top", flip(DEVICES), (c) => `Qaysi qurilma: ${c[0].toLowerCase()}${c.slice(1)}?`),
-  school("Informatika", 7, "Excel funksiyalari", EXCEL, (c) => `Excel'da ${c} funksiyasi nima qiladi?`),
-  school("Informatika", 7, "Excel funksiyasini top", flip(EXCEL), (c) => `Excel'da qaysi funksiya ${c[0].toLowerCase()}${c.slice(1)}?`),
-  school("Fizika", 7, "Fizik kattaliklar birliklari", PHYS_UNITS, (c) => `${c} qaysi birlikda o'lchanadi?`),
-  school("Fizika", 7, "O'lchov asboblari", INSTRUMENTS, (c) => `${c} qaysi asbob bilan o'lchanadi?`),
+  schoolBoth("Biologiya", 8, "Odam organlari vazifasi", ORGANS, (c) => `${c}ning asosiy vazifasi?`, (c) => `Qaysi organ: ${c.toLowerCase()}?`, { time: 25 }),
+  merge(
+    { level: "maktab", subject: "Biologiya", grade: 9, title: "Hujayra va biologik atamalar", description: "Hujayra tuzilishi va biologik atamalar." },
+    schoolBoth("Biologiya", 9, "Hujayra tuzilishi", CELL, (c) => `${c}ning vazifasi yoki ta'rifi?`, (c) => `Hujayraning qaysi qismi: ${lower(c)}?`, { time: 25 }),
+    schoolBoth("Biologiya", 10, "Biologik atamalar", BIO_TERMS, (c) => `${c} nima?`, (c) => `Bu qaysi atama: ${lower(c)}?`, { time: 25 }),
+  ),
+  merge(
+    { level: "maktab", subject: "Informatika", grade: 7, title: "Kompyuter qurilmalari va Excel", description: "Qurilmalar vazifasi va Excel funksiyalari." },
+    schoolBoth("Informatika", 5, "Kompyuter qurilmalari", DEVICES, (c) => `${c} nima qiladi?`, (c) => `Qaysi qurilma: ${lower(c)}?`),
+    schoolBoth("Informatika", 7, "Excel funksiyalari", EXCEL, (c) => `Excel'da ${c} funksiyasi nima qiladi?`, (c) => `Excel'da qaysi funksiya ${lower(c)}?`),
+  ),
+  merge(
+    { level: "maktab", subject: "Fizika", grade: 7, title: "O'lchov birliklari va asboblari", description: "Fizik kattaliklar: birligi va o'lchov asbobi." },
+    school("Fizika", 7, "Fizik kattaliklar birliklari", PHYS_UNITS, (c) => `${c} qaysi birlikda o'lchanadi?`),
+    school("Fizika", 7, "O'lchov asboblari", INSTRUMENTS, (c) => `${c} qaysi asbob bilan o'lchanadi?`),
+  ),
 ].flat();

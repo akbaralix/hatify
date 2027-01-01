@@ -11,8 +11,8 @@ const library = buildLibrary();
 /** Foydalanuvchi o'zi tuzgan viktorina: savollari tasodifiy tanlanmaydi. */
 const userQuiz = { title: "Meniki", questions: library[0].questions.slice(0, 10) };
 
-test("kamida 390 ta mavzu, kalit va nomlar takrorlanmaydi, mavzu qismlarga bo'linmagan", () => {
-  assert.ok(library.length >= 390, `hozir ${library.length} ta`);
+test("kalit va nomlar takrorlanmaydi, mavzu qismlarga bo'linmagan, har birida 25 tadan kam savol yo'q", () => {
+  for (const quiz of library) assert.ok(quiz.questions.length >= 25, `${quiz.title}: ${quiz.questions.length}`);
   for (const { title } of library) assert.doesNotMatch(title, /\d+-(variant|qism)/);
   assert.equal(new Set(library.map((q) => q.library.key)).size, library.length);
   const names = library.map((q) => [q.library.level, q.library.subject, q.library.grade, q.title].join("|"));
@@ -84,13 +84,27 @@ test("bayroqlar: 195 davlat, har birining rasmi bor, har o'yinga tasodifiy 20 ta
 });
 
 test("poytaxtlar va qit'alar qismlarsiz bitta viktorina, har o'yinga 20 ta tasodifiy savol", () => {
-  for (const [title, size] of [["Davlatlar va poytaxtlar", 107], ["Davlat qaysi qit'ada?", 100]]) {
+  for (const [title, size] of [["Davlatlar va poytaxtlar", 214], ["Davlat qaysi qit'ada?", 100]]) {
     const found = library.filter((q) => q.title.startsWith(title));
     assert.equal(found.length, 1, title);
     assert.equal(found[0].questions.length, size);
     const texts = buildQuizSnapshot(found[0]).questions.map((q) => q.text);
     assert.equal(new Set(texts).size, 20);
     assert.notDeepEqual(texts, buildQuizSnapshot(found[0]).questions.map((q) => q.text));
+  }
+});
+
+test("birlashtirilgan mavzuda nechta tanlansa shuncha savol chiqadi va bir bilim ikki marta so'ralmaydi", () => {
+  const paired = library.filter((q) => q.library.paired);
+  assert.ok(paired.length > 60);
+  for (const quiz of paired) {
+    const facts = new Set(quiz.questions.map((q) => q.explanation)).size;
+    for (const questionCount of [5, 17, 25]) {
+      const { questions } = buildQuizSnapshot(new QuizGame(quiz), { questionCount });
+      assert.equal(questions.length, questionCount, quiz.title);
+      const shown = new Set(questions.map((q) => q.explanation)).size;
+      assert.equal(shown, Math.min(questionCount, facts), quiz.title);
+    }
   }
 });
 

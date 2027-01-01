@@ -1,4 +1,4 @@
-import { flip, pairs, table } from "./core.js";
+import { bothWays, merge, pairs, table } from "./core.js";
 
 /** Mavzu | sinf | inglizcha / o'zbekcha / ruscha so'zlar. */
 const THEMES = `
@@ -49,10 +49,49 @@ Texnologiya | 9 | screen/ekran/экран, keyboard/klaviatura/клавиату�
 Ekologiya | 9 | environment/atrof-muhit/окружающая среда, pollution/ifloslanish/загрязнение, waste/chiqindi/отходы, climate/iqlim/климат, energy/energiya/энергия, soil/tuproq/почва, species/tur/вид, protection/himoya/охрана, resources/resurslar/ресурсы, extinction/qirilib ketish/вымирание
 `;
 
-const themes = THEMES.trim().split("\n").map((line) => {
-  const [title, grade, words] = line.split(" | ");
-  return { title, grade: Number(grade), words: words.split(", ").map((w) => w.split("/")) };
+const themes = new Map(THEMES.trim().split("\n").map((line) => {
+  const [title, , words] = line.split(" | ");
+  return [title, words.split(", ").map((w) => w.split("/"))];
+}));
+
+/** Viktorina nomi | sinf | unga kiradigan mavzular. Xato variantlar so'zning o'z mavzusidan olinadi. */
+const WORD_QUIZZES = `
+Ranglar va sonlar | 2 | Ranglar, Sonlar, O'nliklar
+Oila, maktab va kasblar | 2 | Oila, Maktab, Kasblar
+Hayvonlar va qushlar | 2 | Uy hayvonlari, Yovvoyi hayvonlar, Qushlar va hasharotlar
+Mevalar, sabzavotlar va oziq-ovqat | 3 | Mevalar, Sabzavotlar va poliz ekinlari, Oziq-ovqat
+Tana a'zolari va kiyimlar | 3 | Tana a'zolari, Kiyimlar
+Hafta kunlari, oylar va ob-havo | 3 | Hafta kunlari va vaqt, Oylar, Ob-havo va fasllar
+Uy, oshxona va asboblar | 4 | Uy va mebel, Oshxona, Uy ishlari va asboblar
+Shahar va transport | 4 | Shahar, Transport
+Tabiat, koinot va gullar | 5 | Tabiat, Osmon va koinot, Bog' va gullar
+Fe'llar | 5 | Kundalik fe'llar, Harakat fe'llari, Fikr va his fe'llari
+Sifatlar | 5 | Belgi va sifatlar, Qarama-qarshi sifatlar
+Sport, san'at va salomatlik | 6 | Sport, San'at va dam olish, Salomatlik
+Sayohat va yo'nalishlar | 7 | Sayohat, Joylashuv va yo'nalish
+Odam xarakteri va his-tuyg'ular | 7 | Odam xarakteri, His-tuyg'ular
+Jamiyat, pul va mavhum otlar | 8 | Jamiyat, Pul va savdo, Mavhum otlar
+Ta'lim, matbuot va texnologiya | 8 | Ta'lim va fan, Matbuot va aloqa, Texnologiya
+Tabiiy hodisalar va ekologiya | 9 | Tabiiy hodisalar, Ekologiya
+`.trim().split("\n").map((line) => {
+  const [title, grade, parts] = line.split(" | ");
+  return { title, grade: Number(grade), parts: parts.split(", ") };
 });
+
+/** Bitta til bo'yicha so'z viktorinasi: `column` — THEMES'dagi til ustuni, `adverb` — "inglizcha" kabi. */
+const wordQuiz = ({ title, grade, parts }, subject, column, adverb) => {
+  const info = { level: "maktab", subject, grade };
+  return merge(
+    { ...info, title, description: `So'zlar tarjimasi, ikki tomonga: ${parts.join(", ").toLowerCase()}.` },
+    ...parts.map((name) => bothWays({
+      ...info,
+      title: name,
+      rows: themes.get(name).map((word) => [word[column], word[1]]),
+      ask: (w) => `"${w}" so'zining tarjimasi?`,
+      askBack: (w) => `"${w}" ${adverb} qanday bo'ladi?`,
+    })),
+  );
+};
 
 const VERBS = `be was been bo'lmoq
 become became become (biror narsaga) aylanmoq
@@ -125,6 +164,10 @@ win won won yutmoq
 write wrote written yozmoq`.split("\n").map((l) => { const [v1, v2, v3, ...uz] = l.split(" "); return { v1, v2, v3, uz: uz.join(" ") }; });
 
 /** Noto'g'ri fe'l shakliga odatiy xatolar: -ed, boshqa shakl, o'zgarmagan shakl. */
+const explainVerb = (v) => {
+  const x = VERBS.find((y) => y.v1 === v);
+  return `${x.v1} — ${x.v2} — ${x.v3} (${x.uz})`;
+};
 const verbTable = (title, form, other) => {
   const byAnswer = new Map(VERBS.map((v) => [v[form], v]));
   return table({
@@ -132,7 +175,7 @@ const verbTable = (title, form, other) => {
     rows: VERBS.map((v) => [v.v1, v[form]]),
     ask: (v) => `"${v}" fe'lining ${form === "v2" ? "o'tgan zamon (V2)" : "sifatdosh (V3)"} shakli?`,
     wrongs: (r, a) => { const v = byAnswer.get(a); const ed = v.v1.endsWith("e") ? `${v.v1}d` : `${v.v1}ed`; return [...new Set([ed, v[other], v.v1, `${v.v2}ed`, `${v.v1}en`, `${v.v1}t`])].filter((w) => w !== a && w !== v[form]); },
-    explain: (v) => { const x = VERBS.find((y) => y.v1 === v); return `${x.v1} — ${x.v2} — ${x.v3} (${x.uz})`; },
+    explain: explainVerb,
   });
 };
 
@@ -304,24 +347,23 @@ va = bog'lovchi
 lekin = bog'lovchi`);
 
 export const languageQuizzes = () => [
-  ...themes.flatMap(({ title, grade, words }) => {
-    const enUz = words.map(([e, u]) => [e, u]);
-    const ruUz = words.map(([, u, ru]) => [ru, u]);
-    const mk = (subject, name, rows, ask) => table({ level: "maktab", subject, grade, title: `${title}: ${name}`, description: `Mavzuga oid so'zlar: ${title.toLowerCase()}.`, rows, ask, explain: (a, b) => `${a} — ${b}` });
-    return [
-      mk("Ingliz tili", "inglizchadan o'zbekchaga", enUz, (w) => `"${w}" so'zining tarjimasi?`),
-      mk("Ingliz tili", "o'zbekchadan inglizchaga", flip(enUz), (w) => `"${w}" inglizcha qanday bo'ladi?`),
-      mk("Rus tili", "ruschadan o'zbekchaga", ruUz, (w) => `"${w}" so'zining tarjimasi?`),
-      mk("Rus tili", "o'zbekchadan ruschaga", flip(ruUz), (w) => `"${w}" ruscha qanday bo'ladi?`),
-    ];
-  }),
-  verbTable("Noto'g'ri fe'llar: V2", "v2", "v3"),
-  verbTable("Noto'g'ri fe'llar: V3", "v3", "v2"),
-  table(en({ grade: 7, title: "Noto'g'ri fe'llar: ma'nosi", description: "Noto'g'ri fe'llar tarjimasi.", rows: VERBS.map((v) => [v.v1, v.uz]), ask: (v) => `"to ${v}" fe'lining ma'nosi?` })),
-  table(en({ grade: 5, title: "Otlarning ko'pligi", description: "Birlikdan ko'plikka.", rows: PLURALS, ask: (w) => `"${w}" so'zining ko'plik shakli?`, wrongs: (r, a) => { const s = PLURALS.find(([, p]) => p === a)[0]; return [`${s}s`, `${s}es`, s, `${s}ies`, `${s}en`]; } })),
-  table(en({ grade: 6, title: "Sifatning qiyosiy darajasi", description: "Comparative degree.", rows: DEGREES, ask: (w) => `"${w}" sifatining qiyosiy darajasi?`, wrongs: (r, a) => { const s = DEGREES.find(([, p]) => p === a)[0]; return [`more ${s}`, `${s}er`, `most ${s}`, `${s}est`, `more ${s}er`]; } })),
+  ...WORD_QUIZZES.flatMap((quiz) => [
+    ...wordQuiz(quiz, "Ingliz tili", 0, "inglizcha"),
+    ...wordQuiz(quiz, "Rus tili", 2, "ruscha"),
+  ]),
+  merge(
+    { level: "maktab", subject: "Ingliz tili", grade: 7, title: "Noto'g'ri fe'llar", description: "Noto'g'ri fe'llar: V2, V3 shakllari va ma'nosi." },
+    verbTable("Noto'g'ri fe'llar: V2", "v2", "v3"),
+    verbTable("Noto'g'ri fe'llar: V3", "v3", "v2"),
+    table(en({ grade: 7, title: "Noto'g'ri fe'llar: ma'nosi", rows: VERBS.map((v) => [v.v1, v.uz]), ask: (v) => `"to ${v}" fe'lining ma'nosi?`, explain: explainVerb })),
+  ),
+  merge(
+    { level: "maktab", subject: "Ingliz tili", grade: 6, title: "Ko'plik va sifat darajalari", description: "Otlarning ko'pligi va sifatning qiyosiy darajasi." },
+    table(en({ grade: 5, title: "Otlarning ko'pligi", description: "Birlikdan ko'plikka.", rows: PLURALS, ask: (w) => `"${w}" so'zining ko'plik shakli?`, wrongs: (r, a) => { const s = PLURALS.find(([, p]) => p === a)[0]; return [`${s}s`, `${s}es`, s, `${s}ies`, `${s}en`]; } })),
+    table(en({ grade: 6, title: "Sifatning qiyosiy darajasi", description: "Comparative degree.", rows: DEGREES, ask: (w) => `"${w}" sifatining qiyosiy darajasi?`, wrongs: (r, a) => { const s = DEGREES.find(([, p]) => p === a)[0]; return [`more ${s}`, `${s}er`, `most ${s}`, `${s}est`, `more ${s}er`]; } })),
+  ),
   table(ona({ grade: 5, title: "Sinonimlar", description: "Ma'nodosh so'zlar.", rows: SYN, ask: (w) => `"${w}" so'zining sinonimi?` })),
   table(ona({ grade: 5, title: "Antonimlar", description: "Zid ma'noli so'zlar.", rows: ANT, ask: (w) => `"${w}" so'zining antonimi?` })),
-  table(ona({ grade: 6, title: "Maqolni davom ettiring", description: "O'zbek xalq maqollari.", rows: PROVERBS, ask: (w) => `Maqolni davom ettiring: "${w} ..."` })),
+  bothWays(ona({ grade: 6, title: "Maqolni davom ettiring", description: "O'zbek xalq maqollari.", rows: PROVERBS, ask: (w) => `Maqolni davom ettiring: "${w} ..."`, askBack: (w) => `Maqolning boshini toping: "... ${w}"`, explain: (a, b) => `${a} ${b}` })),
   table(ona({ grade: 7, title: "So'z turkumlari", description: "So'zning qaysi turkumga kirishini aniqlang.", rows: POS, ask: (w) => `"${w}" so'zi qaysi turkumga kiradi?` })),
 ].flat();

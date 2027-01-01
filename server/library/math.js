@@ -13,6 +13,7 @@ const TRIG = [
   ["sin", { 0: "0", 30: "1/2", 45: "√2/2", 60: "√3/2", 90: "1", 120: "√3/2", 135: "√2/2", 150: "1/2", 180: "0" }],
   ["cos", { 0: "1", 30: "√3/2", 45: "√2/2", 60: "1/2", 90: "0", 120: "−1/2", 135: "−√2/2", 150: "−√3/2", 180: "−1" }],
   ["tg", { 0: "0", 30: "√3/3", 45: "1", 60: "√3", 120: "−√3", 135: "−1", 150: "−√3/3", 180: "0" }],
+  ["ctg", { 30: "√3", 45: "1", 60: "√3/3", 90: "0", 120: "−√3/3", 135: "−1", 150: "−√3" }],
 ];
 
 export const mathQuizzes = () => [
@@ -76,7 +77,7 @@ export const mathQuizzes = () => [
   // ---------- 10-sinf ----------
   school(10, "Logarifm", 5, 35, (r) => { const b = r.pick([2, 3, 4, 5, 6, 7, 10]), n = r.i(1, b <= 3 ? 7 : 4), k = r.i(1, 5); return { q: `log${"₀₁₂₃₄₅₆₇₈₉"[Math.floor(b / 10)].replace("₀", "")}${"₀₁₂₃₄₅₆₇₈₉"[b % 10]} ${fmt(b ** n)} + ${k} = ?`, a: n + k, w: [n * k, n + k + 1], e: `${b}${sup(n)} = ${fmt(b ** n)}` }; }),
   school(10, "Ko'rsatkichli tenglama", 5, 40, (r) => { const b = r.pick([2, 3, 4, 5, 6, 7]), n = r.i(2, b <= 3 ? 7 : 4), k = nonZero(r, 6); return { q: `${b}^(${poly([1, k])}) = ${fmt(b ** n)}. x = ?`, a: fmt(n - k), w: [n + k, n, k - n, n - k + 1, n - k + 2].map(fmt), e: `${fmt(b ** n)} = ${b}${sup(n)}` }; }),
-  school(10, "Trigonometrik qiymatlar", 2, 30, (r) => { const [f, v] = r.pick(TRIG); const d = r.pick(Object.keys(v)); return { q: `${f} ${d}° = ?`, a: v[d], w: r.shuffle(["0", "1", "1/2", "√2/2", "√3/2", "√3", "√3/3", "−1/2", "−1"]) }; }),
+  school(10, "Trigonometrik qiymatlar", 3, 30, (r) => { const [f, v] = r.pick(TRIG); const d = r.pick(Object.keys(v)); return { q: `${f} ${d}° = ?`, a: v[d], w: r.shuffle(["0", "1", "1/2", "√2/2", "√3/2", "√3", "√3/3", "−1/2", "−1"]) }; }),
   school(10, "Kombinatorika", 4, 45, (r) => { const n = r.i(4, 10), k = r.i(2, 3); const c = choose(n, k), p = c * (k === 2 ? 2 : 6); return r.pick([{ q: `${n} ta o'quvchidan ${k} nafarini necha usulda tanlash mumkin?`, a: c, w: [p, n * k], e: "Tartib muhim emas: guruhlash." }, { q: `${n} ta kitobdan ${k} tasini tokchaga necha usulda qator terish mumkin?`, a: p, w: [c, n * k], e: "Tartib muhim: o'rinlashtirish." }, { q: `${n} kishilik guruhdan sardor va uning yordamchisini necha usulda saylash mumkin?`, a: n * (n - 1), w: [(n * (n - 1)) / 2, 2 * n] }, { q: `${n} ta jamoa o'zaro bir martadan o'ynasa, jami nechta o'yin bo'ladi?`, a: (n * (n - 1)) / 2, w: [n * (n - 1), n * n] }, { q: `${n - 1} kishi navbatga necha usulda turishi mumkin?`, a: Array.from({ length: n - 1 }, (_, i) => i + 1).reduce((a, b) => a * b), w: [(n - 1) ** 2] }]); }),
   school(10, "Ehtimollik", 5, 35, (r) => { const a = r.i(2, 12), b = r.i(2, 12); return a === b ? null : { q: `Qutida ${a} ta oq va ${b} ta qora shar bor. Tasodifiy olingan sharning oq chiqish ehtimoli?`, a: frac(a, a + b), w: [frac(b, a + b), frac(a, b), frac(1, a + b), frac(1, a), frac(1, 2)], e: `Jami ${a + b} ta shar, ${a} tasi oq.` }; }),
   // ---------- 11-sinf ----------

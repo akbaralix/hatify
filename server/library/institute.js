@@ -1,16 +1,14 @@
-import { flip, pairs, table } from "./core.js";
+import { bothWays, merge, pairs } from "./core.js";
 
 const lower = (s) => (/^[A-ZO'][A-Z]/.test(s) ? s : s[0].toLowerCase() + s.slice(1));
 
-/** Atama va ta'rif: har fan uchun ikki yo'nalishda viktorina. */
-const terms = (subject, title, text) => {
-  const rows = pairs(text);
-  const base = { level: "institut", subject, time: 25, description: `${subject}: asosiy tushunchalar.`, explain: (a, b) => `${a} — ${b}` };
-  return [
-    ...table({ ...base, title: `${title}: ta'rifini toping`, rows, ask: (t) => `${t} nima?` }),
-    ...table({ ...base, title: `${title}: tushunchani toping`, rows: flip(rows), ask: (d) => `Bu qaysi tushuncha: ${lower(d)}?`, explain: (a, b) => `${b} — ${a}` }),
-  ];
-};
+/** Atama va ta'rif: ikki yo'nalish bitta viktorinada. */
+const terms = (subject, title, text) =>
+  bothWays({
+    level: "institut", subject, title, time: 25, description: `${subject}: asosiy tushunchalar.`, rows: pairs(text),
+    ask: (t) => `${t} nima?`,
+    askBack: (d) => `Bu qaysi tushuncha: ${lower(d)}?`,
+  });
 
 const LATIN = `Bosh suyagi = cranium
 Umurtqa pog'onasi = columna vertebralis
@@ -264,7 +262,9 @@ Gedonizm = Lazzatni oliy ne'mat deb bilish
 Stoitsizm = Taqdirni matonat bilan qabul qilishga undovchi oqim
 Utilitarizm = Eng ko'p odamga foyda keltirishni mezon qilish
 Ekzistensializm = Inson mavjudligi va tanlov erkinligi falsafasi`),
-  ...terms("Axborot texnologiyalari", "IT asoslari", `Algoritm = Masalani yechishning aniq qadamlari ketma-ketligi
+  ...merge(
+    { level: "institut", subject: "Axborot texnologiyalari", title: "IT asoslari va SQL", description: "Axborot texnologiyalari: asosiy tushunchalar va SQL buyruqlari." },
+    terms("Axborot texnologiyalari", "IT asoslari", `Algoritm = Masalani yechishning aniq qadamlari ketma-ketligi
 Kompilyator = Kodni to'liq mashina kodiga o'giruvchi dastur
 Interpretator = Kodni satrma-satr bajaruvchi dastur
 O'zgaruvchi = Qiymat saqlanadigan nomlangan xotira joyi
@@ -284,7 +284,7 @@ Shifrlash = Ma'lumotni kalitsiz o'qib bo'lmaydigan ko'rinishga keltirish
 Fishing = Soxta sahifa orqali maxfiy ma'lumotni o'g'irlash
 DNS = Domen nomini IP-manzilga aylantiruvchi tizim
 HTTPS = Veb-ma'lumotni shifrlab uzatuvchi protokol`),
-  ...terms("Axborot texnologiyalari", "SQL buyruqlari", `SELECT = Jadvaldan ma'lumot o'qiydi
+    terms("Axborot texnologiyalari", "SQL buyruqlari", `SELECT = Jadvaldan ma'lumot o'qiydi
 INSERT = Jadvalga yangi satr qo'shadi
 UPDATE = Mavjud satrlarni o'zgartiradi
 DELETE = Satrlarni o'chiradi
@@ -296,6 +296,7 @@ GROUP BY = Satrlarni guruhlaydi
 HAVING = Guruhlarga shart qo'yadi
 INNER JOIN = Ikki jadvalning mos satrlarini birlashtiradi
 DISTINCT = Takroriy qiymatlarni olib tashlaydi`).map((q) => ({ ...q, questions: q.questions.map((x) => ({ ...x, text: x.text.replace(/^(.+) nima\?$/, "SQL'da $1 nima qiladi?").replace("Bu qaysi tushuncha:", "Qaysi SQL buyrug'i") })) })),
+  ),
   ...terms("Tibbiyot", "Tibbiy atamalar", `Gipertoniya = Qon bosimining doimiy oshishi
 Gipotoniya = Qon bosimining pasayishi
 Taxikardiya = Yurak urishining tezlashishi
@@ -636,12 +637,14 @@ Akkreditatsiya = Jurnalistga tadbirda ishlash uchun rasmiy ruxsat
 Teskari piramida = Eng muhim ma'lumotdan boshlab yozish usuli
 Rukn = Doimiy mavzuli bo'lim
 Podkast = Internetda tarqatiladigan audio dastur turkumi`),
-  ...["Anatomiya: lotincha nomi", "Anatomiya: o'zbekcha nomi"].flatMap((title, i) => {
-    const rows = i ? flip(pairs(LATIN)) : pairs(LATIN);
-    return table({ level: "institut", subject: "Tibbiyot", title, description: "Lotincha anatomik atamalar.", rows, ask: (t) => (i ? `Lotincha "${t}" nimani anglatadi?` : `${t} lotincha qanday ataladi?`), explain: (a, b) => `${a} — ${b}` });
+  ...bothWays({
+    level: "institut", subject: "Tibbiyot", title: "Anatomiya: lotincha nomlar", description: "Lotincha anatomik atamalar.", rows: pairs(LATIN),
+    ask: (t) => `${t} lotincha qanday ataladi?`,
+    askBack: (t) => `Lotincha "${t}" nimani anglatadi?`,
   }),
-  ...["Akademik so'zlar: inglizchadan o'zbekchaga", "Akademik so'zlar: o'zbekchadan inglizchaga"].flatMap((title, i) => {
-    const rows = i ? flip(pairs(ACADEMIC)) : pairs(ACADEMIC);
-    return table({ level: "institut", subject: "Akademik ingliz tili", title, description: "Ilmiy matnlarda ko'p uchraydigan so'zlar.", rows, ask: (t) => (i ? `"${t}" inglizcha qanday bo'ladi?` : `"${t}" so'zining ma'nosi?`), explain: (a, b) => `${a} — ${b}` });
+  ...bothWays({
+    level: "institut", subject: "Akademik ingliz tili", title: "Akademik so'zlar", description: "Ilmiy matnlarda ko'p uchraydigan so'zlar.", rows: pairs(ACADEMIC),
+    ask: (t) => `"${t}" so'zining ma'nosi?`,
+    askBack: (t) => `"${t}" inglizcha qanday bo'ladi?`,
   }),
 ];

@@ -19,8 +19,9 @@ const lockBodyScroll = () => {
     const scrollbarWidth =
       window.innerWidth - document.documentElement.clientWidth;
 
+    // Faqat <html> bloklanadi: <body> ham bloklansa u alohida scroll maydoniga aylanib,
+    // sticky yon menyu sahifa bilan birga tepaga ketib qoladi
     document.documentElement.style.overflow = "hidden";
-    document.body.style.overflow = "hidden";
 
     if (scrollbarWidth > 0) {
       document.body.style.paddingRight = `${scrollbarWidth}px`;
@@ -35,10 +36,6 @@ const unlockBodyScroll = () => {
   if (activeModalsCount === 0) {
     // Barcha inline stillarni to'liq tozalash
     document.documentElement.style.removeProperty("overflow");
-    document.body.style.removeProperty("overflow");
-    document.body.style.removeProperty("position");
-    document.body.style.removeProperty("top");
-    document.body.style.removeProperty("width");
     document.body.style.removeProperty("padding-right");
 
     // Oldingi scroll pozitsiyasini tiklash

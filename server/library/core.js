@@ -97,7 +97,7 @@ const slug = (text) =>
  * Bitta mavzu — bitta viktorina. Bazada mavzuning hamma savoli turadi, har o'yinga ulardan `draw` tasi
  * tasodifiy olinadi (utils/quizSnapshot.js). `library.size` va `library.timeLimit` — boshlash oynasi uchun.
  */
-export function makeQuiz({ subject, level, grade, title, description, questions, draw = DEFAULT_DRAW }) {
+export function makeQuiz({ subject, level, grade, title, description, questions, draw = DEFAULT_DRAW, paired }) {
   const drawCount = Math.min(draw, questions.length);
   return {
     title,
@@ -113,6 +113,7 @@ export function makeQuiz({ subject, level, grade, title, description, questions,
       ...(grade ? { grade } : {}),
       size: questions.length,
       timeLimit: questions[0].timeLimit,
+      ...(paired ? { paired } : {}),
     },
   };
 }
@@ -158,3 +159,20 @@ export function table({ rows, ask, wrongs, time = 20, explain, ...info }) {
 }
 
 export const flip = (rows) => rows.map(([a, b]) => [b, a]);
+
+/** Bir necha jadval — bitta viktorina: savollari qo'shiladi, har o'yinga hammasidan aralash tanlanadi. */
+export const merge = (info, ...parts) => [
+  makeQuiz({ ...info, paired: true, questions: parts.flat().flatMap((quiz) => quiz.questions) }),
+];
+
+/**
+ * Juftliklar ikki tomonga so'raladi: chapidan o'ngi (`ask`) va o'ngidan chapi (`askBack`), bitta viktorinada.
+ * Izoh ikkalasida bir xil: bir o'yinda ikkalasi birga tushmasligi shunga qarab ta'minlanadi.
+ */
+export function bothWays({ rows, backRows = flip(rows), ask, askBack, explain = (a, b) => `${a} — ${b}`, ...info }) {
+  return merge(
+    info,
+    table({ ...info, rows, ask, explain }),
+    table({ ...info, title: `${info.title}: teskari`, rows: backRows, ask: askBack, explain: (b, a) => explain(a, b) }),
+  );
+}
