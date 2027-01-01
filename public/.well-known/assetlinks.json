@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uz.hatify.app",
+      "sha256_cert_fingerprints": [
+        "B2:B6:8E:26:3D:E1:61:95:F5:9D:CA:91:78:E9:CD:19:0F:7F:82:32:C7:19:0A:0B:5A:9A:00:F4:12:D4:24:9E"
+      ]
+    }
+  }
+]

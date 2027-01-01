@@ -433,6 +433,29 @@ img {
   display: block;
 }
 
+/* Telefonga o'rnatilgan ilova (src/app/installedApp.js): brauzerdagidek matn belgilanmaydi,
+   havola va rasm menyusi chiqmaydi, pastga tortganda sahifa qayta yuklanmaydi */
+@media (display-mode: standalone) and (pointer: coarse) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+    touch-action: manipulation;
+  }
+
+  body {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable]:not([contenteditable="false"]) {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

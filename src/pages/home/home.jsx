@@ -341,8 +341,8 @@ function Home() {
             src={slideQuizImage}
             alt=""
             className="home-slide-quiz__image"
-            width="815"
-            height="480"
+            width="960"
+            height="526"
             decoding="async"
             draggable="false"
           />

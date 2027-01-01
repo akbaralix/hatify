@@ -2,7 +2,7 @@
   "hosting": {
     "site": "hatify-uz",
     "public": "dist",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": ["firebase.json", "**/.!(well-known)", "**/node_modules/**"],
     "headers": [
       {
         "source": "/assets/**",

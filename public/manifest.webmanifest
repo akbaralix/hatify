@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Hatify",
+  "short_name": "Hatify",
+  "description": "Jonli viktorinalar va o'yinlar platformasi",
+  "lang": "uz",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#6161ff",
+  "icons": [
+    { "src": "/hatify-avatar-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/hatify-avatar.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/hatify-avatar.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -5,6 +5,7 @@ import ErrorBoundary from "../components/ErrorBoundary/ErrorBoundary.jsx";
 import PageLoader, { getLoaderVariant } from "../components/PageLoader/PageLoader.jsx";
 import { useAuthToken } from "../hooks/useAuth.js";
 import { usePageMeta } from "../hooks/usePageMeta.js";
+import { isInstalledApp } from "../app/installedApp.js";
 import { useTelegramAuthPending } from "../hooks/useTelegramWebApp.js";
 
 // Har bir sahifa alohida chunk sifatida yuklanadi — dastlabki JS hajmi keskin kamayadi
@@ -116,6 +117,9 @@ function Router() {
               ) : telegramAuthPending ? (
                 // Mini App'da avtomatik kirish kutilmoqda — landing o'rniga bosh sahifa skeleti
                 <PageLoader variant="home" />
+              ) : isInstalledApp() ? (
+                // Ilovada sayt reklamasi o'rniga darhol kirish sahifasi
+                <Navigate to="/login" replace />
               ) : (
                 <Landing />
               )

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { FaTelegram } from "react-icons/fa";
 import { IoIosArrowBack } from "react-icons/io";
 import { toast } from "../../components/Toast/toast.js";
@@ -21,6 +21,7 @@ import logoDark from "../../assets/images/logo/hatify_black_logo.png";
 import logoLight from "../../assets/images/logo/hatify_white_logo.png";
 import telegramImg from "../../assets/images/icons/telegram.png";
 import { useTheme } from "../../theme/theme.js";
+import { isInstalledApp } from "../../app/installedApp.js";
 import { getTelegramWebApp } from "../../telegram/telegramWebApp.js";
 import { setAuthSession } from "../../utils/authSession.js";
 import GoogleSignInButton from "./GoogleSignInButton.jsx";
@@ -132,6 +133,11 @@ function MethodChoice({ expired, busy, onTelegram, onGoogleToken }) {
         {busy === "telegram" ? "Yuklanmoqda..." : "Telegram orqali kirish"}
       </button>
       <GoogleSignInButton onAccessToken={onGoogleToken} disabled={Boolean(busy)} loading={busy === "google"} />
+      {isInstalledApp() && (
+        <Link to="/live" className="ui-btn ui-btn--ghost">
+          Hisobsiz, PIN bilan o'ynash
+        </Link>
+      )}
     </div>
   );
 }
