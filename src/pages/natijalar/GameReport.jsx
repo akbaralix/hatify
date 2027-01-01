@@ -195,7 +195,7 @@ export default function GameReport() {
       ) : query.isError ? (
         <EmptyState
           tone="danger"
-          sticker="thinking"
+          sticker="offline"
           title="Hisobotni ochib bo'lmadi"
           description={query.error?.message}
           action={

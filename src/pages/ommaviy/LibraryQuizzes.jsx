@@ -103,7 +103,7 @@ export default function LibraryQuizzes({ startingQuizId, onStart }) {
     if (list.isError && games.length === 0) {
       return (
         <EmptyState
-          sticker="thinking"
+          sticker="offline"
           tone="danger"
           title="Viktorinalarni yuklab bo'lmadi"
           description="Internetni tekshirib, qayta urinib ko'ring."

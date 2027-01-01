@@ -255,7 +255,7 @@ export default function AiTutorHub() {
         ) : sessionsQuery.isError ? (
           <EmptyState
             tone="danger"
-            sticker="thinking"
+            sticker="offline"
             title="Darslarni yuklab bo‘lmadi"
             description={sessionsQuery.error?.message}
             action={

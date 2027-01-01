@@ -49,7 +49,6 @@ import {
 import {
   DRAFT_KEY,
   LAYOUT_LABELS,
-  SUGGESTED_SLIDE_TOPICS,
   createNewSlide,
   formatDeckDate,
   hydrateSlidesFromDb,
@@ -1210,24 +1209,6 @@ function SlaydYaratish() {
           )}
         </div>
 
-        {!loading && (
-          <div className="quick-topics-wrapper">
-            <span className="quick-topics-label">Tayyor mavzu g'oyalari:</span>
-            <div className="quick-topics-list">
-              {SUGGESTED_SLIDE_TOPICS.map((topic, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className="quick-topic-chip"
-                  onClick={() => setSlaydText(topic)}
-                >
-                  {topic}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
         <section className="create-templates" aria-labelledby="create-templates-title">
           <h3 id="create-templates-title">Andozani tanlang</h3>
           <TemplateGallery value={template.id} onChange={setTemplate} disabled={loading} />
@@ -1348,7 +1329,7 @@ function SlaydYaratish() {
           </div>
         ) : decksError ? (
           <EmptyState
-            sticker="thinking"
+            sticker="offline"
             tone="danger"
             title="Saqlangan taqdimotlarni yuklab bo'lmadi"
             description={decksError}
@@ -1360,7 +1341,7 @@ function SlaydYaratish() {
           />
         ) : savedDecks.length === 0 ? (
           <EmptyState
-            sticker="results"
+            sticker="createSlides"
             title="Hozircha taqdimotlar yo'q"
             description="Yuqorida mavzuni yozing va birinchi taqdimotingizni yarating."
           />

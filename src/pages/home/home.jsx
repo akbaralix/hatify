@@ -4,9 +4,9 @@ import {
   TbArrowRight,
   TbBell,
   TbDeviceGamepad2,
-  TbFileText,
   TbSpeakerphone,
   TbTrophy,
+  TbUpload,
 } from "react-icons/tb";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -18,6 +18,7 @@ import { useResumableLivePlayer } from "../quiz/livePlayerResume.js";
 
 import hatifyLogoDark from "../../assets/images/logo/hatify_black_logo.png";
 import hatifyLogoLight from "../../assets/images/logo/hatify_white_logo.png";
+import slideQuizImage from "../../assets/images/illustrations/slayddan-viktorina.webp";
 import { useTheme } from "../../theme/theme.js";
 import ThemeToggle from "../../components/ThemeToggle/ThemeToggle.jsx";
 import LinkifiedText from "../../components/LinkifiedText/LinkifiedText.jsx";
@@ -41,7 +42,7 @@ const CREATE_ITEMS = [
   },
   {
     href: "/slayd",
-    sticker: "results",
+    sticker: "createSlides",
     title: "Slaydlar yarating",
     description: "Mavzuni yozing, taqdimot bir necha soniyada tayyor",
   },
@@ -325,17 +326,26 @@ function Home() {
         </section>
 
         {/* AI: slayd yoki PDF'dan viktorina — QuizBuilder "Slayddan" oynasi ochiq holda ochiladi */}
-        <Link to="/quiz/builder?ai=slides" className="home-link-card home-link-card--accent">
-          <span className="ui-tile" aria-hidden="true">
-            <TbFileText />
-          </span>
-          <span className="home-link-card__text">
-            <strong>
+        <Link to="/quiz/builder?ai=slides" className="home-slide-quiz">
+          <div className="home-slide-quiz__text">
+            <h2>
               Slayddan viktorina <span className="home-new-badge">Yangi</span>
-            </strong>
-            <span>PowerPoint yoki PDF yuklang, AI undan savollar tuzib beradi</span>
-          </span>
-          <TbArrowRight className="home-arrow" aria-hidden="true" />
+            </h2>
+            <p>PowerPoint yoki PDF yuklang, AI undan savollar tuzib beradi</p>
+            <span className="ui-btn home-slide-quiz__btn">
+              <TbUpload aria-hidden="true" />
+              Fayl yuklash
+            </span>
+          </div>
+          <img
+            src={slideQuizImage}
+            alt=""
+            className="home-slide-quiz__image"
+            width="815"
+            height="480"
+            decoding="async"
+            draggable="false"
+          />
         </Link>
 
         <nav className="home-links" aria-label="Tezkor bo'limlar">

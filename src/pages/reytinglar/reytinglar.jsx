@@ -198,7 +198,7 @@ function Reytinglar() {
       return (
         <EmptyState
           tone="danger"
-          sticker="thinking"
+          sticker="offline"
           title="Reytingni yuklab bo'lmadi"
           description="Server bilan aloqa uzildi. Internet aloqasini tekshirib, qayta urinib ko'ring."
           action={

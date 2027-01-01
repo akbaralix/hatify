@@ -566,7 +566,7 @@ function Profil() {
     return (
       <div className="ui-page">
         <EmptyState
-          sticker="thinking"
+          sticker={notFound ? "thinking" : "offline"}
           title={notFound ? "Foydalanuvchi topilmadi" : "Profilni yuklab bo'lmadi"}
           description={
             notFound
@@ -609,7 +609,7 @@ function Profil() {
     isUnavailable(query) ? (
       <EmptyState
         tone="danger"
-        sticker="thinking"
+        sticker="offline"
         title="Viktorinalarni yuklab bo'lmadi"
         description="Server bilan aloqa uzildi. Internetni tekshirib, qayta urinib ko'ring."
         action={<RetryButton query={query} onRetry={onRetry} />}
@@ -915,7 +915,7 @@ function Profil() {
 
       {isMe && activeTab === "saved" && (
         <EmptyState
-          sticker="toolkit"
+          sticker="saved"
           title="Saqlangan materiallar yo'q"
           description="Sizga yoqqan test yoki o'yinlarni saqlab qo'ying, ular shu yerda ko'rinadi."
         />

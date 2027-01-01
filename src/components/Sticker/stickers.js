@@ -20,6 +20,12 @@ import enterName from "../../assets/images/illustrations/stickers/qadam-ism.webp
 import correctAnswer from "../../assets/images/illustrations/stickers/qadam-javob.webp";
 import rankingJoy from "../../assets/images/illustrations/stickers/reyting-quvonch.webp";
 import wheel from "../../assets/images/illustrations/stickers/baraban.webp";
+import createSlides from "../../assets/images/illustrations/stickers/slayd-yaratish.webp";
+import aiTeacher from "../../assets/images/illustrations/stickers/ai-ustoz.webp";
+import trueFalse from "../../assets/images/illustrations/stickers/togri-notogri.webp";
+import chooseAvatar from "../../assets/images/illustrations/stickers/avatar-tanlash.webp";
+import saved from "../../assets/images/illustrations/stickers/saqlanganlar.webp";
+import offline from "../../assets/images/illustrations/stickers/aloqa-yoq.webp";
 
 export const STICKERS = Object.freeze({
   activeClass,
@@ -40,4 +46,10 @@ export const STICKERS = Object.freeze({
   correctAnswer,
   rankingJoy,
   wheel,
+  createSlides,
+  aiTeacher,
+  trueFalse,
+  chooseAvatar,
+  saved,
+  offline,
 });

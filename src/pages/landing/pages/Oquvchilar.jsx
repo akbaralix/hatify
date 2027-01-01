@@ -23,7 +23,7 @@ const STEPS = [
     text: "O'qituvchingiz ekranda ko'rsatgan PIN-kodni shu sahifada yoki hatify.uz/live da kiriting.",
   },
   {
-    art: STICKERS.enterName,
+    art: STICKERS.chooseAvatar,
     title: "Avatar tanlang",
     text: "Ismingizni yozing va o'zingizga yoqqan avatarni yarating — u reytingda ko'rinadi.",
   },

@@ -12,15 +12,6 @@ export const LAYOUT_LABELS = {
   conclusion: "Xulosa",
 };
 
-export const SUGGESTED_SLIDE_TOPICS = [
-  "Sun'iy intellekt kelajagi",
-  "Startap va investitsiya rejasi",
-  "Kriptovalyuta va blokcheyn",
-  "Zamonaviy ta'lim metodlari",
-  "Raqamli marketing strategiyasi",
-  "Koinot va zamonaviy fizika",
-];
-
 /** Slayd ro'yxat maydonlari doim massiv bo'lishini kafolatlaydi. */
 function normalizeSlideCollections(s) {
   const asArray = (value) => (Array.isArray(value) ? value : []);

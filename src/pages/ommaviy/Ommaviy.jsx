@@ -142,7 +142,7 @@ function Ommaviy() {
     if (isError) {
       return (
         <EmptyState
-          sticker="thinking"
+          sticker="offline"
           tone="danger"
           title="Viktorinalarni yuklab bo'lmadi"
           description="Server bilan aloqa uzildi. Internetni tekshirib, qayta urinib ko'ring."

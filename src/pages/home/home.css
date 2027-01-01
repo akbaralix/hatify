@@ -393,9 +393,75 @@
   padding: var(--space-4) var(--space-5);
 }
 
-.home-link-card--accent {
-  border-color: var(--pastel-lavender);
-  background: var(--pastel-mist);
+/* "Slayddan viktorina" banneri: foni rasm foni bilan bir xil, shuning uchun
+   ikkala mavzuda ham to'q ko'k qoladi va rasm chegarasi ko'rinmaydi */
+.home-slide-quiz {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  min-height: 208px;
+  border: 1px solid rgba(135, 125, 255, 0.28);
+  border-radius: var(--radius-xl);
+  background: linear-gradient(100deg, #1d1a55 0%, #0d0c30 48%, #050519 78%);
+  box-shadow: var(--shadow-card);
+  color: #ffffff;
+  text-decoration: none;
+  transition:
+    border-color var(--transition-normal),
+    box-shadow var(--transition-normal);
+}
+
+.home-slide-quiz:hover {
+  border-color: rgba(135, 125, 255, 0.65);
+  box-shadow: var(--shadow-md);
+}
+
+.home-slide-quiz__text {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-6) var(--space-4) var(--space-6) var(--space-8);
+}
+
+.home-slide-quiz__text h2 {
+  font-size: var(--font-3xl);
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: var(--tracking-heading);
+  color: #ffffff;
+}
+
+.home-slide-quiz__text p {
+  max-width: 40ch;
+  margin-top: var(--space-2);
+  font-size: var(--font-md);
+  line-height: 1.5;
+  color: #c9c8e6;
+}
+
+.home-slide-quiz .home-new-badge {
+  font-weight: 500;
+  letter-spacing: normal;
+  vertical-align: 4px;
+}
+
+.home-slide-quiz__btn {
+  margin-top: var(--space-5);
+  background: #ffffff;
+  color: #1d1a55;
+}
+
+.home-slide-quiz:hover .home-slide-quiz__btn {
+  background: #e6e5ff;
+}
+
+.home-slide-quiz__image {
+  flex: 0 0 auto;
+  align-self: center;
+  width: min(46%, 372px);
+  height: auto;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%);
+  mask-image: linear-gradient(90deg, transparent, #000 5%);
 }
 
 .home-link-card__text {
@@ -488,6 +554,37 @@
   .home-link-card {
     gap: var(--space-3);
     padding: var(--space-3) var(--space-4);
+  }
+
+  /* Rasm tepada, matn va tugma ostida */
+  .home-slide-quiz {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    background: linear-gradient(0deg, #1d1a55 0%, #0d0c30 45%, #050519 75%);
+  }
+
+  .home-slide-quiz__text {
+    padding: 0 var(--space-4) var(--space-4);
+  }
+
+  .home-slide-quiz__text h2 {
+    font-size: var(--font-2xl);
+  }
+
+  .home-slide-quiz__text p {
+    margin-top: var(--space-1);
+    font-size: var(--font-base);
+  }
+
+  .home-slide-quiz__btn {
+    width: 100%;
+    margin-top: var(--space-4);
+  }
+
+  .home-slide-quiz__image {
+    width: min(100%, 300px);
+    -webkit-mask-image: linear-gradient(0deg, transparent, #000 14%);
+    mask-image: linear-gradient(0deg, transparent, #000 14%);
   }
 }
 

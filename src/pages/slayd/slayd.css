@@ -14,8 +14,7 @@
 
 .gamma-icon-btn:focus-visible,
 .gamma-btn-primary:focus-visible,
-.gamma-btn-secondary:focus-visible,
-.quick-topic-chip:focus-visible {
+.gamma-btn-secondary:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
@@ -239,52 +238,6 @@
 .input-clear-btn:hover {
   background: var(--bg-muted, #efeff5);
   color: var(--text-primary);
-}
-
-.quick-topics-wrapper {
-  margin-top: 20px;
-  padding-top: 18px;
-  border-top: 1px solid var(--border-subtle, #eeeff6);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.quick-topics-label {
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.quick-topics-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.quick-topic-chip {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 7px 13px;
-  font-size: 13px;
-  font-weight: 500;
-  font-family: inherit;
-  color: var(--text-secondary);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    border-color 0.16s ease,
-    color 0.16s ease,
-    background-color 0.16s ease,
-    transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.quick-topic-chip:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: var(--primary-light, var(--bg-subtle));
-  transform: translateY(-1px);
 }
 
 .gamma-template-btn {

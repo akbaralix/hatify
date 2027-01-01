@@ -30,7 +30,7 @@ export default function GameHistory() {
     return (
       <EmptyState
         tone="danger"
-        sticker="thinking"
+        sticker="offline"
         title="Natijalarni yuklab bo'lmadi"
         description={query.error?.message}
         action={
