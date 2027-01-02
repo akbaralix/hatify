@@ -222,13 +222,31 @@
   height: 276px;
   border-radius: var(--radius-xl);
 }
-.pl-grid--games {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+/* oyinlar.css dagi .games-layout bilan bir xil ustunlar */
+.pl-games {
+  container-type: inline-size;
+}
+.pl-games__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
 }
 .pl-gamecard {
-  height: 290px;
+  height: 348px;
   border-radius: var(--radius-xl);
+}
+@container (min-width: 520px) {
+  .pl-games__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 960px) {
+  .pl-games__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .pl-gamecard {
+    height: 370px;
+  }
 }
 .pl-segment {
   height: 40px;
@@ -545,18 +563,8 @@
   .pl-live__logo span { animation-duration: 2.4s; }
 }
 
-@media (max-width: 1240px) {
-  .pl-gamecard {
-    height: 440px;
-  }
-}
 @media (max-width: 768px) {
   .pl-homecard {
     height: 102px;
-  }
-}
-@media (max-width: 640px) {
-  .pl-grid--games {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -98,10 +98,12 @@ const VARIANTS = {
   games: () => (
     <div className="pl-page">
       <PageHead />
-      <div className="pl-grid pl-grid--games">
-        {repeat(4, (i) => (
-          <S key={i} className="pl-gamecard" />
-        ))}
+      <div className="pl-games">
+        <div className="pl-games__grid">
+          {repeat(4, (i) => (
+            <S key={i} className="pl-gamecard" />
+          ))}
+        </div>
       </div>
     </div>
   ),
