@@ -20,9 +20,9 @@ import {
   BARABAN_LIST_KEY,
   BARABAN_NAME_PRESETS,
   DEFAULT_BARABAN_TITLE,
-  WHEEL_COLORS,
   cleanBarabanQuestion,
   getBarabanStorageKey,
+  getSliceColor,
   getOptionLetter,
   parseBulkNames,
 } from "./barabanUtils.js";
@@ -64,7 +64,7 @@ const EMPTY_QUESTION_DRAFT = {
   correctAnswer: 0,
 };
 const MAX_OPTIONS = 4;
-const MAX_AI_QUESTIONS = 20;
+const MAX_AI_QUESTIONS = 25;
 
 function readSavedGame(gameId) {
   if (!gameId) return null;
@@ -320,7 +320,7 @@ export default function BarabanCreate() {
   // AI Prompt copy
   const getAiPrompt = () => {
     const topic = aiTopic.trim() || "Umumiy bilimlar";
-    const count = Math.min(Math.max(Number(aiCount) || 5, 1), 30);
+    const count = Math.min(Math.max(Number(aiCount) || 5, 1), MAX_AI_QUESTIONS);
     return `Siz ta'lim bo'yicha ekspert AI siz. Menga '${topic}' mavzusida ${count} ta test savolini aniq ushbu JSON formatda tuzib bering:
 [
 {
@@ -622,7 +622,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                       className="chip-color-dot"
                       style={{
                         backgroundColor:
-                          WHEEL_COLORS[idx % WHEEL_COLORS.length],
+                          getSliceColor(idx, names.length),
                       }}
                       aria-hidden="true"
                     />
@@ -914,7 +914,7 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                         id="ai-count-input"
                         type="number"
                         min={1}
-                        max={20}
+                        max={MAX_AI_QUESTIONS}
                         className="baraban-input tabular-nums"
                         value={aiCount}
                         onChange={(e) => setAiCount(e.target.value)}
@@ -973,11 +973,11 @@ Javobda faqat valid JSON massivini qaytaring, boshqa ortiqcha matn yozmang.`;
                         <input
                           type="number"
                           min={1}
-                          max={30}
+                          max={MAX_AI_QUESTIONS}
                           className="baraban-input tabular-nums"
                           value={aiCount}
                           onChange={(e) => setAiCount(e.target.value)}
-                          onBlur={() => setAiCount(Math.min(Math.max(Number(aiCount) || 5, 1), 30))}
+                          onBlur={() => setAiCount(Math.min(Math.max(Number(aiCount) || 5, 1), MAX_AI_QUESTIONS))}
                         />
                       </div>
                     </div>

@@ -11,6 +11,13 @@ export const WHEEL_COLORS = [
   "#3B82F6", // Royal Blue
 ];
 
+/** Sektor rangi. Oxirgi sektor birinchisi bilan yonma-yon: ranglari bir xil chiqsa, boshqasi olinadi. */
+export function getSliceColor(index, count) {
+  const total = WHEEL_COLORS.length;
+  const touchesFirst = index > 0 && index === count - 1 && index % total === 0;
+  return WHEEL_COLORS[touchesFirst ? total / 2 : index % total];
+}
+
 export const DEFAULT_BARABAN_TITLE = "Aylanuvchi Baraban";
 
 // localStorage kalitlari (yaratish va o'ynash sahifalari uchun umumiy)

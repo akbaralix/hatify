@@ -4,11 +4,9 @@ import confetti from "canvas-confetti";
 import {
   TbCircleCheck,
   TbCircleX,
-  TbHelpCircle,
   TbPencil,
   TbPlayerPlay,
   TbRefresh,
-  TbTrophy,
   TbUserPlus,
   TbVolume,
   TbVolumeOff,
@@ -22,6 +20,7 @@ import {
   WHEEL_COLORS,
   getBarabanStorageKey,
   getOptionLetter,
+  getSliceColor,
 } from "./barabanUtils.js";
 import { formatOrdinal } from "../../../utils/format.js";
 import { prefersReducedMotion } from "../../../utils/motion.js";
@@ -105,10 +104,8 @@ export default function BarabanPlay() {
   const handleSpinEnd = (winningName, winnerIndex) => {
     setIsSpinning(false);
     setWinner(winningName);
-    setWinnerColor(WHEEL_COLORS[(winnerIndex || 0) % WHEEL_COLORS.length]);
+    setWinnerColor(getSliceColor(winnerIndex || 0, activeNames.length));
     setShowWinnerModal(true);
-
-    sfx.playFanfare();
 
     if (!prefersReducedMotion()) {
       try {
@@ -312,7 +309,7 @@ export default function BarabanPlay() {
             <SpinWheel
               ref={wheelRef}
               items={activeNames}
-              size={430}
+              size={600}
               onSpinStart={handleSpinStart}
               onSpinEnd={handleSpinEnd}
               disabled={isSpinning || activeNames.length < 2}
@@ -359,7 +356,7 @@ export default function BarabanPlay() {
                   {isSpinning ? "Aylanmoqda..." : "Barabanni aylantirish"}
                 </button>
                 <span className="spin-shortcut-hint">
-                  Yoki Space tugmasini bosing
+                  Yoki <kbd>Space</kbd> tugmasini bosing
                 </span>
               </div>
             )}
@@ -385,7 +382,7 @@ export default function BarabanPlay() {
                       className="play-name-swatch"
                       style={{
                         backgroundColor:
-                          WHEEL_COLORS[i % WHEEL_COLORS.length],
+                          getSliceColor(i, activeNames.length),
                       }}
                       aria-hidden="true"
                     />
@@ -418,35 +415,38 @@ export default function BarabanPlay() {
             </form>
           </div>
 
-          {selectedHistory.length > 0 && (
-            <div className="baraban-card sidebar-card">
-              <div className="sidebar-card-head">
-                <h2 className="sidebar-section-title tabular-nums">
-                  Tanlanganlar ({selectedHistory.length})
-                </h2>
-              </div>
-              <div className="history-list">
-                {selectedHistory.map((entry, idx) => (
-                  <div key={idx} className="history-row">
-                    <span className="history-order tabular-nums">
-                      {formatOrdinal(idx)}.
-                    </span>
-                    <span className="history-name">{entry.name}</span>
-                    {entry.answerStatus === "correct" && (
-                      <span className="history-status success">
-                        <TbCircleCheck /> To‘g‘ri
-                      </span>
-                    )}
-                    {entry.answerStatus === "wrong" && (
-                      <span className="history-status wrong">
-                        <TbCircleX /> Noto‘g‘ri
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
+          <div className="baraban-card sidebar-card">
+            <div className="sidebar-card-head">
+              <h2 className="sidebar-section-title tabular-nums">
+                Tanlanganlar ({selectedHistory.length})
+              </h2>
             </div>
-          )}
+            {selectedHistory.length === 0 && (
+              <p className="sidebar-empty-text">
+                Baraban tanlagan ismlar shu yerda yig‘iladi.
+              </p>
+            )}
+            <div className="history-list">
+              {selectedHistory.map((entry, idx) => (
+                <div key={idx} className="history-row">
+                  <span className="history-order tabular-nums">
+                    {formatOrdinal(idx)}.
+                  </span>
+                  <span className="history-name">{entry.name}</span>
+                  {entry.answerStatus === "correct" && (
+                    <span className="history-status success">
+                      <TbCircleCheck /> To‘g‘ri
+                    </span>
+                  )}
+                  {entry.answerStatus === "wrong" && (
+                    <span className="history-status wrong">
+                      <TbCircleX /> Noto‘g‘ri
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
         </aside>
       </div>
 
@@ -459,42 +459,27 @@ export default function BarabanPlay() {
           aria-labelledby="winner-modal-name"
         >
           <div className="baraban-modal-card winner-modal-card">
-            <div className="winner-modal-top">
-              <div className="winner-round-indicator">
-                <span
-                  className="winner-color-mark"
-                  style={{ backgroundColor: winnerColor }}
-                  aria-hidden="true"
-                />
-                <span className="winner-round-text tabular-nums">
-                  {roundNumber}-bosqich · Nomzod tanlandi
-                </span>
-              </div>
+            {/* Sarlavha foni — baraban to'xtagan sektor rangida */}
+            <div className="winner-hero" style={{ "--winner-color": winnerColor }}>
               <button
                 type="button"
-                className="modal-close-btn"
+                className="ui-icon-btn winner-close"
                 onClick={handleCloseWinnerModal}
                 aria-label="Yopish"
               >
                 <TbX />
               </button>
-            </div>
-
-            <div className="winner-content">
-              <div className="winner-trophy-row">
-                <span className="winner-trophy-icon">
-                  <TbTrophy />
-                </span>
-              </div>
+              <p className="winner-round-text tabular-nums">
+                {roundNumber}-bosqichda navbat
+              </p>
               <h2 id="winner-modal-name" className="winner-name-highlight">
                 {winner}
               </h2>
+            </div>
 
+            <div className="winner-content">
               {currentQuestion && (
                 <div className="winner-question-card">
-                  <div className="question-header-tag">
-                    <TbHelpCircle /> {winner} uchun savol
-                  </div>
                   <h3 className="question-main-text">
                     {currentQuestion.question}
                   </h3>

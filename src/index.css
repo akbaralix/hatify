@@ -282,12 +282,6 @@ html .ai-icon-bubble {
   box-shadow: var(--shadow-sticker);
 }
 
-html .winner-trophy-icon {
-  background: var(--tile-orange);
-  color: #ffffff;
-  box-shadow: var(--shadow-sticker);
-}
-
 html[data-theme="dark"] :is(
     .navbar-user:hover,
     .navbar-user.active,

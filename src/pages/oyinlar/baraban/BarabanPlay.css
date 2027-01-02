@@ -83,14 +83,14 @@
 }
 
 .play-wheel-box {
-  background: radial-gradient(
-    circle at 50% 44%,
-    var(--primary-light) 0%,
-    var(--bg-card) 72%
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--primary) 18%, var(--bg-card)) 0%,
+    color-mix(in srgb, var(--primary) 5%, var(--bg-card)) 100%
   );
   border: 1px solid var(--border-color);
   border-radius: 24px;
-  padding: 32px 24px;
+  padding: 20px 24px 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -99,8 +99,9 @@
 }
 
 .wheel-stage {
-  margin-bottom: 24px;
-  width: 100%;
+  margin-bottom: 12px;
+  /* Past ekranda ham g'ildirak va tugma birga ko'rinsin */
+  width: min(100%, max(300px, 100dvh - 310px));
   display: flex;
   justify-content: center;
   align-items: center;
@@ -129,6 +130,21 @@
 .spin-shortcut-hint {
   font-size: var(--font-xs);
   color: var(--text-muted);
+}
+
+.spin-shortcut-hint kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-card);
+  font-family: inherit;
+}
+
+/* Telefon va planshetda klaviatura yo'q */
+@media (hover: none) {
+  .spin-shortcut-hint {
+    display: none;
+  }
 }
 
 .all-finished-notice {
@@ -184,6 +200,10 @@
   margin: 0 0 12px;
 }
 
+.sidebar-empty-text:has(+ .history-list) {
+  margin: 0;
+}
+
 .play-names-list {
   display: flex;
   flex-wrap: wrap;
@@ -199,17 +219,17 @@
   gap: 7px;
   font-size: var(--font-xs);
   font-weight: 500;
-  padding: 6px 10px;
-  border-radius: 8px;
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
   background: var(--bg-subtle);
   border: 1px solid var(--border-color);
   color: var(--text-primary);
 }
 
 .play-name-swatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
   flex-shrink: 0;
 }
 
@@ -331,122 +351,78 @@
 
 /* Winner Modal */
 .winner-modal-card {
-  max-width: 520px;
-  width: 100%;
+  max-width: 600px;
+  max-height: 92dvh;
+  overflow-y: auto;
   text-align: center;
-  padding: 24px;
-  border-radius: 24px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-card);
-  box-shadow: var(--shadow-xl);
 }
 
-.winner-modal-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border-subtle);
+.winner-hero {
+  position: relative;
+  /* Yon chetlar: uzun ism yopish tugmasi ostiga kirmasin */
+  padding: var(--space-8) 64px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--winner-color) 34%, var(--bg-card)) 0%,
+    color-mix(in srgb, var(--winner-color) 12%, var(--bg-card)) 100%
+  );
 }
 
-.winner-round-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.winner-color-mark {
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
-  flex-shrink: 0;
+.winner-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
 }
 
 .winner-round-text {
-  font-size: var(--font-xs);
+  font-size: var(--font-base);
+  color: var(--text-secondary);
+}
+
+/* Sinfdagi katta ekranda uzoqdan o'qiladi */
+.winner-name-highlight {
+  font-size: clamp(2rem, 1.4rem + 2.6vw, 3rem);
   font-weight: 500;
-  color: var(--text-muted);
+  line-height: 1.2;
+  letter-spacing: var(--tracking-display);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+/* Savol bo'lmasa bu blok bo'sh qoladi va joy egallamaydi */
+.winner-content:empty {
+  display: none;
 }
 
 .winner-content {
-  padding: 18px 0 12px;
-}
-
-.winner-trophy-row {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 8px;
-}
-
-.winner-trophy-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: var(--color-warning-bg);
-  border: 1px solid var(--color-warning-border);
-  color: var(--color-warning-dark);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-}
-
-.winner-name-highlight {
-  font-family: var(--font-family-base), sans-serif;
-  font-size: clamp(1.65rem, 3vw, 2.25rem);
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0 0 16px;
-  letter-spacing: -0.02em;
-  word-break: break-word;
-}
-
-/* Question Card inside Winner Modal */
-.winner-question-card {
+  padding: var(--space-5) var(--space-6) 0;
   text-align: left;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 18px;
-  margin-top: 8px;
-}
-
-.question-header-tag {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--font-xs);
-  font-weight: 500;
-  color: var(--primary-text);
-  margin-bottom: 8px;
 }
 
 .question-main-text {
-  font-family: var(--font-family-base), sans-serif;
-  font-size: var(--font-md);
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-2xl);
   font-weight: 500;
-  color: var(--text-primary);
-  margin: 0 0 14px;
   line-height: 1.45;
+  color: var(--text-primary);
 }
 
 .question-options-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .play-opt-btn {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 44px;
+  min-height: 56px;
   padding: 10px 14px;
   background: var(--bg-card);
   border: 1.5px solid var(--border-color);
   border-radius: 12px;
-  font-size: var(--font-base);
+  font-size: var(--font-lg);
   color: var(--text-primary);
   cursor: pointer;
   width: 100%;
@@ -482,6 +458,8 @@
 
 .opt-text {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .play-opt-btn.is-correct-answer {
@@ -526,7 +504,7 @@
 
 .winner-footer {
   border-top: none;
-  padding: 8px 0 0;
+  padding: var(--space-5) var(--space-6) var(--space-6);
   justify-content: center;
 }
 
@@ -541,7 +519,7 @@
 @media (max-width: 768px) {
 
   .play-wheel-box {
-    padding: 20px 14px;
+    padding: 12px 8px 16px;
   }
 
   .big-spin-btn {
@@ -550,9 +528,32 @@
     min-height: 48px;
   }
 
-  .winner-modal-card {
-    padding: 18px 16px;
-    max-height: 92vh;
-    overflow-y: auto;
+}
+
+@media (max-width: 560px) {
+  .winner-hero {
+    padding: var(--space-6) 60px;
+  }
+
+  .winner-content {
+    padding: var(--space-4) var(--space-4) 0;
+  }
+
+  .question-main-text {
+    font-size: var(--font-xl);
+  }
+
+  .question-options-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .play-opt-btn {
+    min-height: 48px;
+    font-size: var(--font-md);
+  }
+
+  .winner-footer {
+    padding: var(--space-4);
   }
 }

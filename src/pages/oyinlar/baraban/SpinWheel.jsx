@@ -1,77 +1,87 @@
 import {
   useEffect,
   useRef,
+  useState,
   forwardRef,
   useImperativeHandle,
   useCallback,
 } from "react";
 import { sfx } from "../../../utils/soundEffects.js";
-import { WHEEL_COLORS } from "./barabanUtils.js";
+import { getSliceColor } from "./barabanUtils.js";
 import { prefersReducedMotion } from "../../../utils/motion.js";
 import { useTheme } from "../../../theme/theme.js";
 
+// O'lchamlar g'ildirakning ekrandagi haqiqiy kengligidan olinadi: telefonda yozuv maydalashmaydi
+const SHADOW_SPACE = 20;
+const BULB_COUNT = 24;
+const BULB_BLINK_MS = 420;
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+function getGeometry(size) {
+  const outer = size / 2 - SHADOW_SPACE;
+  const rim = clamp(outer * 0.085, 13, 24);
+  const radius = outer - rim;
+  return { cx: size / 2, cy: size / 2, outer, rim, radius, hub: clamp(radius * 0.19, 34, 52) };
+}
+
+function fillCircle(ctx, x, y, r, fill) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 2 * Math.PI);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+/** Muqovadagi barabanniki kabi oltin gradient. */
+function goldGradient(ctx, x, y, r) {
+  const gold = ctx.createLinearGradient(x, y - r, x, y + r);
+  gold.addColorStop(0, "#ffd75a");
+  gold.addColorStop(0.5, "#fbb92e");
+  gold.addColorStop(1, "#e98c00");
+  return gold;
+}
+
 /** Yuqoridagi ko'rsatkich; `kickAngle` — sektor almashganda biroz silkinishi. */
-function drawPointer(ctx, cx, cy, radius, kickAngle = 0) {
-  const pivotY = cy - radius - 8;
-  const pointerLen = 28;
-  const pointerHalfW = 12;
+function drawPointer(ctx, { cx, cy, outer, rim }, kickAngle = 0) {
+  const length = rim * 2.3;
+  const halfWidth = rim * 0.9;
 
   ctx.save();
-  ctx.translate(cx, pivotY);
+  ctx.translate(cx, cy - outer - rim * 0.25);
   ctx.rotate(kickAngle);
 
-  // Subtle drop shadow
-  ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
-  ctx.shadowBlur = 8;
-  ctx.shadowOffsetY = 3;
-
-  // Pointer body
   ctx.beginPath();
-  ctx.moveTo(0, pointerLen);
-  ctx.lineTo(-pointerHalfW, 2);
-  ctx.quadraticCurveTo(0, -6, pointerHalfW, 2);
+  ctx.moveTo(0, length);
+  ctx.lineTo(-halfWidth, rim * 0.35);
+  ctx.quadraticCurveTo(-halfWidth, -rim * 0.35, 0, -rim * 0.35);
+  ctx.quadraticCurveTo(halfWidth, -rim * 0.35, halfWidth, rim * 0.35);
   ctx.closePath();
 
-  const pointerGrad = ctx.createLinearGradient(0, -4, 0, pointerLen);
-  pointerGrad.addColorStop(0, "#EF4444");
-  pointerGrad.addColorStop(1, "#B91C1C");
-  ctx.fillStyle = pointerGrad;
-  ctx.fill();
-
+  ctx.shadowColor = "rgba(20, 12, 60, 0.35)";
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 3;
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = "#ffffff";
+  ctx.stroke();
   ctx.shadowColor = "transparent";
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "#FFFFFF";
-  ctx.stroke();
 
-  // Metallic pivot pin
-  ctx.beginPath();
-  ctx.arc(0, 4, 4.5, 0, 2 * Math.PI);
-  ctx.fillStyle = "#FFFFFF";
+  const body = ctx.createLinearGradient(0, 0, 0, length);
+  body.addColorStop(0, "#7d6bff");
+  body.addColorStop(1, "#4330c4");
+  ctx.fillStyle = body;
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "#991B1B";
-  ctx.stroke();
+  fillCircle(ctx, 0, rim * 0.5, rim * 0.24, "#ffffff");
 
   ctx.restore();
 }
 
-/** Ismlar hali qo'shilmagan holatdagi bezakli bo'sh g'ildirak. */
-function drawEmptyWheel(ctx, cx, cy, radius) {
+/** Ismlar hali qo'shilmagan holat: o'sha hoshiya, ichi bo'sh. */
+function drawEmptyWheel(ctx, { cx, cy, radius }) {
   // Ranglar mavzudan olinadi: qorong'i rejimda oq doira ko'zni qamashtirmasin
   const theme = getComputedStyle(document.documentElement);
   const color = (token) => theme.getPropertyValue(token).trim();
 
-  // Decorative empty wheel state
-  ctx.save();
-  ctx.shadowColor = "rgba(15, 23, 42, 0.08)";
-  ctx.shadowBlur = 16;
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-  ctx.fillStyle = color("--bg-subtle");
-  ctx.fill();
-  ctx.restore();
-
-  // Subtle dashed inner ring
+  fillCircle(ctx, cx, cy, radius, color("--bg-subtle"));
   ctx.beginPath();
   ctx.setLineDash([6, 6]);
   ctx.arc(cx, cy, radius - 16, 0, 2 * Math.PI);
@@ -80,165 +90,116 @@ function drawEmptyWheel(ctx, cx, cy, radius) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Outer rim
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = color("--border-color");
-  ctx.stroke();
-
-  // Center hub
-  ctx.beginPath();
-  ctx.arc(cx, cy, 28, 0, 2 * Math.PI);
-  ctx.fillStyle = color("--bg-card");
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = color("--border-color");
-  ctx.stroke();
-
   ctx.fillStyle = color("--text-secondary");
-  ctx.font = '500 14px Poppins, sans-serif';
+  ctx.font = `500 ${clamp(radius * 0.09, 14, 18)}px Poppins, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("Ismlar qo‘shing", cx, cy + 56);
+  ctx.fillText("Ismlar qo‘shing", cx, cy + radius * 0.5);
 }
 
 /** Rangli sektorlar va ularning radial yozuvlari. */
-function drawSlices(ctx, { cx, cy, radius, items, rotation }) {
+function drawSlices(ctx, { cx, cy, radius, hub }, items, rotation) {
   const count = items.length;
-  // Outer ambient shadow under wheel
-  ctx.save();
-  ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
-  ctx.shadowBlur = 22;
-  ctx.shadowOffsetY = 8;
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius + 7, 0, 2 * Math.PI);
-  ctx.fillStyle = "#1E293B";
-  ctx.fill();
-  ctx.restore();
-
   const sliceAngle = (2 * Math.PI) / count;
 
-  // Slices
   for (let i = 0; i < count; i += 1) {
     const startAngle = rotation + i * sliceAngle;
-    const endAngle = startAngle + sliceAngle;
-    const baseColor = WHEEL_COLORS[i % WHEEL_COLORS.length];
-
     ctx.beginPath();
     ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, radius, startAngle, endAngle);
+    ctx.arc(cx, cy, radius, startAngle, startAngle + sliceAngle);
     ctx.closePath();
-    ctx.fillStyle = baseColor;
+    ctx.fillStyle = getSliceColor(i, count);
     ctx.fill();
+    if (count > 1) {
+      ctx.lineWidth = count > 24 ? 1.2 : 2.5;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.stroke();
+    }
+  }
 
-    // Subtle radial lighting overlay for studio depth
-    const sheen = ctx.createRadialGradient(cx, cy, 24, cx, cy, radius);
-    sheen.addColorStop(0, "rgba(255, 255, 255, 0.16)");
-    sheen.addColorStop(0.65, "rgba(255, 255, 255, 0)");
-    sheen.addColorStop(1, "rgba(15, 23, 42, 0.14)");
-    ctx.fillStyle = sheen;
-    ctx.fill();
+  // Yumshoq hajm: markaz yorug'roq, chet biroz to'qroq
+  const sheen = ctx.createRadialGradient(cx, cy, hub, cx, cy, radius);
+  sheen.addColorStop(0, "rgba(255, 255, 255, 0.16)");
+  sheen.addColorStop(0.7, "rgba(255, 255, 255, 0)");
+  sheen.addColorStop(1, "rgba(20, 12, 60, 0.16)");
+  fillCircle(ctx, cx, cy, radius, sheen);
 
-    // Crisp slice divider
-    ctx.lineWidth = count > 24 ? 1.2 : 2;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-    ctx.stroke();
+  // Yozuv sektor kengligiga sig'adigan eng katta o'lchamda
+  const arcAtLabel = sliceAngle * radius * 0.7;
+  const fontSize = clamp(Math.min(Math.max(radius * 0.085, 14), arcAtLabel * 0.62), 8, 24);
+  const labelEnd = radius - Math.max(radius * 0.06, 12);
+  const maxTextWidth = labelEnd - hub - 14;
+  const setFont = (px) => {
+    ctx.font = `600 ${px}px Poppins, sans-serif`;
+  };
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
 
-    // Radial label
-    const midAngle = startAngle + sliceAngle / 2;
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(midAngle);
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-
-    const fontSize =
-      count > 24 ? 10.5 : count > 16 ? 12 : count > 10 ? 13.5 : 15;
-    ctx.font = `600 ${fontSize}px Poppins, sans-serif`;
-
-    const rawText =
-      typeof items[i] === "object" ? items[i].name : String(items[i]);
-    let text = rawText;
-    const maxTextWidth = radius - 52;
+  for (let i = 0; i < count; i += 1) {
+    let text = typeof items[i] === "object" ? items[i].name : String(items[i]);
+    // Uzun ism avval kichikroq yoziladi, shunda ham sig'masa qisqartiriladi
+    setFont(fontSize);
+    const fitRatio = maxTextWidth / ctx.measureText(text).width;
+    if (fitRatio < 1) setFont(Math.max(fontSize * fitRatio, Math.min(fontSize, 11)));
     while (ctx.measureText(text).width > maxTextWidth && text.length > 3) {
       text = `${text.slice(0, -2)}…`;
     }
-
-    ctx.shadowColor = "rgba(0, 0, 0, 0.28)";
-    ctx.shadowBlur = 3;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotation + (i + 0.5) * sliceAngle);
+    ctx.shadowColor = "rgba(20, 12, 60, 0.45)";
+    ctx.shadowBlur = 4;
     ctx.shadowOffsetY = 1;
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillText(text, radius - 22, 0);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, labelEnd, 0);
     ctx.restore();
   }
 }
 
-/** Tashqi hoshiya va sektor chegaralaridagi qoziqchalar. */
-function drawRim(ctx, { cx, cy, radius, count, rotation }) {
-  const sliceAngle = (2 * Math.PI) / count;
-  // Outer metallic slate bezel
+/** Oltin hoshiya va chiroqlar. `blinkStep` — aylanish paytida chiroqlar navbatma-navbat yonadi. */
+function drawRim(ctx, { cx, cy, outer, rim }, blinkStep) {
   ctx.beginPath();
-  ctx.arc(cx, cy, radius + 4, 0, 2 * Math.PI);
-  ctx.lineWidth = 8;
-  ctx.strokeStyle = "#1E293B";
+  ctx.arc(cx, cy, outer - rim / 2, 0, 2 * Math.PI);
+  ctx.lineWidth = rim;
+  ctx.strokeStyle = goldGradient(ctx, cx, cy, outer);
   ctx.stroke();
 
-  // Inner bright rim accent
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(160, 88, 0, 0.45)";
   ctx.beginPath();
-  ctx.arc(cx, cy, radius, 0, 2 * Math.PI);
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
+  ctx.arc(cx, cy, outer - rim, 0, 2 * Math.PI);
   ctx.stroke();
 
-  // Perimeter pegs on slice boundaries (classic prize wheel craftsmanship)
-  for (let i = 0; i < count; i += 1) {
-    const pegAngle = rotation + i * sliceAngle;
-    const pegX = cx + Math.cos(pegAngle) * (radius + 4);
-    const pegY = cy + Math.sin(pegAngle) * (radius + 4);
-    ctx.beginPath();
-    ctx.arc(pegX, pegY, count > 24 ? 2.2 : 3, 0, 2 * Math.PI);
-    ctx.fillStyle = "#F8FAFC";
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = "#475569";
-    ctx.stroke();
+  for (let i = 0; i < BULB_COUNT; i += 1) {
+    const angle = ((i + 0.5) / BULB_COUNT) * 2 * Math.PI;
+    const x = cx + Math.cos(angle) * (outer - rim / 2);
+    const y = cy + Math.sin(angle) * (outer - rim / 2);
+    const isLit = blinkStep === null || (i + blinkStep) % 2 === 0;
+    fillCircle(ctx, x, y, rim * 0.27, "rgba(160, 88, 0, 0.45)");
+    fillCircle(ctx, x, y, rim * 0.21, isLit ? "#fffbe0" : "#ffcf57");
   }
 }
 
 /** Markaziy tugma (bosilganda aylantiradi). */
-function drawHub(ctx, cx, cy, label) {
-  // Center Hub Cap
+function drawHub(ctx, { cx, cy, hub }, label) {
   ctx.save();
-  ctx.shadowColor = "rgba(15, 23, 42, 0.22)";
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetY = 2;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 36, 0, 2 * Math.PI);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fill();
+  ctx.shadowColor = "rgba(20, 12, 60, 0.35)";
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 3;
+  fillCircle(ctx, cx, cy, hub, goldGradient(ctx, cx, cy, hub));
   ctx.restore();
 
-  ctx.beginPath();
-  ctx.arc(cx, cy, 36, 0, 2 * Math.PI);
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "#E2E8F0";
-  ctx.stroke();
+  const inner = hub * 0.84;
+  const body = ctx.createLinearGradient(cx, cy - inner, cx, cy + inner);
+  body.addColorStop(0, "#7a7aff");
+  body.addColorStop(1, "#4f4bdc");
+  fillCircle(ctx, cx, cy, inner, body);
 
-  const hubGrad = ctx.createLinearGradient(cx - 28, cy - 28, cx + 28, cy + 28);
-  hubGrad.addColorStop(0, "#6161FF");
-  hubGrad.addColorStop(1, "#5555DF");
-  ctx.beginPath();
-  ctx.arc(cx, cy, 28, 0, 2 * Math.PI);
-  ctx.fillStyle = hubGrad;
-  ctx.fill();
-
-  // Center hub text
-  ctx.fillStyle = "#FFFFFF";
-  ctx.font = '700 9.5px Poppins, sans-serif';
+  ctx.fillStyle = "#ffffff";
+  ctx.font = `500 ${hub * 0.33}px Poppins, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, cx, cy + 0.5);
+  ctx.fillText(label, cx, cy + 1);
 }
 
 const SpinWheel = forwardRef(function SpinWheel(
@@ -252,7 +213,9 @@ const SpinWheel = forwardRef(function SpinWheel(
   },
   ref,
 ) {
+  const wrapperRef = useRef(null);
   const canvasRef = useRef(null);
+  const [renderSize, setRenderSize] = useState(size);
   const rotationRef = useRef(0);
   const pointerKickRef = useRef(0);
   const isSpinningRef = useRef(false);
@@ -273,6 +236,18 @@ const SpinWheel = forwardRef(function SpinWheel(
     };
   }, []);
 
+  // `size` — eng katta o'lcham; tor joyda g'ildirak haqiqiy kenglikda qayta chiziladi
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = Math.round(entry.contentRect.width);
+      if (width > 0) setRenderSize(Math.min(width, size));
+    });
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, [size]);
+
   const drawWheel = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -280,7 +255,7 @@ const SpinWheel = forwardRef(function SpinWheel(
     if (!ctx) return;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    const backingSize = Math.round(size * dpr);
+    const backingSize = Math.round(renderSize * dpr);
     if (canvas.width !== backingSize || canvas.height !== backingSize) {
       canvas.width = backingSize;
       canvas.height = backingSize;
@@ -288,32 +263,51 @@ const SpinWheel = forwardRef(function SpinWheel(
 
     ctx.save();
     ctx.scale(dpr, dpr);
-    ctx.clearRect(0, 0, size, size);
+    ctx.clearRect(0, 0, renderSize, renderSize);
 
-    const cx = size / 2;
-    const cy = size / 2 + 4; // small top headroom for pointer
-    const radius = size / 2 - 24;
+    const geometry = getGeometry(renderSize);
+    const { cx, cy, outer } = geometry;
+    const blinkStep =
+      isSpinningRef.current && !prefersReducedMotion()
+        ? Math.floor(performance.now() / BULB_BLINK_MS)
+        : null;
 
-    const count = items.length;
-    if (count === 0) {
-      drawEmptyWheel(ctx, cx, cy, radius);
-      ctx.restore();
-      return;
+    // G'ildirak ostidagi soya (SHADOW_SPACE ichiga to'liq sig'adi)
+    ctx.save();
+    ctx.shadowColor = "rgba(40, 20, 120, 0.28)";
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 5;
+    fillCircle(ctx, cx, cy, outer - 1, "#e98c00");
+    ctx.restore();
+
+    if (items.length === 0) {
+      drawEmptyWheel(ctx, geometry);
+      drawRim(ctx, geometry, null);
+    } else {
+      drawSlices(ctx, geometry, items, rotationRef.current);
+      drawRim(ctx, geometry, blinkStep);
+      drawHub(ctx, geometry, items.length >= 2 ? "Aylantir" : "Hatify");
+      drawPointer(ctx, geometry, pointerKickRef.current);
     }
 
-    const rotation = rotationRef.current;
-    drawSlices(ctx, { cx, cy, radius, items, rotation });
-    drawRim(ctx, { cx, cy, radius, count, rotation });
-    drawHub(ctx, cx, cy, count >= 2 && !disabled ? "AYLANTIR" : "HATIFY");
-    drawPointer(ctx, cx, cy, radius, pointerKickRef.current);
-
     ctx.restore();
-  }, [items, size, disabled]);
+  }, [items, renderSize]);
+
+  // Aylanish paytida oyna o'lchami o'zgarsa ham animatsiya eng so'nggi chizuvchini ishlatadi
+  const drawWheelRef = useRef(drawWheel);
 
   // `isDark`: bo'sh g'ildirak ranglari mavzuga bog'liq, almashganda qayta chiziladi
   useEffect(() => {
+    drawWheelRef.current = drawWheel;
     drawWheel();
   }, [drawWheel, isDark]);
+
+  // Shrift kech yuklansa, yozuvlar o'z shriftida qayta chiziladi
+  useEffect(() => {
+    document.fonts?.ready.then(() => {
+      if (isMountedRef.current) drawWheelRef.current();
+    });
+  }, []);
 
   const getWinnerIndex = useCallback(
     (rotation) => {
@@ -366,7 +360,7 @@ const SpinWheel = forwardRef(function SpinWheel(
         pointerKickRef.current *= 0.84;
       }
 
-      drawWheel();
+      drawWheelRef.current();
 
       if (progress < 1) {
         animFrameRef.current = requestAnimationFrame(animate);
@@ -374,7 +368,7 @@ const SpinWheel = forwardRef(function SpinWheel(
         animFrameRef.current = null;
         pointerKickRef.current = 0;
         isSpinningRef.current = false;
-        drawWheel();
+        drawWheelRef.current();
         const winnerIndex = getWinnerIndex(currentRot);
         const winner = items[winnerIndex];
         if (onSpinEnd) {
@@ -384,7 +378,7 @@ const SpinWheel = forwardRef(function SpinWheel(
     };
 
     animFrameRef.current = requestAnimationFrame(animate);
-  }, [disabled, items, onSpinStart, onSpinEnd, drawWheel, getWinnerIndex]);
+  }, [disabled, items, onSpinStart, onSpinEnd, getWinnerIndex]);
 
   useImperativeHandle(
     ref,
@@ -407,6 +401,7 @@ const SpinWheel = forwardRef(function SpinWheel(
 
   return (
     <div
+      ref={wrapperRef}
       style={{
         display: "flex",
         flexDirection: "column",
