@@ -52,7 +52,7 @@ import {
   MAX_QUESTIONS,
   MIN_QUESTIONS,
   TIME_LIMIT_OPTIONS,
-  TRUE_FALSE_OPTIONS,
+  switchQuestionType,
   buildManualAiPrompt,
   clampQuestionCount,
   createDefaultQuestion,
@@ -574,39 +574,12 @@ export default function QuizBuilder() {
   };
 
   // Savol turini almashtirish ('quiz' <-> 'true_false')
-  const handleQuestionTypeChange = (newType) => {
-    const updated = [...questions];
-    const curr = updated[currentIndex];
-    if (!curr || curr.type === newType) return;
-
-    if (newType === "true_false") {
-      updated[currentIndex] = {
-        ...curr,
-        type: "true_false",
-        options: [...TRUE_FALSE_OPTIONS],
-        correctIndex: curr.correctIndex === 1 ? 1 : 0,
-      };
-    } else {
-      const oldOpts = Array.isArray(curr.options) ? [...curr.options] : [];
-      const nextOpts =
-        oldOpts.length >= 4
-          ? oldOpts.slice(0, 4)
-          : ["", "", "", ""].map((_, i) =>
-              oldOpts[i] &&
-              oldOpts[i] !== "To'g'ri" &&
-              oldOpts[i] !== "Noto'g'ri"
-                ? oldOpts[i]
-                : "",
-            );
-      updated[currentIndex] = {
-        ...curr,
-        type: "quiz",
-        options: nextOpts,
-        correctIndex: Math.min(Math.max(Number(curr.correctIndex) || 0, 0), 3),
-      };
-    }
-    setQuestions(updated);
-  };
+  const handleQuestionTypeChange = (newType) =>
+    setQuestions(
+      questions.map((q, i) =>
+        i === currentIndex ? switchQuestionType(q, newType) : q,
+      ),
+    );
 
   const handleQuestionTextChange = (text) => updateCurrentQuestion({ text });
 

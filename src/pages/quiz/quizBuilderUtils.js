@@ -5,7 +5,7 @@ export const MAX_QUESTIONS = 25;
 const DEFAULT_TIME_LIMIT = 20;
 const DEFAULT_POINTS = 100;
 const QUIZ_OPTION_COUNT = 4;
-export const TRUE_FALSE_OPTIONS = ["To'g'ri", "Noto'g'ri"];
+const TRUE_FALSE_OPTIONS = ["To'g'ri", "Noto'g'ri"];
 
 export const TIME_LIMIT_OPTIONS = [10, 20, 30, 60];
 
@@ -28,6 +28,37 @@ export function createDefaultQuestion(qType = "quiz") {
     points: DEFAULT_POINTS,
     explanation: "",
   };
+}
+
+const sameAnswers = (a, b) =>
+  a.correctIndex === b.correctIndex &&
+  a.options.length === b.options.length &&
+  a.options.every((option, i) => option === b.options[i]);
+
+/**
+ * Savol turini almashtiradi ('quiz' <-> 'true_false'). Oldingi turda yozilgan javoblar
+ * `otherAnswers` da saqlanadi va o'sha turga qaytilganda tiklanadi. Bu maydon faqat
+ * muharrir va qoralamada yashaydi: toQuestionPayload uni serverga yubormaydi.
+ */
+export function switchQuestionType(question, newType) {
+  if (question.type === newType) return question;
+  const { otherAnswers, ...rest } = question;
+  const current = {
+    options: Array.isArray(question.options) ? question.options : [],
+    correctIndex: question.correctIndex,
+  };
+  const next = otherAnswers || createDefaultQuestion(newType);
+  const switched = {
+    ...rest,
+    type: newType,
+    options: [...next.options],
+    correctIndex: next.correctIndex,
+  };
+  // Hali tegilmagan javoblarni saqlash shart emas: savol "o'zgargan" bo'lib ko'rinmasin
+  if (!sameAnswers(current, createDefaultQuestion(question.type))) {
+    switched.otherAnswers = current;
+  }
+  return switched;
 }
 
 /** AI uchun so'raladigan savollar sonini ruxsat etilgan oraliqqa keltiradi. */
