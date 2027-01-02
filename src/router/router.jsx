@@ -81,6 +81,13 @@ function UsernameRoute() {
   );
 }
 
+/** Havola ko'rinishini tayyorlaydigan serverdan qaytish manzili (server/routes/liveShareRoute.js). */
+function SharedLiveRoute() {
+  const { pin = "" } = useParams();
+  const { search, hash } = useLocation();
+  return <Navigate to={{ pathname: `/live/${encodeURIComponent(pin)}`, search, hash }} replace />;
+}
+
 function LoginRoute() {
   const token = useAuthToken();
   const location = useLocation();
@@ -132,6 +139,7 @@ function Router() {
           <Route path="/reytinglar" element={<Reytinglar />} />
           <Route path="/live" element={<LivePlayer />} />
           <Route path="/live/:pin" element={<LivePlayer />} />
+          <Route path="/oyin/:pin" element={<SharedLiveRoute />} />
 
           {PROTECTED_ROUTES.map(([path, Page]) => (
             <Route

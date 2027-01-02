@@ -12,6 +12,9 @@ const ASSET_CACHE = "hatify-assets";
 const DATA_CACHE = "hatify-data"; // chiqishda src/app/offline.js tozalaydi
 const PAGE = "/index.html";
 
+// Firebase bu manzilni havola ko'rinishi uchun serverga yo'naltiradi; sayt saqlangan bo'lsa bu kerak emas
+const LIVE_LINK = /^\/live\/\d{6}\/?$/;
+
 const PAGE_TIMEOUT_MS = 5000;
 const MAX_DATA_ENTRIES = 80;
 const PARALLEL_DOWNLOADS = 6;
@@ -121,7 +124,9 @@ self.addEventListener("fetch", (event) => {
   const isOwn = origin === self.location.origin;
 
   if (request.mode === "navigate") {
-    if (isOwn && !/\.[a-z0-9]+$/i.test(pathname)) event.respondWith(fromPage(request));
+    if (isOwn && !/\.[a-z0-9]+$/i.test(pathname)) {
+      event.respondWith(fromPage(LIVE_LINK.test(pathname) ? PAGE : request));
+    }
   } else if (pathname.startsWith("/api/")) {
     if (DATA_PATHS.some((path) => path.test(pathname))) event.respondWith(fromData(event));
   } else if (request.headers.has("range") || request.destination === "audio") {

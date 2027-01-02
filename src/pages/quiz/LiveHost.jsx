@@ -961,7 +961,8 @@ function LiveHostScreen() {
       }
 
       if (data.pin) {
-        const joinUrl = `${window.location.origin}/live/${data.pin}`;
+        // /oyin/PIN — serverdan o'tmasdan darhol ochiladi (/live/PIN chatda yuborish uchun)
+        const joinUrl = `${window.location.origin}/oyin/${data.pin}`;
         QRCode.toDataURL(joinUrl, { width: 900, margin: 1 })
           .then((url) => setQrDataUrl(url))
           .catch(console.error);

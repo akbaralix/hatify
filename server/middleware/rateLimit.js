@@ -16,6 +16,8 @@ export function createRateLimiter({
   skipSuccessfulRequests = false,
   // true qaytargan so'rovlar umuman hisoblanmaydi (masalan, o'z limiti bor yo'l)
   skip = () => false,
+  // Chegara oshganda JSON o'rniga boshqa javob (masalan, HTML sahifa)
+  onLimit = null,
 }) {
   const hits = new Map();
 
@@ -45,6 +47,7 @@ export function createRateLimiter({
     entry.count += 1;
     if (entry.count > max) {
       res.set("Retry-After", String(Math.ceil((entry.resetAt - now) / 1000)));
+      if (onLimit) return onLimit(req, res);
       return res.status(429).json({ success: false, error: message, message });
     }
     if (skipSuccessfulRequests) {

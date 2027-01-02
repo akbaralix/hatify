@@ -20,6 +20,7 @@ import slideRoutes from "./routes/slideRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import internalAdminRoutes from "./routes/internalAdminRoutes.js";
 import aiTutorRoutes from "./routes/aiTutorRoutes.js";
+import liveShareRoute from "./routes/liveShareRoute.js";
 import proRoutes from "./routes/proRoutes.js";
 import reportRoutes from "./routes/reportRoutes.js";
 import {
@@ -135,6 +136,8 @@ const jsonParser = express.json({ limit: "1mb" });
 app.use((req, res, next) =>
   req.method === "POST" && req.path === AI_QUIZ_GENERATE_PATH ? next() : jsonParser(req, res, next),
 );
+// Jonli o'yin havolasining Telegram va boshqalardagi ko'rinishi (firebase.json shu yerga yo'naltiradi)
+app.use("/share/live", liveShareRoute);
 app.use(visitorTracker);
 
 // Marshrutlar (auth ichida bazasiz ham ishlaydigan yo'llar bor — requireDb o'sha yerda qo'yilgan)

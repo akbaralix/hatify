@@ -30,6 +30,13 @@
         ]
       }
     ],
+    "redirects": [
+      {
+        "source": "/live/:pin",
+        "destination": "https://ziyo.onrender.com/share/live/:pin",
+        "type": 302
+      }
+    ],
     "rewrites": [
       { "source": "/imkoniyatlar", "destination": "/imkoniyatlar.html" },
       { "source": "/oqituvchilar", "destination": "/oqituvchilar.html" },
