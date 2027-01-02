@@ -1,6 +1,6 @@
 import { env } from "../config/env.js";
 import { createGeminiClient } from "../utils/geminiClient.js";
-import { GEMINI_NOT_CONFIGURED_ERROR, formatGeminiError } from "../utils/geminiHelpers.js";
+import { GEMINI_NOT_CONFIGURED_ERROR, formatGeminiError, withGeminiKeys } from "../utils/geminiHelpers.js";
 import {
   TUTOR_LANGUAGES,
   TUTOR_LEVELS,
@@ -477,8 +477,7 @@ export const createLiveToken = handle(async (req, res) => {
     throw new HttpError(409, "Bu dars yakunlangan. Qaytadan o'tish uchun \"Qayta boshlash\" tugmasini bosing.", "COMPLETED");
   }
   assertStatus(session, ["ready", "in_progress"], "Dars hali tayyor emas.");
-  const ai = createGeminiClient();
-  if (!ai) throw new HttpError(503, GEMINI_NOT_CONFIGURED_ERROR, "AI_UNAVAILABLE");
+  if (!createGeminiClient()) throw new HttpError(503, GEMINI_NOT_CONFIGURED_ERROR, "AI_UNAVAILABLE");
 
   const rawHandle = typeof req.body?.resumeHandle === "string" ? req.body.resumeHandle.trim() : "";
   let resumeHandle = rawHandle && rawHandle.length <= MAX_HANDLE_LENGTH ? rawHandle : "";
@@ -494,7 +493,7 @@ export const createLiveToken = handle(async (req, res) => {
   const releaseQuota = session.startedAt ? null : await takeQuota(req.user, "tutor");
   let started = false;
   try {
-    const live = await issueLiveToken({ ai, ownerId, session, resumeHandle });
+    const live = await issueLiveToken({ ownerId, session, resumeHandle });
     started = true;
     res.json(live);
   } finally {
@@ -503,7 +502,7 @@ export const createLiveToken = handle(async (req, res) => {
 });
 
 /** Brauzer uchun bir martalik Live token yaratadi va darsni "boshlangan" deb belgilaydi. */
-async function issueLiveToken({ ai, ownerId, session, resumeHandle }) {
+async function issueLiveToken({ ownerId, session, resumeHandle }) {
   const [materials, messages] = await Promise.all([
     store.listMaterials(ownerId, session._id, { withContent: true }),
     store.listMessages(ownerId, session._id, { limit: 40 }),
@@ -521,15 +520,17 @@ async function issueLiveToken({ ai, ownerId, session, resumeHandle }) {
   const newSessionExpiresAt = new Date(now + LIVE_NEW_SESSION_WINDOW_MS);
   let token;
   try {
-    token = await ai.authTokens.create({
-      config: {
-        uses: 1,
-        expireTime: expiresAt.toISOString(),
-        newSessionExpireTime: newSessionExpiresAt.toISOString(),
-        liveConnectConstraints: { model: env.geminiLiveModel, config },
-        httpOptions: { apiVersion: "v1beta" },
-      },
-    });
+    token = await withGeminiKeys(env.geminiLiveModel, (ai) =>
+      ai.authTokens.create({
+        config: {
+          uses: 1,
+          expireTime: expiresAt.toISOString(),
+          newSessionExpireTime: newSessionExpiresAt.toISOString(),
+          liveConnectConstraints: { model: env.geminiLiveModel, config },
+          httpOptions: { apiVersion: "v1beta" },
+        },
+      }),
+    );
   } catch (err) {
     const { status, error } = formatGeminiError(err, "Ovozli darsni boshlab bo'lmadi. Qayta urinib ko'ring.");
     console.error("AI Tutor: Live token xatosi:", err?.status, String(err?.message || err).slice(0, 300));

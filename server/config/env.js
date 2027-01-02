@@ -112,9 +112,21 @@ export function parseEnvConfig(rawEnv = process.env) {
   }
   const jwtSecret = rawJwtSecret || crypto.randomBytes(32).toString("hex");
 
-  const geminiApiKey = cleanString(rawEnv.GEMINI_API_KEY);
+  // Bir nechta kalit vergul bilan yoziladi: GEMINI_API_KEY=kalit1,kalit2,kalit3. Birining limiti
+  // tugasa server keyingisiga o'tadi (tartib shu yozilgandek)
+  const geminiApiKeys = Array.from(
+    new Set(
+      cleanString(rawEnv.GEMINI_API_KEY)
+        .replace(/["']/g, "")
+        .split(",")
+        .map(cleanString)
+        .filter(Boolean),
+    ),
+  );
   // Model nomlari kodga qotirilmasin: yangi model chiqsa yoki eskisi o'chirilsa env orqali almashtiriladi
   const geminiModel = cleanString(rawEnv.GEMINI_MODEL) || "gemini-4-hydrogen";
+  // Viktorina va slayd tuzish: foydalanuvchi ekranda kutib turadi, shuning uchun tez model
+  const geminiFastModel = cleanString(rawEnv.GEMINI_FAST_MODEL) || "gemini-3.5-flash-lite";
   const geminiFallbackModel =
     cleanString(rawEnv.GEMINI_FALLBACK_MODEL) || "gemini-3.1-flash-lite";
   // AI Tutor ovozli darsi: Gemini Live (real vaqtli audio) modeli va ixtiyoriy ovoz nomi
@@ -176,8 +188,9 @@ export function parseEnvConfig(rawEnv = process.env) {
     corsOrigins: Object.freeze(Array.from(corsOriginSet)),
     dbUrl,
     jwtSecret,
-    geminiApiKey,
+    geminiApiKeys: Object.freeze(geminiApiKeys),
     geminiModel,
+    geminiFastModel,
     geminiFallbackModel,
     geminiLiveModel,
     geminiLiveVoice,

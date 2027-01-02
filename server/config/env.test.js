@@ -62,3 +62,11 @@ test("assertValidEnv allows non-production startup with missing optional vars wh
   assert.equal(res.config.port, 3001);
   assert.ok(res.missingErrors.length > 0);
 });
+
+test("Gemini kalitlari: vergul bilan ajratiladi, bo'sh va takrorlari tashlanadi", () => {
+  const keys = (value) => parseEnvConfig({ ...VALID_ENV, GEMINI_API_KEY: value }).config.geminiApiKeys;
+  assert.deepEqual(keys("k1"), ["k1"]);
+  assert.deepEqual(keys("k1, k2,,k3 ,k1,"), ["k1", "k2", "k3"]);
+  assert.deepEqual(keys('"k1,k2"'), ["k1", "k2"]);
+  assert.deepEqual(keys(""), []);
+});

@@ -1,4 +1,5 @@
 import { env } from "../config/env.js";
+import { getGeminiPool } from "./geminiClient.js";
 
 /**
  * Gemini so'rovlari uchun umumiy yordamchilar: qayta urinish, zaxira modelga o'tish va
@@ -56,6 +57,85 @@ export function isQuotaError(err) {
   );
 }
 
+/** O'zimiz qo'ygan vaqt chegarasi tugadi (model javob bermay osilib qoldi). */
+export function isTimeoutError(err) {
+  return (
+    err?.name === "AbortError" ||
+    err?.name === "TimeoutError" ||
+    getErrorStatus(err) === 504 ||
+    /operation was aborted|timed? ?out/i.test(String(err?.message || ""))
+  );
+}
+
+/** Kalit noto'g'ri, o'chirilgan yoki ruxsati yo'q */
+export function isKeyError(err) {
+  const status = getErrorStatus(err);
+  return (
+    status === 401 ||
+    status === 403 ||
+    /API_KEY_INVALID|API key (not valid|expired)|PERMISSION_DENIED/i.test(String(err?.message || ""))
+  );
+}
+
+const DEFAULT_KEY_PAUSE_MS = 60 * 1000;
+// Kunlik limitda Google "23 soatdan keyin" deydi; limit oldinroq ochilsa (masalan, tarif
+// almashsa) sezish uchun soatiga bir marta qayta tekshiriladi
+const MAX_KEY_PAUSE_MS = 60 * 60 * 1000;
+
+/** Limiti tugagan kalit qancha vaqt chetda turishi (Google javobidagi retryDelay bo'yicha). */
+export function keyPauseMs(err) {
+  if (isKeyError(err)) return MAX_KEY_PAUSE_MS;
+  const match = /"retryDelay"\s*:\s*"([\d.]+)s"/.exec(String(err?.message || ""));
+  const ms = match ? Math.ceil(Number(match[1]) * 1000) : 0;
+  return ms > 0 ? Math.min(ms, MAX_KEY_PAUSE_MS) : DEFAULT_KEY_PAUSE_MS;
+}
+
+/**
+ * `call(client)` ni kalitlar bo'yicha navbatma-navbat bajaradi: limit tugasa yoki kalit
+ * yaroqsiz bo'lsa — keyingisiga o'tadi, boshqa xatoda darhol to'xtaydi.
+ */
+async function runOnKeys(pool, clients, model, call) {
+  let quotaError = null;
+  let keyError = null;
+  for (const client of clients) {
+    const result = await call(client);
+    if (!result.error) return result;
+    const quota = isQuotaError(result.error);
+    if (!quota && !isKeyError(result.error)) return result;
+    if (quota) quotaError = result.error;
+    else keyError = result.error;
+    if (pool?.has(client)) {
+      pool.block(client, model, keyPauseMs(result.error));
+      console.warn(
+        `Gemini: ${pool.numberOf(client)}-kalit (${pool.all.length} tadan) ${model} uchun ${quota ? "limiti tugadi" : "yaroqsiz"}`,
+      );
+    }
+  }
+  return { error: quotaError || keyError };
+}
+
+/** Kalitga bog'liq bir martalik amal (masalan, Live token) — kalit ishlamasa keyingisi bilan. */
+export async function withGeminiKeys(model, call, pool = getGeminiPool()) {
+  const free = pool.available(model);
+  const { value, error } = await runOnKeys(pool, free.length ? free : pool.all, model, async (client) => {
+    try {
+      return { value: await call(client) };
+    } catch (err) {
+      return { error: err };
+    }
+  });
+  if (error) throw error;
+  return value;
+}
+
+/** Files API'ga yuklangan fayl faqat o'sha kalitning loyihasida ochiladi */
+function usesUploadedFile(contents) {
+  return (
+    Array.isArray(contents) &&
+    contents.some((content) => content?.parts?.some((part) => part?.fileData))
+  );
+}
+
 async function attemptWithRetry(ai, params, maxAttempts, baseDelayMs) {
   let lastErr;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -71,27 +151,54 @@ async function attemptWithRetry(ai, params, maxAttempts, baseDelayMs) {
 }
 
 /**
- * generateContent'ni vaqtinchalik xatolarda qayta urinadi. Asosiy model (env.geminiModel)
- * band yoki limiti tugagan bo'lsa — yengilroq zaxira modelga o'tadi (u ham bir marta qayta urinadi).
- * @param {{ baseDelayMs?: number }} [options]  fon ishlari (masalan, dars tahlili) uzunroq kutishi mumkin
+ * generateContent'ni vaqtinchalik xatolarda qayta urinadi. Kalit limiti tugasa shu modelning
+ * o'zi keyingi kalit bilan so'raladi. Asosiy model (env.geminiModel / env.geminiFastModel)
+ * band yoki barcha kalitlarda limiti tugagan bo'lsa — zaxira modelga o'tadi (u ham bir marta
+ * qayta urinadi va kalitlarni birinchisidan boshlab ko'radi).
+ * @param {{ baseDelayMs?: number, fallbackTimeoutMs?: number }} [options]
+ *   baseDelayMs — fon ishlari (masalan, dars tahlili) uzunroq kutishi mumkin;
+ *   fallbackTimeoutMs — berilsa, asosiy model vaqtida javob bermaganda ham zaxiraga o'tiladi va
+ *   zaxira modelga shuncha vaqt beriladi.
  */
-export async function generateContentWithRetry(ai, params, maxAttempts = 2, { baseDelayMs = RETRY_BASE_DELAY_MS } = {}) {
-  const first = await attemptWithRetry(ai, params, maxAttempts, baseDelayMs);
+export async function generateContentWithRetry(
+  ai,
+  params,
+  maxAttempts = 2,
+  { baseDelayMs = RETRY_BASE_DELAY_MS, fallbackTimeoutMs = 0, pool = getGeminiPool() } = {},
+) {
+  const canSwitchKey = Boolean(pool?.has(ai)) && !usesUploadedFile(params.contents);
+  const run = (modelParams, attempts) => {
+    const free = canSwitchKey ? pool.available(modelParams.model) : [ai];
+    // Hammasi chetda bo'lsa ham bir aylanib chiqiladi: limit allaqachon ochilgan bo'lishi mumkin
+    return runOnKeys(pool, free.length ? free : pool.all, modelParams.model, (client) =>
+      attemptWithRetry(client, modelParams, attempts, baseDelayMs),
+    );
+  };
+
+  const first = await run(params, maxAttempts);
   if (first.response) return first.response;
   const lastErr = first.error;
 
-  const primaryModel = env.geminiModel;
   const fallbackModel = env.geminiFallbackModel;
   if (
-    params.model === primaryModel &&
+    [env.geminiModel, env.geminiFastModel].includes(params.model) &&
     fallbackModel &&
-    fallbackModel !== primaryModel &&
-    (isTransientError(lastErr) || isQuotaError(lastErr))
+    fallbackModel !== params.model &&
+    (isTransientError(lastErr) ||
+      isQuotaError(lastErr) ||
+      (fallbackTimeoutMs > 0 && isTimeoutError(lastErr)))
   ) {
     console.warn(
-      `${primaryModel} failed (${getErrorStatus(lastErr) || "transient"}); falling back to ${fallbackModel}`,
+      `${params.model} failed (${getErrorStatus(lastErr) || "transient"}); falling back to ${fallbackModel}`,
     );
-    const second = await attemptWithRetry(ai, { ...params, model: fallbackModel }, 2, baseDelayMs);
+    const fallbackParams = { ...params, model: fallbackModel };
+    if (fallbackTimeoutMs > 0) {
+      fallbackParams.config = {
+        ...params.config,
+        httpOptions: { ...params.config?.httpOptions, timeout: fallbackTimeoutMs },
+      };
+    }
+    const second = await run(fallbackParams, 2);
     if (second.response) return second.response;
     throw second.error;
   }

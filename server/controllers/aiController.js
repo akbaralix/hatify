@@ -16,7 +16,25 @@ import { SLIDE_ICONS } from "../utils/slideIcons.js";
 import { clampTimeLimitSec } from "../utils/quizRules.js";
 import { QUIZ_GAME_MODES } from "../config/constants.js";
 
-const PRIMARY_MODEL = env.geminiModel;
+const PRIMARY_MODEL = env.geminiFastModel;
+// Model odatda 4-15 soniyada tugatadi. Ulgurmasa yoki band bo'lsa kutib o'tirilmaydi — zaxira
+// modelga o'tiladi. Jami vaqt brauzer kutadigan 150 soniyadan kam bo'lishi kerak.
+const PRIMARY_TIMEOUT_MS = 25 * 1000;
+const FALLBACK_TIMEOUT_MS = 45 * 1000;
+
+function generateFast(ai, { contents, config }) {
+  return generateContentWithRetry(
+    ai,
+    {
+      model: PRIMARY_MODEL,
+      contents,
+      config: { ...config, httpOptions: { timeout: PRIMARY_TIMEOUT_MS } },
+    },
+    1,
+    { fallbackTimeoutMs: FALLBACK_TIMEOUT_MS },
+  );
+}
+
 const AI_QUESTION_POINTS = 100;
 const MAX_AI_QUESTIONS = 25;
 
@@ -324,7 +342,7 @@ export async function generateAiQuiz(req, res) {
   // Savol chiqmasa foydalanuvchining kunlik limiti sarflanmaydi
   let releaseQuota = null;
   try {
-    const ai = createGeminiClient();
+    const ai = createGeminiClient(PRIMARY_MODEL);
     if (!ai) {
       return res.status(503).json({ error: GEMINI_NOT_CONFIGURED_ERROR });
     }
@@ -387,8 +405,7 @@ export async function generateAiQuiz(req, res) {
 
     releaseQuota = await takeQuota(req.user, "aiQuiz");
 
-    const response = await generateContentWithRetry(ai, {
-      model: PRIMARY_MODEL,
+    const response = await generateFast(ai, {
       contents,
       config: {
         responseMimeType: "application/json",
@@ -442,7 +459,7 @@ export async function generateAiSlides(req, res) {
   // Taqdimot chiqmasa foydalanuvchining limiti sarflanmaydi
   let releaseQuota = null;
   try {
-    const ai = createGeminiClient();
+    const ai = createGeminiClient(PRIMARY_MODEL);
     if (!ai) {
       return res.status(503).json({ error: GEMINI_NOT_CONFIGURED_ERROR });
     }
@@ -466,8 +483,7 @@ export async function generateAiSlides(req, res) {
 
     releaseQuota = await takeQuota(req.user, "slides");
 
-    const response = await generateContentWithRetry(ai, {
-      model: PRIMARY_MODEL,
+    const response = await generateFast(ai, {
       contents: buildSlidesPrompt(cleanTopic, safeCount),
       config: {
         responseMimeType: "application/json",
