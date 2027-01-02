@@ -1,6 +1,8 @@
 .segmented {
   display: inline-flex;
   max-width: 100%;
+  /* overflow tufayli ustunli flex ichida (uzun oyna) balandligi siqilib ketmasin */
+  min-height: min-content;
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius-md);
